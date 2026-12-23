@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VideoMixer.DemoAssets/VideoMixer.DemoAssets.csproj" />
+    <Project Path="src/VideoMixer.Core/VideoMixer.Core.csproj" />
+    <Project Path="src/VideoMixer.Desktop/VideoMixer.Desktop.csproj" />
+    <Project Path="src/VideoMixer.Media/VideoMixer.Media.csproj" />
+    <Project Path="src/VideoMixer.Midi/VideoMixer.Midi.csproj" />
+    <Project Path="src/VideoMixer.Network/VideoMixer.Network.csproj" />
+    <Project Path="src/VideoMixer.Node/VideoMixer.Node.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VideoMixer.Tests/VideoMixer.Tests.csproj" />
+  </Folder>
+</Solution>

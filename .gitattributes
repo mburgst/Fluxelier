@@ -1,0 +1,16 @@
+# Text wird im Repository und im Arbeitsverzeichnis mit LF geführt.
+* text=auto eol=lf
+
+# Geprüfte Fremdlizenzen und Demo-Dateien bleiben bytegenau.
+licenses/** -text
+samples/demos/** -text
+
+*.png  binary
+*.ico  binary
+*.jpg  binary
+*.gif  binary
+*.bmp  binary
+*.webp binary
+*.mp4  binary
+*.onnx binary
+*.dll  binary

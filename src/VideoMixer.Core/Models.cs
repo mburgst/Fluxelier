@@ -1,0 +1,151 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Text.Json.Serialization;
+
+namespace VideoMixer.Core;
+
+public enum SourceKind { Generator, Image, Video, Gif, Shader, LiveCapture, Spout, Patch }
+// Existing numeric values remain stable for older files and tools.
+public enum BlendMode { Normal, Add, Multiply, Screen, Darken, Lighten, Overlay, SoftLight, HardLight,
+    ColorDodge, ColorBurn, LinearBurn, LinearLight, VividLight, PinLight, HardMix, Difference, Exclusion,
+    Subtract, Divide, Hue, Saturation, Color, Luminosity }
+public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph }
+public enum MidiMessageKind { Note, ControlChange }
+public enum ChangeKind { Structure, Playback, Parameter, Mapping, Effects, Bank, Library, Transport, ClipPlayback, PlaybackCompleted, Presentation, Performance, ShowConfiguration, Preparation, OutputConfiguration, MatrixGroups, PlaylistConfiguration, PlaylistStatus, LookMorphValues }
+public enum MediaResolution { Preview360, HD720, FullHD1080, UltraHD2160 }
+
+public sealed record ClipDefinition
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid? ResourceId { get; set; }
+    public string Name { get; set; } = "Clip";
+    public SourceKind Kind { get; init; }
+    public string Source { get; set; } = "";
+    public int PadColor { get; set; } = 37;
+    public BlendMode Blend { get; set; } = BlendMode.Normal;
+    public ClipPlayback Playback { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ClipFraming? Framing { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ClipCuePoints? CuePoints { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ClipAutomation? Automation { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TitleGraphic? TitleGraphic { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlaylistItemSettings? Slide { get; set; }
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public NodePatch? Patch { get; internal set; }
+    public double? PosterSeconds { get; set; }
+    public List<EffectDefinition> Effects { get; set; } = [];
+    public bool EffectsEnabled { get; set; } = true;
+    public string? OriginUrl { get; set; }
+    public string? Attribution { get; set; }
+}
+
+public sealed class LayerState
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public string Name { get; set; } = "Layer";
+    public double Opacity { get; set; } = 1;
+    public double EffectAmount { get; set; }
+    public List<EffectDefinition> Effects { get; set; } = [];
+    public bool EffectsEnabled { get; set; } = true;
+    // Read legacy layer-wide settings during schema 1–6 migration; new sessions store the mode on clips.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BlendMode Blend { get; set; }
+    public bool Muted { get; set; }
+    public bool IgnoreColumnLaunch { get; set; }
+    public Guid? GroupId { get; set; }
+    public double TransitionSeconds { get; set; }
+    public PlaylistSettings Playlist { get; set; } = new();
+    [JsonIgnore] public ClipTransition? Transition { get; internal set; }
+    public List<ClipDefinition?> Clips { get; set; } = [];
+    public int? ActiveSlot { get; set; }
+    [JsonIgnore] public long PlaybackRevision { get; private set; }
+    private long _mediaSeekRevision, _mediaSeekFrame;
+    [JsonIgnore] public bool Paused { get; private set; }
+    [JsonIgnore] public bool PlaylistHolding { get; private set; }
+    [JsonIgnore] public bool HoldsFrame => Paused || PlaylistHolding;
+    [JsonIgnore] private long _started = Stopwatch.GetTimestamp();
+    [JsonIgnore] private double _heldSeconds;
+    [JsonIgnore] public MediaTimeline? SharedMediaTime { get; private set; }
+    [JsonIgnore] public double TimeSeconds => SharedMediaTime?.Seconds ?? (_heldSeconds + (HoldsFrame ? 0 : Stopwatch.GetElapsedTime(_started).TotalSeconds));
+    public void AttachMediaTime(MediaTimeline timeline)
+    {
+        if (ActiveClip is null || Paused) throw new InvalidOperationException("A running layer is required.");
+        if (ActiveClip.Kind.IsLiveInput()) throw new InvalidOperationException("A live video input follows its own capture clock.");
+        SharedMediaTime = timeline;
+    }
+    public void ReleaseMediaTime(MediaTimeline expected)
+    {
+        if(!ReferenceEquals(SharedMediaTime,expected))return;
+        _heldSeconds=TimeSeconds; _started=Stopwatch.GetTimestamp(); SharedMediaTime=null;
+    }
+    public void RestartPlayback(long? timestamp = null) { SharedMediaTime=null; PlaybackRevision++; _mediaSeekRevision=0; Paused = false; PlaylistHolding = false; _heldSeconds = 0; _started = timestamp ?? Stopwatch.GetTimestamp(); }
+    public void MarkMediaSeek(long previousFrame) { _mediaSeekFrame = previousFrame; _mediaSeekRevision++; }
+    public long MediaSeekRevision(long frameVersion) => frameVersion > _mediaSeekFrame ? _mediaSeekRevision : Math.Max(0,_mediaSeekRevision-1);
+    public void TogglePause()
+    {
+        _heldSeconds = TimeSeconds;
+        SharedMediaTime=null;
+        _started = Stopwatch.GetTimestamp();
+        Paused = !Paused;
+    }
+    internal void HoldPlaylistFrame(bool hold)
+    {
+        if (PlaylistHolding == hold) return;
+        _heldSeconds = TimeSeconds;
+        _started = Stopwatch.GetTimestamp();
+        PlaylistHolding = hold;
+    }
+    public ClipDefinition? ActiveClip => ActiveSlot is { } slot && slot >= 0 && slot < Clips.Count ? Clips[slot] : null;
+}
+
+public sealed class MixerProject
+{
+    public const int CurrentVersion = 45;
+    public const int SlotsPerBank = 8;
+    public int Version { get; set; } = CurrentVersion;
+    public string Name { get; set; } = "Untitled session";
+    public SetMode Mode { get; set; }
+    public double MasterOpacity { get; set; } = 1;
+    public bool Blackout { get; set; }
+    public List<EffectDefinition> MasterEffects { get; set; } = [];
+    public bool MasterEffectsEnabled { get; set; } = true;
+    public MediaResolution Resolution { get; set; } = MediaResolution.Preview360;
+    public int SlotBank { get; set; }
+    public double TempoBpm { get; set; } = 120;
+    public LaunchQuantization LaunchQuantization { get; set; } = LaunchQuantization.Immediate;
+    public bool MidiPickupEnabled { get; set; }
+    public List<LayerState> Layers { get; set; } = [];
+    public List<MidiBinding> MidiBindings { get; set; } = [];
+    public List<MediaResource> Resources { get; set; } = [];
+    public ImmutableDictionary<string, LiveInputCorrection> LiveInputCorrections { get; set; } =
+        ImmutableDictionary<string, LiveInputCorrection>.Empty;
+    public PerformanceState Performance { get; set; } = new();
+    public ShowState Show { get; set; } = new();
+    public OutputConfiguration Outputs { get; set; } = new();
+    public ImmutableArray<MatrixColumnGroup> MatrixGroups { get; set; } = [];
+    public ImmutableArray<MatrixAreaGroup> MatrixAreaGroups { get; set; } = [];
+    public ImmutableArray<MatrixClipGroup> MatrixClipGroups { get; set; } = [];
+
+    internal IEnumerable<EffectDefinition> EnumerateEffects() => MasterEffects.Concat(Show.A.Effects).Concat(Show.B.Effects)
+        .Concat(Layers.SelectMany(layer => layer.Effects.Concat(layer.Clips.OfType<ClipDefinition>().SelectMany(clip => clip.Effects))));
+}
+
+public sealed record MixerLimits(int MaxLayers = 8, int SlotsPerLayer = 8, int MaxSlotsPerLayer = 64);
+public sealed record MidiMessage(string Device, MidiMessageKind Kind, int Channel, int Number, int Value);
+public sealed record ControlTarget(ControlAction Action, Guid? LayerId = null, int Slot = 0, Guid? EffectId = null, string? ParameterKey = null, Guid? MacroId = null);
+public sealed record MidiBinding(string Device, MidiMessageKind Kind, int Channel, int Number,
+    ControlTarget Target, double Minimum = 0, double Maximum = 1, bool Inverted = false);
+
+public static class PadColors
+{
+    public static IReadOnlyList<(string Name, int Midi, string Hex)> Choices { get; } =
+    [
+        ("Ice", 37, "#00A9FF"), ("Mint", 29, "#00FF55"), ("Violet", 49, "#5400FF"),
+        ("Rose", 57, "#FF0054"), ("Amber", 9, "#FF5400"), ("Lemon", 13, "#FFFF00"),
+        ("Pink", 53, "#FF00FF"), ("White", 3, "#FFFFFF")
+    ];
+    public static string Hex(int midi) => Choices.FirstOrDefault(c => c.Midi == midi).Hex ?? "#8CB9C7";
+}

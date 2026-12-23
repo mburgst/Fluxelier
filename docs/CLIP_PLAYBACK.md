@@ -1,0 +1,64 @@
+# Videoausschnitte und Wiedergabe
+
+Seit 0.32: **LOOP FADE · SEC** im Trim-Editor überblendet einen vorbereiteten nächsten Durchlauf mit dem Ende des aktuellen Bereichs. 0 ist aus, 0,1–5 Sekunden bis höchstens zur halben Bereichslänge sind möglich. To end of file wird dafür auf ein gemessenes explizites Out aufgelöst. Der zusätzliche Decoderplatz wird mit Cue Prepare und Clip-Fades geteilt; während dieser Belegung läuft der normale Loop. Details zu Periodenlänge, Pause, Fehlern und Budget: [Show / Loop-Überblendung](SHOW_PLAYBACK.md).
+
+Mehrere Clip-Platzierungen dürfen dieselbe Videodatei verwenden. Die Medienbibliothek hält weiterhin eine gemeinsame Ressource; **jede Platzierung besitzt eigene In-/Out-Punkte, Wiedergabeart, Effekte und Blend-Modi**. Es wird keine neue Videodatei erzeugt. Das funktioniert auch mit bereits lokal importierten YouTube-Videos sowie GIF-Dateien.
+
+## Bedienung
+
+Seit 0.25 bietet derselbe Editor eine unabhängige Quellbildvorschau, Zeitleiste, Timecode-Suche und **Set In/Out here**. Details: [Visueller Ausschnitt-Editor](CLIP_TIMELINE.md). Die folgenden Zeitfelder und Wiedergabemodi bleiben erhalten.
+
+1. Video importieren oder aus der Medienbibliothek platzieren. Für weitere Abschnitte den Clip per Copy/Paste erneut platzieren oder dieselbe Ressource nochmals verwenden. Einfügen bleibt rechtswärts in der gewählten Ebene; maximal 64 Clips, kein Überlauf in andere Ebenen.
+2. Clip auswählen und im Clip-Inspektor über **Trim…** öffnen. Derselbe Befehl ist im **•••**-Menü im Clip-Kopf erreichbar.
+3. **In** und **Out** eingeben: Sekunden (`72.5` bzw. `72,5`), `mm:ss` oder `hh:mm:ss.mmm`. In ist einschließlich, Out ausschließlich. **To end of file** verwendet das tatsächliche Dateiende. **Use whole video** setzt die Grenzen zurück.
+4. **Loop** wiederholt den Ausschnitt. **One-shot · hold last frame** hält nach einem Durchlauf das letzte Bild. **One-shot · clear layer** entfernt die laufende Quelle nach dem Ende; darunterliegende Ebenen werden sichtbar. Andere Ebenen bleiben unberührt.
+5. **Apply to clip** übernimmt die Einstellungen gemeinsam. Ein geänderter In-/Out-Bereich oder der Wechsel zwischen **Manual speed** und **Set tempo** setzt die Wiedergabe am In-Punkt neu an. Eine Änderung der Geschwindigkeit oder der Beatlänge im jeweiligen Modus setzt an der aktuellen Wiedergabeposition fort. Der Pausenzustand bleibt erhalten. **Cancel** verwirft die Eingaben.
+
+Beispiel: Derselbe Demoscene-Film liegt dreimal im Grid. Clip A spielt `00:10–00:25` als Loop, Clip B `01:40–02:05` als One-shot mit Haltebild und Clip C `04:00–04:08` als One-shot mit anschließendem Freigeben der Ebene. Änderungen an B ändern weder A/C noch die Quelldatei.
+
+Die Dauer wird beim Öffnen mit dem separat installierten ffprobe gelesen. Bekannte ungültige Grenzen werden vor Übernahme abgelehnt. Ohne lesbare Dauer ist eine manuelle Eingabe möglich; ein leerer/ungültiger Medienbereich meldet beim Dekodieren einen Fehler. Es gibt keinen stillen Rückfall auf das ganze Video. Maximaler Zeitwert: 168 Stunden.
+
+Kachel- und Clip-Vorschaubilder stammen aus dem jeweiligen Ausschnitt. Die Bibliotheksvorschau bleibt eine Vorschau der unveränderten Ressource. Im Clip-Kopf wird ein fertig abgespielter, gehaltener Clip als **ENDED** angezeigt; **Retrigger** startet wieder am In-Punkt. Das letzte Videobild bleibt stehen, zeitabhängige Effektketten dürfen weiterlaufen.
+
+## Geschwindigkeit und Beatlänge
+
+Im VJ-Hauptfenster ändert **Clip timing** diese Werte direkt für die ausgewählte Platzierung. Im **Trim…**-Dialog kannst du die Werte zusammen mit den In-/Out-Punkten bearbeiten. [Clip-Timing und Cues im Hauptfenster](SHOW_PLAYBACK.md#cue-bedienung-im-hauptfenster)
+
+- **Manual speed** regelt die Wiedergabe von Videos und GIFs im Entwicklungsbuild pro Platzierung mit **Speed ×** zwischen 0,25× und 4×. Der Regler wirkt auf Loops und One-shots. **Apply to clip** und Undo einer reinen Geschwindigkeitsänderung behalten das laufende Decoder- und Frameobjekt.
+- **Set tempo** passt einen VJ-Loop an **Loop length · beats** von 1 bis 128 an. Ein drei Sekunden langer Ausschnitt läuft bei 120 BPM über vier Beats in zwei Sekunden (1,5×) oder über acht Beats in vier Sekunden (0,75×). **To end of file** übernimmt dafür die gemessene Quelldauer als Out. Bei fehlender Dauer kann Out direkt eingegeben werden.
+- Der Beat-Loop übernimmt das Set-Tempo live. Bei einer neuen Beatlänge oder einem BPM-Wechsel bleibt die Position im Ausschnitt erhalten. Wechselst du in der Mitte von acht auf vier Beats, dauert der restliche Abschnitt zwei Beats. Der Decoder und ein vorbereiteter Loop-Anfang bleiben beim Wechsel aktiv. Pause hält die Position. Das gewählte Startraster gilt für den Clipstart. Ab dann hat der Clip seinen eigenen Durchlaufzähler.
+- **Set tempo** verwendet einen Schnitt an der Loop-Grenze. Der nächste Durchlauf wird im vorhandenen zusätzlichen Decoderplatz so früh wie möglich vorbereitet. Bei belegtem Platz oder verspäteten Bildern hält der Decoder bei Bedarf das letzte Bild und holt zur aktuellen Phase auf. Bei einer verspäteten UI-Aktualisierung gilt die aktuelle Periode. Eine durchgängige Darstellung aller Quellbilder hängt von Tempo, Codec und Hardware ab.
+- In **Presentation** läuft ein Video je Folie einmal mit der manuellen Geschwindigkeit. Bei **Clip end** folgt der Wechsel dem tatsächlichen Ende. In VJ-Sets ist **Set tempo** auch mit vorbereiteten lokalen und gewöhnlichen getakteten Node-Cues verfügbar. **Shared media time** setzt Clips mit manueller Geschwindigkeit voraus.
+
+## Persistenz und Laufzeit
+
+**Cue points…** im Clip-Menü speichert bis zu vier Quellzeiten je Video- oder GIF-Platzierung. **Jump** sucht im laufenden Clip zur gespeicherten Zeit. Die Aktion erhält den Pausenzustand und benutzt den bestehenden Decoder und dessen Frameobjekt. Der folgende Loop beginnt wieder am gespeicherten In. Der Sprung steht im VJ-Modus bei laufendem Clip ohne aktiven Fade oder geteilte Node-Medienzeit bereit. Clipgrenzen und Timing bleiben beim Sprung erhalten. Ein Trim außerhalb gespeicherter Cue-Punkte entfernt die betroffenen Punkte im selben Undo-Schritt.
+
+In **Trim… → Direction** spielt **Reverse** einen bekannten Bereich rückwärts. **Ping-pong** wechselt im Loop an den Enden zwischen vorwärts und rückwärts. Beide arbeiten mit manueller Geschwindigkeit und dem gleichen Decoder. Rückwärtswiedergabe puffert kurze Abschnitte. An Abschnittsgrenzen können je nach Medium Verzögerungen auftreten.
+
+**Beat Looper…** wiederholt einen Teil des ausgewählten laufenden Beat-Loops über einen, zwei oder vier Beats. **Leave looper** kehrt zur mitlaufenden Phase der vollen Schleife zurück. Die temporäre Schleife gilt für die aktuelle Wiedergabe. Ihre Aktivierung und Freigabe setzen den vorhandenen FFmpeg-Prozess auf die betreffende Quellposition.
+
+**Clip keyframes…** speichert bis zu acht Kurven für die Stärke eines Clip-Effekts, benannte Zahlenregler wie Position oder Zoom und die manuelle Wiedergabegeschwindigkeit. Pro Kurve sind zwei bis acht Punkte mit linearer oder weicher Interpolation möglich. Gib bei Video und GIF Quellzeitpunkte innerhalb eines expliziten In-/Out-Bereichs ein. Bei Generatoren, Bildern und Shadern zählen die Sekunden seit dem Start. Die Geschwindigkeitskurve wirkt im manuellen Modus. Ein aktiver Makro- oder LFO-Treiber hat beim jeweiligen Effektregler Vorrang.
+
+**Choose video proxy…** verbindet die ursprüngliche Videoressource mit einer separaten lokalen Ersatzdatei. Prüfe, dass sie denselben Schnitt enthält. Fluxelier vergleicht Dauer, Rate und Seitenverhältnis. Automatisch eingepasste Clips verwenden bis einschließlich 1080p beim nächsten Start den gültigen Proxy. Im Originalgrößenmodus und bei **4K · source detail** wird die Originaldatei gelesen. Wenn der Proxy fehlt oder sich geändert hat, verwendet der nächste Start das Original. Portable Pakete enthalten das Original und lassen den lokalen Proxy-Pfad aus.
+
+**Media library → Create video proxies** erstellt passende Dateien für mehrere ausgewählte Videos in einem Auftrag. [Proxy-Erstellung](MEDIA_LIBRARY.md#video-proxys-erstellen)
+
+Seit 0.27 lassen sich mit **Create excerpts…** mehrere benannte Bereiche samt Wiedergabeart in einer Liste sammeln, bearbeiten und gemeinsam rechts neben dem Ausgangsclip einfügen. Ein Undo-Schritt, gemeinsame Quelldatei, unabhängige Clips/Effekt-IDs; kein Neustart des Originalclips. [Sammel-Editor](CLIP_EXCERPTS.md).
+
+Seit Session-Schema **8** wird `ClipPlayback` je Clip gespeichert. Schema **13** ergänzte Loop-Fade. Schema **21** speichert manuelle Geschwindigkeit und optionale Beatlänge. Schema **22** ergänzt Cue-Punkte, Wiedergaberichtung, Keyframe-Kurven und lokale Proxy-Zuordnungen. Schema 28 ergänzt die Platzierung von Dateimedien in Originalgröße. Schema 29 ergänzt visuelle Kamerafahrten, Schema 30 ihren Loop-Modus und Schema 31 die Option **Ease in/out**. Schema 32 ergänzt getrennte Anfahr- und Bremszeiten, Schema 33 die beiden Haltezeiten für Ping-pong. Schema 34 speichert die optionale Rückfahrtdauer und Schema 35 die separaten Anfahr- und Bremszeiten des Rückwegs. Schema 36 ergänzt eine eigene Rückbahn mit optionaler Sinusbewegung. Bei älteren Fahrten folgt die Kamera auf dem Rückweg der Bahn der Hinfahrt. Schema 37 speichert die Zwischenpunkte je Richtung. Schema 38 ergänzt die weiche Kurvenführung pro Richtung. Schema 39 speichert die Glättungsstärke für beide Richtungen. Schema 40 ergänzt eigene Stärken für einzelne Zwischenpunkte pro Richtung. Schema 41 speichert dazu getrennte Stärken für Anfahrt und Ausfahrt. Schema 42 ergänzt die Richtung beider Griffe pro Zwischenpunkt und Fahrtrichtung. Schema 43 speichert die optionale Kopplung der Winkel. Schema 44 ergänzt die Kopplung auf gleiche Grifflänge. Schema 45 speichert das Längenverhältnis für proportional gekoppelte Griffe. Der Entwicklungsbuild liest Sessions 1–45 und Pakete 6–45. Vor Schema 21 gilt 1× ohne Beatlänge. Vor Schema 8 erhalten Video- und GIF-Clips den vollständigen Quellbereich als Loop. Für neu gespeicherte Dateien und empfangende Nodes ist ein Build mit Unterstützung des gespeicherten Schemas erforderlich. **Save session as** kann das ältere Original erhalten. Eine `.mixpack` enthält die vollständige gemeinsame Quelldatei.
+
+Bearbeitung markiert die Session als geändert und besitzt Undo/Redo. Der bestehende Speicher-/Exit-Dialog bleibt zuständig. Bereichsänderungen erhalten Clip-, Layer-, Decoder- und Frame-Objektidentität; der native FFmpeg-Prozess muss zum Suchen neu starten. Undo verändert keine fremden Live-Fader und startet gestoppte Clips nicht erneut. Natürlicher One-shot-Abschluss erzeugt weder Edit-Historie noch eine neue Speicher-Markierung. Vormerkungen für den nächsten Clip bleiben bestehen; verspätete Decoder-Abschlüsse können einen neu gestarteten Clip nicht stoppen.
+
+Der Medienpool wird ausschließlich vom Control-Besitzer abgefragt. Decoder-Threads verändern weder die Engine noch GL. `OnceClear` wird über stabile Layer-/Clip-IDs und die aktuelle Playback-Revision bestätigt. Beide Ausgabeflächen verwenden dieselben dekodierten Frames.
+
+## Grenzen dieses Stands
+
+- Die bestehende Live-Dekodierung liefert 30 FPS; die Zeitfelder sind keine Zusage für Subframe-Präzision oder framegenaue externe Synchronisierung. Vorschau-Scrubbing und Bereichsanzeige sind seit 0.25 im Editor vorhanden. Rückwärtslauf, Ping-Pong und Live-Scratching sind noch nicht implementiert.
+- Vollständige manuelle Loops nutzen den kontinuierlichen Decoderpfad. Gekürzte manuelle Loops führen am Ende einen neuen Seek aus. Die vorbereitete Loop-Überblendung übernimmt bei erfolgreicher Mischgrenze direkt den nächsten Decoder.
+- Ein aktiver Clip je Ebene besitzt einen Decoder; seit 0.31/0.32 kann ein zusätzlicher Decoder für Cue Prepare, Clip-Fade oder Loop-Kopf hinzukommen. Mehrere simultane Ausschnitte desselben Videos teilen die Datei, aber keine Decoderinstanz. Kein Nachweis für mehrere hochauflösende Filme oder Langzeitbetrieb.
+- Eine One-shot-Quelle endet mit dem Videobereich; Generatoren, Bilder und Shader erhalten keine künstliche Videodauer. Audio bleibt deaktiviert.
+
+Die Suche verwendet FFmpegs standardmäßiges genaues Suchen beim Dekodieren; Zeit- und Filtergrenzen begrenzen den Abschnitt. Technische Grundlage: [FFmpeg: Eingabe-/Ausgabeoptionen `-ss` und `-t`](https://ffmpeg.org/ffmpeg.html#Main-options).
+
+Seit 0.25 teilen Live-Decoder, Kachelposter und Timeline einen Suchplan: bis zu eine Sekunde Vorlauf, anschließend Präsentationszeit-Trim mit exklusivem Out und normalisierten Zeitstempeln vor Skalierung/Framerate-Anpassung. Das korrigiert beobachtete Sprünge in die Folgeszene bei sehr kurzen B-Frame-Ausschnitten direkt vor einem Schnitt. Der Vorlauf kann den Suchaufwand erhöhen; die genannten Grenzen für nahtlose Loops und beliebige Codecs bleiben bestehen.

@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+tools/ffmpeg/
+tools/youtube/
+artifacts/
+*.user
+*.mix.json
+*.mixpack
+!samples/*.mix.json

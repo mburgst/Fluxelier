@@ -1,0 +1,71 @@
+[
+  {
+    "File": "Avalonia-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/AvaloniaUI/Avalonia/5825bf8c66fba0c11e67c980d8ece6444576bffa/licence.md",
+    "Sha256": "213814D306090074D234D760239FF0F67EB9B8D20EEFB4D5631BB39DBE0B769B"
+  },
+  {
+    "File": "Silk.NET-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/dotnet/Silk.NET/94605142f7b7bd6e69c9201e8e721d245c69eb7e/LICENSE.md",
+    "Sha256": "725919AE6DD430F6302BD4E84958AE5B99F4F231B164382F6197DF1413D4A9C1"
+  },
+  {
+    "File": "DryWetMidi-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/melanchall/drywetmidi/0412ee27082a4165675c2512192338288af96eb3/LICENSE",
+    "Sha256": "6986F9E4AB9FA7541C97AC7CF26F4D1D9E011C75F431E0D6FE08D7FE4A8D7E59"
+  },
+  {
+    "File": "MicroCom-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/kekekeks/MicroCom/76785efcafd91b5902fd19dd11145f6dd655b7b4/LICENSE",
+    "Sha256": "6EE769C9AC4DAC9ABB16B98B1341E9528FF9F4AB685481410D3376D14148F3A9"
+  },
+  {
+    "File": "Tmds.DBus-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/tmds/Tmds.DBus/b4a7fed0b878f74cb54f7cca84d2889af4e596ba/COPYING",
+    "Sha256": "ACA3B49277ABCC7886CCB2F115603A9F5B15FC3F96019A10C00F2974098B210C"
+  },
+  {
+    "File": "DotNet-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/dotnet/runtime/893c2ebbd49952ca49e93298148af2d95a61a0a4/LICENSE.TXT",
+    "Sha256": "CFC21F5E8BD655AE997EEC916138B707B1D290B83272C02A95C9F821B8C87310"
+  },
+  {
+    "File": "SkiaSharp-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/mono/SkiaSharp/f568ac94dd768ef9a2f593537cfde2dd0d348ef5/LICENSE.md",
+    "Sha256": "AD9EC300DCB006B80C012B9D263C0E0DC26FCBFDCD0C02E8C4181365B7C1439B"
+  },
+  {
+    "File": "OpenCV-Zoo-MediaPipe-palm-detection-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/palm_detection_mediapipe/LICENSE",
+    "Sha256": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30"
+  },
+  {
+    "File": "OpenCV-Zoo-MediaPipe-hand-pose-LICENSE.txt",
+    "Source": "https://raw.githubusercontent.com/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/handpose_estimation_mediapipe/LICENSE",
+    "Sha256": "58D1E17FFE5109A7AE296CAAFCADFDBE6A7D176F0BC4AB01E12A689B0499D8BD"
+  },
+  {
+    "File": "ONNX-Runtime-1.32.0-LICENSE.txt",
+    "Source": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg",
+    "ArchiveEntry": "LICENSE",
+    "Sha256": "C250D6278F0B47A6439FB7592B08B58A55EB9F535AA49A1DB63211C3F982B674"
+  },
+  {
+    "File": "ONNX-Runtime-1.32.0-THIRD-PARTY-NOTICES.txt",
+    "Source": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg",
+    "ArchiveEntry": "ThirdPartyNotices.txt",
+    "Sha256": "BF8073FD6A112AC2A656BB60799652127E881689E51D37AD20DF446CD5188B2D"
+  },
+  {
+    "File": "System.Numerics.Tensors-9.0.0-LICENSE.txt",
+    "Source": "https://api.nuget.org/v3-flatcontainer/system.numerics.tensors/9.0.0/system.numerics.tensors.9.0.0.nupkg",
+    "ArchiveEntry": "LICENSE.TXT",
+    "Sha256": "D7A68596AB69B06F51CA278A6545148E4269A9381C26D597C13DF5D88E08CF5B"
+  },
+  {
+    "File": "System.Numerics.Tensors-9.0.0-THIRD-PARTY-NOTICES.txt",
+    "Source": "https://api.nuget.org/v3-flatcontainer/system.numerics.tensors/9.0.0/system.numerics.tensors.9.0.0.nupkg",
+    "ArchiveEntry": "THIRD-PARTY-NOTICES.TXT",
+    "Sha256": "40686C6447A7D5B5D3693068E4571B5F483D7ED335AEEE773EF662440DE4C5D5"
+  }
+]
