@@ -1,6 +1,6 @@
-# Original VideoMixer demo media
+# Original Fluxelier demo media
 
-All 24 files were created for VideoMixer from original mathematical patterns and GLSL code. No downloaded media, stock images, third-party shaders or fonts are included. Code and generated visuals: MIT; see LICENSE.txt.
+All 24 files were created for Fluxelier from original mathematical patterns and GLSL code. No downloaded media, stock images, third-party shaders or fonts are included. Code and generated visuals: MIT; see LICENSE.txt.
 
 The starter set places each of these files once: Motion, Stills and Shaders occupy separate rows beside the eight unique built-in generators. Only the first generator starts playing. No tools or network connection are needed to construct the layout; decoding media needs the separately installed FFmpeg.
 
@@ -12,4 +12,4 @@ Use **Add missing demo media here** in the Clip inspector to insert only sources
 - 2 JPEG images, 1 BMP and 1 lossless WebP: 960×540; petal-glass.webp includes alpha.
 - 8 local mainImage GLSL shaders, including transparent light and glass overlays.
 
-Regenerate with `scripts/Generate-Demos.ps1`. The C# source is in `src/VideoMixer.DemoAssets/Program.cs`; FFmpeg is used only for encoding. This is an explicit development command; the application never downloads or generates media automatically at startup. Output bytes can vary between FFmpeg builds.
+Regenerate with `scripts/Generate-Demos.ps1`. The C# source is in `src/Fluxelier.DemoAssets/Program.cs`; FFmpeg is used only for encoding. This is an explicit development command; the application never downloads or generates media automatically at startup. Output bytes can vary between FFmpeg builds.

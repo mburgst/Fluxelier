@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fluxelier.DemoAssets/Fluxelier.DemoAssets.csproj" />
+    <Project Path="src/Fluxelier.Core/Fluxelier.Core.csproj" />
+    <Project Path="src/Fluxelier.Desktop/Fluxelier.Desktop.csproj" />
+    <Project Path="src/Fluxelier.Media/Fluxelier.Media.csproj" />
+    <Project Path="src/Fluxelier.Midi/Fluxelier.Midi.csproj" />
+    <Project Path="src/Fluxelier.Network/Fluxelier.Network.csproj" />
+    <Project Path="src/Fluxelier.Node/Fluxelier.Node.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fluxelier.Tests/Fluxelier.Tests.csproj" />
+  </Folder>
+</Solution>

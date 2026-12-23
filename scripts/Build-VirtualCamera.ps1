@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $compilerPath = (Resolve-Path -LiteralPath $Compiler).Path
 $source = Join-Path $projectRoot 'native/VirtualCamera'
-$output = Join-Path $projectRoot 'src/VideoMixer.Desktop/VirtualCameraNative/Fluxelier.VirtualCamera.dll'
+$output = Join-Path $projectRoot 'src/Fluxelier.Desktop/VirtualCameraNative/Fluxelier.VirtualCamera.dll'
 New-Item -ItemType Directory -Force (Split-Path $output -Parent) | Out-Null
 $inputs = 'Camera.cpp', 'MediaSource.cpp', 'ProgramFrames.cpp', 'Camera.def' | ForEach-Object { Join-Path $source $_ }
 & $compilerPath -std=c++20 -O2 -Wall -Wextra -Werror -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -DNOMINMAX `

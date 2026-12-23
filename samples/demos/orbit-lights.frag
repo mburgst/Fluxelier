@@ -1,4 +1,4 @@
-// Original VideoMixer demo · MIT. Uniforms: iTime, iResolution.
+// Original Fluxelier demo · MIT. Uniforms: iTime, iResolution.
 void mainImage(out vec4 color, in vec2 fragCoord) {
     vec2 p=(fragCoord*2.0-iResolution.xy)/iResolution.y; vec3 rgb=vec3(0);
     for(int i=0;i<9;i++) {

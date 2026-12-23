@@ -14,7 +14,7 @@ $forbidden = @('coreclr.dll','hostfxr.dll','hostpolicy.dll','dotnet.exe','ffmpeg
 $badFiles = Get-ChildItem -LiteralPath $releaseRoot -File -Recurse | Where-Object { $_.Name -in $forbidden -or $_.Extension -in @('.pdb','.dylib','.so','.lib') }
 if ($badFiles) { throw ('Unexpected runtime/tool/debug/platform files: ' + ($badFiles.Name -join ', ')) }
 if (-not (Test-Path -LiteralPath $executable)) { throw 'Release executable missing.' }
-$fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('VideoMixer-release-check-' + [Guid]::NewGuid().ToString('N'))
+$fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('Fluxelier-release-check-' + [Guid]::NewGuid().ToString('N'))
 $runtimeRoot = Join-Path $fixtureRoot 'runtime-only'
 $missingRoot = Join-Path $fixtureRoot 'missing-framework'
 $emptyRoot = Join-Path $fixtureRoot 'no-dotnet'
@@ -245,7 +245,7 @@ try {
 } finally {
     $resolvedFixture = [IO.Path]::GetFullPath($fixtureRoot)
     $expectedParent = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath([IO.Path]::GetTempPath()))
-    if ([IO.Path]::GetDirectoryName($resolvedFixture) -ne $expectedParent -or [IO.Path]::GetFileName($resolvedFixture) -notlike 'VideoMixer-release-check-*') {
+    if ([IO.Path]::GetDirectoryName($resolvedFixture) -ne $expectedParent -or [IO.Path]::GetFileName($resolvedFixture) -notlike 'Fluxelier-release-check-*') {
         throw 'Unsafe release fixture cleanup path.'
     }
     Remove-Item -LiteralPath $resolvedFixture -Recurse -Force

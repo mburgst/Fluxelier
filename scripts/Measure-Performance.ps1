@@ -45,7 +45,7 @@ function Format-OptionalMetric($Value) {
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
-if (!$Executable) { $Executable = Join-Path $repo 'src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe' }
+if (!$Executable) { $Executable = Join-Path $repo 'src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe' }
 if (!(Test-Path -LiteralPath $Executable -PathType Leaf)) {
     throw "Fluxelier.exe was not found at $Executable. Build the Release configuration or pass -Executable."
 }

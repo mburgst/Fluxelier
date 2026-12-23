@@ -1,4 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup><ProjectReference Include="../VideoMixer.Core/VideoMixer.Core.csproj" /></ItemGroup>
-  <ItemGroup><InternalsVisibleTo Include="VideoMixer.Tests" /></ItemGroup>
-</Project>

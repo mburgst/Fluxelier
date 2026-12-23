@@ -10,14 +10,14 @@ Clip-, Ebenen- und Gruppenketten gehören zu ihrer jeweiligen stabilen ID. Clipw
 
 ## Zuständigkeiten
 
-- `VideoMixer.Core/Effects.cs`: Katalog, normalisiertes Modell, Effektadressen.
-- `VideoMixer.Core/MixerEffects.cs`: Hinzufügen, Entfernen, Reihenfolge, Kopieren und Ketten-Bypass.
-- `VideoMixer.Core/EffectPresets.cs` enthält die eingebauten Rezepte. Preset-Dateiformat 2 liest auch Version 1 und unterstützt validiertes Laden/Speichern und atomare Anwendung.
-- `VideoMixer.Core/EditHistory.cs`: Undo/Redo mit erhaltenen IDs und MIDI-Zuordnungen; manuelle Parameter über `EditEffect`, Live-/MIDI-Änderungen über `Execute`.
-- `VideoMixer.Core/ProjectStorage.cs` validiert und speichert Schema 25 und migriert Schema 1–24. Benannte Effektparameter wurden in Schema 9 eingeführt. Beat pulse und Beat motion verwenden die Session-Beat-Uhr.
-- `VideoMixer.Desktop/EffectRack.cs`: Editor für genau eine ausgewählte Kette. Die anderen Ketten bleiben aktiv.
-- `VideoMixer.Desktop/Rendering/EffectShaders.cs`: eigene GLSL-Implementierungen, keine Drittanbieter-Shader.
-- `VideoMixer.Desktop/Rendering/MixerSurface.cs`: Ausführung und Lebenszyklus der GPU-Ressourcen.
+- `Fluxelier.Core/Effects.cs`: Katalog, normalisiertes Modell, Effektadressen.
+- `Fluxelier.Core/MixerEffects.cs`: Hinzufügen, Entfernen, Reihenfolge, Kopieren und Ketten-Bypass.
+- `Fluxelier.Core/EffectPresets.cs` enthält die eingebauten Rezepte. Preset-Dateiformat 2 liest auch Version 1 und unterstützt validiertes Laden/Speichern und atomare Anwendung.
+- `Fluxelier.Core/EditHistory.cs`: Undo/Redo mit erhaltenen IDs und MIDI-Zuordnungen; manuelle Parameter über `EditEffect`, Live-/MIDI-Änderungen über `Execute`.
+- `Fluxelier.Core/ProjectStorage.cs` validiert und speichert Schema 25 und migriert Schema 1–24. Benannte Effektparameter wurden in Schema 9 eingeführt. Beat pulse und Beat motion verwenden die Session-Beat-Uhr.
+- `Fluxelier.Desktop/EffectRack.cs`: Editor für genau eine ausgewählte Kette. Die anderen Ketten bleiben aktiv.
+- `Fluxelier.Desktop/Rendering/EffectShaders.cs`: eigene GLSL-Implementierungen, keine Drittanbieter-Shader.
+- `Fluxelier.Desktop/Rendering/MixerSurface.cs`: Ausführung und Lebenszyklus der GPU-Ressourcen.
 
 Der Renderer verwendet zwei wiederverwendbare Zwischenziele für die Effektstufen und zwei separate Kompositionsziele pro GL-Kontext. Zwischenziele enthalten vormultipliziertes RGBA. Farbeffekte rechnen mit geradem RGB und multiplizieren anschließend erneut mit Alpha; räumliche Effekte und Wet/Dry arbeiten auf vormultiplizierten Werten. Deckkraft wird erst beim Einmischen der Ebene angewandt. Shaderprogramme und Uniform-Locations werden gecacht. Texturen werden beim Größenwechsel neu angelegt und bei Kontextverlust neu erzeugt.
 

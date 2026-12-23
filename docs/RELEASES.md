@@ -23,7 +23,7 @@ Zusammengehörige Änderungen werden für eine neue Version gesammelt. Dazwische
 Entwicklungsrechner mit .NET SDK laut `global.json`, PowerShell 7.2+ und für GPU-Prüfungen interaktiver Windows-Sitzung sowie separat installiertem lokalem FFmpeg:
 
 ```powershell
-dotnet build VideoMixer.slnx
+dotnet build Fluxelier.slnx
 ./scripts/Publish-Release.ps1 -Gpu
 ```
 

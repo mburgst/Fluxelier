@@ -3,12 +3,12 @@ $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $taskRoot
 try {
-    dotnet restore VideoMixer.slnx --locked-mode
+    dotnet restore Fluxelier.slnx --locked-mode
     if ($LASTEXITCODE -ne 0) { throw 'Package restore failed.' }
-    dotnet build VideoMixer.slnx -c Release --no-restore
+    dotnet build Fluxelier.slnx -c Release --no-restore
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
     if (-not (Test-Path -LiteralPath 'tools/ffmpeg/bin/ffmpeg.exe')) { & ./scripts/Install-Ffmpeg.ps1 }
-    dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
+    dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
     if ($Gpu) {
         New-Item -ItemType Directory -Path artifacts -Force | Out-Null
@@ -19,7 +19,7 @@ try {
         & ./tools/ffmpeg/bin/ffmpeg.exe -hide_banner -loglevel error -f lavfi -i 'testsrc=size=160x90:rate=10' -t 1 -y artifacts/demo-animation.gif
         if ($LASTEXITCODE -ne 0) { throw 'GIF fixture failed.' }
         $report = Join-Path $taskRoot 'artifacts/gpu-smoke.json'
-        $exe = Join-Path $taskRoot 'src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe'
+        $exe = Join-Path $taskRoot 'src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe'
         $smokeProcess = Start-Process -FilePath $exe -ArgumentList "--smoke-test `"$report`"" -WindowStyle Hidden -PassThru
         # Keep the same bounded budget as the published-runtime suite (1,400+ GL/UI checks).
         if (-not $smokeProcess.WaitForExit(300000)) { $smokeProcess.Kill($true); throw 'GPU smoke test timed out.' }

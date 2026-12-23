@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-if (!$Executable) { $Executable = Join-Path $repo 'src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe' }
+if (!$Executable) { $Executable = Join-Path $repo 'src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe' }
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 if ($BaselineExecutable) { $BaselineExecutable = (Resolve-Path -LiteralPath $BaselineExecutable).Path }
 $ffmpeg = $env:VIDEOMIXER_FFMPEG

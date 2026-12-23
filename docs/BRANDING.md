@@ -6,7 +6,7 @@ Der Produktname steht zentral in `Directory.Build.props` (`Product`); die Oberfl
 
 ## Dateien und Einbindung
 
-- Unverändertes erzeugtes Original: `src/VideoMixer.Desktop/Assets/Branding/light-ribbon-master.png` (1254 × 1254, RGBA).
+- Unverändertes erzeugtes Original: `src/Fluxelier.Desktop/Assets/Branding/light-ribbon-master.png` (1254 × 1254, RGBA).
 - PNGs für 16, 20, 24, 32, 40, 48, 64, 96, 128 und 256 Pixel: `app-<Größe>.png` im selben Ordner.
 - Windows-Icon mit allen zehn Größen: `app.ico` (32-Bit-DIBs bis 128 px, PNG für 256 px).
 - `ApplicationIcon` bindet das ICO in die EXE ein. Der globale Avalonia-Style `:is(Window)` weist es auch abgeleiteten Fenstern zu. Seit 0.40 zeigt die Kopfzeile die Wortmarke mit einem Bernsteinbalken.

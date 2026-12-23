@@ -2,13 +2,13 @@
 # Format conversion only: keep the generated master unchanged and preserve alpha.
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
-$assetRoot = Join-Path $taskRoot 'src/VideoMixer.Desktop/Assets/Branding'
+$assetRoot = Join-Path $taskRoot 'src/Fluxelier.Desktop/Assets/Branding'
 Add-Type -AssemblyName System.Drawing
-if (-not ('VideoMixer.IconFiles' -as [type])) {
+if (-not ('Fluxelier.IconFiles' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-namespace VideoMixer {
+namespace Fluxelier {
     public static class IconFiles {
         [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
         public static extern IntPtr LoadImage(IntPtr instance, string path, uint type, int width, int height, uint flags);
@@ -83,11 +83,11 @@ try {
     } finally { $writer.Dispose(); $ico.Dispose() }
     # Verify Windows can decode every nominal size before the compiler consumes the ICO.
     foreach ($size in $sizes) {
-        $handle = [VideoMixer.IconFiles]::LoadImage([IntPtr]::Zero,$icoPath,1,$size,$size,0x10)
+        $handle = [Fluxelier.IconFiles]::LoadImage([IntPtr]::Zero,$icoPath,1,$size,$size,0x10)
         if ($handle -eq [IntPtr]::Zero) { throw "Windows could not load ICO frame $size." }
         $icon = [Drawing.Icon]::FromHandle($handle)
         try { if ($icon.Width -ne $size -or $icon.Height -ne $size) { throw "ICO frame $size failed." } }
-        finally { $icon.Dispose(); $null = [VideoMixer.IconFiles]::DestroyIcon($handle) }
+        finally { $icon.Dispose(); $null = [Fluxelier.IconFiles]::DestroyIcon($handle) }
     }
     Write-Output "Built app.ico and PNGs: $($sizes -join ', ') px. Master unchanged."
 } finally { $master.Dispose() }

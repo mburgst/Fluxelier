@@ -2,9 +2,9 @@ param([Parameter(Mandatory=$true)][string]$Url)
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 $report = Join-Path $taskRoot 'artifacts/youtube-online.json'
-dotnet build (Join-Path $taskRoot 'VideoMixer.slnx') -c Release --no-restore
+dotnet build (Join-Path $taskRoot 'Fluxelier.slnx') -c Release --no-restore
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-$executable = Join-Path $taskRoot 'src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe'
+$executable = Join-Path $taskRoot 'src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe'
 $start = [Diagnostics.ProcessStartInfo]::new($executable)
 $start.UseShellExecute = $false
 $start.CreateNoWindow = $true

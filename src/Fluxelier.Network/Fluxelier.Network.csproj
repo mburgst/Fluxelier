@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><ProjectReference Include="../Fluxelier.Core/Fluxelier.Core.csproj" /></ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Fluxelier.Tests" /></ItemGroup>
+</Project>

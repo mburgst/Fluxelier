@@ -1,0 +1,409 @@
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Fluxelier.Core;
+using Fluxelier.Media;
+
+namespace Fluxelier.Desktop;
+
+// Explicit developer command: --smoke-test <report.json> [clip-tempo|live-cues|creative-tools|retro-effects|retro-palette|rendering|texture-uploads]. No user devices or files are modified.
+public sealed partial class MainWindow
+{
+    // Test coordinates refer to the unwarped picture inside the Program surface.
+    private static Task<Rendering.FrameProbe> ProbeProgramPicture(Rendering.MixerSurface surface, double x, double y = .5)
+    {
+        var width = surface.Bounds.Width;
+        var height = surface.Bounds.Height;
+        var pictureWidth = Math.Min(width, height * 16 / 9);
+        var pictureHeight = pictureWidth * 9 / 16;
+        return surface.ProbeAtAsync(.5 + (x - .5) * pictureWidth / width, .5 + (y - .5) * pictureHeight / height);
+    }
+
+    private async Task RunSmokeTest(string reportPath)
+    {
+        var checks = new Dictionary<string, object>();
+        var reportDirectory = Path.GetDirectoryName(reportPath)!;
+        Directory.CreateDirectory(reportDirectory);
+        Task WriteSuccess() => File.WriteAllTextAsync(reportPath,
+            JsonSerializer.Serialize(new { passed = true, checks }, new JsonSerializerOptions { WriteIndented = true }));
+        try
+        {
+            using var compactAudit = await BeginCompactAudit(checks);
+            if (Program.SmokeScope == "compact-layout")
+            {
+                await VerifyCompactPopups(checks, reportDirectory);
+                await VerifyAdditionalToolWindows(checks);
+                await VerifyCompactWorkbenches(checks);
+                await VerifyCompactMatrixPlaybackLabel(checks);
+                await VerifyProgramPreviewCap(checks);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope is "virtual-camera" or "virtual-camera-windows")
+            {
+                if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                    throw new PlatformNotSupportedException("Windows 11 required.");
+                await VerifyVirtualCamera(checks, reportDirectory, registered: Program.SmokeScope == "virtual-camera-windows");
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "clip-tempo")
+            {
+                await VerifyClipTempo(checks, reportDirectory);
+                await CreateClipRangeFixture(_media.FfmpegPath!, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                await VerifyClipTimeline(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "live-cues")
+            {
+                await VerifyToolWindowPlacement(checks);
+                await VerifyCompactSetInspector(checks, reportDirectory);
+                await VerifyLiveCueControls(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "show-controls")
+            {
+                var executable = _media.FfmpegPath ?? throw new IOException("Show controls need FFmpeg for the synthetic video.");
+                await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                OpenOutput();
+                await VerifyShowControls(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "spout-depth")
+            {
+                await VerifySpoutAndDepth(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "show-rehearsal")
+            {
+                await VerifyCompactSetInspector(checks, reportDirectory);
+                await VerifyLiveCueControls(checks, reportDirectory);
+                var executable = _media.FfmpegPath ?? throw new IOException("The show rehearsal needs FFmpeg for its synthetic video.");
+                await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                await VerifyNodes(checks, reportDirectory, useSecondDisplay: true);
+                await VerifyNodeCues(checks, reportDirectory);
+                await VerifyNodeTiming(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "creative-tools")
+            {
+                await VerifyCreativeTools(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "video-proxies")
+            {
+                await VerifyVideoProxies(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "source-detail")
+            {
+                await VerifySourceDetail(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "node-patches")
+            {
+                await VerifyNodePatches(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "node-media-time")
+            {
+                var executable = _media.FfmpegPath ?? throw new IOException("Shared media time needs FFmpeg for the synthetic video.");
+                await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                OpenOutput();
+                await VerifyNodeMediaTime(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "mask-color")
+            {
+                var executable = _media.FfmpegPath ?? throw new IOException("The color smoke test needs FFmpeg for its synthetic video.");
+                await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                OpenOutput();
+                await VerifyMaskAndColor(checks, reportDirectory);
+                await VerifyColorReplace(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "displacement")
+            {
+                OpenOutput();
+                await VerifyDisplacement(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "look-morph")
+            {
+                OpenOutput();
+                await VerifyLookMorph(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "retro-effects")
+            {
+                await VerifyRetroEffects(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "live-inputs")
+            {
+                OpenOutput();
+                await VerifyLiveInputs(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "midi-mappings")
+            {
+                OpenOutput();
+                await VerifyMidiControls(checks, reportDirectory);
+                await VerifyParameterizedEffects(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "clip-excerpts")
+            {
+                var executable = _media.FfmpegPath ?? throw new IOException("The excerpt smoke test needs FFmpeg for its synthetic video.");
+                await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                OpenOutput();
+                await VerifyClipExcerpts(checks, reportDirectory);
+                await VerifyCsvMarkerImport(checks, reportDirectory);
+                await VerifySceneDetection(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "texture-uploads")
+            {
+                VerifyDxgiPulseSchedule(checks);
+                VerifyProgramPreviewPressure(checks);
+                VerifySharedUploadPacing(checks);
+                await VerifyVjOutputHandoffs(checks);
+                await VerifyReadyAvaloniaOutputs(checks);
+                RecordDxgiClockMode(checks);
+                if (_media.FfmpegPath is not { } executable) throw new IOException("The upload smoke test needs FFmpeg for its synthetic fixtures.");
+                await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                _engine.StopAll();
+                OpenOutput();
+                await VerifyMediaCompositeBlending(checks, reportDirectory);
+                await VerifyPackedVideoCompositing(checks, reportDirectory);
+                _engine.StopAll();
+                await VerifyD3d11MediaSharing(checks, reportDirectory);
+                await VerifyBackgroundStaging(checks, reportDirectory);
+                await VerifySharedOutputComposition(checks, reportDirectory);
+                await VerifyBatchedVideoComposition(checks, reportDirectory);
+                await VerifyLoopAndFollow(checks, reportDirectory, uploadCheckOnly: true);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope is { } scope)
+            {
+                await VerifyPixelSortingAndRetroPalette(checks, reportDirectory, verifySorting: false);
+                await VerifyGeneratedRetroPalettes(checks);
+                if (scope == "rendering")
+                {
+                    if (_media.FfmpegPath is { } executable)
+                        await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                    await VerifyOutputMapping(checks, reportDirectory, verifyEditor: _media.FfmpegPath is not null);
+                    await VerifyOutputCalibration(checks, reportDirectory);
+                }
+                await WriteSuccess();
+                return;
+            }
+            void Check(bool condition, string name, object? data = null)
+            {
+                if (!condition) throw new InvalidOperationException("GPU smoke test failed: " + name);
+                checks[name] = data ?? true;
+            }
+            await Task.Delay(1500);
+            await VerifyToolWindowPlacement(checks);
+            await VerifyDialogControls(checks);
+            await VerifyDemoStartup(checks,reportDirectory);
+            Check(await _preview.ProbeBrightnessAsync() > 1, "Generator produces pixels");
+            var initial = _engine.Project.Layers[0];
+            _engine.Execute(new(ControlAction.PauseLayer, initial.Id));
+            var paused = await _preview.ProbeAsync();
+            await Task.Delay(120);
+            Check((await _preview.ProbeAsync()).Fingerprint == paused.Fingerprint, "Pausing freezes generator pixels");
+            _engine.Execute(new(ControlAction.PauseLayer, initial.Id));
+            await Task.Delay(120);
+            Check((await _preview.ProbeAsync()).Fingerprint != paused.Fingerprint, "Resuming animates generator pixels");
+            foreach (var layer in _engine.Project.Layers)
+            {
+                var generator = layer == _engine.Project.Layers[0] ? "Aurora" : "Rings";
+                _engine.SetClip(layer.Id, 0, new() { Name = generator, Source = generator, Kind = SourceKind.Generator });
+                _engine.Execute(new(ControlAction.LaunchClip, layer.Id));
+            }
+            Check(await _preview.ProbeBrightnessAsync() > 0, "Eight active GPU layers");
+            OpenOutput();
+            await Task.Delay(500);
+            Check(await _outputSurface!.ProbeBrightnessAsync() > 0, "Second output surface produces pixels");
+            _engine.Execute(new(ControlAction.Blackout));
+            Check(await _preview.ProbeBrightnessAsync() < 0.1, "Preview blackout is black");
+            Check(await _outputSurface.ProbeBrightnessAsync() < 0.1, "Output blackout is black");
+            _engine.Execute(new(ControlAction.Blackout));
+            _engine.StopAll();
+            var first = _engine.Project.Layers[0];
+            var fixtures = new[] { "demo-video.mp4", "demo-image.png", "demo-animation.gif" };
+            foreach (var file in fixtures)
+            {
+                var path = Path.Combine(reportDirectory, file);
+                _engine.SetClip(first.Id, 0, MediaImport.FromFile(path));
+                _engine.Execute(new(ControlAction.LaunchClip, first.Id));
+                for (var tries = 0; tries < 100 && (_media.FrameFor(first.Id)?.Version ?? 0) == 0; tries++) await Task.Delay(50);
+                Check(_media.ErrorFor(first.Id) is null, "Decode " + file, _media.ErrorFor(first.Id));
+                Check(await _preview.ProbeBrightnessAsync() > 1, "Render " + file);
+                Check(await _outputSurface.ProbeBrightnessAsync() > 1, "Output " + file);
+            }
+            _engine.SetClip(first.Id, 0, MediaImport.FromFile(Path.Combine(reportDirectory, "demo-image.png")));
+            _engine.Execute(new(ControlAction.LaunchClip, first.Id));
+            for (var tries = 0; tries < 100 && (_media.FrameFor(first.Id)?.Version ?? 0) == 0; tries++) await Task.Delay(50);
+            var full = await _preview.ProbeBrightnessAsync();
+            var outputBeforeBooth = await _outputSurface.ProbeAsync();
+            var mediaBeforeBooth = _media.FrameFor(first.Id);
+            var playbackBeforeBooth = first.PlaybackRevision;
+            var revisionBeforeBooth = _revision;
+            _boothButton.IsChecked = true;
+            Check(_programDimmer.IsVisible && !_programDimmer.IsHitTestVisible &&
+                _boothButton.Content as string == "Booth view on", "Booth view engages the local non-interactive Program overlay");
+            Check((await _outputSurface.ProbeAsync()).Fingerprint == outputBeforeBooth.Fingerprint &&
+                Math.Abs(await _preview.ProbeBrightnessAsync() - full) < .01,
+                "Booth view keeps rendered output and Program GL readback identical");
+            Check(ReferenceEquals(_media.FrameFor(first.Id), mediaBeforeBooth) &&
+                first.PlaybackRevision == playbackBeforeBooth && _revision == revisionBeforeBooth,
+                "Booth view keeps frame identity, playback and project revision");
+            _boothButton.IsChecked = false;
+            Check(!_programDimmer.IsVisible, "Booth view releases the local Program dimmer");
+            _engine.Execute(new(ControlAction.MasterOpacity), .5);
+            var half = await _preview.ProbeBrightnessAsync();
+            Check(Math.Abs(half / full - .5) < .05, "Master is applied after composition", new { full, half });
+            _engine.Execute(new(ControlAction.MasterOpacity), 1);
+            var shaderFile = Path.Combine(reportDirectory, "smoke.frag");
+            await File.WriteAllTextAsync(shaderFile, "void mainImage(out vec4 c, in vec2 p) { c = vec4(0.2, 0.8, 0.5, 1.0); }");
+            _engine.SetClip(first.Id, 0, MediaImport.FromFile(shaderFile));
+            _engine.Execute(new(ControlAction.LaunchClip, first.Id));
+            Check(await _preview.ProbeBrightnessAsync() > 10, "Local mainImage shader compiles and renders");
+            Check(_preview.RenderError is null && _outputSurface.RenderError is null, "No GPU errors");
+            await VerifyEffectPipeline(checks, first, shaderFile);
+            await VerifyLensEffects(checks, reportDirectory);
+            await VerifyLightLeakAndTiltShift(checks, reportDirectory);
+            await VerifyPixelSortingAndRetroPalette(checks, reportDirectory);
+            await VerifyHslColorMixer(checks, reportDirectory);
+            await VerifyPrismaticEffects(checks, reportDirectory);
+            await VerifyContourEchoLinks(checks, reportDirectory);
+            await VerifyLumaMesh(checks, reportDirectory);
+            await VerifyImageEffects(checks, reportDirectory);
+            var movingClip = first.ActiveClip!;
+            var playingRevision = first.PlaybackRevision;
+            Check(_engine.MoveClips(first.Id, [movingClip.Id], first.Id, 9).Success, "Move active clip to another bank");
+            Check(first.ActiveClip == movingClip && first.ActiveSlot == 9 && first.PlaybackRevision == playingRevision, "Arrange without retriggering playback");
+            _engine.SetSlotBank(1);
+            Check(await _preview.ProbeBrightnessAsync() > 10 && await _outputSurface.ProbeBrightnessAsync() > 10, "Bank switch preserves both outputs");
+            var otherLayer = _engine.Project.Layers[1];
+            Check(_engine.MoveClips(first.Id, [movingClip.Id], otherLayer.Id, 0).Success, "Move between layers");
+            Check(first.ActiveClip is null && otherLayer.ActiveClip is null && await _preview.ProbeBrightnessAsync() < .1, "Cross-layer move never auto-launches");
+            _engine.Execute(new(ControlAction.LaunchClip, otherLayer.Id));
+            Check(await _preview.ProbeBrightnessAsync() > 10, "Moved clip launches in destination layer");
+            var importLayer = _engine.Project.Layers[2];
+            await ImportPaths(Enumerable.Repeat(Path.Combine(reportDirectory, "demo-image.png"), 20).ToArray(), importLayer.Id, 3);
+            Check(importLayer.Clips.Skip(3).Take(20).All(c => c?.Kind == SourceKind.Image), "Bulk UI import spans three banks");
+            Check(_selection.Ids.Count == 20 && _engine.SlotCount >= 24, "Imported batch stays selected");
+            var dropTarget = _rowViews[importLayer.Id].Container.GetVisualDescendants().OfType<ClipTile>().First(t => t.Slot == 3);
+            using (var transfer = new DataTransfer())
+            {
+                foreach (var fixture in fixtures)
+                    transfer.Add(DataTransferItem.CreateFile(await StorageProvider.TryGetFileFromPathAsync(new Uri(Path.Combine(reportDirectory, fixture)))));
+                var over = new DragEventArgs(DragDrop.DragOverEvent, transfer, dropTarget, new Point(10,10), KeyModifiers.None);
+                dropTarget.RaiseEvent(over);
+                Check(over.DragEffects == DragDropEffects.Copy, "File drag offers copy without moving source files");
+                var drop = new DragEventArgs(DragDrop.DropEvent, transfer, dropTarget, new Point(10,10), KeyModifiers.None);
+                dropTarget.RaiseEvent(drop);
+                for (var tries = 0; _importing && tries < 100; tries++) await Task.Delay(30);
+                Check(!_importing && drop.DragEffects == DragDropEffects.Copy &&
+                    importLayer.Clips.Skip(3).Take(3).Select(c => c!.Kind).SequenceEqual(new[] { SourceKind.Video, SourceKind.Image, SourceKind.Gif }),
+                    "File Drop event inserts MP4 PNG GIF in transfer order");
+                Check(importLayer.Clips.Skip(6).Take(20).All(c => c?.Kind == SourceKind.Image), "File Drop preserves occupied destination clips");
+            }
+            var sessionFile = Path.Combine(reportDirectory, "smoke.mix.json");
+            await ProjectStorage.SaveAsync(sessionFile, _engine.Project);
+            _engine.Load(await ProjectStorage.LoadAsync(sessionFile, _engine.Limits));
+            Check(await _preview.ProbeBrightnessAsync() > 10, "Project roundtrip keeps rendering");
+            await VerifyThumbnails(checks, reportDirectory);
+            await VerifyEditing(checks, reportDirectory);
+            await VerifyLibrary(checks, reportDirectory);
+            await VerifyYoutube(checks, reportDirectory);
+            await VerifyShadertoy(checks, reportDirectory);
+            await VerifyShaderTextures(checks, reportDirectory);
+            await VerifySessionPackages(checks, reportDirectory);
+            await VerifyTransport(checks, reportDirectory);
+            await VerifyMidiControls(checks, reportDirectory);
+            await VerifyNodes(checks, reportDirectory);
+            await VerifyBlending(checks, reportDirectory);
+            await VerifyClipInspector(checks, reportDirectory);
+            await VerifyLayoutCorrections(checks, reportDirectory);
+            await VerifyClipPlayback(checks, reportDirectory);
+            await VerifyClipTempo(checks, reportDirectory);
+            await VerifyD3d11MediaSharing(checks, reportDirectory);
+            await VerifyBackgroundStaging(checks, reportDirectory);
+            await VerifyReadyAvaloniaOutputs(checks);
+            await VerifySharedOutputComposition(checks, reportDirectory);
+            await VerifyClipTimeline(checks, reportDirectory);
+            await VerifyClipExcerpts(checks, reportDirectory);
+            await VerifyCsvMarkerImport(checks, reportDirectory);
+            await VerifySceneDetection(checks, reportDirectory);
+            await VerifyLiveInputs(checks, reportDirectory);
+            await VerifyParameterizedEffects(checks, reportDirectory);
+            await VerifyMaskAndColor(checks, reportDirectory);
+            await VerifyColorReplace(checks, reportDirectory);
+            await VerifyDisplacement(checks, reportDirectory);
+            await VerifyBloom(checks, reportDirectory);
+            await VerifyRetroEffects(checks, reportDirectory);
+            await VerifyGradientMap(checks, reportDirectory);
+            await VerifyTemporalEffects(checks, reportDirectory);
+            await VerifySlitScan(checks, reportDirectory);
+            await VerifyPresetLibrary(checks, reportDirectory);
+            await VerifyBeatEffects(checks, reportDirectory);
+            await VerifyClipAudition(checks, reportDirectory);
+            await VerifyShowPreparation(checks, reportDirectory);
+            await VerifyPerformanceControls(checks, reportDirectory);
+            await VerifyShowControls(checks, reportDirectory);
+            await VerifyLiveCueControls(checks, reportDirectory);
+            await VerifyLoopAndFollow(checks, reportDirectory);
+            await VerifyOutputMapping(checks, reportDirectory);
+            await VerifyOutputCalibration(checks, reportDirectory);
+            await VerifyNodeDeployment(checks, reportDirectory);
+            await VerifyNodeCues(checks, reportDirectory);
+            await VerifyNodeTiming(checks, reportDirectory);
+            await VerifyNodeMediaTime(checks, reportDirectory);
+            await VerifyNodeMonitoring(checks, reportDirectory);
+            await VerifyPresentation(checks, reportDirectory);
+            await VerifySystemInfo(checks, reportDirectory);
+            await VerifyGeneratedRetroPalettes(checks);
+            if (OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
+                System.Runtime.InteropServices.Architecture.X64)
+                await VerifySpoutAndDepth(checks, reportDirectory);
+            checks["GPU"] = _preview.DeviceDescription;
+            checks["Preview frames"] = _preview.TotalFrames;
+            checks["Output frames"] = _outputSurface.TotalFrames;
+            await VerifyVideoProxies(checks, reportDirectory);
+            await VerifySourceDetail(checks, reportDirectory);
+            await VerifyNodePatches(checks, reportDirectory);
+            await VerifyCameraMoveEditor(checks, reportDirectory);
+            await WriteSuccess();
+        }
+        catch (Exception error)
+        {
+            AppLog.Write(error.ToString());
+            await File.WriteAllTextAsync(reportPath, JsonSerializer.Serialize(new { passed = false, checks, error = error.ToString() }, new JsonSerializerOptions { WriteIndented = true }));
+            Environment.ExitCode = 1;
+        }
+        finally { _dirty = false; _closing = true; foreach(var window in OwnedWindows.ToArray()) window.Close(); Close(); }
+    }
+}

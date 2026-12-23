@@ -10,7 +10,7 @@ Recherche: 6. November 2026. Dies ist eine belegte Auswahl und eine technische U
 
 ## Vorhandene Basis
 
-Fluxelier 0.21 enthält weiterhin **26 eigene GLSL-Effekte** und 24 Clip-Blend-Modi. Bestehende Effekte: Desaturate, Invert, Brightness, Contrast, Saturation, Hue shift, Pixelate, Blur, Mirror, Zoom, Rotate, Kaleidoscope, Vignette, Posterize, Threshold, RGB shift, Edge detect, Strobe, Chromatic aberration, Halftone, Scanlines, Sepia, Solarize, Sharpen, Twirl und Wave distortion. Implementiert in `src/VideoMixer.Core/Effects.cs` und `src/VideoMixer.Desktop/Rendering/EffectShaders.cs`.
+Fluxelier 0.21 enthält weiterhin **26 eigene GLSL-Effekte** und 24 Clip-Blend-Modi. Bestehende Effekte: Desaturate, Invert, Brightness, Contrast, Saturation, Hue shift, Pixelate, Blur, Mirror, Zoom, Rotate, Kaleidoscope, Vignette, Posterize, Threshold, RGB shift, Edge detect, Strobe, Chromatic aberration, Halftone, Scanlines, Sepia, Solarize, Sharpen, Twirl und Wave distortion. Implementiert in `src/Fluxelier.Core/Effects.cs` und `src/Fluxelier.Desktop/Rendering/EffectShaders.cs`.
 
 Alle Stufen sind auf Clip, Ebene oder Master einsetzbar, sortierbar, umgehbar und über Amount/Wet-Dry bedienbar. Es gibt keine Zusage, dass gleichartige Effekte dieselben Parameter, Formeln oder Pixel wie Resolume liefern. Diese Version ergänzt den Video-Transport und die folgende Planung; sie behauptet keine zusätzlichen fertigen Effekte.
 

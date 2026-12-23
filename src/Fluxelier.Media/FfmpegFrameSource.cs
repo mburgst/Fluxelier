@@ -1,0 +1,457 @@
+using System.Diagnostics;
+using System.Globalization;
+using Fluxelier.Core;
+
+namespace Fluxelier.Media;
+
+public sealed class FfmpegFrameSource : IDisposable
+{
+    private readonly CancellationTokenSource _stop = new();
+    private readonly object _processLock = new();
+    private readonly ClipDefinition _clip;
+    private readonly string _executable;
+    private CancellationTokenSource? _runStop;
+    private Process? _process;
+    private bool _disposed;
+    private volatile bool _paused, _ended, _holdLoopBoundary, _atLoopBoundary;
+    private long _passFrames, _completedLoopPasses;
+    private MediaTimeline? _mediaTimeline;
+    private sealed record BeatRun(BeatLoopClock Clock, long FirstPass);
+    private BeatRun? _beatRun;
+    private long _beatPassIndex;
+    private double _tempoBpm, _speed;
+    private long _framesDiscarded;
+    private double _mediaPosition;
+    private double _sourceSeconds = double.NaN;
+    public double MediaPositionSeconds=>Volatile.Read(ref _mediaPosition);
+    internal double SourceSeconds => Volatile.Read(ref _sourceSeconds);
+    internal void SetEffectiveSpeed(double speed) => Volatile.Write(ref _speed,speed);
+    public long FramesDiscarded=>Interlocked.Read(ref _framesDiscarded);
+    public MediaTimeline? SharedMediaTime=>Volatile.Read(ref _mediaTimeline);
+    public void SetMediaTime(MediaTimeline timeline)=>Volatile.Write(ref _mediaTimeline,timeline);
+    public void ReleaseMediaTime(MediaTimeline expected)=>Interlocked.CompareExchange(ref _mediaTimeline,null,expected);
+    public double PositionSeconds=>Math.Max(0,Interlocked.Read(ref _passFrames)-1)/(double)_settings.FramesPerSecond;
+    public void HoldLoopBoundary(bool hold)=>_holdLoopBoundary=hold;
+    public bool AtLoopBoundary=>_atLoopBoundary;
+    internal long NextBeatPass => Volatile.Read(ref _beatRun) is { } run
+        ? run.FirstPass + Interlocked.Read(ref _beatPassIndex) + 1 : 0;
+    internal long CurrentBeatPass => Volatile.Read(ref _beatRun) is { } run
+        ? (long)Math.Floor(run.Clock.Read().Passes) : 0;
+    internal long LoopPass => Playback.LoopBeats is null ? Interlocked.Read(ref _completedLoopPasses) : CurrentBeatPass;
+    internal BeatLoopClock? ActiveBeatClock => Volatile.Read(ref _beatRun)?.Clock;
+    private readonly DecodeSettings _settings;
+    private (int Width, int Height)? _nativeSize;
+    public VideoFrame Frame { get; }
+    public string? Error { get; private set; }
+    public bool Ended => _ended;
+    private long _firstFrameTicks=-1, _framesPublished, _pipeWaitTicks;
+    public double? FirstFrameMilliseconds => Interlocked.Read(ref _firstFrameTicks) is var ticks && ticks>=0 ? ticks*1000d/Stopwatch.Frequency : null;
+    public long FramesPublished => Interlocked.Read(ref _framesPublished);
+    public double LastPipeWaitMilliseconds => Interlocked.Read(ref _pipeWaitTicks)*1000d/Stopwatch.Frequency;
+    public ClipPlayback Playback { get; private set; }
+    internal string InputPath => _clip.Source;
+    public Task Completion { get; private set; } = Task.CompletedTask;
+
+    public FfmpegFrameSource(ClipDefinition clip, string executable, DecodeSettings? settings = null, bool paused = false, Task? startAfter = null)
+        : this(clip, executable, settings, paused, startAfter, false)
+    { }
+
+    internal FfmpegFrameSource(ClipDefinition clip, string executable, DecodeSettings? settings, bool paused, Task? startAfter,
+        bool measureFileFrames, double tempoBpm = 120)
+    {
+        _paused = paused; _settings = settings ?? new(640, 360);
+        if (_settings.Width is < 16 or > DecodeSettings.MaximumWidth || _settings.Height is < 16 or > DecodeSettings.MaximumHeight ||
+            _settings.FramesPerSecond is < 1 or > 60)
+            throw new ArgumentOutOfRangeException(nameof(settings));
+        if (clip.Playback is null || !clip.Playback.IsValid) throw new ArgumentException("Invalid clip playback range.");
+        var samples = measureFileFrames ? new FileFrameDecodeSamples { Requested = Stopwatch.GetTimestamp() } : null;
+        Frame = _settings.NativeSize ? new(1, 1) { DecodeSamples = samples }
+            : new(_settings.Width, _settings.Height) { DecodeSamples = samples };
+        _clip = clip with { }; _executable = executable; Playback = clip.Playback;
+        _tempoBpm = tempoBpm;
+        _speed = Playback.Speed;
+        Completion=startAfter ?? Task.CompletedTask;
+        StartRun();
+    }
+    public void SetPaused(bool paused)
+    {
+        if (_paused == paused) return;
+        Volatile.Read(ref _beatRun)?.Clock.SetPaused(paused);
+        _paused = paused;
+    }
+    internal void SetTempo(double bpm)
+    {
+        if (_tempoBpm == bpm) return;
+        _tempoBpm = bpm;
+        Volatile.Read(ref _beatRun)?.Clock.SetTempo(bpm);
+    }
+    internal void ContinueBeatLoopFrom(FfmpegFrameSource previous, long pass)
+    {
+        var run = Volatile.Read(ref previous._beatRun) ?? throw new InvalidOperationException("The beat loop is no longer active.");
+        _tempoBpm = previous._tempoBpm;
+        Volatile.Write(ref _beatRun, new(run.Clock, pass));
+    }
+    public void SetPlayback(ClipPlayback playback)
+    {
+        if (!playback.IsValid) throw new ArgumentException("Invalid clip playback range.");
+        lock (_processLock)
+        {
+            if (_disposed || Playback == playback) return;
+            var seek = !Playback.HasSameDecodeRange(playback);
+            Playback = playback;
+            Volatile.Write(ref _speed, playback.Speed);
+            Volatile.Write(ref _mediaTimeline, null);
+            if (!seek)
+            {
+                if (playback.LoopBeats is { } beats) Volatile.Read(ref _beatRun)?.Clock.SetLoopBeats(beats);
+                return;
+            }
+            _runStop?.Cancel(); TryKill(_process); StartRun();
+        }
+    }
+    internal bool JumpTo(double seconds)
+    {
+        lock (_processLock)
+        {
+            if (_disposed || SharedMediaTime is not null || !ClipCuePoints.Valid(Playback, seconds)) return false;
+            _runStop?.Cancel(); TryKill(_process);
+            StartRun(seconds);
+            return true;
+        }
+    }
+
+    internal bool ChangeRangeAt(ClipPlayback playback, double seconds)
+    {
+        lock (_processLock)
+        {
+            if (_disposed || SharedMediaTime is not null || !playback.IsValid || !ClipCuePoints.Valid(playback, seconds)) return false;
+            _runStop?.Cancel(); TryKill(_process);
+            Playback = playback;
+            Volatile.Write(ref _speed,playback.Speed);
+            StartRun(seconds);
+            return true;
+        }
+    }
+
+    private void StartRun(double? cueSeconds = null)
+    {
+        var previous = Completion;
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        var requested=Stopwatch.GetTimestamp();
+        _runStop = cancellation; var playback = Playback;
+        _ended = false; _atLoopBoundary=false; Error = null;
+        var initialOffset = Math.Max(0, (cueSeconds ?? playback.InSeconds) - playback.InSeconds);
+        Volatile.Write(ref _beatRun, playback.LoopBeats is { } beats
+            ? new(new(_tempoBpm, beats, _paused, initialPass: initialOffset/(playback.OutSeconds!.Value-playback.InSeconds)), 0) : null);
+        Interlocked.Exchange(ref _beatPassIndex, 0);
+        Interlocked.Exchange(ref _completedLoopPasses, 0);
+        Interlocked.Exchange(ref _passFrames,0);
+        Interlocked.Exchange(ref _framesDiscarded,0); Volatile.Write(ref _mediaPosition,0);
+        Volatile.Write(ref _sourceSeconds,double.NaN);
+        // Native process replacement is serialized. This decoder and VideoFrame
+        // retain their identity across range edits and Undo.
+        Completion = Task.Run(async () => {
+            await previous;
+            try { if (!cancellation.IsCancellationRequested) {
+                Interlocked.Exchange(ref _firstFrameTicks,-1); Interlocked.Exchange(ref _framesPublished,0); Interlocked.Exchange(ref _pipeWaitTicks,0);
+                if (_settings.UseDedicatedFrameReader)
+                {
+                    // Windows redirects FFmpeg stdout to a synchronous pipe. A dedicated worker
+                    // handles its reads and pacing without scheduling each chunk on the thread pool.
+                    await Task.Factory.StartNew(() => Decode(playback, cancellation.Token, requested, initialOffset).GetAwaiter().GetResult(),
+                        CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                }
+                else await Decode(playback, cancellation.Token, requested, initialOffset);
+            } }
+            finally { lock (_processLock) { if (ReferenceEquals(_runStop,cancellation)) _runStop = null; cancellation.Dispose(); } }
+        });
+    }
+
+    private async Task Decode(ClipPlayback playback, CancellationToken cancellation,long requested,double initialOffset)
+    {
+        if (_settings.NativeSize && _nativeSize is null)
+        {
+            try
+            {
+                var info = await MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), cancellation, inspectImageOrientation: true);
+                var width = (info.SwapsDisplayAxes ? info.Height : info.Width) ?? 0;
+                var height = (info.SwapsDisplayAxes ? info.Width : info.Height) ?? 0;
+                if (width is < 1 or > DecodeSettings.NativeEdgeLimit || height is < 1 or > DecodeSettings.NativeEdgeLimit ||
+                    (long)width * height > DecodeSettings.NativePixelLimit)
+                    throw new InvalidDataException($"Original size {width} × {height} exceeds the 16,384 px edge or 35.4 MP frame limit.");
+                cancellation.ThrowIfCancellationRequested();
+                if (_clip.Kind != SourceKind.Image) Frame.InitializeNativeSize(width, height);
+                _nativeSize = (width, height);
+            }
+            catch (Exception error)
+            {
+                lock (_processLock) { if (!cancellation.IsCancellationRequested) Error = error.Message; }
+                return;
+            }
+        }
+        var (frameWidth, frameHeight) = _nativeSize ?? (Frame.Width, Frame.Height);
+        var samples = Frame.DecodeSamples;
+        if (samples is not null) Volatile.Write(ref samples.WorkerStarted, Stopwatch.GetTimestamp());
+        var temporal = ClipPlayback.Supports(_clip.Kind);
+        var wholeSourceLoop = temporal && playback is { Mode: ClipPlayMode.Loop, InSeconds: 0, OutSeconds: null, Direction: ClipDirection.Forward };
+        var beatSynchronized = playback.LoopBeats is not null;
+        var beatRange = playback.OutSeconds.GetValueOrDefault() - playback.InSeconds;
+        // Trimmed HD video can have many decoded lead-in frames. Keep their color
+        // conversion after the temporal filters, with the established conversion at source size.
+        var rgbaConversion = _clip.Kind == SourceKind.Video && frameWidth >= 1280 && playback.InSeconds > 0
+            ? "scale=iw:ih,format=rgba" : "format=rgba";
+        var firstPass = true;
+        var offset = initialOffset;
+        var pacing = Stopwatch.StartNew(); var nextFrame = 0.0; long published = 0, decoded=0, passFrames = 0, beatPass = 0;
+        var speed = Volatile.Read(ref _speed);
+        var frameInterval = 1.0 / _settings.FramesPerSecond;
+        // Reverse buffers only a small run of scaled frames. Long sources are decoded in serial chunks.
+        var frameBytes = checked(frameWidth * frameHeight * 4);
+        var framesPerReverseChunk = Math.Clamp(48*1024*1024/frameBytes,1,90);
+        var reverseChunk = framesPerReverseChunk*frameInterval;
+        var backwards = playback.Direction == ClipDirection.Reverse;
+        var reverseCursor = playback.OutSeconds.GetValueOrDefault();
+        var buffer = GC.AllocateUninitializedArray<byte>(frameBytes);
+        var dedicatedReader = _settings.UseDedicatedFrameReader;
+        var readAhead = false;
+        var stopped = dedicatedReader ? cancellation.WaitHandle : null;
+        byte[] Publish(byte[] completeFrame) => _clip.Kind == SourceKind.Video
+            ? Frame.PublishFileFrame(completeFrame, cancellation) : Frame.Publish(completeFrame, frameWidth, frameHeight);
+        async ValueTask Delay(TimeSpan duration)
+        {
+            if (stopped is null) await Task.Delay(duration, cancellation);
+            else if (stopped.WaitOne(duration)) cancellation.ThrowIfCancellationRequested();
+        }
+        double PassForFrame(BeatRun run, long frame) => run.FirstPass + beatPass + (offset+frame*frameInterval)/beatRange;
+        async ValueTask Ready(bool beforeReading = false)
+        {
+            while (_paused && published > 0) { await Delay(TimeSpan.FromMilliseconds(20)); nextFrame = pacing.Elapsed.TotalSeconds; }
+            if (beatSynchronized && Volatile.Read(ref _beatRun) is not null)
+            {
+                // Fill the existing spare before the beat deadline. A prepared head holds its first frame at In.
+                if (beforeReading || _paused && published == 0) return;
+                while (Volatile.Read(ref _beatRun) is { } run)
+                {
+                    if (_paused && published > 0) { await Delay(TimeSpan.FromMilliseconds(10)); continue; }
+                    var (passes, passesPerSecond) = run.Clock.Read();
+                    var ahead = PassForFrame(run, passFrames) - passes;
+                    if (ahead <= 0) return;
+                    await Delay(TimeSpan.FromSeconds(Math.Clamp(ahead / passesPerSecond, .001, .02)));
+                }
+            }
+            if(temporal && Volatile.Read(ref _mediaTimeline) is not null) {
+                // Fill the existing raw buffer before the deadline. Waiting before reading also
+                // delays detecting EOF and starting the next trimmed loop until its first frame is due.
+                if (beforeReading) return;
+                while(Volatile.Read(ref _mediaTimeline) is { } timeline) {
+                    if(_paused && published>0) { await Delay(TimeSpan.FromMilliseconds(10)); continue; }
+                    var ahead=decoded * frameInterval / Volatile.Read(ref _speed) - timeline.Seconds;
+                    if(ahead<=0)return;
+                    await Delay(TimeSpan.FromSeconds(Math.Clamp(ahead,.001,.02)));
+                }
+                // Disconnect/detach continues from the current frame at ordinary local speed.
+                nextFrame=pacing.Elapsed.TotalSeconds;
+            }
+            // Read into the existing spare before the deadline. The second pacing
+            // check still owns publication and observes pauses or shared media time.
+            if (beforeReading && readAhead) return;
+            var now = pacing.Elapsed.TotalSeconds;
+            var rate = Volatile.Read(ref _speed);
+            if (rate != speed)
+            {
+                nextFrame = now + Math.Max(0, nextFrame - now) * speed / rate;
+                speed = rate;
+            }
+            var wait = nextFrame - now;
+            if (wait > 0) await Delay(TimeSpan.FromSeconds(wait));
+        }
+        try
+        {
+            if (!File.Exists(_clip.Source)) throw new FileNotFoundException("Media file is missing.", _clip.Source);
+            do
+            {
+                var nativeLoop = wholeSourceLoop && (!firstPass || initialOffset == 0);
+                readAhead = nativeLoop && _settings.ReadAheadOneFrame;
+                var reverseStart = reverseCursor-playback.InSeconds <= reverseChunk+frameInterval*.5
+                    ? playback.InSeconds : reverseCursor-reverseChunk;
+                var startSeconds = backwards ? reverseStart : playback.InSeconds+offset;
+                var stopSeconds = backwards ? reverseCursor : playback.OutSeconds;
+                var seek = FfmpegSeek.For(temporal
+                    ? playback with { InSeconds = startSeconds, OutSeconds = stopSeconds, Direction = ClipDirection.Forward,
+                        LoopFadeSeconds = 0, LoopBeats = null }
+                    : new());
+                Process? process = null;
+                Task<string>? errors = null;
+                try
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    var start = new ProcessStartInfo(_executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                    void Add(params string[] values) { foreach (var value in values) start.ArgumentList.Add(value); }
+                    Add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2");
+                    if (_settings.NativeSize || _settings.ScaleWholeSource) Add("-max_pixels", DecodeSettings.NativePixelLimit.ToString(CultureInfo.InvariantCulture));
+                    if (nativeLoop) Add("-stream_loop", "-1");
+                    if (_clip.Kind == SourceKind.Gif) Add("-ignore_loop", "1");
+                    if (seek.Start>0) Add("-ss",seek.Start.ToString("R",CultureInfo.InvariantCulture));
+                    if (seek.Duration is { } inputDuration) Add("-t",inputDuration.ToString("R",CultureInfo.InvariantCulture));
+                    var scaling = _settings.NativeSize || _settings.ScaleWholeSource ? $"scale={frameWidth}:{frameHeight},format=rgba" :
+                        $"scale={frameWidth}:{frameHeight}:force_original_aspect_ratio=decrease,pad={frameWidth}:{frameHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba";
+                    var motion = backwards ? $",trim=end_frame={framesPerReverseChunk+1},reverse" : "";
+                    Add("-protocol_whitelist", "file,pipe", "-i", _clip.Source, "-map", "0:v:0", "-an", "-sn", "-dn", "-filter_threads", "1",
+                        "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{rgbaConversion},{scaling}{motion}");
+                    if (temporal && stopSeconds is { } end) Add("-t", (end-startSeconds).ToString("R",CultureInfo.InvariantCulture));
+                    if (_clip.Kind == SourceKind.Image) Add("-frames:v", "1");
+                    Add("-f", "rawvideo", "-pix_fmt", "rgba", "-threads", "1", "pipe:1");
+                    lock (_processLock)
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        if (samples is not null) Volatile.Write(ref samples.LaunchStarted, Stopwatch.GetTimestamp());
+                        process = Process.Start(start) ?? throw new IOException("FFmpeg did not start."); _process = process;
+                        if (samples is not null) Volatile.Write(ref samples.ProcessStarted, Stopwatch.GetTimestamp());
+                    }
+                    errors = ReadErrors(process.StandardError, dedicatedReader); passFrames = 0; var discardedLast=false;
+                    var output = process.StandardOutput.BaseStream;
+                    while (!cancellation.IsCancellationRequested)
+                    {
+                        var pacingStarted = samples is null ? 0 : Stopwatch.GetTimestamp();
+                        await Ready(beforeReading: true);
+                        cancellation.ThrowIfCancellationRequested();
+                        var readStarted=Stopwatch.GetTimestamp();
+                        var read = 0;
+                        var readCalls = 0;
+                        while (read < buffer.Length)
+                        {
+                            var count = dedicatedReader ? output.Read(buffer, read, buffer.Length - read)
+                                : await output.ReadAsync(buffer.AsMemory(read), cancellation);
+                            if (samples is not null) readCalls++;
+                            if (count == 0) break;
+                            read += count;
+                        }
+                        if (read != buffer.Length) {
+                            // A one-shot still holds its actual final frame when late frames were skipped.
+                            if(read==0 && discardedLast && playback.Mode!=ClipPlayMode.Loop) {
+                                buffer=Publish(buffer); published++;
+                                Volatile.Write(ref _mediaPosition,(decoded-1)/(double)_settings.FramesPerSecond);
+                                Interlocked.Exchange(ref _passFrames,passFrames); Interlocked.Exchange(ref _framesPublished,published);
+                            }
+                            break;
+                        }
+                        var readCompleted = Stopwatch.GetTimestamp();
+                        Interlocked.Exchange(ref _pipeWaitTicks,readCompleted-readStarted);
+                        await Ready(); cancellation.ThrowIfCancellationRequested();
+                        var position=decoded/(double)_settings.FramesPerSecond; decoded++; passFrames++;
+                        var lateForBeat = published > 0 && beatSynchronized && Volatile.Read(ref _beatRun) is { } beat &&
+                            beat.Clock.Read().Passes > PassForFrame(beat, passFrames - 1) + 1.5 * frameInterval / beatRange;
+                        var lateForSharedTime = temporal && Volatile.Read(ref _mediaTimeline) is { } timeline &&
+                            timeline.Seconds * Volatile.Read(ref _speed) - position > 1.5 * frameInterval;
+                        if(lateForBeat || lateForSharedTime) {
+                            Interlocked.Increment(ref _framesDiscarded);
+                            discardedLast=true;
+                            nextFrame=pacing.Elapsed.TotalSeconds;
+                            if(decoded%8==0)await Delay(TimeSpan.FromMilliseconds(1)); // Bound catch-up work; retain one raw buffer.
+                            continue;
+                        }
+                        var publishStarted = samples is null ? 0 : Stopwatch.GetTimestamp();
+                        discardedLast=false; buffer = Publish(buffer); published++;
+                        samples?.Record(new(Frame.Version, pacingStarted, readStarted, readCompleted, publishStarted,
+                            Stopwatch.GetTimestamp(), readCalls));
+                        Volatile.Write(ref _mediaPosition,position);
+                        var seconds = backwards ? Math.Max(startSeconds,stopSeconds!.Value-passFrames*frameInterval) :
+                            startSeconds+(passFrames-1)*frameInterval;
+                        Volatile.Write(ref _sourceSeconds,nativeLoop ? double.NaN : seconds);
+                        Interlocked.Exchange(ref _passFrames,passFrames);
+                        Interlocked.Exchange(ref _framesPublished,published);
+                        if(published==1) Interlocked.Exchange(ref _firstFrameTicks,Stopwatch.GetTimestamp()-requested);
+                        if (!temporal) break;
+                        var publishedAt = pacing.Elapsed.TotalSeconds;
+                        var interval = frameInterval / speed;
+                        var earliest = publishedAt;
+                        if (readAhead && Volatile.Read(ref _mediaTimeline) is null)
+                            earliest += published == 1 ? interval : interval / 2;
+                        nextFrame = Math.Max(nextFrame + interval, earliest);
+                    }
+                    await process.WaitForExitAsync(cancellation);
+                    var detail = await errors;
+                    if (process.ExitCode != 0 || passFrames == 0)
+                        throw new IOException(string.IsNullOrWhiteSpace(detail) ? "No frames in the selected range. Check In/Out against the media duration." : detail);
+                }
+                finally
+                {
+                    lock (_processLock) { TryKill(process); _process = null; }
+                    if (errors is not null) try { await errors; } catch (IOException) { }
+                    process?.Dispose();
+                }
+                cancellation.ThrowIfCancellationRequested();
+                if (backwards && startSeconds > playback.InSeconds)
+                {
+                    reverseCursor = startSeconds;
+                    continue;
+                }
+                if (!temporal || playback.Mode != ClipPlayMode.Loop)
+                { lock (_processLock) { cancellation.ThrowIfCancellationRequested(); _ended = temporal; } return; }
+                // A prepared next pass replaces this source at the overlap endpoint.
+                // No seek/restart takes place at a successful crossfade boundary.
+                Interlocked.Increment(ref _completedLoopPasses);
+                _atLoopBoundary=true;
+                while(_holdLoopBoundary)await Task.Delay(10,cancellation);
+                _atLoopBoundary=false;
+                firstPass = false;
+                offset = 0;
+                if (playback.Direction == ClipDirection.PingPong)
+                {
+                    backwards = !backwards;
+                    var end = playback.OutSeconds!.Value;
+                    var skipEdge = Math.Min(frameInterval,(end-playback.InSeconds)/2);
+                    if (backwards) reverseCursor = end-skipEdge;
+                    else offset = skipEdge;
+                }
+                else if (backwards) reverseCursor = playback.OutSeconds!.Value;
+                if (beatSynchronized && Volatile.Read(ref _beatRun) is { } run)
+                {
+                    // A late decoder joins the current period without replaying missed loops.
+                    beatPass = Math.Max(beatPass + 1, (long)Math.Floor(run.Clock.Read().Passes) - run.FirstPass);
+                    Interlocked.Exchange(ref _beatPassIndex, beatPass);
+                }
+                // Trimmed loops re-seek with a fresh process, holding the last frame
+                // until the next pass arrives. This is not guaranteed gapless playback.
+            } while (!cancellation.IsCancellationRequested);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) { lock (_processLock) { if (!cancellation.IsCancellationRequested) Error = error.Message; } }
+    }
+
+    private static Task<string> ReadErrors(StreamReader reader, bool dedicated)
+    {
+        // This pipe is synchronous on Windows as well. Keep its long-lived read
+        // off the pool used by retirement and preparation continuations.
+        return dedicated ? Task.Factory.StartNew(Drain, CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap() : Drain();
+
+        async Task<string> Drain()
+        {
+            var tail = "";
+            while ((dedicated ? reader.ReadLine() : await reader.ReadLineAsync().ConfigureAwait(false)) is { } line)
+            {
+                tail += line + Environment.NewLine;
+                if (tail.Length > 3000) tail = tail[^3000..];
+            }
+            return tail.Trim();
+        }
+    }
+    public void Dispose()
+    {
+        lock (_processLock)
+        {
+            if (_disposed) return;
+            var samples = Frame.DecodeSamples;
+            if (samples is not null) Volatile.Write(ref samples.StopStarted, Stopwatch.GetTimestamp());
+            _disposed = true; _stop.Cancel(); TryKill(_process);
+            if (samples is not null) Volatile.Write(ref samples.StopReturned, Stopwatch.GetTimestamp());
+            _ = Completion.ContinueWith(_ => _stop.Dispose(),TaskScheduler.Default);
+        }
+    }
+    private static void TryKill(Process? process)
+    {
+        try { if (process is { HasExited: false }) process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) { }
+    }
+}

@@ -12,13 +12,13 @@ Fluxelier hat bereits Clip-/Layer-/Master-Effektketten, Farbwahl, Clip-Poster un
 
 Im Quellcode geprüft:
 
-- [ShowModels.cs](../src/VideoMixer.Core/ShowModels.cs): bis 64 Cues; Follow nach Sekunden/Beats. Keine Cue-Sets, EOF-Bedingung oder bedienbare Liste aus Cue-Postern.
-- [ClipPlayback.cs](../src/VideoMixer.Core/ClipPlayback.cs): In/Out, Loop/OnceHold/OnceClear und Loop-Fade. Keine allgemeine Geschwindigkeit, Reverse, Ping-Pong oder Resume-Platzierungsoption.
-- [PerformanceModels.cs](../src/VideoMixer.Core/PerformanceModels.cs): ein Treiber je numerischem Ziel, selektive numerische Look-Werte; keine frei kombinierbaren Treiber oder verschachtelten Szenen.
-- [MediaResources.cs](../src/VideoMixer.Core/MediaResources.cs): stabile Ressourcen bis 2.048 Einträge, jedoch keine Tags/Favoriten/Proxy-Varianten im Ressourcenmodell.
-- [OutputModels.cs](../src/VideoMixer.Core/OutputModels.cs): stabile Profile/Slices und Quad-Warp, keine Soft-Edges oder Farbkorrektur je Ausgang.
-- [ShaderChannels.cs](../src/VideoMixer.Desktop/Rendering/ShaderChannels.cs): vier lokale statische Kanäle mit eigener Breite/Höhe und `iChannelResolution`. Das ist noch kein allgemeiner ISF-Host oder frei programmierbarer Bild-Effekt.
-- [EditHistory.cs](../src/VideoMixer.Core/EditHistory.cs) begrenzt Undo auf 100 Einträge; [Recovery.cs](../src/VideoMixer.Desktop/Recovery.cs) taktet Recovery. Ein großes Set verursacht deshalb nicht automatisch das unten beschriebene fremde Undo-Problem. Serialisierungs-/Owner-Zeit unter Last bleibt messenswert.
+- [ShowModels.cs](../src/Fluxelier.Core/ShowModels.cs): bis 64 Cues; Follow nach Sekunden/Beats. Keine Cue-Sets, EOF-Bedingung oder bedienbare Liste aus Cue-Postern.
+- [ClipPlayback.cs](../src/Fluxelier.Core/ClipPlayback.cs): In/Out, Loop/OnceHold/OnceClear und Loop-Fade. Keine allgemeine Geschwindigkeit, Reverse, Ping-Pong oder Resume-Platzierungsoption.
+- [PerformanceModels.cs](../src/Fluxelier.Core/PerformanceModels.cs): ein Treiber je numerischem Ziel, selektive numerische Look-Werte; keine frei kombinierbaren Treiber oder verschachtelten Szenen.
+- [MediaResources.cs](../src/Fluxelier.Core/MediaResources.cs): stabile Ressourcen bis 2.048 Einträge, jedoch keine Tags/Favoriten/Proxy-Varianten im Ressourcenmodell.
+- [OutputModels.cs](../src/Fluxelier.Core/OutputModels.cs): stabile Profile/Slices und Quad-Warp, keine Soft-Edges oder Farbkorrektur je Ausgang.
+- [ShaderChannels.cs](../src/Fluxelier.Desktop/Rendering/ShaderChannels.cs): vier lokale statische Kanäle mit eigener Breite/Höhe und `iChannelResolution`. Das ist noch kein allgemeiner ISF-Host oder frei programmierbarer Bild-Effekt.
+- [EditHistory.cs](../src/Fluxelier.Core/EditHistory.cs) begrenzt Undo auf 100 Einträge; [Recovery.cs](../src/Fluxelier.Desktop/Recovery.cs) taktet Recovery. Ein großes Set verursacht deshalb nicht automatisch das unten beschriebene fremde Undo-Problem. Serialisierungs-/Owner-Zeit unter Last bleibt messenswert.
 
 ## Elf zusätzliche Referenzen
 

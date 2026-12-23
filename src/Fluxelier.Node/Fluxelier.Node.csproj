@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Fluxelier.Node</AssemblyName>
+    <Title>Fluxelier Node</Title>
+    <AssemblyTitle>Fluxelier Node</AssemblyTitle>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <SelfContained>false</SelfContained>
+    <UseAppHost>true</UseAppHost>
+    <ApplicationIcon>../Fluxelier.Desktop/Assets/Branding/app.ico</ApplicationIcon>
+    <RollForward>LatestPatch</RollForward>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Fluxelier.Desktop/Fluxelier.Desktop.csproj" /></ItemGroup>
+</Project>

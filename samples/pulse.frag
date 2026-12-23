@@ -1,4 +1,4 @@
-// Original VideoMixer example, MIT. Supported uniforms: iTime, iResolution.
+// Original Fluxelier example, MIT. Supported uniforms: iTime, iResolution.
 // Do not add #version, uniform declarations, main(), or iChannel inputs.
 void mainImage(out vec4 color, in vec2 fragCoord)
 {

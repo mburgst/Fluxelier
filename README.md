@@ -21,17 +21,17 @@ Im Entwicklungsbuild gibt die VJ-Programmvorschau bei mehreren sichtbaren Ebenen
 Im Entwicklungsbuild legt **New node patch…** auf einer VJ-Kachel einen eigenen Signalweg mit bis zu acht Quellen an. Eingänge, Effekte und Mix-Nodes lassen sich frei verkabeln, separat in der Vorschau prüfen und im Grid per Tastatur oder MIDI starten. [Node-Patches im Grid](docs/NODE_PATCHES.md)
 
 ```powershell
-dotnet run --project src/VideoMixer.Desktop
+dotnet run --project src/Fluxelier.Desktop
 ```
 
-Alternativ `VideoMixer.slnx` in einer mit .NET 10 kompatiblen Visual-Studio-Version öffnen und `VideoMixer.Desktop` als Startprojekt wählen.
+Alternativ `Fluxelier.slnx` in einer mit .NET 10 kompatiblen Visual-Studio-Version öffnen und `Fluxelier.Desktop` als Startprojekt wählen.
 
 Für eine frische Kopie:
 
 ```powershell
 dotnet restore --locked-mode
 ./scripts/Install-Ffmpeg.ps1
-dotnet run --project src/VideoMixer.Desktop
+dotnet run --project src/Fluxelier.Desktop
 ```
 
 Der FFmpeg-Installer lädt ausdrücklich einen LGPL-Build von BtbN, prüft dessen SHA256 und Build-/Lizenzangaben und speichert die Herkunft unter `tools/ffmpeg/origin.json`. Kein Download beim App-Start. Alternativ `VIDEOMIXER_FFMPEG` auf eine eigene `ffmpeg.exe` setzen. FFmpeg bleibt außerhalb des Git-Repositories und wird nicht automatisch mit der Anwendung veröffentlicht.

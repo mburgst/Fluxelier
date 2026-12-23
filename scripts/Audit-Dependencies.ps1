@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 $inventory = Join-Path $taskRoot 'docs/dependencies.csv'
 $packageRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
-$json = dotnet list (Join-Path $taskRoot 'VideoMixer.slnx') package --include-transitive --format json
+$json = dotnet list (Join-Path $taskRoot 'Fluxelier.slnx') package --include-transitive --format json
 if ($LASTEXITCODE -ne 0) { throw 'Dependency discovery failed.' }
 $projects = ($json | Out-String | ConvertFrom-Json).projects
 $packages = foreach ($project in $projects) { foreach ($framework in $project.frameworks) { @($framework.topLevelPackages) + @($framework.transitivePackages) } }

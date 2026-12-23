@@ -1,0 +1,332 @@
+using Silk.NET.OpenGL;
+using Fluxelier.Core;
+using Fluxelier.Media;
+
+namespace Fluxelier.Desktop.Rendering;
+
+internal sealed record StillCueLayer(VideoFrame? Frame, double Seconds);
+internal sealed record StillCueScene(PerformanceFrame Performance, double Beat, IReadOnlyDictionary<Guid, StillCueLayer> Layers);
+
+public sealed partial class MixerSurface
+{
+    // 4 = outgoing layer over the unchanged backdrop; 5/6 = complete A/B buses.
+    private readonly (uint Fbo,uint Texture)[] _showTargets=new (uint,uint)[3];
+    private int _showWidth,_showHeight;
+    private bool _showTargetsUsed;
+    private bool _suppressCapture;
+    internal int ShowTargetAllocationCount { get; private set; }
+    internal int ResidentShowTargets=>_showTargets.Count(t=>t.Texture!=0);
+    private (uint Fbo,uint Texture) Target(int index)=>index<4 ? _targets[index] :
+        index<PatchTargetOffset ? _showTargets[index-4] : _patchTargets[index-PatchTargetOffset];
+    private int RenderShow()
+    {
+        var show = engine.Project.Show;
+        var layers = engine.Project.Layers;
+        // Defer clearing opaque black until a pass needs to read it.
+        var needsBlackBackdrop = true;
+        _showTargetsUsed = false;
+        if (engine.Project.Mode == SetMode.Presentation)
+        {
+            var feed = ActivePlaylistFeed is { } id ? engine.Find(id) : null;
+            var result = feed is null ? 2 : RenderShowLayer(feed, 2, ref needsBlackBackdrop);
+            if (needsBlackBackdrop) BindTarget(result, true, 1);
+            if (!_showTargetsUsed && _showWidth != 0) ReleaseShowTargets();
+            return result;
+        }
+        if (!show.CrossfadeEnabled && TryRenderBatchedVideoLayers(out var batched))
+        {
+            if (_showWidth != 0) ReleaseShowTargets();
+            return batched;
+        }
+        var composition = 2;
+        if (show.CrossfadeEnabled)
+        {
+            EnsureShowTargets();
+            needsBlackBackdrop = false;
+            RenderMixGroup(show.A, 5, _groupASources);
+            RenderMixGroup(show.B, 6, _groupBSources);
+            MixTargets(5, 6, 2, _performance.Read(new(ControlAction.Crossfade), show.Crossfade));
+        }
+        foreach (var layer in layers)
+            if (!show.CrossfadeEnabled || layer.GroupId is null)
+                composition = RenderShowLayer(layer, composition, ref needsBlackBackdrop);
+        if (needsBlackBackdrop) BindTarget(composition, true, 1);
+        if (!_showTargetsUsed && _showWidth != 0) ReleaseShowTargets();
+        return composition;
+    }
+
+    private void RenderMixGroup(MixGroup group, int destination, CompositeSources sources)
+    {
+        BindTarget(2, true, 0);
+        var composition = 2;
+        var needsBlackBackdrop = false;
+        var applyEffects = group.Effects.Count > 0 && (group.EffectsEnabled || _effectCapture is not null);
+        if (applyEffects)
+        {
+            sources.BeginFrame();
+            _activeGroupSources = sources;
+        }
+        else sources.Clear();
+        try
+        {
+            foreach (var layer in engine.Project.Layers)
+                if (layer.GroupId == group.Id) composition = RenderShowLayer(layer, composition, ref needsBlackBackdrop);
+        }
+        finally { _activeGroupSources = null; }
+        if (applyEffects)
+        {
+            var input = sources.Finish(group.Id);
+            if (!input.EmptyComposite)
+                composition = ApplyChain(composition, group.Effects, clock.Elapsed.TotalSeconds, group.EffectsEnabled, input);
+        }
+        MixTargets(composition, composition, destination, 0);
+    }
+
+    private int RenderShowLayer(LayerState layer, int backdrop, ref bool needsBlackBackdrop)
+    {
+        if(!IncludesLayer(layer))return backdrop;
+        var opacity=_performance.Read(new(ControlAction.LayerOpacity,layer.Id),layer.Opacity);
+        if(layer.Muted || opacity<=0 || layer.ActiveClip is not { } clip)return backdrop;
+        var transition = layer.Transition;
+        var now = transition is null ? 0 : engine.Transport.ReadTime().Seconds;
+        var progress=transition?.Progress(now) ?? 1;
+        var fading=transition is not null && progress<1;
+        var still = StillScene?.Layers.GetValueOrDefault(layer.Id);
+        var frame = still?.Frame ?? media?.FrameFor(layer.Id);
+        var presentation = engine.Project.Mode == SetMode.Presentation;
+        var canComposite = presentation || !engine.Project.Show.CrossfadeEnabled;
+        if (!fading && canComposite && TryCompositeMedia(layer, clip, frame, backdrop, opacity, ref needsBlackBackdrop, out var composited))
+            return composited;
+        if (needsBlackBackdrop)
+        {
+            BindTarget(backdrop, true, 1);
+            needsBlackBackdrop = false;
+        }
+        if (fading && canComposite && TryCompositeMediaFade(layer, clip, frame, transition!, progress, backdrop, opacity, out var blended))
+            return blended;
+        var alternate = backdrop == 2 ? 3 : 2;
+        var outgoingTarget = presentation ? alternate : 4;
+        var oldRendered=false;
+        if(fading) {
+            if (!presentation) EnsureShowTargets();
+            _suppressCapture=true;
+            try {
+                if(RenderSource(transition!.Clip,media?.OutgoingFrameFor(layer.Id),transition.Id,transition.Time(now),layer) is { } old) {
+                    BlendLayer(old,backdrop,outgoingTarget,transition.Clip.Blend,opacity); oldRendered=true;
+                }
+            } finally { _suppressCapture=false; }
+        }
+        var source = clip.Kind == SourceKind.Patch ? RenderPatch(layer, clip) :
+            RenderSource(clip,frame,layer.Id,still?.Seconds ?? layer.TimeSeconds,layer);
+        if(source is not { } incoming) {
+            if (oldRendered && presentation) return outgoingTarget;
+            if(oldRendered)MixTargets(4,4,backdrop,0);
+            return backdrop;
+        }
+        // An independent feed can keep the outgoing image in the alternate composition target.
+        // The incoming source and its FX use 0/1, so the unused one can hold the incoming blend.
+        var destination = presentation && oldRendered ? (incoming == 0 ? 1 : 0) : alternate;
+        BlendLayer(incoming,backdrop,destination,clip.Blend,opacity);
+        if(!oldRendered)return destination;
+        MixTargets(outgoingTarget,destination,backdrop,progress,transition!.Style); return backdrop;
+    }
+    private System.Numerics.Vector4 SourceView(ClipFraming? framing, VideoFrame? frame, double seconds)
+    {
+        if (framing is null || frame is null) return new(1, 1, .5f, .5f);
+        var (width, height) = frame.OriginalSize ?? (frame.Width, frame.Height);
+        var scaledWidth = width * framing.Scale;
+        var scaledHeight = height * framing.Scale;
+        var (canvasWidth, canvasHeight) = _outputConfig.FramingCanvasSize;
+        if (framing.Travel is { } move)
+        {
+            var geometry = new CameraGeometry((double)width / height, (double)canvasWidth / canvasHeight);
+            var crop = geometry.At(move, seconds);
+            return new((float)crop.Width, (float)crop.Height, (float)(crop.X + crop.Width / 2), (float)(crop.Y + crop.Height / 2));
+        }
+        var left = (canvasWidth - scaledWidth) / 2;
+        var top = (canvasHeight - scaledHeight) / 2;
+        if (framing.Scale == 1) { left = Math.Floor(left); top = Math.Floor(top); }
+        return new((float)(canvasWidth / scaledWidth), (float)(canvasHeight / scaledHeight),
+            (float)((canvasWidth * .5 - left - framing.X) / scaledWidth),
+            (float)((canvasHeight * .5 - top - framing.Y) / scaledHeight));
+    }
+
+    private void BindSourceView(GpuProgram program, System.Numerics.Vector4 view) =>
+        _gl!.Uniform4(program.Uniform("uSourceView"), view.X, view.Y, view.Z, view.W);
+
+    private int? RenderSource(ClipDefinition clip,VideoFrame? frame,Guid textureId,double seconds,LayerState layer, bool patchInput = false)
+    {
+        var program=ProgramFor(clip); if(program is null)return null;
+        if(clip.Kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif or SourceKind.LiveCapture or SourceKind.Spout &&
+            (frame is null || frame.Version==0))return null;
+        long frameVersion;
+        EffectDefinition? assisted = null;
+        HandLandmarkResult? hand = null;
+        PersonMatte? person = null;
+        Guid? personEffect = null;
+        var sampledFrame = frame;
+        if (clip.Framing is not null && frame is not null && Math.Max(frame.Width, frame.Height) > _maxTextureSize)
+        {
+            Report(new InvalidOperationException($"{clip.Name}: original size exceeds this GPU's {_maxTextureSize} px texture limit."));
+            return null;
+        }
+        var view = SourceView(clip.Framing, frame, seconds);
+        SourceDetailInput? sourceDetail = null;
+        var useSourceDetail = (clip.Framing is not null || engine.Project.Resolution == MediaResolution.UltraHD2160) &&
+            clip.Kind is (SourceKind.Image or SourceKind.Video or SourceKind.Gif) && clip.EffectsEnabled &&
+            clip.Effects.Any(effect => effect.Kind == EffectKind.Transform && effect.Enabled);
+        var needsClear = clip.Kind is SourceKind.Shader or SourceKind.Generator || clip.Kind.IsLiveInput();
+        BindTarget(0, needsClear); _gl!.Disable(EnableCap.Blend);
+        if (!patchInput && HandCutoutEffect.Find(clip, layer) is { } handCutout)
+        {
+            frameVersion = RenderHandSource(textureId, frame!, _performance.Resolve(handCutout), layer.HoldsFrame);
+        }
+        else
+        {
+            Use(program,seconds); BindShaderChannels(clip,program);
+            if (clip.Framing is not null) BindSourceView(program, view);
+            BindGeneratorInputs(clip,program,textureId,_frameBeat,seconds);
+            if(_outputConfig.Enabled && clip.Kind is SourceKind.Generator or SourceKind.Shader)
+                _gl.Uniform3(program.Uniform("iResolution"),(float)_outputConfig.CanvasWidth,(float)_outputConfig.CanvasHeight,1f);
+            if (!patchInput && HandCutoutEffect.FindAssisted(clip, layer) is { } stage)
+            {
+                assisted = _performance.Resolve(stage);
+                if (assisted.Mix > 0 && assisted.Amount > 0 && !engine.Project.Blackout)
+                {
+                    var sample = UploadHandSample(textureId, frame!, layer.HoldsFrame, requireHand: false);
+                    sampledFrame = sample.Frame ?? frame;
+                    hand = sample.Hand;
+                    frameVersion = sample.Frame is null ? Upload(textureId, frame!) : sample.Version;
+                }
+                else frameVersion = Upload(textureId, frame!);
+            }
+            else if (frame is not null && textureId == layer.Id && media?.LoopFor(layer.Id) is null &&
+                !engine.Project.Blackout && media?.PersonFrameFor(frame) is { } personSample &&
+                MediaPool.PersonMatteEffectFor(clip, layer, _performance)?.Id == personSample.EffectId)
+            {
+                var sample = UploadPersonSample(textureId, frame, personSample, layer.HoldsFrame);
+                frameVersion = sample.Version;
+                person = sample.Mask;
+                personEffect = personSample.EffectId;
+            }
+            else if (!patchInput && frame is not null && clip.Kind == SourceKind.Video && engine.Project.Mode == SetMode.Vj && MediaSharing is not null)
+            {
+                var texture = BindMediaTexture(textureId, clip.Kind, frame, packedWhenExact: false);
+                frameVersion = texture.Version;
+                if (useSourceDetail) sourceDetail = new(texture.Name, view);
+            }
+            else if (frame is not null && clip.Kind is not (SourceKind.Generator or SourceKind.Shader))
+            {
+                // A decoder may publish during this callback. All uses of this patch source
+                // sample the texture chosen on its first visit in this evaluation.
+                if (patchInput && !_sampledPatchInputs.Add(textureId))
+                {
+                    var sampled = _textures[textureId];
+                    BindInput(sampled.Texture);
+                    frameVersion = sampled.Version;
+                }
+                else frameVersion = Upload(textureId, frame);
+                if (useSourceDetail) sourceDetail = new(_textures[textureId].Texture, view);
+            }
+            else frameVersion = 0;
+            Draw();
+        }
+        if (patchInput) return 0;
+        if (clip.Kind == SourceKind.Video && textureId == layer.Id)
+            BenchmarkSamples?.SampleSource(layer.Id, sampledFrame!, frameVersion);
+        var source=0;
+        if(textureId==layer.Id && media?.LoopFor(layer.Id) is { } loop) {
+            // Blend the raw media before Clip/Layer FX. No extra full-size scratch target.
+            if(!_programs.TryGetValue("show:loop",out var mix))_programs["show:loop"]=mix=Compile(ShaderLibrary.Header(_es)+ShaderLibrary.SourceView+"\n"+"""
+                in vec2 vUv;
+                out vec4 outputColor;
+                uniform sampler2D uTexture;
+                uniform sampler2D uHead;
+                uniform float uAmount;
+                void main() {
+                    vec4 head=readSource(uHead,vUv);
+                    head.rgb*=head.a;
+                    outputColor=mix(texture(uTexture,vUv),head,uAmount);
+                }
+                """);
+            var head = BindMediaTexture(loop.TextureId, clip.Kind, loop.Frame, packedWhenExact: false);
+            if (sourceDetail is { } detail)
+                sourceDetail = detail with { LoopHead = head.Name, LoopMix = (float)loop.Amount };
+            BindTarget(1); Use(mix,seconds); BindInput(_targets[0].Texture);
+            BindSourceView(mix, view);
+            _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,head.Name);
+            _gl.Uniform1(mix.Uniform("uHead"),1); _gl.Uniform1(mix.Uniform("uAmount"),(float)loop.Amount); Draw(); source=1;
+        }
+        var revision = textureId == layer.Id ? layer.PlaybackRevision : layer.Transition?.Revision ?? layer.PlaybackRevision;
+        var correction = clip.Kind == SourceKind.LiveCapture ? engine.Project.LiveInputCorrections.GetValueOrDefault(clip.Source) : default;
+        var input = new TemporalInput(textureId, layer.Id, clip, clip.Source, clip.Playback, revision, sampledFrame, program,
+            frameVersion, layer.HoldsFrame, assisted?.Id, hand, personEffect, person, correction,
+            textureId == layer.Id ? layer.MediaSeekRevision(frameVersion) : 0, Framing: clip.Framing);
+        if (_trackMasterTemporalSources) _masterSources.Add(input);
+        _activeGroupSources?.Add(input);
+        if (assisted is { Mix: > 0 })
+        {
+            if (!_suppressCapture) CaptureEffectInput(source, assisted);
+            source = ApplyTemporalEffect(source, assisted, seconds, input with { CameraCorrection = default });
+        }
+        if (correction != default) source = ApplyCameraColorCorrection(source, correction);
+        var sourceSeconds = clip.Automation is null || engine.Project.Mode != SetMode.Vj ? null : ClipPlayback.Supports(clip.Kind)
+            ? media?.SourceSeconds(layer.Id,textureId!=layer.Id) : seconds;
+        var result=ApplyChain(source,clip.Effects,seconds,clip.EffectsEnabled,input,clip.Automation,sourceSeconds,sourceDetail);
+        return ApplyChain(result,layer.Effects,seconds,layer.EffectsEnabled,input);
+    }
+    private void BlendLayer(int source,int backdrop,int destination,BlendMode mode,double opacity)
+    {
+        var key="blend:"+mode;
+        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode));
+        BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(blend,0); BindInput(Target(source).Texture);
+        _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(backdrop).Texture);
+        _gl.Uniform1(blend.Uniform("uBackdrop"),1); _gl.Uniform1(blend.Uniform("uOpacity"),(float)opacity); Draw();
+    }
+    private void MixTargets(int a,int b,int destination,double amount,PlaylistTransition style = PlaylistTransition.Dissolve)
+    {
+        var presentation = engine.Project.Mode == SetMode.Presentation;
+        var mix = presentation ? PlaylistMixProgram() : ShowDissolveProgram();
+        BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(mix,0); BindInput(Target(a).Texture);
+        _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(b).Texture);
+        _gl.Uniform1(mix.Uniform("uSecond"),1); _gl.Uniform1(mix.Uniform("uAmount"),(float)amount);
+        if (presentation) _gl.Uniform1(mix.Uniform("uStyle"), (int)style);
+        Draw();
+    }
+    private GpuProgram ShowDissolveProgram()
+    {
+        const string key = "show:dissolve";
+        if (!_programs.TryGetValue(key, out var mix))
+            _programs[key] = mix = Compile(ShaderLibrary.Header(_es) + """
+                in vec2 vUv;
+                out vec4 outputColor;
+                uniform sampler2D uTexture;
+                uniform sampler2D uSecond;
+                uniform float uAmount;
+                void main() { outputColor=mix(texture(uTexture,vUv),texture(uSecond,vUv),uAmount); }
+                """);
+        return mix;
+    }
+    private unsafe void EnsureShowTargets()
+    {
+        _showTargetsUsed=true;
+        if(_showWidth==_width && _showHeight==_height)return;
+        ReleaseShowTargets();
+        try {
+            for(var i=0;i<_showTargets.Length;i++) {
+                _showTargets[i]=(_gl!.GenFramebuffer(),_gl.GenTexture());
+                BindInput(_showTargets[i].Texture); SetTextureOptions();
+                _gl.TexImage2D(TextureTarget.Texture2D,0,InternalFormat.Rgba8,(uint)_width,(uint)_height,0,PixelFormat.Rgba,PixelType.UnsignedByte,null);
+                _gl.BindFramebuffer(FramebufferTarget.Framebuffer,_showTargets[i].Fbo);
+                _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer,FramebufferAttachment.ColorAttachment0,TextureTarget.Texture2D,_showTargets[i].Texture,0);
+                if(_gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer)!=GLEnum.FramebufferComplete)throw new InvalidOperationException("Show framebuffer is incomplete.");
+            }
+            _showWidth=_width; _showHeight=_height; ShowTargetAllocationCount++;
+        } catch { ReleaseShowTargets(); throw; }
+    }
+    private void ReleaseShowTargets()
+    {
+        if(_gl is not null)foreach(var target in _showTargets) { if(target.Texture!=0)_gl.DeleteTexture(target.Texture); if(target.Fbo!=0)_gl.DeleteFramebuffer(target.Fbo); }
+        Array.Clear(_showTargets); _showWidth=_showHeight=0;
+    }
+}

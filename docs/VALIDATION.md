@@ -200,7 +200,7 @@ Die anschließende Showprobe des Pakets bestand mit Spout und modellbasierter Ti
 
 ## Gebündelte Prüfung des DXGI-Rendertakts bei 60 Hz
 
-- `dotnet build VideoMixer.slnx -c Release --no-restore` baute Desktop und Node ohne Warnungen. 64 gezielte .NET-Tests für Ausgabe-Mapping, Kalibrierung und Performance-Steuerung bestanden.
+- `dotnet build Fluxelier.slnx -c Release --no-restore` baute Desktop und Node ohne Warnungen. 64 gezielte .NET-Tests für Ausgabe-Mapping, Kalibrierung und Performance-Steuerung bestanden.
 - Die finale GPU-/UI-Prüfung bestand 276 Prüfungen für Textur-Uploads und 173 für Rendering und Dialoge. Neun Taktprüfungen decken 60 und 59,94 Hz, kurze Abweichungen, ausgefallene Intervalle und Wiederanlauf ab. Die Prüfung mit unabhängigen DXGI-Ausgaben meldete am Ende den tatsächlich aktiven hochauflösenden Takt. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-bcd082abb9754dd2aa7927fc8de9f5d9/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-bcd082abb9754dd2aa7927fc8de9f5d9/rendering/smoke.json)
 - Im 60-Sekunden-A/B-Test desselben Builds sank die Zahl der DXGI-Aufruflücken über 25 ms von 35 auf eine. Lange Bildabstände sanken von 49 auf 41 und von 47 auf 28. [Lastvergleich](PERFORMANCE_BENCHMARK.md#gleichmäßiger-dxgi-rendertakt-bei-60-hz)
 
@@ -212,7 +212,7 @@ Die anschließende Showprobe des Pakets bestand mit Spout und modellbasierter Ti
 
 ## Gebündelte Prüfung der Avalonia-Renderphase nach der Bildübernahme
 
-- `dotnet build VideoMixer.slnx -c Release --no-restore` baute Desktop und Node ohne Warnungen. 189 gezielte Medien-, Wiedergabe-, Ausgabe-, Performance- und Monitoringtests bestanden.
+- `dotnet build Fluxelier.slnx -c Release --no-restore` baute Desktop und Node ohne Warnungen. 189 gezielte Medien-, Wiedergabe-, Ausgabe-, Performance- und Monitoringtests bestanden.
 - Die GPU-/UI-Gruppen verwendeten eigene Testmedien. `texture-uploads` bestand mit jeweils 262 Prüfungen unter DirectComposition, WinUI und DXGI. `rendering` bestand mit jeweils 173 Prüfungen unter DirectComposition und DXGI. Das absichtlich angehaltene Custom Visual löste genau eine Vorproduktion innerhalb des Texturnings aus. Der unabhängige Ausgang zeichnete weiter. Nach Freigabe wurde das richtige Farbbalkenbild geprüft. [DirectComposition](../artifacts/avalonia-output-validation-7d29c1ca011f4671ab6dfd5e1942523f/texture-uploads/smoke.json) · [WinUI](../artifacts/avalonia-output-validation-9a1e5f576d164d03809812612405d602/texture-uploads/smoke.json) · [DXGI](../artifacts/avalonia-output-validation-fc95cee715724bdcb7f67ff3abaeaef9/texture-uploads/smoke.json)
 - Der abschließende Start über die automatische Backend-Auswahl bestand ebenfalls mit 262 Upload- und 173 Rendering-Prüfungen. Beide Benchmark-Fenster zeichneten direkt aus der GPU-Textur über DXGI und D3D11-Fences. [Uploads](../artifacts/avalonia-output-validation-f27f41cb71494880b5af7799d2b94bfd/texture-uploads/smoke.json) · [Rendering](../artifacts/avalonia-output-validation-f27f41cb71494880b5af7799d2b94bfd/rendering/smoke.json)
 - Die 60-Sekunden-Traces zeichnen zwei getrennte Full-HD-Ausgänge mit getrennten Kompositionen und acht synthetischen Videolayern auf. Der Lastvergleich führt Bildrate und größte Lücke je Fenster sowie die Dauer der Zielvorbereitung auf. [Renderphase nach der Bildübernahme](PERFORMANCE_BENCHMARK.md#avalonia-renderphase-nach-der-bildübernahme)
@@ -242,8 +242,8 @@ Der Release-Konfigurationsbuild lief ohne Warnungen und Fehler durch. 180 geziel
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Nach mehr als zehn gebündelten Änderungen bestanden unter DirectComposition 222 Prüfpunkte für Ausgabe und Uploads sowie 173 für Rendering und Dialoge. Unter WinUI bestanden zusätzlich die 222 Prüfpunkte für Ausgabe und Uploads. Die Prüfungen beobachten das Parken im Blackout, das selbstständige Aufwachen mit gültigen Bildpixeln, das Wiedereinblenden eines Ausgabefensters und die fortschreitenden Animationsaufrufe auf einem Hintergrundthread nach dem Schließen beider Ausgaben. Die Ausgabeprüfung mit 222 Punkten bestand erneut auf dem finalen Build. [DirectComposition-Ausgabe](../artifacts/avalonia-output-validation-52e15d8e612245559b93f1e6d432af77/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-7714193fd78d46b9a17332e916f5a745/rendering/smoke.json) · [WinUI-Ausgabe](../artifacts/avalonia-output-validation-026c467a215e4f2d98edb8c500cc9f2c/texture-uploads/smoke.json) · [Lastvergleich](PERFORMANCE_BENCHMARK.md#vergleich-der-windows-animationstakte)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -NativeAnimationClock
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -CompositionBackend winui
@@ -254,8 +254,8 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Nach dem Bündel aus mehr als zehn Änderungen und der anschließenden Korrektur der gemeinsamen Leinwand bestanden 209 GPU-/UI-Prüfpunkte für Ausgabe und Uploads sowie 173 für Rendering und Dialoge. Die Spiegelprüfung lässt die Animationsübernahme gezielt aus. Sie prüft danach die Übernahme beim vollständigen Zeichenaufruf, die korrekten Bildpixel in beiden Fenstern und den Wiederanlauf. Die Ausgabeprüfung verifiziert auch, dass kompatible, getrennt gezeichnete Fenster nach einer Routingänderung ihre GPU-Leinwand wieder teilen. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-895710ef1c144d6fa38d92b119bbda2a/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-895710ef1c144d6fa38d92b119bbda2a/rendering/smoke.json) · [Lastvergleich](PERFORMANCE_BENCHMARK.md#bildübernahme-im-avalonia-rendertakt)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -AnimationOnlyOutput
 ```
@@ -265,8 +265,8 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Nach mehr als zehn gebündelten Änderungen bestanden 203 GPU-/UI-Prüfpunkte für Ausgabe und Uploads sowie 173 für Rendering und Dialoge. Die Prüfung hält die Bildübernahme an einem Ausgang zurück, kontrolliert die Begrenzung auf ein bereitstehendes Bild und die weiterlaufende Darstellung am zweiten Fenster. Sie prüft gültige Bildpixel während der Wartezeit, den automatischen Wiederanlauf und das Verwerfen des alten Bilds beim Wechsel des Testmusters. Frame-Readback, Blackout, Größenwechsel, Spiegelung und Schließen sind ebenfalls geprüft. Die fokussierte Wiederholung nach der Korrektur der Spiegelbindung bestand mit 205 Prüfpunkten, einschließlich der Bildpixel beider Fenster nach einer Profilumbenennung. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-080a54ba783f46e8a4443f362b6ba0c4/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-b7abd4f97c6044efae5cd115ee34d662/rendering/smoke.json) · [Lastvergleich](PERFORMANCE_BENCHMARK.md#lastvergleich-der-direkten-ausgabe)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -CommitOutput
 ```
@@ -276,8 +276,8 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Nach mehr als zehn gebündelten Änderungen bestanden 192 GPU-/UI-Prüfpunkte für Ausgabe und Uploads sowie 173 für Rendering und Dialoge. Die Ausgabeprüfung hält eine echte Fence-Benachrichtigung testweise zurück und prüft, dass der einmalige Check fertige Bilder selbstständig weitergibt. Sie prüft auch den laufenden zweiten Ausgang, spät eintreffende Benachrichtigungen, Schließen und Wiederöffnen, den Snapshot-Pfad und die bisherigen Fälle für Readback, Blackout und Größenwechsel. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-46e67372a6bf4fb495f55be99cc87e45/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-46e67372a6bf4fb495f55be99cc87e45/rendering/smoke.json) · [Lastvergleich](PERFORMANCE_BENCHMARK.md#vergleich-der-frame-übergabe)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -RegisteredFenceWait
 ```
@@ -287,8 +287,8 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Nach mehr als zehn gebündelten Änderungen meldeten die GPU-/UI-Gruppen 190 und 173 erfolgreiche Prüfeinträge. Die Ausgabeprüfung bestätigt die direkte Zeichnung beider Fenster aus vorhandenen GPU-Texturen, die Farben und Orientierung eines ausgewechselten Kalibrierungsmusters, die begrenzte Pufferanzahl und die Übernahme der eigenen Darstellung nach dem Schließen des führenden Ausgabefensters. Blackout, Größen- und Moduswechsel, gezielte Bildabfragen und getrennte Farbkorrektur werden ebenfalls geprüft. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-d9a6df01e33d4440ba9e70fd2d608f14/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-d9a6df01e33d4440ba9e70fd2d608f14/rendering/smoke.json) · [Lastvergleich](PERFORMANCE_BENCHMARK.md#direkte-gpu-textur-im-avalonia-renderdurchlauf)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -SnapshotOutput
 ```
@@ -298,8 +298,8 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Nach mehr als zehn gebündelten Änderungen meldeten die GPU-/UI-Gruppen 182 und 173 erfolgreiche Prüfeinträge. Die Ausgabeprüfung hält testweise einen GPU-Frame zurück und beobachtet im zweiten Fenster fortlaufende Veröffentlichungen. Sie prüft ausbleibende Polling-Aufträge, gezielte Bildabfragen während des Wartens, das Verwerfen alter Bilder bei Blackout und das Schließen oder Wiederöffnen während eines ausstehenden GPU-Signals. Die Gruppen prüfen auch Ausgabegeometrie, Farbkorrektur und den gespiegelten Ausgabestatus. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-47f612e3aefd40928dc4dfa555adfecd/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-47f612e3aefd40928dc4dfa555adfecd/rendering/smoke.json) · [Lastmessung](PERFORMANCE_BENCHMARK.md#batch-wartezeit-bei-zwei-windows-ausgängen)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -PollGpuFences
 ```
@@ -309,8 +309,8 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Nach mehr als zehn gebündelten Änderungen meldeten die GPU-/UI-Gruppen auf dem DirectComposition-Pfad 178 und 173 erfolgreiche Prüfeinträge. Die Ausgabeprüfung vergleicht Hintergrundtexturen mit dem erwarteten Alpha und der jeweiligen Farbkorrektur. Sie prüft exakte Bildabfragen bei pausiertem Video und bei ausstehendem GPU-Frame, die Freigabe des Upload-Geräts beim Schließen, die fortlaufende Ausgabe am zweiten Fenster sowie Bildübergabe und Ausgabestatus des gespiegelten Fensters ohne eigenen GL-Aufruf. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-29145e6edd144550b4716afdcd7427f4/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-29145e6edd144550b4716afdcd7427f4/rendering/smoke.json) · [Zeitspuren](PERFORMANCE_BENCHMARK.md#upload-staging-und-abschluss-der-ausgabe)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -QueuedProduction
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -InlineStaging -EagerPresentation -CompositionBackend dxgi
@@ -321,8 +321,8 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 Der Build war ohne Warnungen und Fehler erfolgreich. 180 gezielte .NET-Tests bestanden. Die beiden GPU-/UI-Gruppen meldeten 156 und 173 erfolgreiche Prüfeinträge. Die Ausgabeprüfung liest direkt aus Avalonias Ausgabevisual und deckt belegte Exportpuffer, fortlaufende Ausgabe im zweiten Fenster, Blackout, Größen- und Moduswechsel sowie Schließen und Wiederöffnen ab. Zwei laufende Ausgabefenster prüfen das Teilen der Bildmischung und identischer Snapshots, individuelle Farbkorrektur, getrennte Ebenenrouten und die Freigabe der GPU-Texturen. [Ausgabe und Uploads](../artifacts/avalonia-output-validation-f9f0781249b8472b82cd6a22ccb0ec2f/texture-uploads/smoke.json) · [Rendering und Dialoge](../artifacts/avalonia-output-validation-f9f0781249b8472b82cd6a22ccb0ec2f/rendering/smoke.json)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests|FullyQualifiedName~PerformanceControlsTests'
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60 -StandardHandoff -IndependentCanvases
 ```
@@ -332,9 +332,9 @@ dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build
 153 gezielte .NET-Tests und 121 GPU-/UI-Prüfeinträge bestanden. Der GPU-Lauf prüft, dass ein überfälliger Batch genau eine Folgeanforderung pro Fenster hält und das zweite Fenster weiter rendert. Eine Bildabfrage und eine Pixelprobe verwenden gemeinsam den folgenden Frame. Die Prüfung deckt auch das Freigeben eines abgebrochenen Wartevorgangs und das Schließen und Wiederöffnen während eines ausstehenden Batches ab. Der Vergleich der beiden RGBA-Pfade verwendet einen gehaltenen Referenzframe, um versionsgleiche Texturfreigabe zu prüfen. [GPU-Bericht](../artifacts/output-handoff-smoke-992628bec622453495ba2debb98152f6/smoke.json) · [Analyse und Messwerte](PERFORMANCE_BENCHMARK.md#untersuchung-langer-renderabstände)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests'
-Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/output-handoff-smoke/smoke.json texture-uploads' -WindowStyle Hidden -Wait
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~NodeMonitoringTests'
+Start-Process ./src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/output-handoff-smoke/smoke.json texture-uploads' -WindowStyle Hidden -Wait
 ./scripts/Measure-Performance.ps1 -EightLayersOnly -TraceHandoffs -SampleSeconds 60
 ```
 
@@ -343,9 +343,9 @@ Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -Argume
 123 gezielte .NET-Tests und 106 GPU-/UI-Prüfeinträge bestanden. 19 der Prüfeinträge decken die gemeinsame Batch-Abrechnung, Grenzen für Zeit, Alter und Versionsabstand sowie den Vorrang bereits aufgeschobener Uploads ab. Die integrierte GPU-Prüfung umfasst beide Ausgaben, Direct3D-Freigabe, lokalen Upload, neue Quellversionen, Bildabfragen und Loop-Überblendungen. Der FFmpeg-Test prüft auch den vorlesenden Decoder im pausierten Start, beim Fortsetzen und beim Beenden. [GPU-Bericht](../artifacts/frame-pacing-smoke-ac05867736eb411f8886bb0bc895d712/smoke.json) · [Acht-Ebenen-Messungen](PERFORMANCE_BENCHMARK.md#frame-pacing-für-lokale-vj-ausgaben)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests'
-Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/frame-pacing-smoke/smoke.json texture-uploads' -WindowStyle Hidden -Wait
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~TransportTests|FullyQualifiedName~MediaTime|FullyQualifiedName~SharedMediaDecodeTests|FullyQualifiedName~OutputMappingTests'
+Start-Process ./src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/frame-pacing-smoke/smoke.json texture-uploads' -WindowStyle Hidden -Wait
 ./scripts/Measure-Performance.ps1 -SampleSeconds 16
 ```
 
@@ -354,9 +354,9 @@ Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -Argume
 Nach dem Uploadbündel bestanden 99 gezielte .NET-Tests und 87 GPU-/UI-Prüfeinträge. Die GPU-Prüfung vergleicht gepackte RGB- und transparente RGBA-Quellen, aktualisierte Frames desselben Decoders, den allgemeinen Videopfad und die Loop-Überblendung. Sie prüft auch den lokalen Ersatzpfad, erneutes Öffnen eines Ausgabefensters und die Freigabe der Uploadpuffer im Leerlauf sowie beim Schließen. [GPU-Bericht](../artifacts/texture-upload-smoke-ccb339138d674aaebc5d2ef3daa2d634/smoke.json) · [Vergleich bei acht Ebenen](PERFORMANCE_BENCHMARK.md#uploadvergleich-mit-acht-videoebenen-und-zwei-ausgaben)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~LiveCaptureSourceTests|FullyQualifiedName~OutputMappingTests'
-Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/upload-smoke/smoke.json texture-uploads' -WindowStyle Hidden -Wait
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~MediaTests|FullyQualifiedName~ClipPlaybackTests|FullyQualifiedName~LoopCrossfade|FullyQualifiedName~PlaylistTests|FullyQualifiedName~LiveCaptureSourceTests|FullyQualifiedName~OutputMappingTests'
+Start-Process ./src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/upload-smoke/smoke.json texture-uploads' -WindowStyle Hidden -Wait
 ```
 
 ## Gebündelte Renderprüfung im Entwicklungsbuild nach 0.71.0
@@ -364,9 +364,9 @@ Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -Argume
 105 gezielte .NET-Tests und 173 GPU-/UI-Prüfungen bestanden. Das Mausziehen startet in beiden Vorschauhälften und erreicht beim Zoomen denselben Bildrand. Die Prüfung umfasst Pointer-Capture, Freigabe, Rückwärtsziehen am Rand und Zentrieren. Der Ausgabetest vergleicht den direkten Vollbildpfad mit allgemeinem Mapping, prüft versetzte und überlappende Slices und vergleicht die Vignette in beiden Videopfaden. Bei fehlendem FFmpeg läuft die GPU-Prüfung mit Shader-Fixtures. [Bericht](../artifacts/rendering-batch-smoke.json)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~RetroPalette|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~EffectParameterTests|FullyQualifiedName~PerformanceControlsTests|FullyQualifiedName~SessionPackageTests.PackageKeepsNamedEffectParametersAndMidiAddresses'
-Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/rendering-batch-smoke.json rendering' -WindowStyle Hidden -Wait
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~RetroPalette|FullyQualifiedName~OutputMappingTests|FullyQualifiedName~OutputCalibrationTests|FullyQualifiedName~EffectParameterTests|FullyQualifiedName~PerformanceControlsTests|FullyQualifiedName~SessionPackageTests.PackageKeepsNamedEffectParametersAndMidiAddresses'
+Start-Process ./src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/rendering-batch-smoke.json rendering' -WindowStyle Hidden -Wait
 ```
 
 ## Gezielte Prüfung im Entwicklungsbuild nach 0.71.0
@@ -378,9 +378,9 @@ Der Generator wurde mit einer synthetischen PNG-Datei und einem pausierten FFmpe
 Die Vorher-Nachher-Prüfung liest Pixel aus beiden Ansichten zurück. Sie prüft den gemeinsamen Bildausschnitt beim Zoomen, gröbere Bayer-Zellen bei größerer Zellgröße, Eingangs-Alpha, Bildausrichtung, die Abdeckung bei zwei Stärken, den Wechsel zu Clustered dots und die Zuordnung bei Stärke null. Zoom, Dithering-Regler und Vergleich wurden auch im kompakten Dialog geprüft. Anwenden übernimmt die Zellgröße zusammen mit der Palette. Undo stellt die ursprünglichen Dithering-Werte und ihre Driver wieder her. [Paletten automatisch erstellen](EFFECTS.md#paletten-automatisch-erstellen)
 
 ```powershell
-dotnet build VideoMixer.slnx -c Release
-dotnet test tests/VideoMixer.Tests/VideoMixer.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~RetroPalette|FullyQualifiedName~SessionPackageTests.PackageKeepsNamedEffectParametersAndMidiAddresses'
-Start-Process ./src/VideoMixer.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/retro-palette-smoke.json retro-palette' -WindowStyle Hidden -Wait
+dotnet build Fluxelier.slnx -c Release
+dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~RetroPalette|FullyQualifiedName~SessionPackageTests.PackageKeepsNamedEffectParametersAndMidiAddresses'
+Start-Process ./src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe -ArgumentList '--smoke-test artifacts/retro-palette-smoke.json retro-palette' -WindowStyle Hidden -Wait
 ```
 
 ## Erfolgreich geprüft

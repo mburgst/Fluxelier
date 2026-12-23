@@ -20,14 +20,14 @@ $stageRoot = Join-Path $releasesRoot $stageId
 $publishRoot = Join-Path $stageRoot $releaseName
 New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
 try {
-    dotnet publish (Join-Path $taskRoot 'src/VideoMixer.Desktop/VideoMixer.Desktop.csproj') --no-restore -p:PublishProfile=Windows-x64 -o $publishRoot
+    dotnet publish (Join-Path $taskRoot 'src/Fluxelier.Desktop/Fluxelier.Desktop.csproj') --no-restore -p:PublishProfile=Windows-x64 -o $publishRoot
     if ($LASTEXITCODE -ne 0) { throw 'Release publish failed.' }
     if (!(Test-Path -LiteralPath (Join-Path $publishRoot 'Fluxelier.VirtualCamera.dll') -PathType Leaf)) {
         throw 'The bundled virtual camera component is missing. Build it with Build-VirtualCamera.ps1.'
     }
     # The node launcher shares the same managed/native files; only its apphost,
     # assembly and runtime/dependency manifests are additional files.
-    dotnet publish (Join-Path $taskRoot 'src/VideoMixer.Node/VideoMixer.Node.csproj') --no-restore -c Release -r win-x64 --self-contained false -p:DebugType=none -p:DebugSymbols=false -o $publishRoot
+    dotnet publish (Join-Path $taskRoot 'src/Fluxelier.Node/Fluxelier.Node.csproj') --no-restore -c Release -r win-x64 --self-contained false -p:DebugType=none -p:DebugSymbols=false -o $publishRoot
     if ($LASTEXITCODE -ne 0) { throw 'Node launcher publish failed.' }
     # Dependencies also ship symbols, linker libraries and a macOS MIDI library.
     # Keep runtime files for this x64 distribution. Development files remain in bin/obj.
@@ -41,11 +41,11 @@ try {
     Copy-Item -LiteralPath (Join-Path $taskRoot 'docs/RELEASE_README.txt') -Destination (Join-Path $publishRoot 'START_HERE.txt')
     New-Item -ItemType Directory -Path (Join-Path $publishRoot 'artwork') -Force | Out-Null
     foreach ($asset in @('app.ico','app-256.png')) {
-        Copy-Item -LiteralPath (Join-Path $taskRoot "src/VideoMixer.Desktop/Assets/Branding/$asset") -Destination (Join-Path $publishRoot 'artwork')
+        Copy-Item -LiteralPath (Join-Path $taskRoot "src/Fluxelier.Desktop/Assets/Branding/$asset") -Destination (Join-Path $publishRoot 'artwork')
     }
     New-Item -ItemType Directory -Path (Join-Path $publishRoot 'setup') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-Ffmpeg.ps1') -Destination (Join-Path $publishRoot 'setup')
-    $assets = Get-Content -LiteralPath (Join-Path $taskRoot 'src/VideoMixer.Desktop/obj/project.assets.json') -Raw | ConvertFrom-Json
+    $assets = Get-Content -LiteralPath (Join-Path $taskRoot 'src/Fluxelier.Desktop/obj/project.assets.json') -Raw | ConvertFrom-Json
     $dependencies = foreach ($entry in $assets.libraries.PSObject.Properties | Where-Object { $_.Value.type -eq 'package' }) {
         [ordered]@{ Package=$entry.Name; Sha512=$entry.Value.sha512 }
     }
