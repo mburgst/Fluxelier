@@ -11,7 +11,7 @@ public sealed record YoutubeImportResult(ClipDefinition Clip,bool Reused);
 /// <summary>Immutable persistent media files; a project references them like any other local source.</summary>
 public sealed class YoutubeImporter(IYoutubeSource source,string ffmpeg,string ffprobe,string cacheDirectory)
 {
-    public static string DefaultDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VideoMixer","Media","YouTube");
+    public static string DefaultDirectory => AppDataPaths.For("Media","YouTube");
     private sealed record Manifest(int Version,int Height,YoutubeVideo Video,long Bytes,long Modified)
     {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

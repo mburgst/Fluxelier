@@ -17,13 +17,12 @@ public sealed partial class RetroPaletteStore(string path)
     private string? _fingerprint;
     public bool Loaded { get; private set; }
     public ImmutableArray<RetroPaletteData> Palettes { get; private set; } = [];
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "VideoMixer", "retro-palettes", "library.json");
+    public static string DefaultPath => AppDataPaths.For("retro-palettes", "library.json");
 
     public string SuggestName(string name)
     {
         var reserved = Palettes.Select(palette => palette.Name).ToHashSet(NameComparer);
-        return reserved.Contains(name) ? FindCopyName(name, reserved) : name;
+        return reserved.Contains(name) ? CopyNames.FindFree(name, reserved, RetroPaletteData.MaxNameLength) : name;
     }
 
     public async Task LoadAsync(CancellationToken cancellation = default)

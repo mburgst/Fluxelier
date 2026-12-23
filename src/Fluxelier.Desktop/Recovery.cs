@@ -69,7 +69,7 @@ public sealed partial class MainWindow
     private async Task InitializeRecovery()
     {
         try {
-            _recovery=new RecoveryStorage(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VideoMixer","Recovery"));
+            _recovery=new RecoveryStorage(AppDataPaths.For("Recovery"));
             if(_recovery.List().Count>0) await OpenRecovery();
         } catch(Exception e) { SetStatus("Recovery unavailable: "+e.Message); }
     }

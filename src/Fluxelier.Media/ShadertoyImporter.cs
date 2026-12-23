@@ -14,7 +14,7 @@ public sealed class ShadertoyImporter(IShadertoySource source,string cacheDirect
 {
     // JSON escaping can expand valid 128-KiB GLSL beyond the API's 512-KiB response limit.
     private const int MaximumManifestBytes = 1024*1024;
-    public static string DefaultDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VideoMixer","Media","Shadertoy");
+    public static string DefaultDirectory => AppDataPaths.For("Media","Shadertoy");
     private sealed record Manifest(int Version,ShadertoyDocument Document,string Hash);
     private sealed record Cached(string Folder,Manifest Manifest);
     private static string Hash(ShadertoyDocument document,ShaderAsset asset) => Convert.ToHexString(SHA256.HashData(asset.Textures.Length == 0 ?

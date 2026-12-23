@@ -8,7 +8,7 @@ namespace Fluxelier.Desktop;
 public sealed partial class MainWindow
 {
     internal bool AllowNodeDeployment { get; set; }
-    internal string NodeDeploymentCache { get; set; }=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VideoMixer","NodeDeployments");
+    internal string NodeDeploymentCache { get; set; }=AppDataPaths.For("NodeDeployments");
     internal static readonly PackageLimits DeploymentLimits=new(NodeDeploymentReceiver.MaximumArchiveBytes-32*1024*1024,NodeDeploymentReceiver.MaximumArchiveBytes-32*1024*1024);
     internal string? LastDeploymentBackup { get; private set; }
     private NodeDeploymentReceiver CreateNodeDeployment(NodeSession session)

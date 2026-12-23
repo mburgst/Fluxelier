@@ -22,7 +22,7 @@ public sealed class PresetLibraryStore(string path)
     private string? _fingerprint;
     public bool Loaded { get; private set; }
     public string FilePath => _file.FilePath;
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VideoMixer","effect-presets","library.json");
+    public static string DefaultPath => AppDataPaths.For("effect-presets","library.json");
     public static string Key(Guid id) => "user:"+id.ToString("N");
     public static EffectPreset Snapshot(EffectPreset preset)
     {

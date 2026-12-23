@@ -44,7 +44,7 @@ public sealed partial class RetroPaletteStore
                     additions.Add(palette);
                     continue;
                 }
-                var name = FindCopyName(palette.Name, reserved);
+                var name = CopyNames.FindFree(palette.Name, reserved, RetroPaletteData.MaxNameLength);
                 reserved.Add(name);
                 additions.Add(new(name, palette.Colors));
             }
@@ -77,17 +77,5 @@ public sealed partial class RetroPaletteStore
             transfer.Format == PaletteFormat && transfer.Palettes.Length != 1)
             throw new InvalidDataException("The file contains an invalid number of palettes.");
         ValidateNames(transfer.Palettes);
-    }
-
-    private static string FindCopyName(string name, HashSet<string> reserved)
-    {
-        for (var number = 2; ; number++)
-        {
-            var suffix = FormattableString.Invariant($" ({number})");
-            var length = Math.Min(name.Length, RetroPaletteData.MaxNameLength - suffix.Length);
-            if (char.IsHighSurrogate(name[length - 1])) length--;
-            var candidate = name[..length].TrimEnd() + suffix;
-            if (!reserved.Contains(candidate)) return candidate;
-        }
     }
 }

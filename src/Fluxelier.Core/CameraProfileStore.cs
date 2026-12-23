@@ -40,8 +40,7 @@ public sealed partial class CameraProfileStore(string path)
         ImmutableDictionary<string, CameraProfileRememberedAssignment>.Empty;
     public bool Loaded { get; private set; }
     public ImmutableArray<CameraProfile> Profiles { get; private set; } = [];
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "VideoMixer", "camera-profiles", "library.json");
+    public static string DefaultPath => AppDataPaths.For("camera-profiles", "library.json");
 
     public async Task LoadAsync(CancellationToken cancellation = default)
     {
@@ -142,7 +141,7 @@ public sealed partial class CameraProfileStore(string path)
                     continue;
                 }
                 if (!renameOnConflict) throw new InvalidDataException("This camera already has a profile with that name.");
-                var name = FindCopyName(profile.Name, names);
+                var name = CopyNames.FindFree(profile.Name, names, MaxNameLength);
                 names.Add(name);
                 copies.Add(profile with { Name = name });
             }
@@ -183,18 +182,6 @@ public sealed partial class CameraProfileStore(string path)
             var names = library.AssignmentNames?.GetValueOrDefault(pair.Key);
             return new CameraProfileRememberedAssignment(pair.Key, names?.SourceName, pair.Value, names?.TargetName);
         }, StringComparer.Ordinal);
-
-    private static string FindCopyName(string name, HashSet<string> names)
-    {
-        for (var number = 2; ; number++)
-        {
-            var suffix = FormattableString.Invariant($" ({number})");
-            var length = Math.Min(name.Length, MaxNameLength - suffix.Length);
-            if (char.IsHighSurrogate(name[length - 1])) length--;
-            var candidate = name[..length].TrimEnd() + suffix;
-            if (!names.Contains(candidate)) return candidate;
-        }
-    }
 
     private static void Validate(Library library)
     {

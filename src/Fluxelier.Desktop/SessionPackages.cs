@@ -8,7 +8,7 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private static string PackageCacheDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoMixer", "Packages");
+    private static string PackageCacheDirectory => AppDataPaths.For("Packages");
     private Button SaveMenuButton()
     {
         var save = Ui.MenuAction("Save session", () => _ = SaveProject());

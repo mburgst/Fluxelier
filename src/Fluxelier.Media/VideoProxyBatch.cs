@@ -10,8 +10,7 @@ public sealed class VideoProxyBatch(string ffmpeg, string ffprobe, string root) 
 {
     private string? _directory;
 
-    public static string DefaultDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "VideoMixer", "Media", "Proxies");
+    public static string DefaultDirectory => AppDataPaths.For("Media", "Proxies");
 
     public async Task<IReadOnlyList<(MediaResource Original, VideoProxy? Proxy)>> PrepareAsync(
         IReadOnlyList<MediaResource> videos, IProgress<VideoProxyProgress>? progress, CancellationToken cancellation)
