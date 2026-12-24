@@ -11,6 +11,11 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
+    private static ClipPlaybackWindow OpenPlaybackEditor() =>
+        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? desktop.Windows.OfType<ClipPlaybackWindow>().Single()
+            : throw new InvalidOperationException("The playback editor needs the desktop lifetime.");
+
     private static async Task CreateClipRangeFixture(string executable, string path)
     {
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
@@ -68,11 +73,11 @@ public sealed partial class MainWindow
         Check(!ReferenceEquals(_thumbnails.Get(layer.Clips[0]!.Id),_thumbnails.Get(layer.Clips[1]!.Id)),"Different ranges have separate cached posters");
         var history = _engine.UndoCount;
         var cancelEdit = EditClipPlayback();
-        var cancelled = ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows.OfType<ClipPlaybackWindow>().Single();
+        var cancelled = OpenPlaybackEditor();
         cancelled.InPoint.Text = "0"; cancelled.Close(); await cancelEdit;
         Check(layer.Clips[1]!.Playback.InSeconds==2 && _engine.UndoCount==history,"Closing range editor discards uncommitted values");
         var edit = EditClipPlayback();
-        var dialog = ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows.OfType<ClipPlaybackWindow>().Single();
+        var dialog = OpenPlaybackEditor();
         await Wait(() => dialog.ApplyButton.IsEnabled);
         dialog.InPoint.Text = "00:00:02.000"; dialog.ToEnd.IsChecked = false; dialog.OutPoint.Text = "00:00:01.000";
         dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

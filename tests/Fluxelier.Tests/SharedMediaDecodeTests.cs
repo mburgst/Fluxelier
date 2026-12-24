@@ -59,6 +59,8 @@ public sealed class SharedMediaDecodeTests
         await Wait(() => source.MediaPositionSeconds >= 1.26);
         Assert.InRange(source.MediaPositionSeconds, 1.26, 1.31);
         AssertColor(source.Frame, 1);
+        source.Dispose();
+        await source.Completion.WaitAsync(TimeSpan.FromSeconds(5));
     }
     private static bool Color(VideoFrame frame,int channel) { lock(frame.SyncRoot) { var i=((frame.Height/2)*frame.Width+frame.Width/2)*4; return frame.Pixels[i+channel]>230 && frame.Pixels[i+(channel+1)%3]<15; } }
     private static void AssertColor(VideoFrame frame,int channel)=>Assert.True(Color(frame,channel));

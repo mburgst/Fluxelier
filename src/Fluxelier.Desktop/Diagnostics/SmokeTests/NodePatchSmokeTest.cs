@@ -1600,6 +1600,11 @@ public sealed partial class MainWindow
         var label = MixLabel("2 · Invert");
         Drag(label, Center(label));
         check(Socket("Mix input 2").IsFocused && PreviewIsCurrent(), "Clicking the mix row label inspects its exact socket during playback");
+        var labelRequest = new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent };
+        label.RaiseEvent(labelRequest);
+        var labelMenu = Socket("Mix input 2").ContextMenu!;
+        check(labelRequest.Handled && labelMenu.IsOpen, "Right-clicking the mix row label opens the cable menu of its socket");
+        labelMenu.Close();
         Drag(Socket("red output"), Center(label), _ => check(Socket("Mix input 2").BorderThickness.Top > 0,
             "Dragging over the source name highlights the corresponding socket"));
         check(MixInput(2) == "red · Input" && MixInput(1) == "red · Input", "Dropping on a mix label changes only that use of the source");

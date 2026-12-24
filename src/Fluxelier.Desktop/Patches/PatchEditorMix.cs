@@ -35,7 +35,8 @@ internal sealed partial class PatchEditorWindow
         handle.ContextRequested += (_, args) =>
         {
             socket.Focus();
-            socket.ContextMenu?.Open(handle);
+            // The menu belongs to the socket. Avalonia rejects opening it on another control.
+            socket.ContextMenu?.Open(socket);
             args.Handled = true;
         };
         return handle;
