@@ -139,12 +139,14 @@ Version 0.15 ergänzt portable Session-Pakete mit vorhandenen .NET-Bibliotheken 
 
 ## Direkt verwendete Produktpakete
 
+Stand Dezember 2026, nach Version 0.73.0: Avalonia 12.2.2 und DryWetMidi 9.0.0 (beide MIT). Die nativen Pakete von SkiaSharp, HarfBuzzSharp, ANGLE und ONNX Runtime bleiben unverändert, ebenso ihre Hinweise unter `licenses/`. DryWetMidi 9 legt zusätzlich eine Vorschauversion der Microsoft-Komponente `Windows.Devices.Midi2` in das Buildverzeichnis. Fluxelier verwendet WinMM und lädt sie nicht; das Release-Skript entfernt sie aus dem Paket. Versionen stehen zentral in `Directory.Packages.props`.
+
 | Paket | Version | Lizenz / Quelle |
 | --- | --- | --- |
-| Avalonia.Desktop / Avalonia.Themes.Fluent | 12.1.5 | MIT – https://github.com/AvaloniaUI/Avalonia |
+| Avalonia.Desktop / Avalonia.Themes.Fluent | 12.2.2 | MIT – https://github.com/AvaloniaUI/Avalonia |
 | Silk.NET.OpenGL | 2.23.0 | MIT – https://github.com/dotnet/Silk.NET |
 | Microsoft.ML.OnnxRuntime | 1.32.0 | MIT – https://github.com/microsoft/onnxruntime |
-| Melanchall.DryWetMidi | 8.0.3 | MIT – https://github.com/melanchall/drywetmidi |
+| Melanchall.DryWetMidi | 9.0.0 | MIT – https://github.com/melanchall/drywetmidi |
 
 Transitiv: Avalonia-Module, SkiaSharp, HarfBuzzSharp, MicroCom, Silk.NET.Core/Maths, Tmds.DBus.Protocol, die verwaltete ONNX Runtime und Microsoft-Laufzeithelfer. Das vollständige aufgelöste Paketinventar steht in `docs/dependencies.csv`. Genaue Graphen samt Content-Hashes stehen in den `packages.lock.json`-Dateien.
 

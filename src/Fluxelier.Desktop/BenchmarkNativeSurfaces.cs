@@ -34,7 +34,7 @@ internal static class BenchmarkNativeSurfaces
     private static void Install()
     {
         if (_installed) return;
-        // Avalonia 12.1.5 exposes these interfaces in its implementation assembly.
+        // Avalonia exposes these interfaces in its implementation assembly.
         // The reference assembly prevents implementing them directly.
         try
         {

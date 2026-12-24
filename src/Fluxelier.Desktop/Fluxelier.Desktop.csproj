@@ -17,9 +17,9 @@
     <ProjectReference Include="../Fluxelier.Media/Fluxelier.Media.csproj" />
     <ProjectReference Include="../Fluxelier.Midi/Fluxelier.Midi.csproj" />
     <ProjectReference Include="../Fluxelier.Network/Fluxelier.Network.csproj" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.5" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.5" />
-    <PackageReference Include="Silk.NET.OpenGL" Version="2.23.0" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Silk.NET.OpenGL" />
   </ItemGroup>
   <ItemGroup><AvaloniaResource Include="Assets/Branding/app.ico;Assets/Branding/app-256.png" /></ItemGroup>
   <ItemGroup><Content Include="../../samples/demos/**" Link="samples/demos/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>

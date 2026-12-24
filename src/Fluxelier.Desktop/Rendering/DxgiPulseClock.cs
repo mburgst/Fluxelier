@@ -16,7 +16,8 @@ internal static class DxgiPulseClock
     private const uint MaximumWaitMilliseconds = 35;
     private static readonly long DisplayCheckInterval = Stopwatch.Frequency * 2;
 
-    internal static bool TryWrap(FieldInfo outputSlot, MethodInfo waitMethod, object connection, double period, Action<bool> setActive)
+    internal static bool TryWrap(FieldInfo outputSlot, MethodInfo waitMethod, object connection, double period, Action<bool> setActive,
+        Action released)
     {
         if (outputSlot.GetValue(connection) is not { } native || native is WaitProxy) return false;
 
@@ -30,7 +31,7 @@ internal static class DxgiPulseClock
 
         try
         {
-            proxy.Initialize(native, waitMethod, timer, period, setActive);
+            proxy.Initialize(native, waitMethod, timer, period, setActive, released);
             outputSlot.SetValue(connection, proxy);
             return true;
         }
@@ -47,18 +48,21 @@ internal static class DxgiPulseClock
         private MethodInfo _wait = null!;
         private SafeWaitHandle _timer = null!;
         private Action<bool> _setActive = null!;
+        private Action _released = null!;
         private FramePulseSchedule _schedule;
         private long _nextDisplayCheck;
         private double _displayPeriod;
         private int _displayCheckQueued;
         private bool _pulseAvailable, _disposed;
 
-        internal void Initialize(object native, MethodInfo wait, SafeWaitHandle timer, double period, Action<bool> setActive)
+        internal void Initialize(object native, MethodInfo wait, SafeWaitHandle timer, double period, Action<bool> setActive,
+            Action released)
         {
             _native = native;
             _wait = wait;
             _timer = timer;
             _setActive = setActive;
+            _released = released;
             _displayPeriod = period;
             var now = Stopwatch.GetTimestamp();
             _schedule.Reset(now, period);
@@ -83,6 +87,7 @@ internal static class DxgiPulseClock
                 _disposed = true;
                 _timer.Dispose();
                 _setActive(false);
+                _released();
             }
 
             try { return targetMethod.Invoke(_native, args); }

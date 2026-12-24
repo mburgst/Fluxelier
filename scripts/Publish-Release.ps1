@@ -29,10 +29,11 @@ try {
     # assembly and runtime/dependency manifests are additional files.
     dotnet publish (Join-Path $taskRoot 'src/Fluxelier.Node/Fluxelier.Node.csproj') --no-restore -c Release -r win-x64 --self-contained false -p:DebugType=none -p:DebugSymbols=false -o $publishRoot
     if ($LASTEXITCODE -ne 0) { throw 'Node launcher publish failed.' }
-    # Dependencies also ship symbols, linker libraries and a macOS MIDI library.
+    # Dependencies also ship symbols, linker libraries, a macOS MIDI library and a preview build of
+    # Windows MIDI Services. MidiService uses WinMM, so that preview component is never loaded.
     # Keep runtime files for this x64 distribution. Development files remain in bin/obj.
     Get-ChildItem -LiteralPath $publishRoot -File -Recurse | Where-Object {
-        $_.Extension -in @('.pdb','.dylib','.so','.lib') -or $_.Name -eq 'Melanchall_DryWetMidi_Native32.dll'
+        $_.Extension -in @('.pdb','.dylib','.so','.lib') -or $_.Name -like 'Windows.Devices.Midi2.*'
     } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     foreach ($name in @('LICENSE','THIRD_PARTY_NOTICES.md')) { Copy-Item -LiteralPath (Join-Path $taskRoot $name) -Destination $publishRoot }
     Copy-Item -LiteralPath (Join-Path $taskRoot 'licenses') -Destination $publishRoot -Recurse

@@ -1,4 +1,5 @@
 using Melanchall.DryWetMidi.Common;
+using Melanchall.DryWetMidi.Configuration;
 using Melanchall.DryWetMidi.Core;
 using Melanchall.DryWetMidi.Multimedia;
 using Fluxelier.Core;
@@ -7,8 +8,11 @@ namespace Fluxelier.Midi;
 
 public sealed class MidiService : IDisposable
 {
-    private readonly List<InputDevice> _inputs = [];
-    private readonly List<OutputDevice> _outputs = [];
+    // Mappings are stored by device name. WinMM keeps the names that existing sets were recorded with.
+    static MidiService() => LibraryConfiguration.WindowsConfiguration.UseWindowsMidiServices = false;
+
+    private readonly List<InputEndpoint> _inputs = [];
+    private readonly List<OutputEndpoint> _outputs = [];
     private readonly Dictionary<(string Device, int Note), PadLed> _sent = [];
     public event Action<MidiMessage>? MessageReceived;
     public string Status { get; private set; } = "MIDI not connected";
@@ -20,7 +24,7 @@ public sealed class MidiService : IDisposable
         var errors = new List<string>();
         try
         {
-            foreach (var input in InputDevice.GetAll())
+            foreach (var input in InputEndpoint.GetAll())
             {
                 try
                 {
@@ -30,7 +34,7 @@ public sealed class MidiService : IDisposable
                 }
                 catch (Exception error) { errors.Add($"{input.Name}: {error.Message}"); input.Dispose(); }
             }
-            foreach (var output in OutputDevice.GetAll())
+            foreach (var output in OutputEndpoint.GetAll())
             {
                 if (!ApcMiniProfile.IsDevice(output.Name)) { output.Dispose(); continue; }
                 try
@@ -50,7 +54,7 @@ public sealed class MidiService : IDisposable
 
     private void OnReceived(object? sender, MidiEventReceivedEventArgs args)
     {
-        var name = (sender as InputDevice)?.Name ?? "MIDI";
+        var name = (sender as InputEndpoint)?.Name ?? "MIDI";
         MidiMessage? message = args.Event switch
         {
             NoteOnEvent note => new(name, MidiMessageKind.Note, note.Channel, note.NoteNumber, note.Velocity),

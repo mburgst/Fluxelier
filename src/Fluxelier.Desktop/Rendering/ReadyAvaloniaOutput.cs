@@ -196,7 +196,7 @@ public sealed partial class MixerSurface
 
         private static IGlContext CreatePlatformContext()
         {
-            // Avalonia 12.1.5 does not expose the context factory through a public property.
+            // Avalonia does not expose the context factory through a public property.
             // Keep the lookup local and let unsupported platforms use OpenGlControlBase.
             var locator = typeof(AvaloniaLocator).GetProperty("Current")?.GetValue(null);
             var factory = locator?.GetType().GetMethod("GetService", [typeof(Type)])?

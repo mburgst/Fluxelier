@@ -4,7 +4,7 @@ using Avalonia;
 
 namespace Fluxelier.Desktop.Rendering;
 
-// Optional hook for Avalonia 12.1.5. The regular producer remains available if any private member changes.
+// Optional hook, checked against Avalonia 12.2.2. The regular producer remains available if any private member changes.
 internal static class DxgiRenderPass
 {
     private const BindingFlags HiddenInstance = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -107,11 +107,15 @@ internal static class DxgiRenderPass
                 ? new(timer, output, wait, period) : null;
         }
 
+        // Avalonia selects another DXGI output when windows move between displays, open or close.
+        // It releases the wrapped output on this same worker, so the next callback can attach again.
+        private void OnOutputReleased() => _callbacksUntilAttempt = 0;
+
         internal void EnsureAttached()
         {
             if (_failed || --_callbacksUntilAttempt > 0) return;
             _callbacksUntilAttempt = 120;
-            try { DxgiPulseClock.TryWrap(output, wait, connection, period, SetPulseActive); }
+            try { DxgiPulseClock.TryWrap(output, wait, connection, period, SetPulseActive, OnOutputReleased); }
             catch (Exception error) when (error is TypeLoadException or MemberAccessException or NotSupportedException or
                 ArgumentException or InvalidOperationException or TargetInvocationException)
             {
