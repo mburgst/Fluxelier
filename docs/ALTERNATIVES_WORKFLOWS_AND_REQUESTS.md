@@ -18,7 +18,7 @@ Im Quellcode geprüft:
 - [MediaResources.cs](../src/Fluxelier.Core/MediaResources.cs): stabile Ressourcen bis 2.048 Einträge, jedoch keine Tags/Favoriten/Proxy-Varianten im Ressourcenmodell.
 - [OutputModels.cs](../src/Fluxelier.Core/OutputModels.cs): stabile Profile/Slices und Quad-Warp, keine Soft-Edges oder Farbkorrektur je Ausgang.
 - [ShaderChannels.cs](../src/Fluxelier.Desktop/Rendering/ShaderChannels.cs): vier lokale statische Kanäle mit eigener Breite/Höhe und `iChannelResolution`. Das ist noch kein allgemeiner ISF-Host oder frei programmierbarer Bild-Effekt.
-- [EditHistory.cs](../src/Fluxelier.Core/EditHistory.cs) begrenzt Undo auf 100 Einträge; [Recovery.cs](../src/Fluxelier.Desktop/Recovery.cs) taktet Recovery. Ein großes Set verursacht deshalb nicht automatisch das unten beschriebene fremde Undo-Problem. Serialisierungs-/Owner-Zeit unter Last bleibt messenswert.
+- [EditHistory.cs](../src/Fluxelier.Core/EditHistory.cs) begrenzt Undo auf 100 Einträge; [Recovery.cs](../src/Fluxelier.Desktop/Sessions/Recovery.cs) taktet Recovery. Ein großes Set verursacht deshalb nicht automatisch das unten beschriebene fremde Undo-Problem. Serialisierungs-/Owner-Zeit unter Last bleibt messenswert.
 
 ## Elf zusätzliche Referenzen
 
