@@ -1,10 +1,19 @@
-param([string]$AssetName = 'ffmpeg-n9.0-latest-win64-lgpl-9.0.zip')
+# Without -AssetName the newest stable LGPL branch is used. BtbN removes older branches from its latest release.
+param([string]$AssetName)
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 $toolRoot = Join-Path $taskRoot 'tools/ffmpeg'
 if (Test-Path -LiteralPath (Join-Path $toolRoot 'bin/ffmpeg.exe')) { Write-Output 'Local FFmpeg already installed.'; exit 0 }
+# Anonymous API calls share a low rate limit per address. CI passes its own token.
+$headers = if ($env:GH_TOKEN) { @{ Authorization = "Bearer $env:GH_TOKEN" } } else { @{} }
+$release = Invoke-RestMethod 'https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest' -Headers $headers
+if (-not $AssetName) {
+    $stable = '^ffmpeg-n(\d+\.\d+)-latest-win64-lgpl-\1\.zip$'
+    $AssetName = $release.assets.name | Where-Object { $_ -match $stable } |
+        Sort-Object { [version]($_ -replace $stable,'$1') } -Descending | Select-Object -First 1
+    if (-not $AssetName) { throw 'No stable Windows LGPL build found. Pass -AssetName explicitly.' }
+}
 if ($AssetName -notmatch '^ffmpeg-.+-win64-lgpl[^/\\]*\.zip$') { throw 'Only Windows LGPL assets are accepted.' }
-$release = Invoke-RestMethod 'https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest'
 $asset = $release.assets | Where-Object name -eq $AssetName
 if (-not $asset) { throw "Asset not found: $AssetName" }
 $checksumAsset = $release.assets | Where-Object name -eq 'checksums.sha256'
