@@ -97,9 +97,10 @@ public sealed partial class MixerSurface
     private void RetireUnusedTitles()
     {
         if (_usedTitles.Count == _titleTextures.Count) return;
-        foreach (var id in _titleTextures.Keys.Where(id => !_usedTitles.Contains(id)).ToArray())
+        foreach (var (id, title) in _titleTextures)
         {
-            _gl!.DeleteTexture(_titleTextures[id].Texture);
+            if (_usedTitles.Contains(id)) continue;
+            _gl!.DeleteTexture(title.Texture);
             _titleTextures.Remove(id);
         }
     }

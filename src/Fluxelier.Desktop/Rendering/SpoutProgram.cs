@@ -62,7 +62,7 @@ public sealed partial class MixerSurface
 
     private void ReleaseProgramExportTarget()
     {
-        if (_gl is not null) DeleteTemporalTarget(_programExportTarget);
+        if (_gl is not null) DeleteTarget(_programExportTarget);
         _programExportTarget = default;
         _programExportTargetSize = default;
         _programExportDrawSize = default;

@@ -11,8 +11,7 @@ public sealed partial class MixerSurface
     private int ApplyBackgroundCutout(int source, EffectDefinition effect, double seconds, TemporalInput input,
         TemporalHistory history, bool newSourceFrame, bool filePlate)
     {
-        if (!_programs.TryGetValue("effect:live-cutout", out var program))
-            _programs["effect:live-cutout"] = program = Compile(ShaderLibrary.Header(_es) + LiveCutoutFragment);
+        var program = CachedProgram("effect:live-cutout", static es => ShaderLibrary.Header(es) + LiveCutoutFragment);
 
         var gl = _gl!;
         var destination = source == 0 ? 1 : 0;
@@ -51,8 +50,7 @@ public sealed partial class MixerSurface
             if (update && !filePlate)
             {
                 // Reuse one pixel of the free ping-pong target for the exposure and activity estimate.
-                if (!_programs.TryGetValue("effect:live-cutout-statistics", out var statisticsProgram))
-                    _programs["effect:live-cutout-statistics"] = statisticsProgram = Compile(ShaderLibrary.Header(_es) + CutoutStatisticsFragment);
+                var statisticsProgram = CachedProgram("effect:live-cutout-statistics", static es => ShaderLibrary.Header(es) + CutoutStatisticsFragment);
                 Use(statisticsProgram, 0);
                 BindCutoutTextures(plate.Texture, motion.Texture);
                 gl.Uniform1(statisticsProgram.Uniform("uPlate"), 1);

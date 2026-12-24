@@ -14,8 +14,7 @@ public sealed partial class MixerSurface
         if (engine.Project.Blackout || effect.Mix <= 0) return 0;
         var sample = UploadHandSample(textureId, camera, paused, requireHand: true);
         if (sample.Hand is not { } hand) return 0;
-        if (!_programs.TryGetValue("source:hand-cutout", out var program))
-            _programs["source:hand-cutout"] = program = Compile(ShaderLibrary.Header(_es) + HandCutoutFragment);
+        var program = CachedProgram("source:hand-cutout", static es => ShaderLibrary.Header(es) + HandCutoutFragment);
 
         Use(program, 0);
         BindInput(_textures[textureId].Texture);

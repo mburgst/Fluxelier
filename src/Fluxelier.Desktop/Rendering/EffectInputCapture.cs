@@ -44,7 +44,7 @@ public sealed partial class MixerSurface
             gl.BindFramebuffer(FramebufferTarget.Framebuffer,framebuffer);
             gl.FramebufferTexture2D(FramebufferTarget.Framebuffer,FramebufferAttachment.ColorAttachment0,TextureTarget.Texture2D,texture,0);
             if (gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete) throw new IOException("Color snapshot framebuffer is incomplete.");
-            if (!_programs.TryGetValue("sampling:copy",out var copy)) _programs["sampling:copy"] = copy = Compile(EffectShaders.Copy(_es));
+            var copy = CachedProgram("sampling:copy", EffectShaders.Copy);
             gl.Viewport(0,0,(uint)width,(uint)height); gl.Disable(EnableCap.Blend);
             Use(copy,0); BindInput(_targets[source].Texture); gl.Uniform1(copy.Uniform("uOpacity"),1f); Draw();
             var pixels = new byte[width*height*4];

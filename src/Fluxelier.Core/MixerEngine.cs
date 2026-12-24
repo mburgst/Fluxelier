@@ -50,7 +50,13 @@ public sealed partial class MixerEngine
         return removed;
     }
 
-    public LayerState? Find(Guid id) => Project.Layers.FirstOrDefault(l => l.Id == id);
+    // Renderers and the media pool look layers up several times per frame.
+    public LayerState? Find(Guid id)
+    {
+        foreach (var layer in Project.Layers)
+            if (layer.Id == id) return layer;
+        return null;
+    }
 
     public void SetClip(Guid layerId, int slot, ClipDefinition? clip)
     {

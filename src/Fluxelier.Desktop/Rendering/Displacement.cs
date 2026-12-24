@@ -55,16 +55,6 @@ public sealed partial class MixerSurface
         finally { gl.ActiveTexture(TextureUnit.Texture0); }
     }
 
-    private void RetireUnusedDisplacementImages()
-    {
-        if (_displacementTextures.Count == _usedDisplacementImages.Count) return;
-        foreach (var image in _displacementTextures.Keys.Where(image => !_usedDisplacementImages.Contains(image)).ToArray())
-        {
-            _gl!.DeleteTexture(_displacementTextures[image]);
-            _displacementTextures.Remove(image);
-        }
-    }
-
     private static string DisplacementFragment(bool es, string? generator) => ShaderLibrary.Header(es) + """
         in vec2 vUv;
         out vec4 outputColor;

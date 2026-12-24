@@ -31,14 +31,4 @@ public sealed partial class MixerSurface
         }
         finally { gl.ActiveTexture(TextureUnit.Texture0); }
     }
-
-    private void RetireUnusedImageMasks()
-    {
-        if (_maskTextures.Count == _usedMaskTextures.Count) return;
-        foreach (var image in _maskTextures.Keys.Where(image => !_usedMaskTextures.Contains(image)).ToArray())
-        {
-            _gl!.DeleteTexture(_maskTextures[image]);
-            _maskTextures.Remove(image);
-        }
-    }
 }

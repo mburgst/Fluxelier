@@ -230,10 +230,16 @@ public static class EffectParameters
         EffectKind.ShapeMask => Mask,
         EffectKind.LumaKey => Luma, EffectKind.ChromaKey => Chroma, EffectKind.ColorReplace => ColorReplace,
         EffectKind.Transform => Transform, _ => Array.Empty<EffectParameterDescriptor>() };
-    public static EffectParameterDescriptor? Get(EffectKind kind,string key) => For(kind).FirstOrDefault(p => p.Key == key);
+    public static EffectParameterDescriptor? Get(EffectKind kind,string key) => Find(For(kind), key);
     public static IReadOnlyList<EffectParameterDescriptor> For(EffectDefinition effect) =>
         effect.Isf is { } filter ? filter.Parameters : For(effect.Kind);
-    public static EffectParameterDescriptor? Get(EffectDefinition effect, string key) => For(effect).FirstOrDefault(parameter => parameter.Key == key);
+    public static EffectParameterDescriptor? Get(EffectDefinition effect, string key) => Find(For(effect), key);
+    private static EffectParameterDescriptor? Find(IReadOnlyList<EffectParameterDescriptor> descriptors, string key)
+    {
+        for (var index = 0; index < descriptors.Count; index++)
+            if (descriptors[index].Key == key) return descriptors[index];
+        return null;
+    }
     public static bool ValidTarget(EffectDefinition effect,ControlTarget target) => target.ParameterKey is null ||
         target.Action == ControlAction.EffectParameter && Get(effect,target.ParameterKey) is not null;
     public static double Read(EffectDefinition effect,string? key) => key is null ? effect.Amount : effect.Parameter(key);

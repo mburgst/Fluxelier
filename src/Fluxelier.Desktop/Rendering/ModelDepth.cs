@@ -7,6 +7,8 @@ namespace Fluxelier.Desktop.Rendering;
 public sealed partial class MixerSurface
 {
     private const int MaxDepthStages = 8;
+    private static readonly Dictionary<EffectKind, string> ModelDepthProgramKeys = Enum.GetValues<EffectKind>()
+        .Where(ModelDepthEffects.Supports).ToDictionary(kind => kind, kind => "model-depth:" + kind);
     private readonly Dictionary<(Guid Effect, Guid Branch), DepthStage> _depthStages = [];
     private (uint Fbo, uint Texture) _depthSampleTarget;
     private (int Width, int Height) _depthSampleSize;
@@ -52,7 +54,7 @@ public sealed partial class MixerSurface
         worker.Sample(stage.Sample, width, height, rgba => CaptureDepthInput(source, width, height, rgba));
         if (stage.Sample.Latest is not { } depth) return source;
 
-        var programKey = "model-depth:" + effect.Kind;
+        var programKey = ModelDepthProgramKeys[effect.Kind];
         if (!_programs.TryGetValue(programKey, out var program))
             _programs[programKey] = program = Compile(ModelDepthShader(effect.Kind));
         var destination = source == 0 ? 1 : 0;
@@ -73,7 +75,7 @@ public sealed partial class MixerSurface
         var gl = _gl!;
         if (_depthSampleSize != (width, height) || _depthSampleTarget.Fbo == 0)
         {
-            DeleteTemporalTarget(_depthSampleTarget);
+            DeleteTarget(_depthSampleTarget);
             _depthSampleTarget = default;
             _depthSampleTarget = CreateTemporalTarget((uint)width, (uint)height);
             _depthSampleSize = (width, height);
@@ -121,7 +123,7 @@ public sealed partial class MixerSurface
         if (_depthStages.Count != 0) return;
         if (_gl is { } gl)
         {
-            DeleteTemporalTarget(_depthSampleTarget);
+            DeleteTarget(_depthSampleTarget);
             if (_depthTexture != 0) gl.DeleteTexture(_depthTexture);
         }
         _depthSampleTarget = default;

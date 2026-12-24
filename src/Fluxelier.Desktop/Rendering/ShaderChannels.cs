@@ -5,6 +5,10 @@ namespace Fluxelier.Desktop.Rendering;
 
 public sealed partial class MixerSurface
 {
+    private static readonly string[] ChannelSamplers = ["iChannel0", "iChannel1", "iChannel2", "iChannel3"];
+    private static readonly string[] ChannelTimes = ["iChannelTime[0]", "iChannelTime[1]", "iChannelTime[2]", "iChannelTime[3]"];
+    private static readonly string[] ChannelResolutions =
+        ["iChannelResolution[0]", "iChannelResolution[1]", "iChannelResolution[2]", "iChannelResolution[3]"];
     internal int ResidentShaderTextures => _shaderFiles.Values.Sum(f => f.ChannelTextures.Count(t => t != 0));
     private unsafe void BindShaderChannels(ClipDefinition clip,GpuProgram program)
     {
@@ -16,9 +20,9 @@ public sealed partial class MixerSurface
             {
                 var texture = asset.Textures.FirstOrDefault(t => t.Channel == channel);
                 gl.ActiveTexture((TextureUnit)((int)TextureUnit.Texture1+channel));
-                gl.Uniform1(program.Uniform("iChannel"+channel),channel+1);
-                gl.Uniform1(program.Uniform($"iChannelTime[{channel}]"),0f); // Static images have no playback clock.
-                gl.Uniform3(program.Uniform($"iChannelResolution[{channel}]"),(float)(texture?.Width ?? 0),(float)(texture?.Height ?? 0),texture is null ? 0f : 1f);
+                gl.Uniform1(program.Uniform(ChannelSamplers[channel]),channel+1);
+                gl.Uniform1(program.Uniform(ChannelTimes[channel]),0f); // Static images have no playback clock.
+                gl.Uniform3(program.Uniform(ChannelResolutions[channel]),(float)(texture?.Width ?? 0),(float)(texture?.Height ?? 0),texture is null ? 0f : 1f);
                 if (texture is null) { gl.BindTexture(TextureTarget.Texture2D,0); continue; }
                 if (file.ChannelTextures[channel] == 0)
                 {
@@ -48,8 +52,15 @@ public sealed partial class MixerSurface
     }
     private void ReleaseInactiveChannels()
     {
-        var active = engine.Project.Layers.Where(l => IncludesLayer(l) && !l.Muted && _performance.Read(new(ControlAction.LayerOpacity,l.Id),l.Opacity)>0).SelectMany(l => new[] { l.ActiveClip?.Id,l.Transition?.Clip.Id }).OfType<Guid>().ToHashSet();
-        foreach (var file in _shaderFiles) if (!active.Contains(file.Key)) ReleaseChannels(file.Value);
+        foreach (var (id, file) in _shaderFiles)
+            if (!IsShaderVisible(id)) ReleaseChannels(file);
+    }
+
+    private bool IsShaderVisible(Guid id)
+    {
+        foreach (var layer in engine.Project.Layers)
+            if ((layer.ActiveClip?.Id == id || layer.Transition?.Clip.Id == id) && !layer.Muted && IncludesLayer(layer) &&
+                _performance.ReadOpacity(layer) > 0) return true;
+        return false;
     }
 }
-

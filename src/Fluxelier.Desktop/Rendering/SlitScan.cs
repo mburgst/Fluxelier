@@ -87,8 +87,7 @@ public sealed partial class MixerSurface
         Span<float> strips = stackalloc float[SlitScanStripCount * 3];
         history.SelectStrips(seconds, effect.Parameter("timeSpan") * TemporalEffects.MaximumSlitScanSeconds, strips);
         const string key = "effect:slit-scan";
-        if (!_programs.TryGetValue(key, out var program))
-            _programs[key] = program = Compile(ShaderLibrary.Header(_es) + SlitScanFragment);
+        var program = CachedProgram(key, static es => ShaderLibrary.Header(es) + SlitScanFragment);
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);
         Use(program, 0);

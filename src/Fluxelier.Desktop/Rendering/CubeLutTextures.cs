@@ -38,14 +38,4 @@ public sealed partial class MixerSurface
         }
         finally { gl.ActiveTexture(TextureUnit.Texture0); }
     }
-
-    private void RetireUnusedCubeLuts()
-    {
-        if (_lutTextures.Count == _usedLutTextures.Count) return;
-        foreach (var lut in _lutTextures.Keys.Where(lut => !_usedLutTextures.Contains(lut)).ToArray())
-        {
-            _gl!.DeleteTexture(_lutTextures[lut]);
-            _lutTextures.Remove(lut);
-        }
-    }
 }

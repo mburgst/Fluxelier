@@ -24,7 +24,7 @@ public sealed partial class MixerSurface
         {
             var layer = layers[index];
             if (layer.Muted || !IncludesLayer(layer) || layer.ActiveClip is not { } clip) continue;
-            var opacity = _performance.Read(new(ControlAction.LayerOpacity, layer.Id), layer.Opacity);
+            var opacity = _performance.ReadOpacity(layer);
             if (opacity <= 0) continue;
             if (count == inputs.Length || clip.Kind != SourceKind.Video || layer.Transition is not null ||
                 !TryFindMediaCompositeStage(layer, clip, out var effect) ||

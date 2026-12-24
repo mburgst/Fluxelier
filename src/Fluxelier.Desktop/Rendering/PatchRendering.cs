@@ -91,7 +91,7 @@ public sealed partial class MixerSurface
 
     private int MixPatchInputs(PatchStep step)
     {
-        var key = "patch:mix:" + step.Node.Blend;
+        var key = PatchMixProgramKeys[step.Node.Blend];
         if (!_programs.TryGetValue(key, out var blend))
             _programs[key] = blend = Compile(BlendShaders.Fragment(_es, step.Node.Blend, preserveAlpha: true));
         BindTarget(0, clear: true);
@@ -116,8 +116,7 @@ public sealed partial class MixerSurface
 
     private void CopyPatchTarget(int source, int destination)
     {
-        if (!_programs.TryGetValue("sampling:copy", out var copy))
-            _programs["sampling:copy"] = copy = Compile(EffectShaders.Copy(_es));
+        var copy = CachedProgram("sampling:copy", EffectShaders.Copy);
         BindTarget(destination);
         _gl!.Disable(EnableCap.Blend);
         Use(copy, 0);
@@ -127,7 +126,7 @@ public sealed partial class MixerSurface
         LastPatchCopies++;
     }
 
-    private unsafe void EnsurePatchTargets(int count)
+    private void EnsurePatchTargets(int count)
     {
         _patchTargetsUsed = Math.Max(_patchTargetsUsed, count);
         var gl = _gl!;
@@ -137,15 +136,7 @@ public sealed partial class MixerSurface
             var target = _patchTargets[index] = (gl.GenFramebuffer(), gl.GenTexture());
             try
             {
-                BindInput(target.Texture);
-                SetTextureOptions();
-                gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)_width, (uint)_height, 0,
-                    PixelFormat.Rgba, PixelType.UnsignedByte, null);
-                gl.BindFramebuffer(FramebufferTarget.Framebuffer, target.Fbo);
-                gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0,
-                    TextureTarget.Texture2D, target.Texture, 0);
-                if (gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete)
-                    throw new InvalidOperationException("Patch framebuffer is incomplete.");
+                AttachColorStorage(target, _width, _height, "Patch framebuffer is incomplete.");
             }
             catch
             {
@@ -159,10 +150,7 @@ public sealed partial class MixerSurface
     {
         for (var index = keep; index < _patchTargets.Length; index++)
         {
-            var target = _patchTargets[index];
-            if (target.Texture == 0) continue;
-            _gl!.DeleteTexture(target.Texture);
-            _gl.DeleteFramebuffer(target.Fbo);
+            DeleteTarget(_patchTargets[index]);
             _patchTargets[index] = default;
         }
     }

@@ -27,10 +27,8 @@ public sealed partial class MixerSurface
         if (history.Read < 0) return source;
 
         EnsureReducedEffectTargets();
-        if (!_programs.TryGetValue("motion-particles:dots", out var dots))
-            _programs["motion-particles:dots"] = dots = Compile(ImageParticleShaders.Dots(_es), ShaderLibrary.Header(_es)+MotionParticleVertex);
-        if (!_programs.TryGetValue("motion-particles:composite", out var composite))
-            _programs["motion-particles:composite"] = composite = Compile(ShaderLibrary.Header(_es)+MotionParticleComposite);
+        var dots = CachedProgram("motion-particles:dots", ImageParticleShaders.Dots, static es => ShaderLibrary.Header(es) + MotionParticleVertex);
+        var composite = CachedProgram("motion-particles:composite", static es => ShaderLibrary.Header(es) + MotionParticleComposite);
         BindReducedEffectTarget(0);
         gl.ClearColor(0,0,0,0);
         gl.Clear(ClearBufferMask.ColorBufferBit);

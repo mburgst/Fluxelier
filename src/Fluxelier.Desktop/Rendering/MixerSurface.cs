@@ -25,8 +25,14 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     // Two scratch targets for sources/effects; two for composition, never sampling the draw target.
     private readonly (uint Fbo, uint Texture)[] _targets = new (uint, uint)[4];
     private readonly Dictionary<string, GpuProgram> _programs = [];
+    // Program lookups run for every layer and stage of a frame. Keep their keys instead of formatting them again.
     private static readonly Dictionary<EffectKind, string> EffectProgramKeys =
         Enum.GetValues<EffectKind>().ToDictionary(kind => kind, kind => "effect:" + kind);
+    private static readonly Dictionary<BlendMode, string> BlendProgramKeys =
+        Enum.GetValues<BlendMode>().ToDictionary(mode => mode, mode => "blend:" + mode);
+    private static readonly Dictionary<BlendMode, string> PatchMixProgramKeys =
+        Enum.GetValues<BlendMode>().ToDictionary(mode => mode, mode => "patch:mix:" + mode);
+    private readonly Dictionary<string, string> _generatorKeys = [];
     private readonly Dictionary<Guid, TextureState> _textures = [];
     internal int ResidentMediaTextures => _textures.Count + (_sparePresentationTexture is null ? 0 : 1);
     private readonly Dictionary<Guid, ShaderFile> _shaderFiles = [];
@@ -185,9 +191,9 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             RetireUnusedPersonSample();
             RetireUnusedTemporalHistories();
             RetireDepthStages(all: !completed || engine.Project.Blackout);
-            RetireUnusedImageMasks();
-            RetireUnusedDisplacementImages();
-            RetireUnusedCubeLuts();
+            RetireUnused(_maskTextures, _usedMaskTextures);
+            RetireUnused(_displacementTextures, _usedDisplacementImages);
+            RetireUnused(_lutTextures, _usedLutTextures);
             RetireUnusedTitles();
             ReleasePatchTargets(_patchTargetsUsed);
             timeline?.Mark(BenchmarkFramePhase.GlCleanupEnd, benchmarkFence);
@@ -268,8 +274,9 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         ClipAutomation? automation = null, double? sourceSeconds = null, SourceDetailInput? sourceDetail = null)
     {
         if (!enabled && _effectCapture is null) return source;
-        foreach (var original in chain)
+        for (var index = 0; index < chain.Count; index++)
         {
+            var original = chain[index];
             var effect = _performance.Resolve(automation is not null && sourceSeconds is { } position
                 ? automation.Evaluate(original,position) : original);
             if (effect.Id == input.SourceEffect) continue; // Assisted cutout already read the aligned camera source.
@@ -417,19 +424,45 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         _gl.Viewport(0, 0, (uint)_width, (uint)_height);
         if (clear) { _gl.ClearColor(0, 0, 0, alpha); _gl.Clear(ClearBufferMask.ColorBufferBit); }
     }
-    private unsafe void EnsureTargets(int width, int height)
+    /// <summary>Attaches linear, clamped RGBA8 storage to existing handles. The caller releases them after a failure.</summary>
+    private unsafe void AttachColorStorage((uint Fbo, uint Texture) target, int width, int height, string incomplete)
+    {
+        var gl = _gl!;
+        BindInput(target.Texture);
+        SetTextureOptions();
+        gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0,
+            PixelFormat.Rgba, PixelType.UnsignedByte, null);
+        gl.BindFramebuffer(FramebufferTarget.Framebuffer, target.Fbo);
+        gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0,
+            TextureTarget.Texture2D, target.Texture, 0);
+        if (gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete)
+            throw new InvalidOperationException(incomplete);
+    }
+
+    private void DeleteTarget((uint Fbo, uint Texture) target)
+    {
+        if (target.Texture != 0) _gl!.DeleteTexture(target.Texture);
+        if (target.Fbo != 0) _gl!.DeleteFramebuffer(target.Fbo);
+    }
+
+    // Removing the current entry keeps a Dictionary enumeration valid.
+    private void RetireUnused<TKey>(Dictionary<TKey, uint> textures, HashSet<TKey> used) where TKey : notnull
+    {
+        if (textures.Count == used.Count) return;
+        foreach (var (key, texture) in textures)
+        {
+            if (used.Contains(key)) continue;
+            _gl!.DeleteTexture(texture);
+            textures.Remove(key);
+        }
+    }
+
+    private void EnsureTargets(int width, int height)
     {
         if (_width == width && _height == height) return;
         ReleaseTemporalHistories();
         ReleasePatchTargets();
-        foreach (var target in _targets)
-        {
-            BindInput(target.Texture); SetTextureOptions();
-            _gl!.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, null);
-            _gl.BindFramebuffer(FramebufferTarget.Framebuffer, target.Fbo);
-            _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, target.Texture, 0);
-            if (_gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete) throw new InvalidOperationException("GPU framebuffer is incomplete.");
-        }
+        foreach (var target in _targets) AttachColorStorage(target, width, height, "GPU framebuffer is incomplete.");
         _width = width; _height = height;
     }
     private unsafe long Upload(Guid layer, VideoFrame frame, bool allowPackedRgb = false, bool countLocalMedia = false)
@@ -501,9 +534,12 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
     }
 
+    private string GeneratorProgramKey(string source) =>
+        _generatorKeys.TryGetValue(source, out var key) ? key : _generatorKeys[source] = "generator:" + source;
+
     private GpuProgram? ProgramFor(ClipDefinition clip)
     {
-        var key = clip.Kind == SourceKind.Generator ? "generator:" + clip.Source : "media";
+        var key = clip.Kind == SourceKind.Generator ? GeneratorProgramKey(clip.Source) : "media";
         string? body = null;
         if (clip.Framing is not null) { key = "media:native"; body = ShaderLibrary.NativeMedia; }
         if (clip.Kind == SourceKind.Shader)
@@ -549,15 +585,30 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     private void PruneResources()
     {
         PruneMediaTextures();
-        ReleaseInactiveChannels();
         if (_shaderFiles.Count == 0) return;
-        var clips = engine.Project.Layers.SelectMany(l => l.Clips).OfType<ClipDefinition>().Where(c => c.Kind == SourceKind.Shader).Select(c => c.Id).ToHashSet();
-        foreach (var id in _shaderFiles.Keys.Where(id => !clips.Contains(id)).ToArray())
+        ReleaseInactiveChannels();
+        foreach (var (id, file) in _shaderFiles)
         {
-            if (_shaderFiles[id].Key is { } key) { if (_programs.Remove(key, out var old)) _gl!.DeleteProgram(old.Handle); _failed.Remove(key); }
-            ReleaseChannels(_shaderFiles[id]);
+            if (IsShaderPlaced(id)) continue;
+            if (file.Key is { } key) { if (_programs.Remove(key, out var old)) _gl!.DeleteProgram(old.Handle); _failed.Remove(key); }
+            ReleaseChannels(file);
             _shaderFiles.Remove(id);
         }
+    }
+
+    private bool IsShaderPlaced(Guid id)
+    {
+        foreach (var layer in engine.Project.Layers)
+            foreach (var clip in layer.Clips)
+                if (clip is { Kind: SourceKind.Shader } && clip.Id == id) return true;
+        return false;
+    }
+
+    private static bool IsOutgoing(MixerProject project, Guid transition)
+    {
+        foreach (var layer in project.Layers)
+            if (layer.Transition?.Id == transition) return true;
+        return false;
     }
 
     private void PruneMediaTextures()
@@ -571,19 +622,27 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         if (!recycle) ReleaseSparePresentationTexture();
 
         ReconcilePresentationTexture(recycle);
-        foreach (var id in _textures.Keys.ToArray())
+        foreach (var (id, texture) in _textures)
         {
             if (id == _preparedPresentationTextureId) continue;
             var keep = project.Mode == SetMode.Presentation
                 ? (visible?.Id == id && visible?.ActiveClip is { } clip && PlaylistSettings.Supports(clip.Kind)) || visible?.Transition?.Id == id
                 : engine.Find(id)?.ActiveClip?.Kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif or SourceKind.LiveCapture or SourceKind.Spout ||
-                  project.Layers.Any(layer => layer.Transition?.Id == id) || media?.IsLoopTexture(id) == true ||
+                  IsOutgoing(project, id) || media?.IsLoopTexture(id) == true ||
                   !project.Blackout && media?.IsPatchTexture(id) == true;
             if (keep) continue;
-            ReleaseMediaTexture(_textures[id], recycle);
+            ReleaseMediaTexture(texture, recycle);
             _textures.Remove(id);
         }
     }
+    /// <summary>Compiles a program on first use. Pass static functions so that cache hits allocate nothing.</summary>
+    private GpuProgram CachedProgram(string key, Func<bool, string> fragment, Func<bool, string>? vertex = null)
+    {
+        if (!_programs.TryGetValue(key, out var program))
+            _programs[key] = program = Compile(fragment(_es), vertex?.Invoke(_es));
+        return program;
+    }
+
     private GpuProgram Compile(string fragmentSource, string? vertexSource = null)
     {
         var started = BenchmarkSamples is null ? 0 : Stopwatch.GetTimestamp();
@@ -633,7 +692,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         ReleasePatchTargets();
         RetireDepthStages(all: true);
         ReleaseProgramExportTarget();
-        foreach (var target in _targets) { _gl.DeleteTexture(target.Texture); _gl.DeleteFramebuffer(target.Fbo); }
+        foreach (var target in _targets) DeleteTarget(target);
         if (_posterFbo != 0) { _gl.DeleteFramebuffer(_posterFbo); _gl.DeleteTexture(_posterTexture); }
         _gl.DeleteVertexArray(_vao); ResetContext();
     }

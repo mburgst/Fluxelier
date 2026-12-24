@@ -17,8 +17,7 @@ public sealed partial class MixerSurface
         if (!_programs.TryGetValue(key, out var program))
             _programs[key] = program = Compile(ShaderLibrary.Header(_es) + (surface ? LumaMeshSurface : LumaMeshWire),
                 ShaderLibrary.Header(_es) + LumaMeshProjection + "\n" + (surface ? LumaMeshSurfaceVertex : LumaMeshWireVertex));
-        if (!_programs.TryGetValue("luma-mesh:composite", out var composite))
-            _programs["luma-mesh:composite"] = composite = Compile(ShaderLibrary.Header(_es) + LumaMeshComposite);
+        var composite = CachedProgram("luma-mesh:composite", static es => ShaderLibrary.Header(es) + LumaMeshComposite);
 
         var rows = 8 + (int)Math.Round(40 * effect.Parameter("density"));
         var columns = Math.Clamp(1 + (int)Math.Round((rows - 1) * (double)_width / _height), 2, 96);

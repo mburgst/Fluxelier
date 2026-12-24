@@ -30,8 +30,7 @@ public sealed partial class MixerSurface
             }
         }
 
-        if (!_programs.TryGetValue("effect:beat-multi-echo", out var program))
-            _programs["effect:beat-multi-echo"] = program = Compile(ShaderLibrary.Header(_es) + BeatMultiEchoFragment);
+        var program = CachedProgram("effect:beat-multi-echo", static es => ShaderLibrary.Header(es) + BeatMultiEchoFragment);
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);
         Use(program, 0);
@@ -51,8 +50,7 @@ public sealed partial class MixerSurface
 
     private void CaptureTemporalTile(int source, uint atlas, int slot, int columns, (uint Width, uint Height) tile)
     {
-        if (!_programs.TryGetValue("sampling:copy", out var copy))
-            _programs["sampling:copy"] = copy = Compile(EffectShaders.Copy(_es));
+        var copy = CachedProgram("sampling:copy", EffectShaders.Copy);
         var (width, height) = tile;
         var gl = _gl!;
         gl.BindFramebuffer(FramebufferTarget.Framebuffer, atlas);

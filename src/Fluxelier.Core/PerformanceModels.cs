@@ -111,15 +111,21 @@ public static class PerformanceTargets
 
 public sealed class PerformanceFrame(double beat,IReadOnlyDictionary<ControlTarget,double> values)
 {
+    // Every effect of every chain asks for its overrides once per frame. The array avoids a boxed enumerator per effect.
+    private readonly KeyValuePair<ControlTarget,double>[] _effectValues =
+        values.Count==0 ? [] : values.Where(static pair=>pair.Key.EffectId is not null).ToArray();
     public double Beat { get; }=beat;
     public bool HasOverrides => values.Count != 0;
     public double Read(ControlTarget target,double fallback)=>values.Count==0 ? fallback :
         values.GetValueOrDefault(PerformanceTargets.Canonical(target),fallback);
+    public double ReadOpacity(LayerState layer)=>values.Count==0 ? layer.Opacity :
+        values.GetValueOrDefault(new(ControlAction.LayerOpacity,layer.Id),layer.Opacity);
+    public double ReadMasterOpacity(MixerProject project)=>values.Count==0 ? project.MasterOpacity :
+        values.GetValueOrDefault(new(ControlAction.MasterOpacity),project.MasterOpacity);
     public EffectDefinition Resolve(EffectDefinition effect)
     {
-        if (values.Count == 0) return effect;
         EffectDefinition? copy=null;
-        foreach(var pair in values) {
+        foreach(var pair in _effectValues) {
             if(pair.Key.EffectId!=effect.Id)continue;
             copy ??=effect with { };
             if(pair.Key.Action==ControlAction.EffectMix)copy.Mix=pair.Value;

@@ -22,13 +22,10 @@ public sealed partial class MixerSurface
         if (cells <= 1) return source;
 
         EnsureReducedEffectTargets();
-        if (!_programs.TryGetValue("pixel-sorting:keys", out var keys))
-            _programs["pixel-sorting:keys"] = keys = Compile(ShaderLibrary.Header(_es) + PixelSortKeys);
-        if (!_programs.TryGetValue("pixel-sorting:rank", out var rank))
-            _programs["pixel-sorting:rank"] = rank = Compile(ShaderLibrary.Header(_es) + PixelSortRank,
-                ShaderLibrary.Header(_es) + PixelSortVertex);
-        if (!_programs.TryGetValue("pixel-sorting:composite", out var composite))
-            _programs["pixel-sorting:composite"] = composite = Compile(ShaderLibrary.Header(_es) + PixelSortComposite);
+        var keys = CachedProgram("pixel-sorting:keys", static es => ShaderLibrary.Header(es) + PixelSortKeys);
+        var rank = CachedProgram("pixel-sorting:rank", static es => ShaderLibrary.Header(es) + PixelSortRank,
+            static es => ShaderLibrary.Header(es) + PixelSortVertex);
+        var composite = CachedProgram("pixel-sorting:composite", static es => ShaderLibrary.Header(es) + PixelSortComposite);
 
         var gl = _gl!;
         gl.Disable(EnableCap.Blend);

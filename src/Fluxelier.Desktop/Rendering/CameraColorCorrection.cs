@@ -9,8 +9,7 @@ public sealed partial class MixerSurface
     private int ApplyCameraColorCorrection(int source, LiveInputCorrection correction)
     {
         const string key = "source:camera-color";
-        if (!_programs.TryGetValue(key, out var program))
-            _programs[key] = program = Compile(ShaderLibrary.Header(_es) + CameraColorFragment);
+        var program = CachedProgram(key, static es => ShaderLibrary.Header(es) + CameraColorFragment);
         var transform = CameraColorTransform.From(correction);
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);

@@ -52,7 +52,7 @@ public sealed partial class MixerSurface
         foreach (var layer in engine.Project.Layers)
         {
             if (layer.ActiveClip is null || layer.Muted || !IncludesLayer(layer) ||
-                _performance.Read(new(ControlAction.LayerOpacity, layer.Id), layer.Opacity) <= 0) continue;
+                _performance.ReadOpacity(layer) <= 0) continue;
             if (foundLayer) return true;
             foundLayer = true;
         }

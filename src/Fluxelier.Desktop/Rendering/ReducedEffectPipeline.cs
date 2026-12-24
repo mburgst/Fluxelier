@@ -17,8 +17,7 @@ public sealed partial class MixerSurface
         EnsureReducedEffectTargets();
         ExtractHighlights(source, effect);
         var gl = _gl!;
-        if (!_programs.TryGetValue("bloom:blur", out var blur))
-            _programs["bloom:blur"] = blur = Compile(BloomShaders.Blur(_es));
+        var blur = CachedProgram("bloom:blur", BloomShaders.Blur);
 
         // Radius is relative to image height. Halation uses a narrower kernel for its edge glow.
         var halation = effect.Kind == EffectKind.Halation;
@@ -40,8 +39,7 @@ public sealed partial class MixerSurface
     {
         EnsureReducedEffectTargets();
         ExtractHighlights(source, effect);
-        if (!_programs.TryGetValue("light-rays:radial", out var rays))
-            _programs["light-rays:radial"] = rays = Compile(BloomShaders.Rays(_es));
+        var rays = CachedProgram("light-rays:radial", BloomShaders.Rays);
 
         BindReducedEffectTarget(1);
         Use(rays, 0);
@@ -57,8 +55,7 @@ public sealed partial class MixerSurface
     {
         EnsureReducedEffectTargets();
         ExtractHighlights(source, effect);
-        if (!_programs.TryGetValue("anamorphic:streaks", out var streaks))
-            _programs["anamorphic:streaks"] = streaks = Compile(BloomShaders.Streaks(_es));
+        var streaks = CachedProgram("anamorphic:streaks", BloomShaders.Streaks);
 
         var gl = _gl!;
         Use(streaks, 0);
@@ -85,12 +82,9 @@ public sealed partial class MixerSurface
     private int ApplyTiltShift(int source, EffectDefinition effect)
     {
         EnsureReducedEffectTargets();
-        if (!_programs.TryGetValue("tilt-shift:downsample", out var downsample))
-            _programs["tilt-shift:downsample"] = downsample = Compile(TiltShiftShaders.Downsample(_es));
-        if (!_programs.TryGetValue("tilt-shift:blur", out var blur))
-            _programs["tilt-shift:blur"] = blur = Compile(TiltShiftShaders.Blur(_es));
-        if (!_programs.TryGetValue("tilt-shift:composite", out var composite))
-            _programs["tilt-shift:composite"] = composite = Compile(TiltShiftShaders.Composite(_es));
+        var downsample = CachedProgram("tilt-shift:downsample", TiltShiftShaders.Downsample);
+        var blur = CachedProgram("tilt-shift:blur", TiltShiftShaders.Blur);
+        var composite = CachedProgram("tilt-shift:composite", TiltShiftShaders.Composite);
 
         var gl = _gl!;
         var dx = 1f / _reducedEffectWidth;
@@ -120,10 +114,8 @@ public sealed partial class MixerSurface
     private int ApplyImageParticles(int source, EffectDefinition effect, double seconds)
     {
         EnsureReducedEffectTargets();
-        if (!_programs.TryGetValue("image-particles:dots", out var dots))
-            _programs["image-particles:dots"] = dots = Compile(ImageParticleShaders.Dots(_es), ImageParticleShaders.Vertex(_es));
-        if (!_programs.TryGetValue("image-particles:composite", out var composite))
-            _programs["image-particles:composite"] = composite = Compile(ImageParticleShaders.Composite(_es));
+        var dots = CachedProgram("image-particles:dots", ImageParticleShaders.Dots, ImageParticleShaders.Vertex);
+        var composite = CachedProgram("image-particles:composite", ImageParticleShaders.Composite);
 
         var rows = 16 + (int)Math.Round(64 * effect.Parameter("density"));
         var columns = Math.Clamp((int)Math.Round((double)_width * rows / _height), 1, 144);
@@ -138,8 +130,7 @@ public sealed partial class MixerSurface
         var linkStrength = (float)effect.Parameter("linkStrength");
         if (linkStrength > 0)
         {
-            if (!_programs.TryGetValue("image-particles:links", out var links))
-                _programs["image-particles:links"] = links = Compile(ImageParticleShaders.Links(_es), ImageParticleShaders.LinkVertex(_es));
+            var links = CachedProgram("image-particles:links", ImageParticleShaders.Links, ImageParticleShaders.LinkVertex);
             UseParticleProgram(links, effect, seconds, columns, rows);
             gl.Uniform1(links.Uniform("uLinkStrength"), linkStrength);
             gl.Uniform1(links.Uniform("uLinkReach"), .03f + .25f * (float)effect.Parameter("linkReach"));
@@ -165,8 +156,7 @@ public sealed partial class MixerSurface
 
     private void ExtractHighlights(int source, EffectDefinition effect)
     {
-        if (!_programs.TryGetValue("light:extract", out var extract))
-            _programs["light:extract"] = extract = Compile(BloomShaders.Extract(_es));
+        var extract = CachedProgram("light:extract", BloomShaders.Extract);
         BindReducedEffectTarget(0);
         _gl!.Disable(EnableCap.Blend);
         Use(extract, 0);
@@ -242,7 +232,7 @@ public sealed partial class MixerSurface
         _gl.Viewport(0, 0, (uint)width, (uint)height);
     }
 
-    private unsafe void EnsureReducedEffectTargets()
+    private void EnsureReducedEffectTargets()
     {
         _reducedEffectTargetsUsed = true;
         var scale = Math.Min(.5, Math.Min(960.0 / _width, 540.0 / _height));
@@ -258,14 +248,7 @@ public sealed partial class MixerSurface
                 // Publish each handle immediately so a partial allocation is also cleaned up.
                 _reducedEffectTargets[i].Fbo = gl.GenFramebuffer();
                 _reducedEffectTargets[i].Texture = gl.GenTexture();
-                var target = _reducedEffectTargets[i];
-                BindInput(target.Texture);
-                SetTextureOptions();
-                gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, (uint)width, (uint)height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, null);
-                gl.BindFramebuffer(FramebufferTarget.Framebuffer, target.Fbo);
-                gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, target.Texture, 0);
-                if (gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete)
-                    throw new InvalidOperationException("Reduced effect framebuffer is incomplete.");
+                AttachColorStorage(_reducedEffectTargets[i], width, height, "Reduced effect framebuffer is incomplete.");
                 ReducedEffectTargetAllocationCount++;
             }
             _reducedEffectWidth = width;
@@ -277,11 +260,7 @@ public sealed partial class MixerSurface
     private void ReleaseReducedEffectTargets()
     {
         ReleaseLumaMeshDepth();
-        foreach (var target in _reducedEffectTargets)
-        {
-            if (target.Texture != 0) _gl!.DeleteTexture(target.Texture);
-            if (target.Fbo != 0) _gl!.DeleteFramebuffer(target.Fbo);
-        }
+        foreach (var target in _reducedEffectTargets) DeleteTarget(target);
         Array.Clear(_reducedEffectTargets);
         _reducedEffectWidth = 0;
         _reducedEffectHeight = 0;

@@ -91,7 +91,7 @@ public sealed partial class MixerSurface
     }
 
     private float OutputMaster => engine.Project.Blackout ? 0f :
-        (float)_performance.Read(new(ControlAction.MasterOpacity), engine.Project.MasterOpacity);
+        (float)_performance.ReadMasterOpacity(engine.Project);
 
     private void PresentUnwarped(uint source, int x, int y, int width, int height, float master)
     {

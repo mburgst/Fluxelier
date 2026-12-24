@@ -111,13 +111,18 @@ public sealed partial class MixerSurface
             _groupASources.Clear();
             _groupBSources.Clear();
         }
-        _trackMasterTemporalSources = !engine.Project.Blackout && engine.Project.MasterEffectsEnabled &&
-            engine.Project.MasterEffects.Any(effect =>
-            {
-                if (!TemporalEffects.Supports(effect.Kind) && !ModelDepthEffects.Supports(effect.Kind)) return false;
-                var active = _performance.Resolve(effect);
-                return active.Amount > 0 && IsEffectActive(active);
-            });
+        _trackMasterTemporalSources = !engine.Project.Blackout && engine.Project.MasterEffectsEnabled && HasActiveMasterHistory();
+    }
+
+    private bool HasActiveMasterHistory()
+    {
+        foreach (var effect in engine.Project.MasterEffects)
+        {
+            if (!TemporalEffects.Supports(effect.Kind) && !ModelDepthEffects.Supports(effect.Kind)) continue;
+            var active = _performance.Resolve(effect);
+            if (active.Amount > 0 && IsEffectActive(active)) return true;
+        }
+        return false;
     }
 
     private void RetireUnusedTemporalHistories()
@@ -174,7 +179,7 @@ public sealed partial class MixerSurface
             history.CutoutMaskReady = false;
             if (!backgroundCutout && history.CutoutMotion.Texture != 0)
             {
-                DeleteTemporalTarget(history.CutoutMotion);
+                DeleteTarget(history.CutoutMotion);
                 history.CutoutMotion = default;
             }
         }
@@ -195,8 +200,7 @@ public sealed partial class MixerSurface
         if (backgroundCutout)
             return ApplyBackgroundCutout(source, effect, seconds, input, history, newSourceFrame, filePlate);
 
-        if (!_programs.TryGetValue("effect:temporal", out var program))
-            _programs["effect:temporal"] = program = Compile(ShaderLibrary.Header(_es) + TemporalFragment);
+        var program = CachedProgram("effect:temporal", static es => ShaderLibrary.Header(es) + TemporalFragment);
 
         var echo = effect.Kind == EffectKind.Echo;
         var interval = echo
@@ -292,8 +296,7 @@ public sealed partial class MixerSurface
         }
 
         if (stutter && position - bucket >= effect.Parameter("hold")) return source;
-        if (!_programs.TryGetValue("effect:temporal", out var program))
-            _programs["effect:temporal"] = program = Compile(ShaderLibrary.Header(_es) + TemporalFragment);
+        var program = CachedProgram("effect:temporal", static es => ShaderLibrary.Header(es) + TemporalFragment);
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);
         Use(program, 0);
@@ -347,42 +350,25 @@ public sealed partial class MixerSurface
     private static (uint Width, uint Height) AtlasSize((uint Width, uint Height) tile, uint size) =>
         (tile.Width * size, tile.Height * size);
 
-    private unsafe (uint Fbo, uint Texture) CreateTemporalTarget(uint width, uint height)
+    private (uint Fbo, uint Texture) CreateTemporalTarget(uint width, uint height)
     {
-        var gl = _gl!;
-        var fbo = gl.GenFramebuffer();
-        uint texture = 0;
+        (uint Fbo, uint Texture) target = (_gl!.GenFramebuffer(), _gl.GenTexture());
         try
         {
-            texture = gl.GenTexture();
-            BindInput(texture);
-            SetTextureOptions();
-            gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba8, width, height, 0, PixelFormat.Rgba,
-                PixelType.UnsignedByte, null);
-            gl.BindFramebuffer(FramebufferTarget.Framebuffer, fbo);
-            gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0,
-                TextureTarget.Texture2D, texture, 0);
-            if (gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete)
-                throw new InvalidOperationException("Temporal effect framebuffer is incomplete.");
-            return (fbo, texture);
+            AttachColorStorage(target, (int)width, (int)height, "Temporal effect framebuffer is incomplete.");
+            return target;
         }
         catch
         {
-            DeleteTemporalTarget((fbo, texture));
+            DeleteTarget(target);
             throw;
         }
     }
 
     private void DeleteTemporalTargets(TemporalHistory history)
     {
-        foreach (var target in history.Targets) DeleteTemporalTarget(target);
-        DeleteTemporalTarget(history.CutoutMotion);
-    }
-
-    private void DeleteTemporalTarget((uint Fbo, uint Texture) target)
-    {
-        if (target.Texture != 0) _gl!.DeleteTexture(target.Texture);
-        if (target.Fbo != 0) _gl!.DeleteFramebuffer(target.Fbo);
+        foreach (var target in history.Targets) DeleteTarget(target);
+        DeleteTarget(history.CutoutMotion);
     }
 
     private void ReleaseTemporalHistories()

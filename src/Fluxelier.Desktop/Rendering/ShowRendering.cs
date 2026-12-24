@@ -85,7 +85,7 @@ public sealed partial class MixerSurface
     private int RenderShowLayer(LayerState layer, int backdrop, ref bool needsBlackBackdrop)
     {
         if(!IncludesLayer(layer))return backdrop;
-        var opacity=_performance.Read(new(ControlAction.LayerOpacity,layer.Id),layer.Opacity);
+        var opacity=_performance.ReadOpacity(layer);
         if(layer.Muted || opacity<=0 || layer.ActiveClip is not { } clip)return backdrop;
         var transition = layer.Transition;
         var now = transition is null ? 0 : engine.Transport.ReadTime().Seconds;
@@ -277,7 +277,7 @@ public sealed partial class MixerSurface
     }
     private void BlendLayer(int source,int backdrop,int destination,BlendMode mode,double opacity)
     {
-        var key="blend:"+mode;
+        var key=BlendProgramKeys[mode];
         if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode));
         BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(blend,0); BindInput(Target(source).Texture);
         _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(backdrop).Texture);
@@ -307,7 +307,7 @@ public sealed partial class MixerSurface
                 """);
         return mix;
     }
-    private unsafe void EnsureShowTargets()
+    private void EnsureShowTargets()
     {
         _showTargetsUsed=true;
         if(_showWidth==_width && _showHeight==_height)return;
@@ -315,18 +315,14 @@ public sealed partial class MixerSurface
         try {
             for(var i=0;i<_showTargets.Length;i++) {
                 _showTargets[i]=(_gl!.GenFramebuffer(),_gl.GenTexture());
-                BindInput(_showTargets[i].Texture); SetTextureOptions();
-                _gl.TexImage2D(TextureTarget.Texture2D,0,InternalFormat.Rgba8,(uint)_width,(uint)_height,0,PixelFormat.Rgba,PixelType.UnsignedByte,null);
-                _gl.BindFramebuffer(FramebufferTarget.Framebuffer,_showTargets[i].Fbo);
-                _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer,FramebufferAttachment.ColorAttachment0,TextureTarget.Texture2D,_showTargets[i].Texture,0);
-                if(_gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer)!=GLEnum.FramebufferComplete)throw new InvalidOperationException("Show framebuffer is incomplete.");
+                AttachColorStorage(_showTargets[i],_width,_height,"Show framebuffer is incomplete.");
             }
             _showWidth=_width; _showHeight=_height; ShowTargetAllocationCount++;
         } catch { ReleaseShowTargets(); throw; }
     }
     private void ReleaseShowTargets()
     {
-        if(_gl is not null)foreach(var target in _showTargets) { if(target.Texture!=0)_gl.DeleteTexture(target.Texture); if(target.Fbo!=0)_gl.DeleteFramebuffer(target.Fbo); }
+        if(_gl is not null)foreach(var target in _showTargets)DeleteTarget(target);
         Array.Clear(_showTargets); _showWidth=_showHeight=0;
     }
 }

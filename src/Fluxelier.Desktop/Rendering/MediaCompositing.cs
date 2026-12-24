@@ -126,12 +126,8 @@ public sealed partial class MixerSurface
         return new(local.Texture, version, local.PackedRgb);
     }
 
-    private GpuProgram PresentationMediaFadeProgram()
-    {
-        if (!_programs.TryGetValue(PresentationMediaFadeKey, out var program))
-            _programs[PresentationMediaFadeKey] = program = Compile(EffectShaders.PresentationMediaFade(_es));
-        return program;
-    }
+    private GpuProgram PresentationMediaFadeProgram() =>
+        CachedProgram(PresentationMediaFadeKey, EffectShaders.PresentationMediaFade);
 
     private void CompositePresentationFade(Guid layerId, SourceKind kind, VideoFrame incoming, ClipTransition transition,
         VideoFrame outgoing, int destination, double progress, double opacity)
