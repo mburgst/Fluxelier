@@ -101,7 +101,7 @@ Stand vom 9. Dezember 2026 · letztes lokales Release 0.73.0. Fluxelier ist ein 
 
 - 0.54.0 ergänzt einen Einzelpass für Prismatic shards sowie Light rays und Image to particles auf den reduzierten Bloom-Zielen. Offset nutzt den normalen numerischen Effektpfad für MIDI und Beat-LFO. Die drei Stufen verwenden das vorhandene Effektmodell in Schema 19 und Presetformat 2. [Effekte](EFFECTS.md#prismatic-shards-light-rays-und-image-to-particles)
 
-- 0.54.0 hält Wiedergabeaktionen, Blend-Modus und Effektzugang im Clip-Inspektor sichtbar. Video- und GIF-Aktionen teilen eine Zeile. Im Effekt-Inspektor bleibt die Werkzeugleiste sichtbar, während die Kette scrollt. Amount und Wet / dry stehen vor den ausklappbaren Parametern. Nach dem Hinzufügen erhält der Regler der neuen Stufe den Fokus. [Effektketten](../README.md#effektketten)
+- 0.54.0 hält Wiedergabeaktionen, Blend-Modus und Effektzugang im Clip-Inspektor sichtbar. Video- und GIF-Aktionen teilen eine Zeile. Im Effekt-Inspektor bleibt die Werkzeugleiste sichtbar, während die Kette scrollt. Amount und Wet / dry stehen vor den ausklappbaren Parametern. Nach dem Hinzufügen erhält der Regler der neuen Stufe den Fokus. [Effektketten](FEATURES.md#effektketten)
 
 - 0.53.9 gruppiert Tempo, Startraster und Warteschlange in der Transportleiste. Die Warteschlangenanzeige hat einen festen Platz. Program-Vorschau und Inspektor teilen die verfügbare Höhe nach Abzug der Master-Bedienung. Die Vorschau wächst bis zu einer Obergrenze. [Clip-Matrix](CLIP_MATRIX.md) · [Avalonia-Layout](https://docs.avaloniaui.net/docs/layout/choosing-a-layout-panel)
 

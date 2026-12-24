@@ -1,11 +1,27 @@
+# Build
 **/bin/
 **/obj/
-.vs/
-.idea/
+artifacts/
+TestResults/
+*.binlog
+
+# Lokal eingerichtete Werkzeuge (scripts/Install-*.ps1)
 tools/ffmpeg/
 tools/youtube/
-artifacts/
+
+# Editoren
+.vs/
+.vscode/
+.idea/
 *.user
+*.suo
+
+# Eigene Sets und Pakete
 *.mix.json
 *.mixpack
 !samples/*.mix.json
+
+# Betriebssysteme und NAS
+Thumbs.db
+.DS_Store
+@eaDir/

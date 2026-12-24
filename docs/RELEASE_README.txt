@@ -16,7 +16,7 @@ Choose .NET Runtime / Windows / x64. An existing .NET 10 x64 Desktop Runtime or 
 also includes the required runtime. x86-only installations and .NET 9 do not suffice.
 No automatic download or installation occurs when starting Fluxelier.
 
-Hand cutout, Motion cutout + hands, and the model depth effects use the Microsoft
+MIDI, Hand cutout, Motion cutout + hands, and the model depth effects use the Microsoft
 Visual C++ Redistributable for x64. The package includes the ONNX models and CPU
 inference libraries.
 https://onnxruntime.ai/docs/install/#requirements

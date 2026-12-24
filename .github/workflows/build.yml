@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Restore
+        run: dotnet restore Fluxelier.slnx --locked-mode
+      - name: Build
+        run: dotnet build Fluxelier.slnx -c Release --no-restore
+      - name: Install FFmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/Install-Ffmpeg.ps1
+      # Media tests run real FFmpeg processes against wall-clock limits. Running the
+      # collections one after another keeps them reliable on small runners.
+      - name: Test
+        run: dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build -- xUnit.ParallelizeTestCollections=false
