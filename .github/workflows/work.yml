@@ -6,30 +6,17 @@ on:
 permissions:
   contents: read
 jobs:
-  measure:
+  probe:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with: { global-json-file: global.json }
-      - run: dotnet build Fluxelier.slnx -c Release 2>&1 | Select-Object -Last 4
       - run: ./scripts/Install-Ffmpeg.ps1
         env: { GH_TOKEN: '${{ github.token }}' }
-      - name: Measure
-        run: ./.ci/measure.ps1
-  analyze:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults: { run: { shell: pwsh } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with: { global-json-file: global.json }
-      - name: Analyze
+      - name: Probe
         run: |
-          $out = dotnet build Fluxelier.slnx -c Release --no-incremental -p:AnalysisLevel=latest-all -p:EnforceCodeStyleInBuild=true 2>&1 | Where-Object { $_ -match 'warning (CA|IDE|CS)\d+' } | ForEach-Object { ($_ -replace '^.*?\\Fluxelier\\Fluxelier\\','' -replace ' \[.*$','').Trim() } | Sort-Object -Unique
-          $out | ForEach-Object { if ($_ -match 'warning (\w+)') { $Matches[1] } } | Group-Object | Sort-Object Count -Descending | ForEach-Object { "## $($_.Count) $($_.Name)" }
-          $want = 'CA2000|CA1001|CA2213|CA2012|CA2016|CA2200|CA2201|CA2214|CA2245|CA2246|CA2251|CA1849|CA2008|CA2009|CA2215|CA2219|CA2224|CA2242|CA2247|CA2248|CA2250|CA2252|CA2259|CA2260|CA2264|CA5\d+|CA18(26|27|28|29|31|32|33|34|35|38|41|43|44|45|46|47|50|51|53|54|55|58|61|62|63|64|65|66|67|68|69|70|71|72)|CA1816|CA2002|CA2211|CA1065|CA1806|CA2231|CS\d+'
-          $out | Where-Object { $_ -match "warning ($want)" } | ForEach-Object { "@@ $_" }
+          dotnet run --project .ci/kill/kill.csproj -c Release -- (Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)
+          dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --filter "FullyQualifiedName~LocalOscTests|FullyQualifiedName~NodeTests" --logger "console;verbosity=normal" 2>&1 | Select-Object -Last 60
