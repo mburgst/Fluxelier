@@ -306,6 +306,28 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         FfmpegFrameSource Source,FileRevision File,FileRevision InputFile)
     {
         public (Task Generation, long AfterVersion)? PersonMatteRangeBoundary { get; set; }
+        public SourceFileCheck Files { get; } = new(Path, File, Source.InputPath, InputFile);
+    }
+    /// <summary>Compares the files of a playing source with their state at launch. The control tick only reads the last
+    /// answer. Asking the file system there would stall the whole interface when media lives on a slow or lost share.</summary>
+    private sealed class SourceFileCheck(string path, FileRevision file, string inputPath, FileRevision inputFile)
+    {
+        private static readonly long Interval = Stopwatch.Frequency / 4;
+        private Task _check = Task.CompletedTask;
+        private long _next;
+        private volatile bool _changed;
+
+        public bool HaveChanged()
+        {
+            var now = Stopwatch.GetTimestamp();
+            if (now >= _next && _check.IsCompleted)
+            {
+                _next = now + Interval;
+                _check = Task.Run(() => _changed = file != FileRevision.ForPath(path) ||
+                    inputPath != path && inputFile != FileRevision.ForPath(inputPath));
+            }
+            return _changed;
+        }
     }
     private sealed record FileRevision(bool Exists,long Length,long Ticks)
     {

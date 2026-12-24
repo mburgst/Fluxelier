@@ -151,7 +151,8 @@ public sealed class FfmpegFrameSource : IDisposable
         // Native process replacement is serialized. This decoder and VideoFrame
         // retain their identity across range edits and Undo.
         Completion = Task.Run(async () => {
-            await previous;
+            // A failed cleanup of the previous decoder must not keep this one from starting.
+            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             try { if (!cancellation.IsCancellationRequested) {
                 Interlocked.Exchange(ref _firstFrameTicks,-1); Interlocked.Exchange(ref _framesPublished,0); Interlocked.Exchange(ref _pipeWaitTicks,0);
                 if (_settings.UseDedicatedFrameReader)
@@ -377,6 +378,8 @@ public sealed class FfmpegFrameSource : IDisposable
                 finally
                 {
                     lock (_processLock) { TryKill(process); _process = null; }
+                    // FFmpeg from a package manager can sit behind a launcher. Its own process ends with the closed pipe.
+                    process?.StandardOutput.Dispose();
                     if (errors is not null) try { await errors; } catch (IOException) { }
                     process?.Dispose();
                 }
@@ -449,9 +452,12 @@ public sealed class FfmpegFrameSource : IDisposable
             _ = Completion.ContinueWith(_ => _stop.Dispose(),TaskScheduler.Default);
         }
     }
+    // The control owner calls this on every clip change. Killing the process tree would first walk
+    // all processes on the computer, and FFmpeg starts none of its own.
     private static void TryKill(Process? process)
     {
-        try { if (process is { HasExited: false }) process.Kill(entireProcessTree: true); }
+        try { if (process is { HasExited: false }) process.Kill(); }
         catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
     }
 }

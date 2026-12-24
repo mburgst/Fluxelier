@@ -53,26 +53,34 @@ public sealed class NodeServer : IAsyncDisposable
     }
     private async Task Accept()
     {
-        try
+        while (!_stop.IsCancellationRequested)
         {
-            while (!_stop.IsCancellationRequested)
+            try
             {
                 var client = await _listener.AcceptTcpClientAsync(_stop.Token);
                 foreach (var (closed,task) in _clients.Where(p => p.Value.IsCompleted).ToArray())
-                { await task; _clients.TryRemove(closed,out _); }
+                { await Observe(task); _clients.TryRemove(closed,out _); }
                 if (_clients.Count >= 4) { client.Dispose(); continue; }
-                client.NoDelay = true;
                 // Keep the task until observed; each accepted client gets a bounded handshake deadline.
                 _clients[client] = Serve(client);
             }
+            catch (Exception) when (_stop.IsCancellationRequested) { return; }
+            // A peer can reset its connection while it is still queued. Keep listening for the controller.
+            catch (SocketException) { await Task.Delay(20,_stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); }
         }
-        catch (Exception error) when (_stop.IsCancellationRequested && error is OperationCanceledException or SocketException or ObjectDisposedException) { }
+    }
+    private async Task Observe(Task task)
+    {
+        try { await task; }
+        catch (Exception error) when (error is not OperationCanceledException) { LastConnectionError = error.Message; }
+        catch (OperationCanceledException) { }
     }
     private async Task Serve(TcpClient client)
     {
         var ownsControl = false;
         try
         {
+            client.NoDelay = true;
             using (client)
             using (var tls = new SslStream(client.GetStream(),false))
             {
@@ -166,7 +174,7 @@ public sealed class NodeServer : IAsyncDisposable
         await _stop.CancelAsync(); _listener.Stop();
         foreach (var client in _clients.Keys) client.Dispose();
         await _accept;
-        await Task.WhenAll(_clients.Values);
+        foreach (var task in _clients.Values) await Observe(task);
         _certificate.Dispose(); _stop.Dispose();
     }
 }

@@ -21,7 +21,7 @@ public sealed partial class MediaPool
         if(!_sources.TryGetValue(layer,out var entry) || entry.Clip.Playback is { LoopFadeSeconds: 0, LoopBeats: null })return "Loop crossfade off";
         if(_prepared.ContainsKey(layer) || _outgoing.ContainsKey(layer) || entry.Layer.Transition is not null)
             return "Loop preparation suspended · cue preparation / clip fade uses the extra decoder";
-        if(entry.File!=FileRevision.For(entry.Clip))return "Loop source changed · relaunch clip";
+        if(entry.Files.HaveChanged())return "Loop source changed · relaunch clip";
         if(_loopFailures.TryGetValue(layer,out var failure))return "Loop preparation failed · relaunch to retry · "+failure.Error;
         return _loops.TryGetValue(layer,out var loop) ? loop.Head.Error is { } error ? "Loop preparation failed · "+error :
             loop.Blending ? $"Loop crossfade · {loop.Progress:P0}" : loop.Head.Frame.Version>0 ? "Loop head ready" : "Preparing loop head" : "Waiting for loop decoder";
@@ -34,7 +34,7 @@ public sealed partial class MediaPool
                 ? loop.Target.CanReuseBeatLoopHead(project) : loop.Target.IsCurrent(project);
             if(!targetCurrent || !_sources.TryGetValue(id,out var active) || !ReferenceEquals(active,entry) ||
                 !ReferenceEquals(entry.Layer.ActiveClip,entry.Clip) || entry.Layer.PlaybackRevision!=entry.Revision ||
-                entry.Layer.Transition is not null || _prepared.ContainsKey(id) || entry.File!=FileRevision.For(entry.Clip))RemoveLoop(id);
+                entry.Layer.Transition is not null || _prepared.ContainsKey(id) || entry.Files.HaveChanged())RemoveLoop(id);
         }
         foreach(var id in _loopCounts.Keys.Where(id=>!project.Layers.Any(l=>l.Id==id && l.ActiveClip is not null)).ToArray())_loopCounts.Remove(id);
         foreach(var id in _loopFailures.Keys.ToArray()) {
@@ -55,10 +55,9 @@ public sealed partial class MediaPool
             var beatLoop = range.LoopBeats is not null;
             if((fade<=0 && !beatLoop) || !range.IsValid || entry.Source.Playback != range ||
                 layer.Transition is not null || _prepared.ContainsKey(layer.Id) || _outgoing.ContainsKey(layer.Id) ||
-                entry.Source.Error is not null || entry.File!=FileRevision.For(entry.Clip) || _loopFailures.ContainsKey(layer.Id))continue;
+                entry.Source.Error is not null || entry.Files.HaveChanged() || _loopFailures.ContainsKey(layer.Id))continue;
             if(!_loops.TryGetValue(layer.Id,out var loop)) {
                 if(!HasCleanupRoom)continue;
-                if (entry.InputFile != FileRevision.ForPath(entry.Source.InputPath)) continue;
                 loop=new(entry,new(project,layer,entry.Clip),Create(entry.Clip,project.Resolution,true,pinnedPath:entry.Source.InputPath),entry.Source.NextBeatPass); _loops[layer.Id]=loop;
                 entry.Source.HoldLoopBoundary(true);
                 loop.Head.HoldLoopBoundary(true);

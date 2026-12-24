@@ -62,6 +62,25 @@ public sealed class SharedMediaDecodeTests
         source.Dispose();
         await source.Completion.WaitAsync(TimeSpan.FromSeconds(5));
     }
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public async Task DisposingADecoderBehindALauncherAlsoEndsItsFfmpeg(bool dedicatedReader)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var file = await Fixture.Create(false);
+        var launcher = Path.ChangeExtension(file.Path, ".cmd");
+        await File.WriteAllTextAsync(launcher, $"@\"{file.Executable}\" %*");
+        try
+        {
+            using var source = new FfmpegFrameSource(new() { Kind = SourceKind.Video, Source = file.Path }, launcher,
+                new(96, 54) { UseDedicatedFrameReader = dedicatedReader });
+            await Wait(() => source.Frame.Version > 2);
+            source.Dispose();
+            // Completion waits for the end of the error pipe, which the inner FFmpeg shares with its launcher.
+            await source.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Null(source.Error);
+        }
+        finally { File.Delete(launcher); }
+    }
     private static bool Color(VideoFrame frame,int channel) { lock(frame.SyncRoot) { var i=((frame.Height/2)*frame.Width+frame.Width/2)*4; return frame.Pixels[i+channel]>230 && frame.Pixels[i+(channel+1)%3]<15; } }
     private static void AssertColor(VideoFrame frame,int channel)=>Assert.True(Color(frame,channel));
     private static async Task Wait(Func<bool> ready) { var timer=Stopwatch.StartNew(); while(!ready() && timer.Elapsed.TotalSeconds<8)await Task.Delay(10); Assert.True(ready()); }
