@@ -20,7 +20,7 @@ A test program launched columns with eight different MPEG-4 videos at 30 FPS and
 | 720p at 360p | 502 / 1,303 ms | 20 / 31 ms |
 | 1080p at 720p | 676 / 3,595 ms | 505 / 1,415 ms |
 
-Eight beat loops with 1080p sources need up to sixteen decoders and still overload four cores. Trimmed loops without a crossfade start a new FFmpeg process for every pass, which explains their remaining long intervals. Values on a computer with more cores and a graphics card will differ.
+Eight beat loops with 1080p sources need up to sixteen decoders and still overload four cores. Trimmed loops without a crossfade started a new FFmpeg process at every boundary at the time of this measurement, which explains their long intervals. They now [prepare the next pass](#trimmed-loops-with-a-prepared-pass). Values on a computer with more cores and a graphics card will differ.
 
 ## Adaptive Program preview
 

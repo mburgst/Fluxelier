@@ -52,20 +52,6 @@ public sealed partial class MainWindow
         finally { _patchEditorOpen = false; }
     }
 
-    private bool OpenPatchTileMenu(Control tile, Guid layerId, int slot, bool keyboard = false)
-    {
-        if (IsPresentationSet || _engine.PerformanceLocked || _directGroupKind is not null) return false;
-        var clip = _engine.Find(layerId)?.Clips.ElementAtOrDefault(slot);
-        var label = clip?.Kind == SourceKind.Patch ? "Edit node patch…" : "New node patch…";
-        var edit = Ui.MenuAction(label, () => _ = OpenPatchEditor(layerId, slot));
-        var menu = new MenuFlyout { Items = { edit } };
-        if (clip?.Kind == SourceKind.Patch)
-            menu.Items.Add(Ui.MenuAction("Learn launch pad", () => Learn(new(ControlAction.LaunchClip, layerId, slot))));
-        if (keyboard) menu.Opened += (_, _) => edit.Focus(NavigationMethod.Tab);
-        menu.ShowAt(tile);
-        return true;
-    }
-
     private bool TryLaunchPatchShortcut(KeyEventArgs args)
     {
         if (IsPresentationSet || _directGroupKind is not null || args.KeyModifiers != KeyModifiers.Alt ||

@@ -135,19 +135,21 @@ public sealed partial class MainWindow
         async Task CheckPatchTileContext(Key key, KeyModifiers modifiers)
         {
             var name = modifiers == KeyModifiers.Shift ? "Shift+F10" : "Context menu key";
-            var tile = FindTile(_selectedLayer,_selectedSlot) ?? throw new IOException("Patch context test needs a visible clip tile.");
+            var tile = FindTile(_selectedLayer,_selectedSlot) ?? throw new IOException("Clip menu test needs a visible clip tile.");
             Check(tile.Focus(NavigationMethod.Tab), name + " clip tile accepts focus");
             var input = new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = key, KeyModifiers = modifiers };
             tile.RaiseEvent(input);
             await Task.Delay(70);
-            Check(input.Handled && OpenedPopups.Count > 0, name + " opens the clip patch menu");
+            Check(input.Handled && OpenedPopups.Count > 0, name + " opens the clip menu");
             var popup = OpenedPopups.Last();
             try
             {
-                var root = popup.Child ?? throw new IOException("The patch menu did not create its presenter.");
-                var first = root.GetVisualDescendants().OfType<MenuItem>().Single(item => Equals(item.Header,"New node patch…"));
+                var root = popup.Child ?? throw new IOException("The clip menu did not create its presenter.");
+                var commands = root.GetVisualDescendants().OfType<MenuItem>().ToArray();
+                var first = commands[0];
+                Check(commands.Any(item => Equals(item.Header,"New node patch…")), name + " offers a node patch from the clip");
                 Check(first.IsFocused && FitsIn(first,root) && TopLevel.GetTopLevel(root)?.RenderScaling == scale,
-                    name + " focuses the visible patch command at " + scaleLabel);
+                    name + " focuses the first command at " + scaleLabel);
                 Press(first,Key.Escape);
                 for (var attempt = 0; attempt < 40 && (popup.IsOpen || !tile.IsFocused); attempt++) await Task.Delay(25);
                 Check(!popup.IsOpen && tile.IsFocused, name + " Escape closes the popup and restores focus",

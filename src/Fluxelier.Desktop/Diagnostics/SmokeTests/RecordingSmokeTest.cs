@@ -12,7 +12,11 @@ public sealed partial class MainWindow
 {
     private async Task VerifyRecording(Dictionary<string, object> checks, string directory)
     {
-        void Check(bool condition, string name) { if (!condition) throw new IOException("Recording test failed: " + name); checks[name] = true; }
+        void Check(bool condition, string name, string? detail = null)
+        {
+            if (!condition) throw new IOException("Recording test failed: " + name + (detail is null ? "" : " · " + detail));
+            checks[name] = true;
+        }
         static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         static async Task<bool> Until(Func<bool> ready, double seconds)
         {
@@ -49,24 +53,31 @@ public sealed partial class MainWindow
         (_settings.RecordingFolder, _settings.RecordingHeight, _settings.RecordingFramesPerSecond) = (folder, 720, 30);
 
         Click(_recordButton);
-        Check(await Until(() => _preview.ProgramRecorder is not null, 70), "Rec starts a recording with a working encoder · " + _status.Text);
+        Check(await Until(() => _preview.ProgramRecorder is not null, 70), "Rec starts a recording with a working encoder", _status.Text);
         var recorder = _preview.ProgramRecorder!;
         var elapsed = Stopwatch.StartNew();
         Check(_recordButton.Content is string text && text.StartsWith("■ ", StringComparison.Ordinal) && _recordButton.Classes.Contains("active"),
             "Rec button shows the running recording");
         await Task.Delay(1500);
         var still = await SaveStill();
-        Check(still is not null && File.Exists(still), "Still image is saved while recording · " + _status.Text);
+        Check(still is not null && File.Exists(still), "Still image is saved while recording", _status.Text);
         await Task.Delay(1500);
         Click(_recordButton);
         var seconds = elapsed.Elapsed.TotalSeconds;
         Check(await Until(() => _finishingRecording is null && _recordButton.IsEnabled, 30) && _preview.ProgramRecorder is null &&
-            recorder.Error is null && _recordButton.Content is "● Rec", "Second click closes the file · " + _status.Text);
+            recorder.Error is null && _recordButton.Content is "● Rec", "Second click closes the file", _status.Text);
         var video = Directory.GetFiles(folder, "*.mp4").Single();
         var info = await MediaProbe.ReadAsync(SourceKind.Video, video, FfmpegLocator.FindProbe());
         checks["Recording measurements"] = new { recorder.EncoderName, Seconds = seconds, info.DurationSeconds, recorder.MissedFrames, info.Bytes, info.Summary };
         Check((info.Width, info.Height) == (1280, 720) && Math.Abs(info.FrameRate!.Value - 30) < .05, "Recording has the chosen size and frame rate");
         Check(Math.Abs(info.DurationSeconds!.Value - seconds) < 1.5, "Recording keeps real time");
+        var colors = await ExternalProcess.RunAsync(FfmpegLocator.FindProbe()!, ["-v", "error", "-show_entries",
+            "stream=color_space,color_range,color_primaries,color_transfer", "-of", "csv=p=0", video], null, TimeSpan.FromSeconds(20));
+        var planes = Array.Empty<byte>();
+        await ExternalProcess.ReadFramesAsync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-ss", "1", "-i", video, "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "yuv444p", "pipe:1"], 1280 * 720 * 3, TimeSpan.FromSeconds(30), CancellationToken.None, pixels => planes = pixels.ToArray(), _ => { });
+        const int redPixel = 600 * 1280 + 640, plane = 1280 * 720;
+        checks["Recording color tags"] = colors.Trim() + $" · red as YUV {planes[redPixel]} {planes[plane + redPixel]} {planes[2 * plane + redPixel]}";
         Check(await IsUpright(video, 1), "Recording shows Program upright");
         var stillInfo = await MediaProbe.ReadAsync(SourceKind.Image, still!, FfmpegLocator.FindProbe());
         Check((stillInfo.Width, stillInfo.Height) == (1920, 1080) && await IsUpright(still!, 0), "Still image shows Program upright in full size");

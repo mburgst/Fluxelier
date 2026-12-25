@@ -560,7 +560,7 @@ public sealed partial class MainWindow
         {
             var contextKey = e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None ||
                 e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift;
-            if (contextKey && _host.OpenPatchTileMenu(this, _layerId, Slot, keyboard: true))
+            if (contextKey && _host.OpenTileMenu(this, _layerId, Slot, keyboard: true))
             {
                 e.Handled = true;
                 return;
@@ -611,7 +611,7 @@ public sealed partial class MainWindow
             if (_host._directGroupKind is not null) return;
             if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonReleased)
             {
-                _host.OpenPatchTileMenu(this, _layerId, Slot);
+                _host.OpenTileMenu(this, _layerId, Slot);
                 e.Handled = true;
                 return;
             }

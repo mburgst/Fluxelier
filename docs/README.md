@@ -8,7 +8,7 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | --- | --- |
 | Everything in one place | [Fluxelier in detail](FEATURES.md) |
 | Matrix, tiles and groups | [Clip matrix](CLIP_MATRIX.md) · [Editing and history](EDITING.md) |
-| Tempo, launch grid and queue | [Beat and launch control](TRANSPORT.md) |
+| Tempo, MIDI clock, launch grid and queue | [Beat and launch control](TRANSPORT.md) |
 | Sources | [Media library](MEDIA_LIBRARY.md) · [Live inputs](LIVE_INPUTS.md) · [YouTube](YOUTUBE_IMPORT.md) · [Shadertoy](SHADERTOY_IMPORT.md) · [Shader textures](SHADER_TEXTURES.md) |
 | Playing clips | [Playback, loops and speed](CLIP_PLAYBACK.md) · [Timeline](CLIP_TIMELINE.md) · [Excerpts and scene detection](CLIP_EXCERPTS.md) · [Preview without going live](PERFORMANCE_PREVIEW.md) |
 | Effects | [Effect chains](EFFECTS.md) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
@@ -22,6 +22,7 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 
 | Topic | Document |
 | --- | --- |
+| Recording and still images | [Recording Program](RECORDING.md) |
 | Projectors and screens | [Output profiles, mapping and screen matching](OUTPUT_MAPPING.md) |
 | Other applications | [Spout and depth effects](SPOUT_DEPTH.md) · [Virtual camera](VIRTUAL_CAMERA.md) |
 | Render nodes | [Setup and control](NETWORK_NODES.md) · [Deployment](NODE_DEPLOYMENT.md) · [Monitoring](NODE_MONITORING.md) |

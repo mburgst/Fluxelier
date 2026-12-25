@@ -8,7 +8,23 @@ The grid is Immediate, next beat or next bar of four. The beat clock runs perman
 
 Column buttons above the matrix launch all occupied cells of the respective absolute column. Empty cells let clips that are already running continue. The buttons scroll together with their tiles. Learned MIDI column targets address the respective absolute slot number. Completely empty columns cause no change.
 
+## Tempo from a MIDI clock
+
+Fluxelier can follow the tempo of a DJ program, a drum machine or a sequencer. Choose the sending device under **MIDI → Tempo from MIDI clock**. The setting is off by default and belongs to the computer, not to the set.
+
+- While the clock runs, the beat display shows **MIDI** and the BPM field and **Tap** are locked. Learned MIDI controls for tempo and Tap have no effect either.
+- If the sender transmits **Start**, **Continue** or a song position, beat 1 follows the sender. If it only transmits the clock, press **Sync 1** on the first beat. This position is then kept.
+- **Sync 1** also works while the sender sets the position, for example to correct a constant offset. The next Start from the sender applies again.
+- When the clock stops, the last tempo continues and manual control returns. When it comes back, Fluxelier follows it again.
+
+Programs on the same computer need a virtual MIDI cable, for example loopMIDI. Windows usually lets only one program open a MIDI input at a time.
+
+The tempo is averaged over about two seconds and shown in steps of 0.1 BPM. A jump in tempo is recognized within about one beat. Clips with **Set tempo**, beat effects and the launch grid follow the same clock. Fluxelier does not send a MIDI clock and does not detect beats in audio.
+
 ## State contract
+
+- `Core/MidiClockFollower.cs` receives pulses on the driver's thread and fits a line through the last 48 to 240 of them. Three pulses in a row outside the expected range start a new measurement. A gap of more than 0.35 seconds, or six pulses at slow tempos, counts as signal loss.
+- `MixerEngine.FollowClock` runs with the 16 ms timer of the control owner. It corrects a phase error of up to 0.2 beats in small steps, so beats do not run backwards. A larger error moves the beat at once and reschedules queued launches like **Sync 1**. Only the position within the bar of four is adopted.
 
 - `Core/BeatClock.cs` measures monotonic time through an injectable `TimeProvider`. Tempo changes set a new anchor at the same phase; no wall clock time is used. Next beat/bar always means the next boundary, even for a request exactly on a boundary.
 - `Core/PerformanceTransport.cs` holds at most one `QueuedLaunch` per layer: stable layer ID, clip ID and target beat. A later clip request only replaces this layer. A column launch replaces the entire previous launch plan.
@@ -30,6 +46,8 @@ Since schema 5, `TempoBpm`, `LaunchQuantization` and transport MIDI targets are 
 MIDI BPM controls support the optional value pickup. A new Tap/UI tempo value requires another pickup on the next control input. Bank navigation can be assigned through MIDI learn and keeps all waiting launches. Details: [MIDI_CONTROL.md](MIDI_CONTROL.md).
 
 ## Tests and limits
+
+`MidiClockTests` sends synthetic pulses with up to 2 ms of jitter at 60 to 299 BPM and checks tempo, phase over five minutes, tempo jumps, Start, Stop, Continue, song position, signal loss and queued launches. The GPU/UI suite sends a clock through the handler of the MIDI driver. Real MIDI devices were not tested.
 
 `TransportTests` uses a manual monotonic clock for boundary times, tempo/tap/sync, late tick behavior, columns across 16 core layers, stop/cancel, move/undo, schema migration and MIDI. A real FFmpeg decoder check confirms that queueing and cancelling keep the running instance and that only the release replaces the decoder.
 
