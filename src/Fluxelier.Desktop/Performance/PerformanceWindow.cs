@@ -133,7 +133,7 @@ internal sealed partial class PerformanceWindow : Window
             _macroRefresh.Add(frame=> {
                 if(!name.IsFocused)name.Text=macro.Name; enabled.IsChecked=macro.Enabled; slider.Value=macro.Value;
                 var live=frame.Read(target,macro.Value); var missing=macro.Bindings.Count(b=>!_engine.IsBoundTargetAvailable(b.Target));
-                value.Text=$"Base {macro.Value:P0} · live {live:P0}\n{macro.Bindings.Length} targets"+(missing>0 ? $" · {missing} missing" : "");
+                value.Text=$"Base {macro.Value:P0} · live {live:P0}\n{macro.Bindings.Length} {(macro.Bindings.Length==1 ? "target" : "targets")}"+(missing>0 ? $" · {missing} missing" : "");
                 ToolTip.SetTip(value,_engine.DriverStatus(target));
             });
         }

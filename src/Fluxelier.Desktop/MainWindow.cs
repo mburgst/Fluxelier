@@ -207,7 +207,7 @@ public sealed partial class MainWindow : Window
         _showOrPlaylists = Ui.Button("Show", OpenShowOrPlaylists, "small");
         var matrixActions = Ui.Row(_performanceLock, _showOrPlaylists,
             Ui.Button("Perform", () => OpenPerformance(), "small"), _nodesButton, _addLayer,
-            EditOnly(Ui.Button("Remove layer", RemoveLayer, "small")));
+            EditOnly(_removeLayer = Ui.Button("Remove layer", RemoveLayer, "small")));
         foreach (var action in matrixActions.Children) action.MinHeight = 40;
         Ui.Place(matrixTitle, matrixActions, 1);
         Ui.Place(matrix, matrixTitle, 0);

@@ -15,6 +15,7 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern nint GetDC(nint window);
     [DllImport("user32.dll")] private static extern int ReleaseDC(nint window, nint dc);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
@@ -34,6 +35,7 @@ public sealed partial class MainWindow
         }
         async Task Shot(Window window, string name, int settle = 1500)
         {
+            SetCursorPos(1919, 1079);
             window.Activate();
             SetForegroundWindow(window.TryGetPlatformHandle()!.Handle);
             await Task.Delay(settle);
@@ -165,6 +167,9 @@ public sealed partial class MainWindow
             _engine.Execute(new(ControlAction.LaunchClip, motion.Id, 1));
             _engine.ApplyOutputs(_engine.Project, _engine.Project.Outputs, OutputConfiguration.ThreeScreens());
             OpenOutputMapping();
+            await Task.Delay(800);
+            _outputEditor!.GetVisualDescendants().OfType<ListBox>().First().SelectedIndex = 1;
+            _outputEditor.GetVisualDescendants().OfType<ComboBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Editor preview pattern").SelectedIndex = 2;
             await Shot(_outputEditor!, "mapping", 3500);
             _outputEditor!.Close();
         });
@@ -173,7 +178,12 @@ public sealed partial class MainWindow
             var hosts = new List<(NodeServer Server, NodeSession Session)>();
             try
             {
-                foreach (var (name, width, height, slot) in new[] { ("Left screen", 1920, 1080, 0), ("Middle screen", 3840, 2160, 1), ("Right screen", 1920, 1080, 0) })
+                _engine.ApplyOutputs(_engine.Project, _engine.Project.Outputs, new());
+                OpenOutput();
+                _outputWindow!.WindowState = WindowState.Normal;
+                StartNodeHost("Left screen", 0, IPAddress.Loopback, false);
+                AllowNodeMonitor = AllowNodeDeployment = true;
+                foreach (var (name, width, height, slot) in new[] { ("Middle screen", 3840, 2160, 1), ("Right screen", 1920, 1080, 0) })
                 {
                     var engine = new MixerEngine();
                     engine.Load(Starter());
@@ -187,9 +197,9 @@ public sealed partial class MainWindow
                 OpenNodes();
                 var nodes = _nodesWindow!;
                 nodes.Width = 1080;
-                nodes.Height = 960;
+                nodes.Height = 860;
                 await Task.Delay(500);
-                foreach (var (server, session) in hosts)
+                foreach (var server in hosts.Select(h => h.Server).Prepend(_nodeServer!))
                 {
                     var box = nodes.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.PlaceholderText?.StartsWith("Paste a vmix://") == true);
                     if (box is null)
@@ -202,15 +212,17 @@ public sealed partial class MainWindow
                     Press(nodes, "Connect");
                     await Task.Delay(1500);
                 }
-                await Shot(nodes, "nodes-top", 2500);
+                var images = nodes.GetVisualDescendants().OfType<CheckBox>().First(c => c.Name == "NodeMonitorImages");
+                images.IsChecked = true;
+                nodes.GetVisualDescendants().OfType<ComboBox>().First(c => c.Name == "NodeMonitorQuality").SelectedIndex = 1;
+                await Shot(nodes, "nodes-top", 3500);
                 var disconnect = nodes.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, "Disconnect"));
                 disconnect.BringIntoView();
                 var scroll = disconnect.GetVisualAncestors().OfType<ScrollViewer>().First();
-                scroll.Offset = new Vector(0, scroll.Offset.Y + 200);
+                scroll.Offset = new Vector(0, scroll.Offset.Y + 600);
                 await Shot(nodes, "nodes-cards", 1500);
-                nodes.Close();
-                StartNodeInstance(new("Left screen", 0, false), IPAddress.Loopback);
-                await Shot(_nodesWindow!, "nodes-host", 2500);
+                nodes.GetVisualDescendants().OfType<TabControl>().Single().SelectedIndex = 1;
+                await Shot(nodes, "nodes-host", 2500);
                 _nodesWindow!.Close();
                 await StopNodeHost();
                 _outputWindow?.Close();

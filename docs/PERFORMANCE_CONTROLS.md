@@ -6,7 +6,7 @@
 
 The eight macros have stable IDs, their own names, a manual value and a switch for their target bindings. Edit the name and press Enter or leave the field. **Learn** connects the control with the next MIDI input. This way, you can assign the eight LPD8 knobs, for example. Your own mappings still take precedence over device profiles; ranges, inversion, removal and pickup are available in the existing MIDI management. The APC fader layout is kept.
 
-**Targets** shows assigned parameters with name, From/To range and missing targets. Select a binding to edit it or remove it with ×. Choose further targets through the search in the Drivers tab and add them with Apply driver. A macro can control up to 16 targets at once. The mapping is `From + (To − From) × Makrowert`; From > To inverts the range. Switching the macro off lets the manual base values of its targets take effect and removes no bindings.
+**Targets** shows assigned parameters with name, From/To range and missing targets. Select a binding to edit it or remove it with ×. Choose further targets through the search in the Drivers tab and add them with Apply driver. A macro can control up to 16 targets at once. The mapping is `From + (To − From) × macro value`; From > To inverts the range. Switching the macro off lets the manual base values of its targets take effect and removes no bindings.
 
 XY controls two explicitly chosen, different macros. **Use this pair** applies the assignment. X runs from left to right, Y from bottom to top. Drag with mouse/touch; arrow keys change by 1 %, Shift by 10 %. A drag applies both values with one undo step. A project change discards old gesture targets. In small windows, both areas scroll independently; in the normal window, all eight macro faders are visible.
 
