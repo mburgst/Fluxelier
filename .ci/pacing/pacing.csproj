@@ -1,2 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><RestorePackagesWithLockFile>false</RestorePackagesWithLockFile></PropertyGroup>
-<ItemGroup><ProjectReference Include="../../src/Fluxelier.Media/Fluxelier.Media.csproj" /></ItemGroup></Project>

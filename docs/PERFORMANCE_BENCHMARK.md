@@ -1,5 +1,27 @@
 # Performance tests of Fluxelier
 
+## Eight videos: decoder threads and scaling
+
+On Windows, both FFmpeg pipes block the thread that reads them. In VJ mode, clips at 360p and 720p used the shared thread pool for this. With eight clips and their prepared successors, the pool had to grow by up to 30 threads before other work continued. Every video and GIF decoder now reads on its own thread. In addition, FFmpeg scales a video before the conversion to RGBA. For a 10-second 1080p clip at 720p, this reduces the CPU time of FFmpeg from 6.8 to 1.6 s. For a 720p clip at 360p, it falls from 2.2 to 0.6 s (measured separately on Linux).
+
+A test program launched columns with eight different MPEG-4 videos at 30 FPS and polled the media pool every 4 ms. "First image" counts from the column launch, "late" is the delay of a change to the next pass after its beat. Lower values are better. The computer was a virtual machine with four processor cores and no graphics card, so the measurement covers decoding only.
+
+| Source and decode quality | Playback | First image, median / p95 before | now | Intervals over 100 ms before | now |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 720p at 360p | Whole file | 414 / 669 ms | 196 / 232 ms | 201 of 3,700 | 0 of 6,312 |
+| 720p at 360p | Trimmed loop | 572 / 974 ms | 226 / 267 ms | 193 of 3,710 | 77 of 5,972 |
+| 720p at 360p | 4 beats at 120 BPM | 648 / 1,294 ms | 457 / 614 ms | 287 of 838 | 4 of 6,069 |
+| 1080p at 720p | Whole file | 538 / 875 ms | 317 / 571 ms | 663 of 1,292 | 117 of 5,411 |
+| 1080p at 720p | Trimmed loop | 564 / 965 ms | 412 / 711 ms | 708 of 1,430 | 193 of 4,894 |
+| 1080p at 720p | 4 beats at 120 BPM | 998 / 2,317 ms | 882 / 1,767 ms | 35 of 40 | 432 of 1,580 |
+
+| Beat change late | Before, median / max | Now, median / max |
+| --- | ---: | ---: |
+| 720p at 360p | 502 / 1,303 ms | 20 / 31 ms |
+| 1080p at 720p | 676 / 3,595 ms | 505 / 1,415 ms |
+
+Eight beat loops with 1080p sources need up to sixteen decoders and still overload four cores. Trimmed loops without a crossfade start a new FFmpeg process for every pass, which explains their remaining long intervals. Values on a computer with more cores and a graphics card will differ.
+
 ## Adaptive Program preview
 
 The relief takes effect for VJ compositions with at least two visible, active layers. A layer that is muted or turned down completely does not count. As soon as only one layer is visible, the preview runs at the regular rate again.
