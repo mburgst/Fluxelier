@@ -164,6 +164,10 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 - An original light ribbon icon for the executable, taskbar and windows. The main window shows the Fluxelier wordmark next to a narrow amber bar. [Icon, origin and prompt](BRANDING.md). [Naming decision](NAME_IDEAS.md).
 - Versioned Windows x64 releases with a runnable `Fluxelier.exe`, ZIP, SHA256 checksum and file manifest. A native runtime check before the app starts; no bundled .NET runtime and no SDK. **Save ▾ → System info…** shows the version, runtime, graphics device, media tools and hints when FFmpeg is missing.
 
+- **Recording and still images.** **● Rec** or **F9** records Program as a silent MP4 file with 720p or 1080p at 30 or 60 frames per second. **F8** saves a PNG file. A hardware encoder is used if one works. [Recording](RECORDING.md)
+- **Tempo from a MIDI clock.** The tempo can follow a DJ program, drum machine or sequencer, including Start, Stop and song position. [MIDI clock](TRANSPORT.md#tempo-from-a-midi-clock)
+- **Open ▾** lists the last eight sets and starts an empty set or the demo set. The list belongs to the computer and not to the set. **F1** shows all keyboard shortcuts.
+
 - **Portable session packages.** **Save ▾ → Export portable package…** copies the whole media library into a `.mixpack` file, including unplaced sources, effects, MIDI mappings and shader textures. **Open** opens the set stopped. When saving as a normal session, Fluxelier puts the package media into the companion folder `<Setname>.media`. [Guide and limits](SESSION_PACKAGES.md).
 
 - Optional LAN operation: **Nodes** connects a control laptop with up to eight render computers. Single clips, column launches, layer/master opacity, blackout and stop can be controlled remotely. The interface shows playback and output status per node. Media and geometry can be deployed as a package. Coordinated cue starts and shared media time are optional. [Setup and limits](NETWORK_NODES.md).
@@ -196,7 +200,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 3. **Add generator** creates a generator in an empty slot. **Clear slot** removes the reference from the session, not the source file.
 4. Add layers with **+ Layer**. **Remove layer** removes a selected empty layer; at least one remains.
 5. **Open output** opens the output. Move it to the desired monitor; **F11** toggles full screen, **Esc** leaves full screen there. In the main window, **F12** toggles blackout. **Esc** also toggles blackout there or first cancels a drag or cut in progress.
-6. **Save ▾ → Save session… / Open**, **Ctrl+S/Ctrl+O** save and load sessions. **Export portable package…** additionally copies all library media for transfer to other computers; open a `.mixpack` with **Open** as well. Closing or replacing an edited session asks whether to save it.
+6. **Save ▾ → Save session** and **Open ▾ → Open set or package…**, or **Ctrl+S/Ctrl+O**, save and load sessions. **Export portable package…** additionally copies all library media for transfer to other computers; open a `.mixpack` through **Open ▾** as well. Closing or replacing an edited session asks whether to save it.
 
 The interface is in English. The horizontal bar moves column headers and tiles together. The layers scroll vertically, the sidebar has its own scroll area. The program preview grows with the window height up to its maximum size.
 
@@ -216,7 +220,7 @@ Quantization controls the **time of the launch command**. With ordinary clip lau
 
 ## Selecting and arranging clips
 
-- **Click:** launch a clip. **Right-click:** select and edit without launching.
+- **Click:** launch a clip. **Right-click:** select without launching and open a menu with the actions of this slot. **Shift+F10** or the menu key opens it for the focused tile.
 - **Ctrl-click:** add or remove single clips from the selection. **Shift-click:** select a range; Ctrl+Shift extends the existing selection. The selection stays within one layer.
 - **Select** in the matrix bar activates the touch selection mode: tapping marks clips without launching them; tapping again removes the mark. Drag a marked tile to move the group. Alternatively use **Cut → tap the target → Move here**. Switch **Selecting ✓** off again to launch by tapping. In normal play mode, a swipe scrolls the matrix.
 - **Ctrl+A** on a focused clip tile selects all clips of this layer. **← / →** move the focus to the neighboring tile and bring it into view if needed.
@@ -390,8 +394,8 @@ The MIDI extension tests synthetic input through the actual app handlers, pickup
 
 - File videos are decoded on the CPU at 30 FPS, with a selectable set resolution up to 3840 × 2160 or the original resolution per clip. The GPU composition uses the window or canvas resolution. The 4K check covers synthetic image detail. Proof of performance for several simultaneous 4K videos is still outstanding.
 - By default, images are fitted into the chosen media resolution with transparent borders. In original mode, limits of 16,384 pixels per edge, 35.4 MP per source and the GPU's texture limit apply. In **4K · source detail**, up to 3840 × 2160 pixels of a UHD image file stay available for the first active clip effect **Transform**.
-- Preview and output render separately. Identical mapped output windows can draw one GPU image together. Recording, export and frame lock between monitors are open.
-- Live scrubbing, MIDI clock, automatic beat detection and frame-accurate starts remain open. The timeline in the trim editor controls the source preview. VJ loops with **Set tempo** follow the set BPM. Reverse and ping-pong playback are available for media with a known range. [Clip playback](CLIP_PLAYBACK.md)
+- Preview and output render separately. Identical mapped output windows can draw one GPU image together. A recording contains Program without output mapping and without sound. Offline export of a set and frame lock between monitors are open.
+- Live scrubbing, automatic beat detection, sending a MIDI clock and frame-accurate starts remain open. The timeline in the trim editor controls the source preview. VJ loops with **Set tempo** follow the set BPM. Reverse and ping-pong playback are available for media with a known range. [Clip playback](CLIP_PLAYBACK.md)
 - Single YouTube videos and limited single-pass Shadertoy imports are available; Shadertoy buffers/feedback and API/JSON channel imports, playlists, a queue for multiple links and resumable downloads are still open. Audio is not output.
 - Portable project packages, relative paths and relinking are available. Opt-in package deployment distributes the set and media to nodes; incremental transfers and automatic resumption are missing.
 - Effect chains cost additional GPU passes. The editor shows their number. Fine pixel-dependent details can differ between preview and output. Numeric macros/modulators, selective looks, named multi-parameters and a searchable preset library with a demo preview are available.

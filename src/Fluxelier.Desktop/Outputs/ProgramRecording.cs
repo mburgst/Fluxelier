@@ -12,7 +12,7 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private Button _recordButton = null!;
+    private Button _recordButton = null!, _programActions = null!;
     private Task? _finishingRecording;
     private bool _startingRecording;
     private RecordingEncoder? _recordingEncoder;
@@ -58,17 +58,17 @@ public sealed partial class MainWindow
             foreach (var (item, height, rate) in formats)
                 item.IsChecked = (height, rate) == (_settings.RecordingHeight, _settings.RecordingFramesPerSecond);
         };
-        var more = new Button { Content = "•••", Flyout = flyout };
-        more.Classes.Add("small");
-        AutomationProperties.SetName(more, "Program actions");
-        ToolTip.SetTip(more, "Still image, recording format and folder, Program scopes");
-        foreach (var button in new[] { _recordButton, more })
+        _programActions = new Button { Content = "•••", Flyout = flyout };
+        _programActions.Classes.Add("small");
+        AutomationProperties.SetName(_programActions, "Program actions");
+        ToolTip.SetTip(_programActions, "Still image, recording format and folder, Program scopes");
+        foreach (var button in new[] { _recordButton, _programActions })
         {
             button.MinHeight = 28;
             button.Padding = new Thickness(7, 2);
         }
         RefreshRecording();
-        var actions = Ui.Row(_recordButton, more);
+        var actions = Ui.Row(_recordButton, _programActions);
         actions.Spacing = 4;
         return actions;
     }

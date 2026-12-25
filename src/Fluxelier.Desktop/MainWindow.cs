@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
     private readonly TabControl _inspector = new();
     // Header, padding and a 16:9 image over the full width of the 336-pixel side column.
     private const double ProgramCardHeight = 224;
+    private const double InspectorHeight = 490;
     private readonly ToggleButton _collapseInspector = new()
     {
         Content = "Hide inspector", Classes = { "booth" }, MinHeight = 28, Padding = new Thickness(7, 2), FontSize = 11, FontWeight = FontWeight.Normal
@@ -232,7 +233,7 @@ public sealed partial class MainWindow : Window
         Ui.Place(workspace, matrix, 0, 1);
 
         // Keep the live controls above the inspector and share the remaining height with Program.
-        var side = new Grid { RowDefinitions = new RowDefinitions("32*,Auto,68*"), RowSpacing = 4 };
+        var side = new Grid { RowDefinitions = new RowDefinitions("28*,Auto,72*"), RowSpacing = 4 };
         side.RowDefinitions[0].MaxHeight = ProgramCardHeight;
         var previewFrame = new Panel { Background = Brushes.Black, Children = { _preview, _programDimmer } };
         var program = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 4 };
@@ -273,6 +274,14 @@ public sealed partial class MainWindow : Window
         _inspector.SelectionChanged += (_, e) => { if (e.Source == _inspector) UpdateMatrixClipContextVisibility(); };
         UpdateMatrixClipContextVisibility();
         Ui.Place(side, _inspector, 0, 2);
+        // The inspector needs its share first. Height beyond that enlarges Program until the image fills the column.
+        void ShareSpareHeight()
+        {
+            if (_collapseInspector.IsChecked != true)
+                side.RowDefinitions[0].MinHeight = Math.Clamp(side.Bounds.Height - liveCard.Bounds.Height - InspectorHeight, 0, ProgramCardHeight);
+        }
+        side.SizeChanged += (_, _) => ShareSpareHeight();
+        liveCard.SizeChanged += (_, _) => ShareSpareHeight();
         Ui.Place(workspace, side, 1, 1);
         _collapseInspector.IsCheckedChanged += (_, _) =>
         {
@@ -287,12 +296,13 @@ public sealed partial class MainWindow : Window
             Grid.SetColumn(side, collapsed ? 0 : 1);
             Grid.SetColumnSpan(side, collapsed ? 2 : 1);
             // Moving these layout cells keeps the Program surface in the same visual tree and GL context.
-            side.RowDefinitions = new RowDefinitions(collapsed ? "168" : "32*,Auto,68*");
+            side.RowDefinitions = new RowDefinitions(collapsed ? "168" : "28*,Auto,72*");
             side.RowDefinitions[0].MaxHeight = ProgramCardHeight;
             side.ColumnDefinitions = new ColumnDefinitions(collapsed ? "*,336" : "*");
             side.ColumnSpacing = collapsed ? workspaceGap : 0;
             Grid.SetColumn(liveCard, collapsed ? 1 : 0);
             Grid.SetRow(liveCard, collapsed ? 0 : 1);
+            ShareSpareHeight();
         };
         Ui.Place(root, workspace, 0, 1);
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = workspaceGap, Margin = new Thickness(20, 0, 20, 2) };

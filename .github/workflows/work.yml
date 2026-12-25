@@ -60,6 +60,7 @@ jobs:
           $report = Join-Path $PWD 'artifacts/rec/compact.json'
           $p = Start-Process "$(Resolve-Path src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe)" -ArgumentList '--smoke-test', "`"$report`"", 'compact-layout' -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); '@@ TIMEOUT' }
+          $PSStyle.OutputRendering = 'PlainText'
           '@@COMPACT'
           Get-Content $report -ErrorAction SilentlyContinue | Select-String -Pattern 'passed|error|: false'
           exit 0
@@ -70,6 +71,7 @@ jobs:
         continue-on-error: true
       - name: Suite report
         run: |
+          $PSStyle.OutputRendering = 'PlainText'
           '@@SUITE'
           Get-Content artifacts/gpu-smoke.json | Select-String -Pattern 'passed|error|Recorded|Recording m|Recording color|Seconds|Missed|Encoder|MIDI clock'
           (Get-Content artifacts/gpu-smoke.json | Measure-Object -Line).Lines

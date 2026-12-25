@@ -78,6 +78,7 @@ public sealed partial class MainWindow
             "-f", "rawvideo", "-pix_fmt", "yuv444p", "pipe:1"], 1280 * 720 * 3, TimeSpan.FromSeconds(30), CancellationToken.None, pixels => planes = pixels.ToArray(), _ => { });
         const int redPixel = 600 * 1280 + 640, plane = 1280 * 720;
         checks["Recording color tags"] = colors.Trim() + $" · red as YUV {planes[redPixel]} {planes[plane + redPixel]} {planes[2 * plane + redPixel]}";
+        Check(colors.Contains("tv,bt709,bt709,bt709", StringComparison.Ordinal), "Recording names its color space", colors);
         Check(await IsUpright(video, 1), "Recording shows Program upright");
         var stillInfo = await MediaProbe.ReadAsync(SourceKind.Image, still!, FfmpegLocator.FindProbe());
         Check((stillInfo.Width, stillInfo.Height) == (1920, 1080) && await IsUpright(still!, 0), "Still image shows Program upright in full size");

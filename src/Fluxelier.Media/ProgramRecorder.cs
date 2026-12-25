@@ -182,9 +182,9 @@ internal sealed class ProgramRecorder
     [
         "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb0",
         "-s:v", $"{Width}x{Height}", "-r", FramesPerSecond.ToString(CultureInfo.InvariantCulture), "-i", "pipe:0",
-        "-an", "-sn", "-dn", "-vf", $"vflip,scale=out_color_matrix=bt709:out_range=tv,format={_encoder.PixelFormat}",
+        "-an", "-sn", "-dn", "-vf", $"vflip,scale=out_color_matrix=bt709:out_range=tv,format={_encoder.PixelFormat}," +
+            "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709",
         .. _encoder.Arguments(Height, FramesPerSecond),
-        "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-movflags", _encoder.ContainerFlags, "-f", "mp4", "-y", FilePath
     ];
 }
@@ -208,6 +208,10 @@ internal sealed record RecordingEncoder(string Name, string Label, string Contai
         yield return "-maxrate"; yield return $"{megabits * 3 / 2}M";
         yield return "-bufsize"; yield return $"{megabits * 2}M";
         yield return "-g"; yield return (framesPerSecond * 2).ToString(CultureInfo.InvariantCulture);
+        if (Name == "mpeg4") yield break;
+        // Some hardware encoders leave the color description out of the stream. Players then guess and show other colors.
+        yield return "-bsf:v";
+        yield return "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0";
     }
 
     /// <summary>Hardware encoders are preferred because they leave the processor to decoding. Each candidate encodes a short sample.</summary>
