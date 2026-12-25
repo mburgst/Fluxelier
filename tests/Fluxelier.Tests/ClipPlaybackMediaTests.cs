@@ -327,6 +327,33 @@ public sealed class ClipPlaybackMediaTests
         version = frame.Version; await Task.Delay(120); Assert.Equal(version,frame.Version); Assert.False(source.Ended);
         source.SetPaused(false); await Watch(source,() => source.Ended,2);
     }
+    [Theory]
+    [InlineData(ClipDirection.Forward, false)]
+    [InlineData(ClipDirection.Forward, true)]
+    [InlineData(ClipDirection.Reverse, true)]
+    [InlineData(ClipDirection.PingPong, true)]
+    public async Task RepeatedRangesPrepareTheNextPassAndCloseItWithTheSource(ClipDirection direction, bool dedicatedReader)
+    {
+        using var fixture = await Fixture.Create();
+        var settings = new DecodeSettings(96, 54) with { UseDedicatedFrameReader = dedicatedReader };
+        using var source = new FfmpegFrameSource(fixture.Clip(new(1.1, 1.6) { Direction = direction }), fixture.Ffmpeg, settings);
+        await Watch(source, () => source.LoopPass >= 3, 1);
+        // Every boundary after the first image can use a process that was started beforehand.
+        Assert.True(source.PreparedPasses >= source.LoopPass - 1, $"{source.PreparedPasses} of {source.LoopPass} passes were prepared.");
+        source.Dispose();
+        await source.Completion.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.Null(source.Error);
+    }
+
+    [Fact]
+    public async Task ALoopWithoutOutPointPreparesPassesOnceItsLengthIsKnown()
+    {
+        using var fixture = await Fixture.Create();
+        using var source = new FfmpegFrameSource(fixture.Clip(new(2.4)), fixture.Ffmpeg, new(96, 54));
+        await Watch(source, () => source.LoopPass >= 3, 2);
+        Assert.True(source.PreparedPasses >= 1);
+    }
+
     [Fact]
     public async Task TwoPlacementsDecodeIndependentlyAndUndoRetainsDecoderIdentity()
     {
@@ -447,6 +474,14 @@ public sealed class ClipPlaybackMediaTests
             using var process = Process.Start(start)!; var errors = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync(); Assert.True(process.ExitCode == 0,await errors);
         }
-        public void Dispose() => File.Delete(Path);
+        public void Dispose()
+        {
+            // A disposed source ends its FFmpeg processes in the background. Windows keeps their input locked until then.
+            for (var attempt = 0; ; attempt++)
+            {
+                try { File.Delete(Path); return; }
+                catch (IOException) when (attempt < 100) { Thread.Sleep(50); }
+            }
+        }
     }
 }
