@@ -1,3 +1,19 @@
+# Test status of December 25, 2026
+
+## File access beside the frames, toolbar switches and English documents
+
+The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. @@TESTS@@ .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with @@CHECKS@@ checks. No release package was built.
+
+**Column launch with eight videos.** A test program launched columns with eight 1280 × 720 videos (MPEG-4, 30 FPS) and measured how long the control thread was blocked. Before the change, a launch took 48–61 ms in the median and up to 133 ms. It now takes 3–7 ms in the median and up to 48 ms. Most of the time went into the search for child processes when an FFmpeg process was ended. This search took 3–4 ms per decoder, ending the process directly takes 0.14 ms. The first images arrived after 237–365 ms, compared with 284–389 ms before. These values vary between runs.
+
+**Loops with media on a network share.** Eight clips with a loop crossfade read their file versions from an SMB share on the same computer. Before the change, these checks kept the control thread busy for about 75 % of the time. They now run in the background, and the control thread needs less than 1 %. With local files, the share fell from 9–19 % to 1–2 %.
+
+**Shader files.** Running shaders are checked and read in the background as well. New GPU checks delete the file of a running shader, write another version and return to the original. The picture stays visible without an error while the file is missing, and the new version appears afterwards.
+
+**Interface.** Real screen captures of the main window, the tool windows, a Presentation set and a paired render node were checked visually. The switches **Lock edits**, **Booth view**, **Compact tiles** and **Hide inspector** now center their text. In Presentation mode, the buttons of a row refer to feeds.
+
+The measurements come from a virtual machine without a graphics card. Real network drives, graphics cards, MIDI controllers, cameras and Spout counterparts were not tested.
+
 # Test status of December 24, 2026
 
 ## Renaming, package versions and tidied renderer

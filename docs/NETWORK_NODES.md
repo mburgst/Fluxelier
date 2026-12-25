@@ -1,5 +1,7 @@
 # Control laptop and render nodes · 0.38
 
+![Card of a connected render node in the control view](images/render-nodes.webp)
+
 Since 0.38, [node monitoring](NODE_MONITORING.md) adds ongoing status diagnostics and small opt-in previews of a selected output. The image channel has its own pinned TLS connection, belongs exclusively to the current controller and needs separate host permission. Images contain output mapping, master and blackout; this is not desktop capture and not video transmission with guaranteed latency.
 
 Since 0.37, the optional [media time extension 1](NODE_MEDIA_TIME.md) adds shared continuous media time and bounded drift correction for explicitly started node cues. It does not change the operating system clock, the session file or local playback after a disconnect. Follow, loop crossfades and the global beat/transition phase are excluded in this mode.

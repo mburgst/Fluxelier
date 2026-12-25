@@ -1,5 +1,7 @@
 # Show · Fluxelier 0.32 / stage C
 
+![Show window with A/B groups and the cue list](images/show.webp)
+
 **Show** above the matrix opens A/B, layer routing, clip fades and a cue list. Desktop and node use the same core, media pool and renderer. No new dependency, no third-party transition shaders, no audio output.
 
 ## Cue rehearsal and changes at the end of a loop

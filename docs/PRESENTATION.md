@@ -1,5 +1,7 @@
 # Presentation mode · from Fluxelier 0.53
 
+![Presentation set with three feeds](images/presentation-mode.webp)
+
 A set uses either **VJ** or **Presentation**. In Presentation, every matrix row plays its own playlist. A drinks menu, a schedule and advertising can run independently on different nodes, for example.
 
 ## Preparing a set and playing it locally

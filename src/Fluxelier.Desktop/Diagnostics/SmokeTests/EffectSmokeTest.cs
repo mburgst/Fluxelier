@@ -120,7 +120,7 @@ public sealed partial class MainWindow
         Check(_preview.RenderError is null, "Unavailable shader file does not interrupt a compiled shader");
         await Shader("c = vec4(0.6, 0.3, 0.1, 1.0);");
         await Task.Delay(1000);
-        await Expect(.6,.3,.1,"Returned shader file reloads on both outputs");
+        await Expect(.6,.3,.1,"Returned shader file reloads");
         await Shader("c = vec4(0.2, 0.8, 0.5, 1.0);");
         await Task.Delay(1000);
         await Expect(.2,.8,.5,"Shader file returns to its original pixels");

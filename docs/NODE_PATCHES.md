@@ -1,5 +1,7 @@
 # Node patches in the grid
 
+![Node patch with two sources, three effects and a mixer](images/node-patch.webp)
+
 A node patch stores a complete look on one VJ tile. Up to eight media sources or generators can be processed separately and merged. **Layer Output** feeds the finished image into the same layer mix as a clip. The familiar effect inspector remains available for linear chains.
 
 ## Creating and playing a patch

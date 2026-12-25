@@ -1,5 +1,7 @@
 # Perform · Fluxelier
 
+![Perform window with macros and the XY pad](images/perform.webp)
+
 **Perform** above the clip matrix opens eight macros and the tabs XY, Drivers, Looks, Gesture and Morph. The window can stay open during playback. **Drive** on a numeric effect control directly opens its fixed target.
 
 ## Macros and XY

@@ -1,5 +1,7 @@
 # Output profiles, mapping and screen matching · 0.39
 
+![Output mapping with three profiles on one canvas](images/output-mapping.webp)
+
 Stage D begins with a shared virtual canvas, independent output profiles and local four-point mapping. Desktop and node use the same renderer and the same stored profiles. Since 0.34, [node deployment](NODE_DEPLOYMENT.md) can provide a set including media and select the profile ID on activation. The monitor choice stays local; opening a set or package manually remains possible.
 
 ## Usage
