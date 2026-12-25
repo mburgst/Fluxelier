@@ -158,7 +158,7 @@ public sealed class FfmpegFrameSource : IDisposable
                 if (_settings.UseDedicatedFrameReader)
                 {
                     // Windows redirects FFmpeg stdout to a synchronous pipe. A dedicated worker
-                    // handles its reads and pacing without scheduling each chunk on the thread pool.
+                    // handles its reads and pacing without occupying a thread of the pool.
                     await Task.Factory.StartNew(() => Decode(playback, cancellation.Token, requested, initialOffset).GetAwaiter().GetResult(),
                         CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
                 }
@@ -170,11 +170,20 @@ public sealed class FfmpegFrameSource : IDisposable
 
     private async Task Decode(ClipPlayback playback, CancellationToken cancellation,long requested,double initialOffset)
     {
+        var dedicatedReader = _settings.UseDedicatedFrameReader;
+        // An incomplete await would continue on the pool. The dedicated worker waits instead and keeps its thread.
+        async ValueTask Settle(Task task)
+        {
+            if (dedicatedReader) task.GetAwaiter().GetResult();
+            else await task;
+        }
         if (_settings.NativeSize && _nativeSize is null)
         {
             try
             {
-                var info = await MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), cancellation, inspectImageOrientation: true);
+                var probe = MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), cancellation, inspectImageOrientation: true);
+                await Settle(probe);
+                var info = await probe;
                 var width = (info.SwapsDisplayAxes ? info.Height : info.Width) ?? 0;
                 var height = (info.SwapsDisplayAxes ? info.Width : info.Height) ?? 0;
                 if (width is < 1 or > DecodeSettings.NativeEdgeLimit || height is < 1 or > DecodeSettings.NativeEdgeLimit ||
@@ -213,7 +222,6 @@ public sealed class FfmpegFrameSource : IDisposable
         var backwards = playback.Direction == ClipDirection.Reverse;
         var reverseCursor = playback.OutSeconds.GetValueOrDefault();
         var buffer = GC.AllocateUninitializedArray<byte>(frameBytes);
-        var dedicatedReader = _settings.UseDedicatedFrameReader;
         var readAhead = false;
         var stopped = dedicatedReader ? cancellation.WaitHandle : null;
         byte[] Publish(byte[] completeFrame) => _clip.Kind == SourceKind.Video
@@ -370,7 +378,8 @@ public sealed class FfmpegFrameSource : IDisposable
                             earliest += published == 1 ? interval : interval / 2;
                         nextFrame = Math.Max(nextFrame + interval, earliest);
                     }
-                    await process.WaitForExitAsync(cancellation);
+                    await Settle(process.WaitForExitAsync(cancellation));
+                    await Settle(errors);
                     var detail = await errors;
                     if (process.ExitCode != 0 || passFrames == 0)
                         throw new IOException(string.IsNullOrWhiteSpace(detail) ? "No frames in the selected range. Check In/Out against the media duration." : detail);
@@ -380,7 +389,7 @@ public sealed class FfmpegFrameSource : IDisposable
                     lock (_processLock) { TryKill(process); _process = null; }
                     // FFmpeg from a package manager can sit behind a launcher. Its own process ends with the closed pipe.
                     process?.StandardOutput.Dispose();
-                    if (errors is not null) try { await errors; } catch (IOException) { }
+                    if (errors is not null) try { await Settle(errors); } catch (IOException) { }
                     process?.Dispose();
                 }
                 cancellation.ThrowIfCancellationRequested();
@@ -395,7 +404,7 @@ public sealed class FfmpegFrameSource : IDisposable
                 // No seek/restart takes place at a successful crossfade boundary.
                 Interlocked.Increment(ref _completedLoopPasses);
                 _atLoopBoundary=true;
-                while(_holdLoopBoundary)await Task.Delay(10,cancellation);
+                while(_holdLoopBoundary)await Delay(TimeSpan.FromMilliseconds(10));
                 _atLoopBoundary=false;
                 firstPass = false;
                 offset = 0;

@@ -6,32 +6,49 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  pacing:
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with: { global-json-file: global.json }
-      - run: dotnet restore Fluxelier.slnx --locked-mode
-      - run: dotnet build Fluxelier.slnx -c Release --no-restore
-      - run: ./scripts/Install-Ffmpeg.ps1
-      - run: dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build -- xUnit.ParallelizeTestCollections=false
-      - name: Repeat the beat loop
-        if: ${{ !cancelled() }}
-        run: 1..12 | ForEach-Object { dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build --filter 'FullyQualifiedName~BeatLoopTransfers' | Select-String 'Passed!|Failed!|Actual|Range' }
-  gpu:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults: { run: { shell: pwsh } }
-    steps:
       - uses: actions/checkout@v7
+        with: { ref: main, path: old }
       - uses: actions/setup-dotnet@v6
         with: { global-json-file: global.json }
-      - run: dotnet build Fluxelier.slnx -c Release
       - run: ./scripts/Install-Ffmpeg.ps1
-      - name: Smoke
+      - name: Compare
         run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          try { ./scripts/Verify.ps1 -GpuOnly } finally { $d = Get-Content artifacts/gpu-smoke.json -Raw | ConvertFrom-Json; "@@ passed=$($d.passed) checks=$(@($d.checks.PSObject.Properties).Count) error=$($d.error)" }
+          $ff = "$(Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)"; $env:VIDEOMIXER_FFMPEG = $ff
+          $dir = 'C:\pacing'; New-Item -ItemType Directory $dir -Force | Out-Null
+          0..7 | ForEach-Object { & $ff -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30,hue=h=$($_*40)" -frames:v 300 -c:v mpeg4 -q:v 4 -g 30 -pix_fmt yuv420p "$dir\v$_.mp4" }
+          Copy-Item .ci old/.ci -Recurse
+          dotnet build old/.ci/pacing/pacing.csproj -c Release -v q 2>&1 | Select-Object -Last 3
+          dotnet build .ci/pacing/pacing.csproj -c Release -v q 2>&1 | Select-Object -Last 3
+          "@@ processors $env:NUMBER_OF_PROCESSORS"
+          foreach ($run in 1..2) {
+            foreach ($size in 'Preview360','HD720') {
+              & old/.ci/pacing/bin/Release/net10.0/pacing.exe $dir "old$run" $size
+              & .ci/pacing/bin/Release/net10.0/pacing.exe $dir "new$run" $size
+            }
+          }
+  repeat:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: { ref: main, path: old }
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: global.json }
+      - run: ./scripts/Install-Ffmpeg.ps1
+      - name: Repeat
+        run: |
+          $env:VIDEOMIXER_FFMPEG = "$(Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)"
+          dotnet build tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release -v q 2>&1 | Select-Object -Last 3
+          dotnet build old/tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release -v q 2>&1 | Select-Object -Last 3
+          foreach ($side in 'old/','') { foreach ($i in 1..15) {
+            $out = dotnet test "${side}tests/Fluxelier.Tests/Fluxelier.Tests.csproj" -c Release --no-build --filter 'FullyQualifiedName~BeatLoopTransfers' | Out-String
+            "@@ [$side] $([regex]::Match($out,'(Passed|Failed)!').Value) $(([regex]::Matches($out,'Actual: [\d.]+') | ForEach-Object Value) -join ' ')" } }
+          dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build -- xUnit.ParallelizeTestCollections=false 2>&1 | Select-String 'Passed!|Failed|Actual|Range|Assert'

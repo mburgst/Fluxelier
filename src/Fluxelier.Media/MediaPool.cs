@@ -107,8 +107,9 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         var settings = DecodeSettings.For(resolution) with
         {
             NativeSize = clip.Framing is not null,
-            UseDedicatedFrameReader = OperatingSystem.IsWindows() && ClipPlayback.Supports(clip.Kind) &&
-                (readAhead || mode == SetMode.Presentation || resolution == MediaResolution.UltraHD2160 || clip.Framing is not null),
+            // Both FFmpeg pipes block their reader on Windows. Eight clips with prepared successors would hold up to
+            // 32 pool threads, and everything else, including the next launch, would wait for the pool to grow.
+            UseDedicatedFrameReader = OperatingSystem.IsWindows() && ClipPlayback.Supports(clip.Kind),
             ReadAheadOneFrame = readAhead
         };
         var previous = mode == SetMode.Presentation ? PlaylistRetirements(feed) : _retiring.Select(r => r.Completion);
