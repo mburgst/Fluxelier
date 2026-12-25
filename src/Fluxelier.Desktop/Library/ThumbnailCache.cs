@@ -13,12 +13,17 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
 {
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly Dictionary<Guid, string> _visible = [];
+    // Last known file states by path. They are read in the background, because a lost network share can block each query for seconds.
+    private readonly Dictionary<string, string> _files = [];
+    private ClipDefinition[] _requested = [];
+    private bool _readingFiles;
     private readonly SemaphoreSlim _workers = new(2);
     private readonly CancellationTokenSource _stop = new();
     private IDisposable? _posterNotification;
     private bool _disposed;
     private long _access;
     public event Action? Changed;
+    public event Action? FilesChanged;
     public int CachedCount => _entries.Count;
 
     private sealed class Entry(ClipDefinition clip, CancellationToken parent)
@@ -34,14 +39,32 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
     public void SetVisible(IEnumerable<ClipDefinition> clips)
     {
         if (_disposed) return;
+        _requested = clips.Where(clip => !clip.Kind.IsLiveInput() && clip.Kind != SourceKind.Patch).ToArray();
+        Refresh();
+    }
+
+    /// <summary>Asks for the current state of all visible files without waiting for it.</summary>
+    public void CheckFiles() => _ = ReadFiles(_requested.Where(clip => clip.Kind != SourceKind.Generator));
+
+    /// <summary>False until the first background check has finished.</summary>
+    public bool IsMissing(string path) => _files.GetValueOrDefault(path) == MissingFile;
+
+    private void Refresh()
+    {
         _visible.Clear();
         // All visible excerpts of the same file use one revision per refresh.
         var sourceKeys = new Dictionary<(SourceKind Kind, string Path), string>();
-        foreach (var clip in clips)
+        List<ClipDefinition>? unread = null;
+        foreach (var clip in _requested)
         {
-            if (clip.Kind.IsLiveInput() || clip.Kind == SourceKind.Patch) continue;
             var source = (clip.Kind, clip.Source);
-            if (!sourceKeys.TryGetValue(source, out var sourceKey)) sourceKeys[source] = sourceKey = Key(clip);
+            if (!sourceKeys.TryGetValue(source, out var sourceKey))
+            {
+                if (clip.Kind == SourceKind.Generator) sourceKey = "generator:" + clip.Source;
+                else if (_files.TryGetValue(clip.Source, out var state)) sourceKey = clip.Kind + ":" + clip.Source + ":" + state;
+                else { (unread ??= []).Add(clip); continue; }
+                sourceKeys[source] = sourceKey;
+            }
             var key = ClipPlayback.Supports(clip.Kind)
                 ? sourceKey + FormattableString.Invariant($":{clip.Playback.InSeconds:R}:{clip.Playback.OutSeconds:R}:{clip.PosterSeconds:R}")
                 : sourceKey;
@@ -69,17 +92,39 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
             { _entries.Remove(key); entry.Image?.Dispose(); }
         }
         PublishChanges();
+        if (unread is not null) _ = ReadFiles(unread);
+    }
+
+    private async Task ReadFiles(IEnumerable<ClipDefinition> clips)
+    {
+        if (_readingFiles || _disposed) return;
+        var paths = clips.Select(clip => clip.Source).Distinct().ToArray();
+        if (paths.Length == 0) return;
+        _readingFiles = true;
+        var states = await Task.Run(() => Array.ConvertAll(paths, FileState));
+        _readingFiles = false;
+        if (_disposed) return;
+        if (_files.Count > 512) _files.Clear();
+        var changed = false;
+        for (var index = 0; index < paths.Length; index++)
+        {
+            changed |= _files.GetValueOrDefault(paths[index]) != states[index];
+            _files[paths[index]] = states[index];
+        }
+        // Clips that became visible meanwhile still need their first state.
+        if (changed || _requested.Any(clip => clip.Kind != SourceKind.Generator && !_files.ContainsKey(clip.Source))) Refresh();
+        if (changed) FilesChanged?.Invoke();
     }
 
     public Bitmap? Get(Guid clipId) => _visible.TryGetValue(clipId, out var key) && _entries.TryGetValue(key, out var entry) ? entry.Image : null;
     public string? ErrorFor(Guid clipId) => _visible.TryGetValue(clipId, out var key) && _entries.TryGetValue(key, out var entry) ? entry.Error : null;
 
-    private static string Key(ClipDefinition clip)
+    private const string MissingFile = "missing";
+    private static string FileState(string path)
     {
-        if (clip.Kind == SourceKind.Generator) return "generator:"+clip.Source;
-        try { var file = new FileInfo(clip.Source); return clip.Kind+":"+clip.Source+":"+(file.Exists ? file.Length+":"+file.LastWriteTimeUtc.Ticks : "missing"); }
-        catch (IOException) { return clip.Kind+":"+clip.Source+":unavailable"; }
-        catch (UnauthorizedAccessException) { return clip.Kind+":"+clip.Source+":denied"; }
+        try { var file = new FileInfo(path); return file.Exists ? file.Length + ":" + file.LastWriteTimeUtc.Ticks : MissingFile; }
+        catch (UnauthorizedAccessException) { return "denied"; }
+        catch (Exception error) when (error is IOException or ArgumentException or NotSupportedException) { return "unavailable"; }
     }
 
     private async Task Load(string key, Entry entry)
@@ -132,7 +177,7 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         _stop.Cancel();
         _stop.Dispose();
         foreach (var entry in _entries.Values) entry.Image?.Dispose();
-        _entries.Clear(); _visible.Clear();
+        _entries.Clear(); _visible.Clear(); _files.Clear(); _requested = [];
         // Per-entry tokens/worker waits complete asynchronously after cancellation.
     }
 }

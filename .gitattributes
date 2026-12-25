@@ -1,7 +1,7 @@
-# Text wird im Repository und im Arbeitsverzeichnis mit LF geführt.
+# Text uses LF in the repository and in the working directory.
 * text=auto eol=lf
 
-# Geprüfte Fremdlizenzen und Demo-Dateien bleiben bytegenau.
+# Audited third-party licenses and demo files stay byte-exact.
 licenses/** -text
 samples/demos/** -text
 

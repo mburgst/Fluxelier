@@ -42,3 +42,40 @@ jobs:
       # collections one after another keeps them reliable on small runners.
       - name: Test
         run: dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build -- xUnit.ParallelizeTestCollections=false
+
+  # The complete GPU and UI suite with software rendering. It needs a desktop large enough for the main window.
+  gpu:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Build
+        run: |
+          dotnet restore Fluxelier.slnx --locked-mode
+          dotnet build Fluxelier.slnx -c Release --no-restore
+      - name: Install FFmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/Install-Ffmpeg.ps1
+      - name: GPU and UI suite
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          ./scripts/Verify.ps1 -GpuOnly
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gpu-smoke
+          path: artifacts/gpu-smoke.json
+          if-no-files-found: ignore

@@ -139,7 +139,7 @@ internal sealed partial class ShowWindow
             var target = plan?.Clips.FirstOrDefault(t => ReferenceEquals(t.Clip, clip));
             var status = target is not null ? _media.PreparationStatus(target)
                 : clip is null ? "Missing placement" : clip.Kind.IsLiveInput() ? "Local input · matrix start only"
-                : clip.Kind.IsFileBacked() && !File.Exists(clip.Source) ? "Missing source file" : ClipPresentation.TypeLabel(clip);
+                : clip.Kind.IsFileBacked() && _thumbnails.IsMissing(clip.Source) ? "Missing source file" : ClipPresentation.TypeLabel(clip);
             poster.Status.Text = status;
             poster.Status.Foreground = Ui.Brush(status.StartsWith("Ready", StringComparison.Ordinal) ? StudioColors.Live
                 : clip is null || status.StartsWith("Missing", StringComparison.Ordinal) ? StudioColors.Danger : StudioColors.Muted);

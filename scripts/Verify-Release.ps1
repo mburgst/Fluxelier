@@ -204,7 +204,7 @@ try {
             VIDEOMIXER_FFMPEG=$ffmpeg; VIDEOMIXER_FFPROBE=(Join-Path $taskRoot 'tools/ffmpeg/bin/ffprobe.exe')
         }
         # A cold published copy on an isolated runtime can take several minutes.
-        $gpuResult = Invoke-Release @('--smoke-test',$gpuReport) $runtimeRoot 300000 $gpuEnvironment -Binary $gpuBinary
+        $gpuResult = Invoke-Release @('--smoke-test',$gpuReport) $runtimeRoot 900000 $gpuEnvironment -Binary $gpuBinary
         if ($gpuResult.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $gpuReport)) { throw "Published EXE GPU check failed. See $gpuReport" }
         $gpuData = Get-Content -LiteralPath $gpuReport -Raw | ConvertFrom-Json
         if (-not $gpuData.passed) { throw "Published EXE GPU check failed. See $gpuReport" }

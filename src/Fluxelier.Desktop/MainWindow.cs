@@ -97,6 +97,7 @@ public sealed partial class MainWindow : Window
             RenderPixelLimit = 960 * 540, OptimizeProgramPreview = true, OutputNeedsRenderTime = OutputNeedsRenderTime
         };
         _thumbnails = new(_preview, _media.FfmpegPath);
+        _thumbnails.FilesChanged += () => _libraryWindow?.RefreshAvailability();
         _thumbnails.Changed += () => { foreach (var row in _rowViews.Values) row.RefreshThumbnails(); _libraryWindow?.RefreshPosters(); _showWindow?.RefreshPosters(); RefreshInspectorPreview(); };
         _blackout = Ui.Button("Blackout", () => _engine.Execute(new(ControlAction.Blackout)), "blackout");
         _blackout.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -615,7 +616,7 @@ public sealed partial class MainWindow : Window
         RefreshPerformanceReadouts();
         RecoveryHeartbeat();
         if (DateTime.UtcNow >= _nextThumbnailRefresh)
-        { _nextThumbnailRefresh = DateTime.UtcNow.AddSeconds(2); _libraryWindow?.RefreshAvailability(); RefreshVisibleThumbnails(); }
+        { _nextThumbnailRefresh = DateTime.UtcNow.AddSeconds(2); _libraryWindow?.RefreshMetadata(); RefreshVisibleThumbnails(); _thumbnails.CheckFiles(); }
         var live = _engine.Project.Layers.Count(l => l.ActiveClip is not null && !l.Muted);
         _fps.Text = $"{_preview.FramesPerSecond:0} FPS · {live} live";
         var previewPacing = _preview.IsPreviewPaced ? "\nPreview target 30 FPS while output is under load" : "";

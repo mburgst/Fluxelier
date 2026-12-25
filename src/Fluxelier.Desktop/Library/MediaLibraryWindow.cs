@@ -23,6 +23,7 @@ internal sealed class MediaLibraryWindow : Window
     private readonly MixerEngine _engine;
     private readonly ThumbnailCache _thumbnails;
     private readonly MediaProbeCache _probes;
+    private int _probeVersion;
     private readonly TextBox _search = new() { PlaceholderText = "Search name, file or origin…", MinHeight = 44 };
     private readonly ComboBox _type = new() { ItemsSource = new[] { "All types", "Video", "Image", "Gif", "Shader", "Generator", "Live input", "Spout" }, SelectedIndex = 0, Width = 132, MinHeight = 44 };
     private readonly CheckBox _missing = new() { Content = "Missing only", MinHeight = 44 };
@@ -179,11 +180,13 @@ internal sealed class MediaLibraryWindow : Window
         RefreshAvailability(); RefreshSelection(); VisibleResourcesChanged?.Invoke(); RefreshPosters();
     }
     private static bool IsMissing(MediaResource resource) => resource.Kind.IsFileBacked() && !File.Exists(resource.Source);
+    public void RefreshMetadata() { if (_probeVersion != _probes.Version) RefreshAvailability(); }
     public void RefreshAvailability()
     {
+        _probeVersion = _probes.Version;
         foreach (var (resource,_,_,state) in _views)
         {
-            var missing = IsMissing(resource);
+            var missing = resource.Kind.IsFileBacked() && _thumbnails.IsMissing(resource.Source);
             var (clips, patches) = _usage.GetValueOrDefault(resource.Id);
             var uses = ClipPresentation.ResourceUsage(clips, patches);
             state.Text = ClipPresentation.TypeLabel(resource.CreateClip())+" · "+(missing ? "MISSING FILE · " : "")+uses;

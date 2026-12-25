@@ -65,8 +65,9 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
             }
             if(source is null && !HasCleanupRoom)continue;
             source ??=Create(clip,project.Resolution,layer.HoldsFrame,project.Mode, layer.Id);
-            _sources[layer.Id]=new(layer,clip,clip.Source,layer.PlaybackRevision,project.Resolution,source,FileRevision.For(clip),
-                FileRevision.ForPath(source.InputPath));
+            var file = FileRevision.For(clip);
+            _sources[layer.Id]=new(layer,clip,clip.Source,layer.PlaybackRevision,project.Resolution,source,file,
+                source.InputPath == clip.Source ? file : FileRevision.ForPath(source.InputPath));
         }
         foreach (var entry in _sources.Values)
         {
@@ -146,16 +147,20 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     public string PreparationStatus(PreparedClipTarget target)
     {
         if(!_prepared.TryGetValue(target.Layer.Id,out var p) || !ReferenceEquals(p.Target.Clip,target.Clip))return "Not prepared";
-        if(!p.Current(target.Project))return "Stale · prepare again";
+        if(!p.AppearsCurrent(target.Project))return "Stale · prepare again";
         if(target.Clip.Kind==SourceKind.Generator)return "Ready · generator";
-        if(target.Clip.Kind==SourceKind.Shader)return File.Exists(target.Source) ? "Ready · shader compiles on output" : "Missing shader";
+        if(target.Clip.Kind==SourceKind.Shader)return p.Revision.Exists ? "Ready · shader compiles on output" : "Missing shader";
         if(FfmpegPath is null)return "FFmpeg missing";
         if(p.Source?.Error is { } error)return "Error · "+error;
         return p.Source?.Frame.Version>0 ? "Ready · first frame held" : "Preparing first frame";
     }
-    public bool IsReady(CueLaunchPlan plan)=>plan.Clips.All(t=>_prepared.TryGetValue(t.Layer.Id,out var p) && ReferenceEquals(p.Target.Clip,t.Clip) &&
-        p.Current(t.Project) && (t.Clip.Kind==SourceKind.Generator || t.Clip.Kind==SourceKind.Shader && File.Exists(t.Source) ||
-        p.Source is { Error:null } source && source.Frame.Version>0));
+    /// <summary>Checks every file again. Required immediately before a cue starts.</summary>
+    public bool IsReady(CueLaunchPlan plan)=>plan.Clips.All(t=>_prepared.TryGetValue(t.Layer.Id,out var p) && p.Current(t.Project) && HasFirstFrame(p,t));
+    /// <summary>For displays that refresh continuously. File changes follow with a short delay, the file system never blocks the caller.</summary>
+    public bool AppearsReady(CueLaunchPlan plan)=>plan.Clips.All(t=>_prepared.TryGetValue(t.Layer.Id,out var p) && p.AppearsCurrent(t.Project) && HasFirstFrame(p,t));
+    private static bool HasFirstFrame(PreparedSource prepared,PreparedClipTarget target)=>ReferenceEquals(prepared.Target.Clip,target.Clip) &&
+        (target.Clip.Kind==SourceKind.Generator || target.Clip.Kind==SourceKind.Shader && prepared.Revision.Exists ||
+        prepared.Source is { Error:null } source && source.Frame.Version>0);
     public VideoFrame? PreparedFrame(Guid layerId)=>_prepared.GetValueOrDefault(layerId)?.Source?.Frame;
     public VideoFrame? OutgoingFrameFor(Guid layerId)=>_outgoing.TryGetValue(layerId,out var entry) ? entry.Entry.Source.Frame : null;
     public VideoFrame? FrameFor(Guid layerId) => _liveLayers.TryGetValue(layerId, out var live) ? live.Frame :
@@ -341,6 +346,9 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     }
     private sealed record PreparedSource(PreparedClipTarget Target,FfmpegFrameSource? Source,FileRevision Revision)
     {
+        private readonly SourceFileCheck? _files = Target.Clip.Kind == SourceKind.Generator ? null
+            : new(Target.Clip.Source, Revision, Target.Clip.Source, Revision);
+        public bool AppearsCurrent(MixerProject project) => Target.IsCurrent(project) && _files?.HaveChanged() != true;
         public bool Current(MixerProject project) => Target.IsCurrent(project) && Revision==FileRevision.For(Target.Clip) &&
             (Source is null || Source.InputPath == DecodePath(project,Target.Clip));
     }

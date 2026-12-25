@@ -27,3 +27,18 @@ jobs:
           & $exe '\\localhost\C$\launch' 'SMB'
           & $exe $dir 'lokal2'
           dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --logger "console;verbosity=normal" -- xUnit.ParallelizeTestCollections=false 2>&1 | Where-Object { $_ -notmatch '^\s+Passed ' } | Select-Object -Last 60
+  gpu:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: global.json }
+      - run: dotnet build Fluxelier.slnx -c Release
+      - run: ./scripts/Install-Ffmpeg.ps1
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - name: Smoke
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          try { ./scripts/Verify.ps1 -GpuOnly } finally { $d = Get-Content artifacts/gpu-smoke.json -Raw | ConvertFrom-Json; "@@ passed=$($d.passed) checks=$(@($d.checks.PSObject.Properties).Count) error=$($d.error)" }

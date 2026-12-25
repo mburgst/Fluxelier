@@ -109,7 +109,7 @@ internal sealed class CueRehearsalWindow : Window
         _media.CompletePlayback(_engine);
         _engine.AdvanceShow();
         var current = _engine.PreparedCue;
-        _go.IsEnabled = !_mediaFailed && current is not null && _media.IsReady(current) &&
+        _go.IsEnabled = !_mediaFailed && current is not null && _media.AppearsReady(current) &&
             _startingClips.All(value =>
                 _engine.Find(value.LayerId)?.ActiveClip?.Kind is SourceKind.Generator or SourceKind.Shader ||
                 _media.FrameFor(value.LayerId)?.Version > 0);
