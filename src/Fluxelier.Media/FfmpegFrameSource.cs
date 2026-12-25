@@ -206,10 +206,17 @@ public sealed class FfmpegFrameSource : IDisposable
         var wholeSourceLoop = temporal && playback is { Mode: ClipPlayMode.Loop, InSeconds: 0, OutSeconds: null, Direction: ClipDirection.Forward };
         var beatSynchronized = playback.LoopBeats is not null;
         var beatRange = playback.OutSeconds.GetValueOrDefault() - playback.InSeconds;
-        // Trimmed HD video can have many decoded lead-in frames. Keep their color
-        // conversion after the temporal filters, with the established conversion at source size.
-        var rgbaConversion = _clip.Kind == SourceKind.Video && frameWidth >= 1280 && playback.InSeconds > 0
-            ? "scale=iw:ih,format=rgba" : "format=rgba";
+        // Video is scaled in its own pixel format and converted once at the final size, after the temporal filters.
+        // Converting full source frames first costs about four times the CPU time. GIF palettes and still images
+        // need the conversion before scaling.
+        var resize = $"scale={frameWidth}:{frameHeight}";
+        var layout = "";
+        if (!_settings.NativeSize && !_settings.ScaleWholeSource)
+        {
+            resize += ":force_original_aspect_ratio=decrease";
+            layout = $",pad={frameWidth}:{frameHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba";
+        }
+        var picture = _clip.Kind == SourceKind.Video ? $"{resize},format=rgba{layout}" : $"format=rgba,{resize},format=rgba{layout}";
         var firstPass = true;
         var offset = initialOffset;
         var pacing = Stopwatch.StartNew(); var nextFrame = 0.0; long published = 0, decoded=0, passFrames = 0, beatPass = 0;
@@ -302,11 +309,9 @@ public sealed class FfmpegFrameSource : IDisposable
                     if (_clip.Kind == SourceKind.Gif) Add("-ignore_loop", "1");
                     if (seek.Start>0) Add("-ss",seek.Start.ToString("R",CultureInfo.InvariantCulture));
                     if (seek.Duration is { } inputDuration) Add("-t",inputDuration.ToString("R",CultureInfo.InvariantCulture));
-                    var scaling = _settings.NativeSize || _settings.ScaleWholeSource ? $"scale={frameWidth}:{frameHeight},format=rgba" :
-                        $"scale={frameWidth}:{frameHeight}:force_original_aspect_ratio=decrease,pad={frameWidth}:{frameHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba";
                     var motion = backwards ? $",trim=end_frame={framesPerReverseChunk+1},reverse" : "";
                     Add("-protocol_whitelist", "file,pipe", "-i", _clip.Source, "-map", "0:v:0", "-an", "-sn", "-dn", "-filter_threads", "1",
-                        "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{rgbaConversion},{scaling}{motion}");
+                        "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{picture}{motion}");
                     if (temporal && stopSeconds is { } end) Add("-t", (end-startSeconds).ToString("R",CultureInfo.InvariantCulture));
                     if (_clip.Kind == SourceKind.Image) Add("-frames:v", "1");
                     Add("-f", "rawvideo", "-pix_fmt", "rgba", "-threads", "1", "pipe:1");
