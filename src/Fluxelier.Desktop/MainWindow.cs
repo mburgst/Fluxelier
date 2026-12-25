@@ -46,8 +46,11 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _masterReadout = Ui.Text("100%", 14, StudioColors.Text, true);
     private readonly EffectRack _effectRack;
     private readonly TabControl _inspector = new();
-    private readonly ToggleButton _collapseInspector = new() { Content = "Hide inspector", MinHeight = 28, Padding = new Thickness(7, 2), FontSize = 11 };
-    private readonly ToggleButton _compactMatrix = new() { Content = "Compact tiles", MinHeight = 40 };
+    private readonly ToggleButton _collapseInspector = new()
+    {
+        Content = "Hide inspector", Classes = { "booth" }, MinHeight = 28, Padding = new Thickness(7, 2), FontSize = 11, FontWeight = FontWeight.Normal
+    };
+    private readonly ToggleButton _compactMatrix = new() { Content = "Compact tiles", Classes = { "booth" }, MinHeight = 40, FontWeight = FontWeight.Normal };
     private readonly ComboBox _resolution = new()
     {
         ItemsSource = new[] { "360p · light", "720p · HD", "1080p · Full HD", "4K · source detail" }, SelectedIndex = 0, Width = 142

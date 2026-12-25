@@ -22,7 +22,7 @@ Tile and clip preview images come from the respective excerpt. The library previ
 
 ## Speed and beat length
 
-In the VJ main window, **Clip timing** changes these values directly for the selected placement. In the **Trim…** dialog, you can edit the values together with the In/Out points. [Clip timing and cues in the main window](SHOW_PLAYBACK.md#cue-bedienung-im-hauptfenster)
+In the VJ main window, **Clip timing** changes these values directly for the selected placement. In the **Trim…** dialog, you can edit the values together with the In/Out points. [Clip timing and cues in the main window](SHOW_PLAYBACK.md#cue-controls-in-the-main-window)
 
 - In the development build, **Manual speed** controls the playback of videos and GIFs per placement with **Speed ×** between 0.25× and 4×. The control affects loops and one-shots. **Apply to clip** and undoing a pure speed change keep the running decoder and frame object.
 - **Set tempo** fits a VJ loop to a **Loop length · beats** of 1 to 128. At 120 BPM, a three-second excerpt runs over four beats in two seconds (1.5×) or over eight beats in four seconds (0.75×). **To end of file** uses the measured source duration as Out for this. If the duration is missing, Out can be entered directly.
@@ -42,7 +42,7 @@ In **Trim… → Direction**, **Reverse** plays a known range backwards. **Ping-
 
 **Choose video proxy…** connects the original video resource with a separate local substitute file. Check that it contains the same cut. Fluxelier compares duration, rate and aspect ratio. Automatically fitted clips up to and including 1080p use the valid proxy the next time they start. Original size mode and **4K · source detail** read the original file. If the proxy is missing or has changed, the next start uses the original. Portable packages contain the original and leave out the local proxy path.
 
-**Media library → Create video proxies** creates matching files for several selected videos in one job. [Creating proxies](MEDIA_LIBRARY.md#video-proxys-erstellen)
+**Media library → Create video proxies** creates matching files for several selected videos in one job. [Creating proxies](MEDIA_LIBRARY.md#creating-video-proxies)
 
 Since 0.27, **Create excerpts…** collects several named ranges including their playback mode in a list, where they can be edited and inserted together to the right of the original clip. One undo step, a shared source file, independent clips/effect IDs; the original clip is not restarted. [Collection editor](CLIP_EXCERPTS.md).
 

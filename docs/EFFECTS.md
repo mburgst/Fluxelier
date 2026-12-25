@@ -2,7 +2,7 @@
 
 ## Contract
 
-A source first passes through its clip chain and then through the layer chain. It is then mixed into the composition with the layer opacity and the blend mode of the clip. With A/B active, every finished group image receives its own effect chain before the crossfader. Outside layers are added afterwards. The master chain processes the finished composition, followed by master opacity and blackout. [Group effects](SHOW_PLAYBACK.md#gruppeneffekte-bearbeiten)
+A source first passes through its clip chain and then through the layer chain. It is then mixed into the composition with the layer opacity and the blend mode of the clip. With A/B active, every finished group image receives its own effect chain before the crossfader. Outside layers are added afterwards. The master chain processes the finished composition, followed by master opacity and blackout. [Group effects](SHOW_PLAYBACK.md#editing-group-effects)
 
 Every chain contains at most 16 `EffectDefinition` instances. The regular effects run in list order. Hand cutout processes the camera source before the chains. Every instance has a stable ID, type, Enabled, Amount, Mix and named parameters. Parameters are normalized (0–1), values that are not finite are rejected. A disabled effect or Mix = 0 needs no effect pass. An entire chain can be disabled as well.
 
@@ -15,7 +15,7 @@ Clip, layer and group chains belong to their respective stable ID. Clip changes 
 - `Fluxelier.Core/EffectPresets.cs` contains the built-in recipes. Preset file format 2 also reads version 1 and supports validated loading/saving and atomic application.
 - `Fluxelier.Core/EditHistory.cs`: undo/redo with preserved IDs and MIDI mappings; manual parameters through `EditEffect`, live/MIDI changes through `Execute`.
 - `Fluxelier.Core/ProjectStorage.cs` validates and stores schema 25 and migrates schemas 1–24. Named effect parameters were introduced in schema 9. Beat pulse and Beat motion use the session beat clock.
-- `Fluxelier.Desktop/EffectRack.cs`: editor for exactly one selected chain. The other chains stay active.
+- `Fluxelier.Desktop/Effects/EffectRack.cs`: editor for exactly one selected chain. The other chains stay active.
 - `Fluxelier.Desktop/Rendering/EffectShaders.cs`: original GLSL implementations, no third-party shaders.
 - `Fluxelier.Desktop/Rendering/MixerSurface.cs`: execution and life cycle of the GPU resources.
 
@@ -45,11 +45,11 @@ PNG, JPEG, BMP, WebP and the first GIF image can serve as an image map. If neces
 
 ### Color Replace
 
-**Color Replace** replaces a source color chosen with the picker by a target color. **Tolerance** sets the range of complete replacement, **Feather** the soft transition to the original color. The single pass keeps the existing transparency. [Picker and usage](MASKS_COLOR.md#selektiver-farbersatz)
+**Color Replace** replaces a source color chosen with the picker by a target color. **Tolerance** sets the range of complete replacement, **Feather** the soft transition to the original color. The single pass keeps the existing transparency. [Picker and usage](MASKS_COLOR.md#selective-color-replacement)
 
 ### Depth Mask
 
-**Model depth → Depth Mask** cuts out the foreground or background with transparency. **Depth cutoff** sets the boundary between near and far, **Feather** smooths the transition. The effect uses the existing local depth estimate at the input of the chosen effect stage. [Usage and depth map](SPOUT_DEPTH.md#vorder--oder-hintergrund-freistellen)
+**Model depth → Depth Mask** cuts out the foreground or background with transparency. **Depth cutoff** sets the boundary between near and far, **Feather** smooths the transition. The effect uses the existing local depth estimate at the input of the chosen effect stage. [Usage and depth map](SPOUT_DEPTH.md#cutting-out-the-foreground-or-background)
 
 ### Luma Mesh
 
@@ -67,7 +67,7 @@ One GPU pass draws the relief into an existing reduced effect target. A second o
 
 The controls support undo and MIDI learn. Numeric controls can be connected to a driver. Older Luma Mesh settings open in **Wireframe** mode. Sets, packages and presets with a stored **Render mode** need Fluxelier 0.71.0 or later. They use set schema 20 and preset format 2.
 
-[Shared render targets](BLOOM.md#renderpfad-und-grenzen) · [Concept reference Mosh-Pro](https://moshpro.app/guides/effects/#luma-mesh)
+[Shared render targets](BLOOM.md#render-path-and-limits) · [Concept reference Mosh-Pro](https://moshpro.app/guides/effects/#luma-mesh)
 
 ### Pixel Sorting
 
@@ -131,7 +131,7 @@ Add **Slit Scan** to a clip, a layer or the master in the **Effects** tab with *
 
 The history fills up during playback. As long as a requested image time lies before the oldest available capture in the time window, the strip uses this oldest capture. In between, neighboring captures are blended based on their timestamps. Changes to the direction or time span use the existing history directly. Clip and layer effects hold this history while the source is paused. Master effects follow the running renderer time.
 
-Per effect branch and GL context, Slit Scan uses one RGBA8 texture with up to 25 image tiles of at most 240 × 135 pixels. There is at least 1/12 second between captures. One pass per frame mixes the strips, and a new capture takes another one in reduced resolution. The history follows the shared life cycle of the [time-based effects](#trails-echo-und-feedback). 0 % Strength, 0 % Wet / dry, Time span 0 and bypass release the texture. Sets, packages and effect presets with Slit Scan need Fluxelier 0.68.0 or later. They use set schema 20 and preset format 2.
+Per effect branch and GL context, Slit Scan uses one RGBA8 texture with up to 25 image tiles of at most 240 × 135 pixels. There is at least 1/12 second between captures. One pass per frame mixes the strips, and a new capture takes another one in reduced resolution. The history follows the shared life cycle of the [time-based effects](#trails-echo-and-feedback). 0 % Strength, 0 % Wet / dry, Time span 0 and bypass release the texture. Sets, packages and effect presets with Slit Scan need Fluxelier 0.68.0 or later. They use set schema 20 and preset format 2.
 
 [Concept reference TimeSlicer Camera](https://apps.apple.com/us/app/timeslicer-camera/id6753163891) · [Concept reference Mosh-Pro](https://moshpro.app/guides/effects/#slit-scan)
 
@@ -141,7 +141,7 @@ In the **Effects** tab, choose the clip, layer or master. Search for **Light Lea
 
 **Light Leak** overlays a soft red-golden light leak at the left edge of the image. Under **Parameters**, **Beat animation** increases the movement and pulsing from 0 % (static) to 100 % (full modulation). **Cycle** chooses ¼ to 8 beats per pass. **Waveform**, **Phase** and **Gate width** shape the movement. The animation uses the BPM, Tap and Sync of the session and continues while the source image is paused. The procedural shader keeps the input alpha. [Session beat](BEAT_EFFECTS.md) · [Concept reference 8mm Vintage Camera](https://apps.apple.com/de/app/8mm-vintage-camera/id406541444)
 
-**Tilt-Shift** keeps a band in focus and blurs the surroundings with a soft transition. Under **Parameters**, **Band position X** moves the center from left to right and **Band position Y** from top to bottom. **Band angle** turns the band from −90° to +90°, with 0° as a horizontal band. **Band width** measures the width relative to the shorter image edge. Four passes use the two reduced GPU targets from Bloom for blurring and recombination. In the blurred zone, color and alpha are filtered together. [Shared render targets](BLOOM.md#renderpfad-und-grenzen) · [Concept reference Snapseed](https://support.google.com/snapseed/answer/3113907?hl=en)
+**Tilt-Shift** keeps a band in focus and blurs the surroundings with a soft transition. Under **Parameters**, **Band position X** moves the center from left to right and **Band position Y** from top to bottom. **Band angle** turns the band from −90° to +90°, with 0° as a horizontal band. **Band width** measures the width relative to the shorter image edge. Four passes use the two reduced GPU targets from Bloom for blurring and recombination. In the blurred zone, color and alpha are filtered together. [Shared render targets](BLOOM.md#render-path-and-limits) · [Concept reference Snapseed](https://support.google.com/snapseed/answer/3113907?hl=en)
 
 0 % Strength, 0 % Wet / dry and bypass skip all related passes. The controls are available for undo and MIDI learn. Sets, packages and effect presets with one of the two stages need Fluxelier 0.67.0 or later. They use set schema 20 and preset format 2.
 
@@ -160,7 +160,7 @@ The active correction uses one GPU pass on the existing effect targets and adopt
 In the **Effects** tab, choose the clip, layer or master. Search for **Vintage Glass** or **Anamorphic Streaks** and click **+ Add**. The two presets are under **Effects → ••• → Browse library…** with the search word **lens**.
 
 - **Vintage Glass** weights slight blur, vignette and red-blue color fringes with increasing distance from the image center. The color filter uses one GPU pass and adopts the input alpha.
-- **Anamorphic Streaks** draws narrow, cool streaks to the left and right from bright parts of the image. The brightness decreases with the distance. The glow can extend across transparent areas. The stage uses the brightness selection from Bloom, three horizontal filter passes and a recombination on the existing targets. [Shared SDR render path](BLOOM.md#renderpfad-und-grenzen)
+- **Anamorphic Streaks** draws narrow, cool streaks to the left and right from bright parts of the image. The brightness decreases with the distance. The glow can extend across transparent areas. The stage uses the brightness selection from Bloom, three horizontal filter passes and a recombination on the existing targets. [Shared SDR render path](BLOOM.md#render-path-and-limits)
 
 **Strength** mixes in the complete look from 0 to 100 %. **Learn** and **Drive** bind the control to MIDI or numeric modulators. Bypass, 0 % Strength and 0 % Wet / dry skip all related passes.
 
@@ -178,7 +178,7 @@ In the **Effects** tab, choose the clip, layer or master. Search for the name an
 
 **Strength** mixes in the complete look. 0 % shows the input, 100 % the full look. Every stage uses one GPU pass and keeps the input alpha. **Learn** and **Drive** bind Strength to MIDI or numeric modulators.
 
-**Halation** puts a red-orange fringe around bright edges. Under **Parameters**, **Threshold** selects the brightness, **Transition** controls the soft transition and **Radius** determines the extent up to 3.5 % of the image height. The effect subtracts the local share of the highlights from the blurred light signal. The fringe therefore stays in the surroundings of the highlights and can extend beyond a transparent edge. It uses four passes and the same two reduced targets as Bloom. Bypass, 0 % Strength, 0 % Wet / dry and a radius of zero skip all Halation passes. [Shared SDR render path](BLOOM.md#renderpfad-und-grenzen)
+**Halation** puts a red-orange fringe around bright edges. Under **Parameters**, **Threshold** selects the brightness, **Transition** controls the soft transition and **Radius** determines the extent up to 3.5 % of the image height. The effect subtracts the local share of the highlights from the blurred light signal. The fringe therefore stays in the surroundings of the highlights and can extend beyond a transparent edge. It uses four passes and the same two reduced targets as Bloom. Bypass, 0 % Strength, 0 % Wet / dry and a radius of zero skip all Halation passes. [Shared SDR render path](BLOOM.md#render-path-and-limits)
 
 Sets, packages and presets with these four effect types need Fluxelier 0.57.0 or later, also on render nodes. They use set schema 19 and preset format 2.
 

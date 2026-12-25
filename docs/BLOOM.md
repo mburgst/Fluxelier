@@ -30,11 +30,11 @@ Four GPU passes: brightness selection into a smaller target, horizontal and vert
 
 Per GL context, Bloom, Halation, Light rays, Anamorphic Streaks, Tilt-Shift, Pixel Sorting, Luma Mesh and Image to particles share two RGBA8 targets in the order of the effect chain. They have about half the render resolution, at most 960 × 540 pixels and together about 4 MiB. The renderer reuses them at the same size, replaces them on a size change and releases them after a frame without an active user. After a context loss, it creates them again when needed. Source, composition and intermediate targets are separate read and write targets. All GL calls run in context callbacks.
 
-Halation uses the same brightness selection and the same separable blur. In the recombination, the brightness above the local highlight signal determines how much red-orange fringe is added. Evenly bright areas therefore keep their hue. [Halation controls](EFFECTS.md#foto-looks-und-halation)
+Halation uses the same brightness selection and the same separable blur. In the recombination, the brightness above the local highlight signal determines how much red-orange fringe is added. Evenly bright areas therefore keep their hue. [Halation controls](EFFECTS.md#photo-looks-and-halation)
 
-Anamorphic Streaks spreads the selected lights in three passes, exclusively horizontally. The combination of short and longer distances creates a continuous, fading streak. In the recombination, the local highlight signal is subtracted and the streak is tinted cool. [Lens looks](EFFECTS.md#objektiv-looks)
+Anamorphic Streaks spreads the selected lights in three passes, exclusively horizontally. The combination of short and longer distances creates a continuous, fading streak. In the recombination, the local highlight signal is subtracted and the streak is tinted cool. [Lens looks](EFFECTS.md#lens-looks)
 
-Tilt-Shift reduces the input, filters premultiplied color and alpha horizontally and vertically with a triangle filter and blends in the blur outside the focus band. At the image edges, the filter samples the outermost pixels. [Tilt-Shift controls](EFFECTS.md#light-leak-und-tilt-shift)
+Tilt-Shift reduces the input, filters premultiplied color and alpha horizontally and vertically with a triangle filter and blends in the blur outside the focus band. At the image edges, the filter samples the outermost pixels. [Tilt-Shift controls](EFFECTS.md#light-leak-and-tilt-shift)
 
 Pixel Sorting uses the targets for brightness keys and cell offsets. For every cell, the sorting pass determines its rank within its run. The recombination moves premultiplied areas of the complete input based on these ranks. [Pixel Sorting controls](EFFECTS.md#pixel-sorting)
 

@@ -33,7 +33,7 @@ Version 0.69.0 adds Pixel Sorting and Retro Palette with our own C#/GLSL code un
 
 Version 0.68.0 adds Slit Scan with our own C#/GLSL code under MIT. The image history and synthetic test sources use the existing Avalonia/Silk.NET renderer. [Concept references](docs/EFFECTS.md#slit-scan)
 
-Version 0.67.0 adds Light Leak and Tilt-Shift with our own C#/GLSL code under MIT. Both use the existing Avalonia/Silk.NET renderer and synthetic test images. [Concept references](docs/EFFECTS.md#light-leak-und-tilt-shift)
+Version 0.67.0 adds Light Leak and Tilt-Shift with our own C#/GLSL code under MIT. Both use the existing Avalonia/Silk.NET renderer and synthetic test images. [Concept references](docs/EFFECTS.md#light-leak-and-tilt-shift)
 
 Version 0.66.0 adds the management of stored camera assignments with our own C# code under MIT. The dialog and the local library use the existing .NET and Avalonia libraries.
 

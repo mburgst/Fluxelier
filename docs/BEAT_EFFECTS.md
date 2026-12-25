@@ -8,7 +8,7 @@ An original implementation of the common idea of tempo-driven modulation. No pro
 - **Waveform:** Sine, Triangle or Gate. The cycle starts at its maximum. Phase shifts it by 0–360°. Gate width is the bright/active portion from 5–95% and only affects Gate.
 - **Beat pulse / Depth:** a depth of 0 is neutral; at 100% the pulse reaches zero. Brightness darkens RGB and keeps alpha. Opacity changes premultiplied RGB and alpha together and reveals the layers below.
 - **Beat motion / Travel:** zoom from original size up to 2×, rotation up to ±90°, pan X/Y up to ±50% of the image width/height. The Travel value scales this excursion. Areas outside the image stay transparent. Zoom starts large and breathes back to the original size; pan and rotation move to both sides of the center.
-- **Light Leak / Beat animation** (from 0.67.0) uses the same beat parameters for a red-gold light leak. Adjust its movement and pulsing separately from the overall strength. [Light Leak](EFFECTS.md#light-leak-und-tilt-shift)
+- **Light Leak / Beat animation** (from 0.67.0) uses the same beat parameters for a red-gold light leak. Adjust its movement and pulsing separately from the overall strength. [Light Leak](EFFECTS.md#light-leak-and-tilt-shift)
 - Wet/dry, single stages and whole chains can be mixed or bypassed as usual. The four bundled beat presets are independent recipes in the preset library.
 
 ## Implementation contract

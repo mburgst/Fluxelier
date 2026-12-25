@@ -60,17 +60,17 @@ Creating, changing and removing are one undo step each. **Cancel** discards open
 
 - `Core/ClipArrangement.cs`: placement, capacity planning, growing slots, MIDI/playback mapping.
 - `Core/ClipSelection.cs`: multi-selection within a layer, range/toggle, stable IDs.
-- `Core/MatrixColumnGroup.cs`, `Core/MatrixAreaGroup.cs`, `Core/MatrixClipGroup.cs` and `Desktop/MatrixGroups.cs` manage stored colors, column ranges, rectangles and members and their display in the matrix.
+- `Core/MatrixColumnGroup.cs`, `Core/MatrixAreaGroup.cs`, `Core/MatrixClipGroup.cs` and `Desktop/Matrix/MatrixGroups.cs` manage stored colors, column ranges, rectangles and members and their display in the matrix.
 - `Core/ClipEditing.cs`: independent group copies, atomic group deletion and naming.
 - `Core/EditHistory.cs` and `Desktop/Editing.cs`: undo/redo without restarting playback, UI clipboard, naming dialogs and preset file dialogs. See [EDITING.md](EDITING.md).
 - `Core/ClipPresentation.cs`: source type and separate origin badge.
-- `Desktop/ClipMatrix.cs`: horizontal matrix navigation, APC bank, pointer threshold, drag data, drop targets, Cut/Move here and batch import.
+- `Desktop/Matrix/ClipMatrix.cs`: horizontal matrix navigation, APC bank, pointer threshold, drag data, drop targets, Cut/Move here and batch import.
 - `Media/MediaImport.cs`: local file type detection and ordered import preparation with error messages per file.
-- `Core/MediaResources.cs`: deduplicated sources and new, independent placements; `Desktop/MediaLibrary.cs` / `MediaLibraryWindow.cs`: library window, group drops, progress and cancellation.
+- `Core/MediaResources.cs`: deduplicated sources and new, independent placements; `Desktop/Library/MediaLibrary.cs` / `MediaLibraryWindow.cs`: library window, group drops, progress and cancellation.
 - `Media/ThumbnailExtractor.cs`: bounded FFmpeg still decoding, transparent borders and cancellation.
-- `Desktop/ThumbnailCache.cs`: a cache for up to 128 images, shared by source and file state, with two parallel jobs. The file state of visible sources is read in the background so that slow or lost network shares never block the interface. In, Out and the poster time form separate cache entries where needed. Finished images and errors are reported to the interface in batches.
+- `Desktop/Library/ThumbnailCache.cs`: a cache for up to 128 images, shared by source and file state, with two parallel jobs. The file state of visible sources is read in the background so that slow or lost network shares never block the interface. In, Out and the poster time form separate cache entries where needed. Finished images and errors are reported to the interface in batches.
 - `Desktop/Rendering/ShaderThumbnails.cs`: GPU stills for generators and local shaders, at most one image per render callback, its own reusable 160×90 framebuffer.
-- `Media/DemoLibrary.cs` and `Desktop/DemoMedia.cs`: manifest validation for 24 original files, a unique starter template and inserting only missing demo sources into a chosen layer; no automatic media launch.
+- `Media/DemoLibrary.cs` and `Desktop/Library/DemoMedia.cs`: manifest validation for 24 original files, a unique starter template and inserting only missing demo sources into a chosen layer; no automatic media launch.
 - `Core/ProjectStorage.cs` reads sessions 1–18 and packages 6–18. Schema 18 keeps existing column groups and stores area and clip groups with stable IDs.
 
 Internal drag and drop uses a process-local, typed Avalonia data format with the project identity, layer and clip IDs. External files use `DataFormat.File`; paths are copied before the asynchronous import. The native data transfer is not used after the end of the drop event. The import only writes session references, never the original files.

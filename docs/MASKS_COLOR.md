@@ -14,7 +14,7 @@ Search for `Shape mask` under **Effects** and add the stage to a clip, layer or 
 
 Masks multiply the existing alpha transparency. On a clip/layer, the layers below become visible; on the master, the finished mix is masked and removed areas appear black in the output window. The position in the effect chain matters: Transform before a mask moves the content, Transform after it moves the image that has already been masked.
 
-Since 0.56.0, **Image / text mask** uses a PNG as an alpha or luminance mask. [PNG masks and controls](EFFECTS.md#fluid-warp-image--text-mask-relief-light-und-hud-scanner)
+Since 0.56.0, **Image / text mask** uses a PNG as an alpha or luminance mask. [PNG masks and controls](EFFECTS.md#fluid-warp-image--text-mask-relief-light-and-hud-scanner)
 
 ## Choosing the chroma key color
 

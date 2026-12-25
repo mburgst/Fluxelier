@@ -1,4 +1,4 @@
-# Temporärer Prüflauf für Arbeitsbranches. Kommt nicht nach main.
+# Temporary checks for work branches. Never merged to main.
 name: Work check
 on:
   push:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  tour:
     runs-on: windows-latest
     timeout-minutes: 25
     defaults: { run: { shell: pwsh } }
@@ -14,31 +14,27 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with: { global-json-file: global.json }
+      - run: dotnet build src/Fluxelier.Desktop/Fluxelier.Desktop.csproj -c Release
       - run: ./scripts/Install-Ffmpeg.ps1
         env: { GH_TOKEN: '${{ github.token }}' }
-      - name: Probe
-        run: |
-          $ff = "$(Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)"; $env:VIDEOMIXER_FFMPEG = $ff
-          $dir = 'C:\launch'; New-Item -ItemType Directory $dir -Force | Out-Null
-          0..7 | ForEach-Object { & $ff -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30,hue=h=$($_*40)" -frames:v 300 -c:v mpeg4 -q:v 4 -g 30 -pix_fmt yuv420p "$dir\v$_.mp4" }
-          dotnet build .ci/launch/launch.csproj -c Release -v q 2>&1 | Select-Object -Last 4
-          $exe = '.ci/launch/bin/Release/net10.0/launch.exe'
-          & $exe $dir 'lokal'
-          & $exe '\\localhost\C$\launch' 'SMB'
-          & $exe $dir 'lokal2'
-          dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --logger "console;verbosity=normal" -- xUnit.ParallelizeTestCollections=false 2>&1 | Where-Object { $_ -notmatch '^\s+Passed ' } | Select-Object -Last 60
-  gpu:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults: { run: { shell: pwsh } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with: { global-json-file: global.json }
-      - run: dotnet build Fluxelier.slnx -c Release
-      - run: ./scripts/Install-Ffmpeg.ps1
-        env: { GH_TOKEN: '${{ github.token }}' }
-      - name: Smoke
+      - name: Tour
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          try { ./scripts/Verify.ps1 -GpuOnly } finally { $d = Get-Content artifacts/gpu-smoke.json -Raw | ConvertFrom-Json; "@@ passed=$($d.passed) checks=$(@($d.checks.PSObject.Properties).Count) error=$($d.error)" }
+          $env:DOCS_SLIDES = "$(Resolve-Path .ci/slides)"
+          $env:VIDEOMIXER_FFMPEG = "$(Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)"
+          New-Item -ItemType Directory artifacts/tour -Force | Out-Null
+          $exe = "$(Resolve-Path src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe)"
+          $report = Join-Path $PWD 'artifacts/tour/report.json'
+          $p = Start-Process $exe -ArgumentList '--smoke-test', "`"$report`"", 'docs-tour' -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); '@@ TIMEOUT' }
+          '@@REPORT'
+          Get-Content $report -ErrorAction SilentlyContinue
+          Get-ChildItem artifacts/tour/docs-*.png | ForEach-Object {
+            $webp = $_.FullName -replace 'png$', 'webp'
+            & $env:VIDEOMIXER_FFMPEG -hide_banner -loglevel error -y -i $_.FullName -c:v libwebp -lossless 1 -compression_level 5 $webp
+            $file = if (Test-Path $webp) { Get-Item $webp } else { $_ }
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
+            "@@FILE $($file.Name) $($file.Length)"
+            for ($i = 0; $i -lt $text.Length; $i += 6000) { '@@' + $text.Substring($i, [Math]::Min(6000, $text.Length - $i)) }
+            '@@END'
+          }

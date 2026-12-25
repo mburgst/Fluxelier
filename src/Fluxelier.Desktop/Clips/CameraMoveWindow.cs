@@ -140,7 +140,7 @@ internal sealed class CameraMoveWindow : Window
         Ui.Place(panes, _source, 0, 1); Ui.Place(panes, _preview, 1, 1);
         var root = new Grid { Margin = new Thickness(16), RowDefinitions = new("*,Auto,Auto,Auto,Auto"), RowSpacing = 10 };
         Ui.Place(root, panes, 0);
-        var draw = new ToggleButton { Content = "Draw frame", MinHeight = 36 };
+        var draw = new ToggleButton { Content = "Draw frame", Classes = { "booth" }, MinHeight = 36, FontWeight = Avalonia.Media.FontWeight.Normal };
         draw.IsCheckedChanged += (_, _) => _source.DrawNew = draw.IsChecked == true;
         _deletePoint = Ui.Button("Delete point", _source.DeleteWaypoint);
         _deletePoint.IsVisible = false;

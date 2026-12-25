@@ -287,9 +287,9 @@ This assignment was checked against the current state of the repository; it is a
 | Undo and storage | `Core/EditHistory.cs`, `ProjectStorage.cs`, `PresetLibrary.cs` | Model changes with explicit migration; keep old schema 9/preset 2 files. Personal presets, project-bound looks and recovery stay different areas of ownership. |
 | Media | `Media/MediaPool.cs`, `FfmpegFrameSource.cs`, `DecodeSettings.cs` | Today one active decoder per media layer. Preload/transitions are a real extension of this contract, not an additional background process without a budget. Keep serial cleanup and live identity. |
 | Isolated preview | `Core/ClipAudition.cs`, `Media/ScrubPreview.cs`, desktop preview window | Still its own engine/media/bitmaps. A prepared live source is a different role from a decoder in the editor. Handover only through a clear commit, not through shared mutable objects. |
-| Renderer | `Desktop/Rendering/MixerSurface.cs`, `BloomPipeline.cs` | Groups, feedback and output warp need explicit pass/lifetime rules. GL only in context callbacks, alpha premultiplied, memory limited. |
+| Renderer | `Desktop/Rendering/MixerSurface.cs`, `BloomShaders.cs` | Groups, feedback and output warp need explicit pass/lifetime rules. GL only in context callbacks, alpha premultiplied, memory limited. |
 | Network | `Network/NodeProtocol.cs`, `NodeClient.cs`, `NodeSession.cs` | Version the new capability/manifest/cue protocol explicitly. Discovery stays untrusted metadata; never store/log secrets; no automatic repetition of launches with unclear confirmation. |
-| Operation | `Desktop/EffectRack.cs`, `MediaLibraryWindow.cs`, common UI helpers | Additional workspaces read the same core state. No separate value per inspector/macro/MIDI control. |
+| Operation | `Desktop/Effects/EffectRack.cs`, `MediaLibraryWindow.cs`, common UI helpers | Additional workspaces read the same core state. No separate value per inspector/macro/MIDI control. |
 
 A universal parameter graph should start small: **one clear driver per target**, comprehensible range mapping and manual takeover. Only then several combined sources, additive modulation and nested macros. Otherwise conflicts between MIDI pickup, modulator, cue and mouse become practically unusable.
 

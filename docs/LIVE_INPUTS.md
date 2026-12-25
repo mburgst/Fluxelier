@@ -99,6 +99,6 @@ The offline tests use synthetic frames and a test device list. In the local rele
 
 With 0.50.1, Frame difference and Motion cutout were tested again with the physical **Integrated Camera** in Program and output. With clip and layer effects, the motion mask stays stable across repeated render passes of the same camera image. [Validation log](VALIDATION.md)
 
-From 0.50.2, Motion cutout stores a short reference of the camera view when it is enabled. To change the background in the camera, keep still for about five seconds or switch the effect off and on briefly. Keep your hand out of the camera image at first while it learns again. [Camera cutout](EFFECTS.md#gradient-map-und-frame-difference)
+From 0.50.2, Motion cutout stores a short reference of the camera view when it is enabled. To change the background in the camera, keep still for about five seconds or switch the effect off and on briefly. Keep your hand out of the camera image at first while it learns again. [Camera cutout](EFFECTS.md#gradient-map-and-frame-difference)
 
 For a webcam above a background clip, 0.51 offers the preset **Hand cutout**. Used in the clip or layer chain, it shows the detected hand with a filled palm. The detection runs locally, and the camera is released on stop as usual. [Hand cutout](EFFECTS.md#hand-cutout)
