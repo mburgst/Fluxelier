@@ -1,0 +1,259 @@
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+
+namespace Fluxelier.Media;
+
+/// <summary>
+/// Encodes the Program image into one silent video file. The GL callback only hands over finished frames;
+/// a dedicated thread owns the FFmpeg pipe, keeps the constant frame rate and closes the file.
+/// </summary>
+internal sealed class ProgramRecorder
+{
+    internal const int FrameBuffers = 5;
+    private static readonly TimeSpan IdleRepeat = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan FinishTimeout = TimeSpan.FromSeconds(20);
+    private readonly ConcurrentQueue<byte[]> _free = [];
+    private readonly BlockingCollection<(byte[] Pixels, long Timestamp)> _filled = [];
+    private readonly RecordingEncoder _encoder;
+    private readonly Process _process;
+    private readonly Task<string> _errors;
+    private readonly long _origin = Stopwatch.GetTimestamp();
+    private long _lastSlot = -1, _written, _missed, _skipped;
+    private string? _error;
+
+    internal ProgramRecorder(string executable, RecordingEncoder encoder, string path, int height, int framesPerSecond)
+    {
+        if (height is not (720 or 1080)) throw new ArgumentOutOfRangeException(nameof(height));
+        if (framesPerSecond is not (30 or 60)) throw new ArgumentOutOfRangeException(nameof(framesPerSecond));
+        FilePath = path;
+        Height = height;
+        Width = height * 16 / 9;
+        FramesPerSecond = framesPerSecond;
+        _encoder = encoder;
+        for (var i = 0; i < FrameBuffers; i++) _free.Enqueue(GC.AllocateUninitializedArray<byte>(Width * Height * 4));
+        var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8 };
+        foreach (var argument in Arguments()) start.ArgumentList.Add(argument);
+        _process = Process.Start(start) ?? throw new IOException("The video encoder did not start.");
+        _errors = ReadErrors();
+        Completion = Task.Factory.StartNew(Run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    internal string FilePath { get; }
+    internal int Width { get; }
+    internal int Height { get; }
+    internal int FramesPerSecond { get; }
+    internal string EncoderName => _encoder.Label;
+    internal Task Completion { get; }
+    internal string? Error => Volatile.Read(ref _error);
+    internal TimeSpan Duration => TimeSpan.FromSeconds(Interlocked.Read(ref _written) / (double)FramesPerSecond);
+    /// <summary>Frames that the readback or the encoder could not take in time. The previous image fills their place.</summary>
+    internal long MissedFrames => Interlocked.Read(ref _missed);
+    /// <summary>Time left out of the file because the encoder was too far behind.</summary>
+    internal TimeSpan SkippedTime => TimeSpan.FromSeconds(Interlocked.Read(ref _skipped) / (double)FramesPerSecond);
+    internal bool IsRunning => !Completion.IsCompleted && !_filled.IsAddingCompleted;
+
+    /// <summary>True once per output frame. The single caller then captures an image for that time.</summary>
+    internal bool IsDue(long now)
+    {
+        if (!IsRunning) return false;
+        var slot = Slot(now, _origin);
+        if (slot <= _lastSlot) return false;
+        _lastSlot = slot;
+        return true;
+    }
+
+    internal bool TryRent(out byte[] pixels)
+    {
+        if (IsRunning && _free.TryDequeue(out pixels!)) return true;
+        pixels = [];
+        CountMissed();
+        return false;
+    }
+
+    internal void CountMissed() => Interlocked.Increment(ref _missed);
+    internal void Return(byte[] pixels) => _free.Enqueue(pixels);
+
+    /// <summary>Takes ownership of a rented bottom-up RGBA frame.</summary>
+    internal void Submit(byte[] pixels, long timestamp)
+    {
+        try { _filled.Add((pixels, timestamp)); }
+        catch (InvalidOperationException) { _free.Enqueue(pixels); }
+    }
+
+    internal Task StopAsync()
+    {
+        _filled.CompleteAdding();
+        return Completion;
+    }
+
+    private long Slot(long timestamp, long origin) =>
+        (long)Math.Round((timestamp - origin) * (double)FramesPerSecond / Stopwatch.Frequency);
+
+    private void Run()
+    {
+        byte[]? image = null;
+        long origin = 0, written = 0;
+        try
+        {
+            using (var pipe = _process.StandardInput.BaseStream)
+            {
+                while (!_filled.IsCompleted)
+                {
+                    if (_filled.TryTake(out var frame, IdleRepeat))
+                    {
+                        if (image is null) origin = frame.Timestamp;
+                        else
+                        {
+                            Repeat(Slot(frame.Timestamp, origin));
+                            _free.Enqueue(image);
+                        }
+                        image = frame.Pixels;
+                        // Two captures can share one output frame. The later image then waits for the next one.
+                        if (Slot(frame.Timestamp, origin) >= written) Write(image);
+                    }
+                    else if (image is not null)
+                    {
+                        // Program can stand still or be minimized. Real time continues in the file.
+                        Repeat(Slot(Stopwatch.GetTimestamp(), origin) - FramesPerSecond / 4);
+                    }
+                    // An encoder that is slower than real time must not collect an ever longer backlog of repeats.
+                    var behind = Slot(Stopwatch.GetTimestamp(), origin) - written;
+                    if (image is null || behind <= 2 * FramesPerSecond) continue;
+                    Interlocked.Add(ref _skipped, behind);
+                    origin += (long)(behind * (double)Stopwatch.Frequency / FramesPerSecond);
+                }
+                if (image is not null) Repeat(Slot(Stopwatch.GetTimestamp(), origin));
+
+                void Repeat(long until)
+                {
+                    until = Math.Min(until, written + 2 * FramesPerSecond);
+                    while (written < until) Write(image!);
+                }
+                void Write(byte[] pixels)
+                {
+                    pipe.Write(pixels);
+                    Interlocked.Exchange(ref _written, ++written);
+                }
+            }
+            if (!_process.WaitForExit(FinishTimeout)) throw new IOException("The video encoder did not finish the file.");
+            if (_process.ExitCode != 0) throw new IOException("The video encoder stopped.");
+            if (written == 0) throw new IOException("No Program image was rendered.");
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or Win32Exception or ObjectDisposedException)
+        {
+            Kill();
+            var detail = _errors.Wait(TimeSpan.FromSeconds(2)) ? _errors.Result : "";
+            Volatile.Write(ref _error, detail.Length > 0 ? detail : error.Message);
+        }
+        finally
+        {
+            _filled.CompleteAdding();
+            Kill();
+            _process.Dispose();
+        }
+    }
+
+    private void Kill()
+    {
+        try { if (!_process.HasExited) _process.Kill(entireProcessTree: true); }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception) { }
+    }
+
+    private async Task<string> ReadErrors()
+    {
+        var tail = new StringBuilder();
+        try
+        {
+            while (await _process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                if (tail.Length > 0) tail.Append(" · ");
+                tail.Append(line.Trim());
+                if (tail.Length > 600) tail.Remove(0, tail.Length - 600);
+            }
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException) { }
+        return tail.ToString();
+    }
+
+    private IEnumerable<string> Arguments() =>
+    [
+        "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb0",
+        "-s:v", $"{Width}x{Height}", "-r", FramesPerSecond.ToString(CultureInfo.InvariantCulture), "-i", "pipe:0",
+        "-an", "-sn", "-dn", "-vf", $"vflip,scale=out_color_matrix=bt709:out_range=tv,format={_encoder.PixelFormat}," +
+            "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709",
+        .. _encoder.Arguments(Height, FramesPerSecond),
+        "-movflags", _encoder.ContainerFlags, "-f", "mp4", "-y", FilePath
+    ];
+}
+
+/// <summary>An encoder that has produced frames on this computer.</summary>
+internal sealed record RecordingEncoder(string Name, string Label, string ContainerFlags)
+{
+    private static readonly (string Name, string Label)[] Candidates =
+    [
+        ("h264_nvenc", "H.264 · NVIDIA"), ("h264_amf", "H.264 · AMD"), ("h264_qsv", "H.264 · Intel"),
+        ("h264_mf", "H.264 · Windows"), ("libopenh264", "H.264 · software"), ("mpeg4", "MPEG-4 · software")
+    ];
+
+    internal string PixelFormat => Name is "libopenh264" or "mpeg4" ? "yuv420p" : "nv12";
+
+    internal IEnumerable<string> Arguments(int height, int framesPerSecond)
+    {
+        var megabits = (height == 1080 ? 18 : 10) * (framesPerSecond == 60 ? 3 : 2) / 2;
+        yield return "-c:v"; yield return Name;
+        yield return "-b:v"; yield return $"{megabits}M";
+        yield return "-maxrate"; yield return $"{megabits * 3 / 2}M";
+        yield return "-bufsize"; yield return $"{megabits * 2}M";
+        yield return "-g"; yield return (framesPerSecond * 2).ToString(CultureInfo.InvariantCulture);
+        if (Name == "mpeg4") yield break;
+        // Some hardware encoders leave the color description out of the stream. Players then guess and show other colors.
+        yield return "-bsf:v";
+        yield return "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0";
+    }
+
+    /// <summary>Hardware encoders are preferred because they leave the processor to decoding. Each candidate encodes a short sample.</summary>
+    internal static async Task<RecordingEncoder> FindAsync(string executable, int height, int framesPerSecond, CancellationToken cancellation)
+    {
+        var muxer = await ExternalProcess.RunAsync(executable, ["-hide_banner", "-h", "muxer=mp4"], null,
+            TimeSpan.FromSeconds(10), cancellation).ConfigureAwait(false);
+        // Both layouts stay readable when the application or the computer stops during a recording.
+        var container = muxer.Contains("hybrid_fragmented", StringComparison.Ordinal)
+            ? "+hybrid_fragmented" : "+frag_keyframe+empty_moov+default_base_moof";
+        var failure = "";
+        foreach (var (name, label) in Candidates)
+        {
+            var encoder = new RecordingEncoder(name, label, container);
+            try
+            {
+                await ExternalProcess.RunAsync(executable,
+                    ["-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi", "-i",
+                        $"color=size={height * 16 / 9}x{height}:rate={framesPerSecond}", "-frames:v", "5",
+                        "-vf", "format=" + encoder.PixelFormat, .. encoder.Arguments(height, framesPerSecond), "-f", "null", "-"],
+                    null, TimeSpan.FromSeconds(10), cancellation).ConfigureAwait(false);
+                return encoder;
+            }
+            catch (Exception error) when (error is IOException or TimeoutException) { failure = error.Message; }
+        }
+        throw new InvalidOperationException("This FFmpeg build has no usable video encoder. " + failure);
+    }
+}
+
+public static class RecordingFiles
+{
+    public static string DefaultFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Fluxelier");
+
+    /// <summary>A file name that does not exist yet, based on the local start time.</summary>
+    public static string Next(string folder, DateTime now, string extension)
+    {
+        var name = $"Fluxelier {now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)}";
+        var path = Path.Combine(folder, name + extension);
+        for (var copy = 2; File.Exists(path); copy++) path = Path.Combine(folder, $"{name} ({copy}){extension}");
+        return path;
+    }
+}
