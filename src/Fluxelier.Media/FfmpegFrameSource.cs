@@ -14,9 +14,14 @@ public sealed class FfmpegFrameSource : IDisposable
     private Process? _process;
     private bool _disposed;
     private volatile bool _paused, _ended, _holdLoopBoundary, _atLoopBoundary;
-    private long _passFrames, _completedLoopPasses;
+    private long _passFrames, _completedLoopPasses, _preparedPasses;
     private MediaTimeline? _mediaTimeline;
     private sealed record BeatRun(BeatLoopClock Clock, long FirstPass);
+    // One FFmpeg run: a forward range, one chunk of a reverse range, or the whole file in FFmpeg's own loop.
+    private readonly record struct Segment(bool Backwards, double Start, double? Stop, bool NativeLoop);
+    private sealed record Pass(Segment Segment, Process Process, Task<string> Errors);
+    // Starting FFmpeg and seeking to In takes a few hundred milliseconds under load.
+    private const double PrepareNextPassSeconds = 1;
     private BeatRun? _beatRun;
     private long _beatPassIndex;
     private double _tempoBpm, _speed;
@@ -38,6 +43,7 @@ public sealed class FfmpegFrameSource : IDisposable
     internal long CurrentBeatPass => Volatile.Read(ref _beatRun) is { } run
         ? (long)Math.Floor(run.Clock.Read().Passes) : 0;
     internal long LoopPass => Playback.LoopBeats is null ? Interlocked.Read(ref _completedLoopPasses) : CurrentBeatPass;
+    internal long PreparedPasses => Interlocked.Read(ref _preparedPasses);
     internal BeatLoopClock? ActiveBeatClock => Volatile.Read(ref _beatRun)?.Clock;
     private readonly DecodeSettings _settings;
     private (int Width, int Height)? _nativeSize;
@@ -219,6 +225,8 @@ public sealed class FfmpegFrameSource : IDisposable
         var picture = _clip.Kind == SourceKind.Video ? $"{resize},format=rgba{layout}" : $"format=rgba,{resize},format=rgba{layout}";
         var firstPass = true;
         var offset = initialOffset;
+        Task<Pass>? next = null;
+        (double Start, long Frames) measured = (double.NaN, 0);
         var pacing = Stopwatch.StartNew(); var nextFrame = 0.0; long published = 0, decoded=0, passFrames = 0, beatPass = 0;
         var speed = Volatile.Read(ref _speed);
         var frameInterval = 1.0 / _settings.FramesPerSecond;
@@ -237,6 +245,84 @@ public sealed class FfmpegFrameSource : IDisposable
         {
             if (stopped is null) await Task.Delay(duration, cancellation);
             else if (stopped.WaitOne(duration)) cancellation.ThrowIfCancellationRequested();
+        }
+        Pass Launch(Segment segment, bool first)
+        {
+            var seek = FfmpegSeek.For(temporal
+                ? playback with { InSeconds = segment.Start, OutSeconds = segment.Stop, Direction = ClipDirection.Forward,
+                    LoopFadeSeconds = 0, LoopBeats = null }
+                : new());
+            var start = new ProcessStartInfo(_executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            void Add(params string[] values) { foreach (var value in values) start.ArgumentList.Add(value); }
+            Add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2");
+            if (_settings.NativeSize || _settings.ScaleWholeSource) Add("-max_pixels", DecodeSettings.NativePixelLimit.ToString(CultureInfo.InvariantCulture));
+            if (segment.NativeLoop) Add("-stream_loop", "-1");
+            if (_clip.Kind == SourceKind.Gif) Add("-ignore_loop", "1");
+            if (seek.Start>0) Add("-ss",seek.Start.ToString("R",CultureInfo.InvariantCulture));
+            if (seek.Duration is { } inputDuration) Add("-t",inputDuration.ToString("R",CultureInfo.InvariantCulture));
+            var motion = segment.Backwards ? $",trim=end_frame={framesPerReverseChunk+1},reverse" : "";
+            Add("-protocol_whitelist", "file,pipe", "-i", _clip.Source, "-map", "0:v:0", "-an", "-sn", "-dn", "-filter_threads", "1",
+                "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{picture}{motion}");
+            if (temporal && segment.Stop is { } end) Add("-t", (end-segment.Start).ToString("R",CultureInfo.InvariantCulture));
+            if (_clip.Kind == SourceKind.Image) Add("-frames:v", "1");
+            Add("-f", "rawvideo", "-pix_fmt", "rgba", "-threads", "1", "pipe:1");
+            if (first && samples is not null) Volatile.Write(ref samples.LaunchStarted, Stopwatch.GetTimestamp());
+            var process = Process.Start(start) ?? throw new IOException("FFmpeg did not start.");
+            if (first && samples is not null) Volatile.Write(ref samples.ProcessStarted, Stopwatch.GetTimestamp());
+            return new(segment, process, ReadErrors(process.StandardError, dedicatedReader));
+        }
+        Segment CurrentSegment()
+        {
+            var reverseStart = reverseCursor-playback.InSeconds <= reverseChunk+frameInterval*.5
+                ? playback.InSeconds : reverseCursor-reverseChunk;
+            return new(backwards, backwards ? reverseStart : playback.InSeconds+offset, backwards ? reverseCursor : playback.OutSeconds,
+                wholeSourceLoop && (!firstPass || initialOffset == 0));
+        }
+        // Moves the range state behind the given segment. False means that this segment was the last one.
+        bool Advance(Segment done, out bool completedLoop)
+        {
+            completedLoop = false;
+            if (done.Backwards && done.Start > playback.InSeconds)
+            {
+                reverseCursor = done.Start;
+                return true;
+            }
+            if (!temporal || playback.Mode != ClipPlayMode.Loop) return false;
+            completedLoop = true;
+            firstPass = false;
+            offset = 0;
+            if (playback.Direction == ClipDirection.PingPong)
+            {
+                backwards = !backwards;
+                var end = playback.OutSeconds!.Value;
+                var skipEdge = Math.Min(frameInterval,(end-playback.InSeconds)/2);
+                if (backwards) reverseCursor = end-skipEdge;
+                else offset = skipEdge;
+            }
+            else if (backwards) reverseCursor = playback.OutSeconds!.Value;
+            return true;
+        }
+        Segment? Following(Segment current)
+        {
+            var state = (backwards, offset, reverseCursor, firstPass);
+            var result = Advance(current, out _) ? CurrentSegment() : (Segment?)null;
+            (backwards, offset, reverseCursor, firstPass) = state;
+            return result;
+        }
+        // Without an Out point the length is only known after one complete pass.
+        double RemainingSeconds(Segment current)
+        {
+            var frames = !current.Backwards && measured.Start == current.Start ? measured.Frames
+                : current.Stop is { } stop ? Math.Round((stop-current.Start)/frameInterval) : double.PositiveInfinity;
+            return (frames-passFrames)*frameInterval/speed;
+        }
+        async ValueTask Close(Pass pass)
+        {
+            TryKill(pass.Process);
+            // FFmpeg from a package manager can sit behind a launcher. Its own process ends with the closed pipe.
+            pass.Process.StandardOutput.Dispose();
+            try { await Settle(pass.Errors); } catch (IOException) { }
+            pass.Process.Dispose();
         }
         double PassForFrame(BeatRun run, long frame) => run.FirstPass + beatPass + (offset+frame*frameInterval)/beatRange;
         async ValueTask Ready(bool beforeReading = false)
@@ -286,43 +372,36 @@ public sealed class FfmpegFrameSource : IDisposable
             if (!File.Exists(_clip.Source)) throw new FileNotFoundException("Media file is missing.", _clip.Source);
             do
             {
-                var nativeLoop = wholeSourceLoop && (!firstPass || initialOffset == 0);
+                var segment = CurrentSegment();
+                var nativeLoop = segment.NativeLoop;
+                var startSeconds = segment.Start;
+                var stopSeconds = segment.Stop;
                 readAhead = nativeLoop && _settings.ReadAheadOneFrame;
-                var reverseStart = reverseCursor-playback.InSeconds <= reverseChunk+frameInterval*.5
-                    ? playback.InSeconds : reverseCursor-reverseChunk;
-                var startSeconds = backwards ? reverseStart : playback.InSeconds+offset;
-                var stopSeconds = backwards ? reverseCursor : playback.OutSeconds;
-                var seek = FfmpegSeek.For(temporal
-                    ? playback with { InSeconds = startSeconds, OutSeconds = stopSeconds, Direction = ClipDirection.Forward,
-                        LoopFadeSeconds = 0, LoopBeats = null }
-                    : new());
-                Process? process = null;
-                Task<string>? errors = null;
+                Pass? pass = null;
                 try
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    var start = new ProcessStartInfo(_executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                    void Add(params string[] values) { foreach (var value in values) start.ArgumentList.Add(value); }
-                    Add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2");
-                    if (_settings.NativeSize || _settings.ScaleWholeSource) Add("-max_pixels", DecodeSettings.NativePixelLimit.ToString(CultureInfo.InvariantCulture));
-                    if (nativeLoop) Add("-stream_loop", "-1");
-                    if (_clip.Kind == SourceKind.Gif) Add("-ignore_loop", "1");
-                    if (seek.Start>0) Add("-ss",seek.Start.ToString("R",CultureInfo.InvariantCulture));
-                    if (seek.Duration is { } inputDuration) Add("-t",inputDuration.ToString("R",CultureInfo.InvariantCulture));
-                    var motion = backwards ? $",trim=end_frame={framesPerReverseChunk+1},reverse" : "";
-                    Add("-protocol_whitelist", "file,pipe", "-i", _clip.Source, "-map", "0:v:0", "-an", "-sn", "-dn", "-filter_threads", "1",
-                        "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{picture}{motion}");
-                    if (temporal && stopSeconds is { } end) Add("-t", (end-startSeconds).ToString("R",CultureInfo.InvariantCulture));
-                    if (_clip.Kind == SourceKind.Image) Add("-frames:v", "1");
-                    Add("-f", "rawvideo", "-pix_fmt", "rgba", "-threads", "1", "pipe:1");
+                    if (next is not null)
+                    {
+                        var prepared = next;
+                        next = null;
+                        await Settle(prepared);
+                        pass = await prepared;
+                        if (pass.Segment != segment)
+                        {
+                            await Close(pass);
+                            pass = null;
+                        }
+                        else Interlocked.Increment(ref _preparedPasses);
+                    }
+                    pass ??= Launch(segment, first: true);
+                    var process = pass.Process;
                     lock (_processLock)
                     {
                         cancellation.ThrowIfCancellationRequested();
-                        if (samples is not null) Volatile.Write(ref samples.LaunchStarted, Stopwatch.GetTimestamp());
-                        process = Process.Start(start) ?? throw new IOException("FFmpeg did not start."); _process = process;
-                        if (samples is not null) Volatile.Write(ref samples.ProcessStarted, Stopwatch.GetTimestamp());
+                        _process = process;
                     }
-                    errors = ReadErrors(process.StandardError, dedicatedReader); passFrames = 0; var discardedLast=false;
+                    passFrames = 0; var discardedLast=false;
                     var output = process.StandardOutput.BaseStream;
                     while (!cancellation.IsCancellationRequested)
                     {
@@ -382,58 +461,58 @@ public sealed class FfmpegFrameSource : IDisposable
                         if (readAhead && Volatile.Read(ref _mediaTimeline) is null)
                             earliest += published == 1 ? interval : interval / 2;
                         nextFrame = Math.Max(nextFrame + interval, earliest);
+                        // A prepared loop head or beat pass replaces this source at the boundary and needs no second process.
+                        if (next is null && !nativeLoop && !_holdLoopBoundary && RemainingSeconds(segment) <= PrepareNextPassSeconds &&
+                            Following(segment) is { } following)
+                        {
+                            next = Task.Run(() => Launch(following, first: false));
+                            // The end of this pass and the first image of the next one are read before they are due.
+                            readAhead = true;
+                        }
                     }
                     await Settle(process.WaitForExitAsync(cancellation));
-                    await Settle(errors);
-                    var detail = await errors;
+                    await Settle(pass.Errors);
+                    var detail = await pass.Errors;
                     if (process.ExitCode != 0 || passFrames == 0)
                         throw new IOException(string.IsNullOrWhiteSpace(detail) ? "No frames in the selected range. Check In/Out against the media duration." : detail);
                 }
                 finally
                 {
-                    lock (_processLock) { TryKill(process); _process = null; }
-                    // FFmpeg from a package manager can sit behind a launcher. Its own process ends with the closed pipe.
-                    process?.StandardOutput.Dispose();
-                    if (errors is not null) try { await Settle(errors); } catch (IOException) { }
-                    process?.Dispose();
+                    lock (_processLock) _process = null;
+                    if (pass is not null) await Close(pass);
                 }
                 cancellation.ThrowIfCancellationRequested();
-                if (backwards && startSeconds > playback.InSeconds)
-                {
-                    reverseCursor = startSeconds;
-                    continue;
-                }
-                if (!temporal || playback.Mode != ClipPlayMode.Loop)
+                if (!backwards) measured = (startSeconds, passFrames);
+                if (!Advance(segment, out var completedLoop))
                 { lock (_processLock) { cancellation.ThrowIfCancellationRequested(); _ended = temporal; } return; }
+                if (!completedLoop) continue;
                 // A prepared next pass replaces this source at the overlap endpoint.
                 // No seek/restart takes place at a successful crossfade boundary.
                 Interlocked.Increment(ref _completedLoopPasses);
                 _atLoopBoundary=true;
                 while(_holdLoopBoundary)await Delay(TimeSpan.FromMilliseconds(10));
                 _atLoopBoundary=false;
-                firstPass = false;
-                offset = 0;
-                if (playback.Direction == ClipDirection.PingPong)
-                {
-                    backwards = !backwards;
-                    var end = playback.OutSeconds!.Value;
-                    var skipEdge = Math.Min(frameInterval,(end-playback.InSeconds)/2);
-                    if (backwards) reverseCursor = end-skipEdge;
-                    else offset = skipEdge;
-                }
-                else if (backwards) reverseCursor = playback.OutSeconds!.Value;
                 if (beatSynchronized && Volatile.Read(ref _beatRun) is { } run)
                 {
                     // A late decoder joins the current period without replaying missed loops.
                     beatPass = Math.Max(beatPass + 1, (long)Math.Floor(run.Clock.Read().Passes) - run.FirstPass);
                     Interlocked.Exchange(ref _beatPassIndex, beatPass);
                 }
-                // Trimmed loops re-seek with a fresh process, holding the last frame
-                // until the next pass arrives. This is not guaranteed gapless playback.
+                // The next pass normally waits with its first images already. If it is late, the last frame stays visible.
             } while (!cancellation.IsCancellationRequested);
         }
         catch (OperationCanceledException) { }
         catch (Exception error) { lock (_processLock) { if (!cancellation.IsCancellationRequested) Error = error.Message; } }
+        finally
+        {
+            if (next is not null)
+                try
+                {
+                    await Settle(next);
+                    await Close(await next);
+                }
+                catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        }
     }
 
     private static Task<string> ReadErrors(StreamReader reader, bool dedicated)
