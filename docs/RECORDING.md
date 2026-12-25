@@ -17,9 +17,10 @@ The file names contain the start time, for example `Fluxelier 2026-12-25 23-31-0
 ## What is recorded
 
 - The picture includes effects, master fader and blackout, like the main output. Output profiles, slices and test patterns are not applied. A canvas with another aspect ratio gets black borders.
+- In Presentation mode, the recording shows the feed that is displayed in Program, which is the feed of the selected row.
 - The file has no sound. Fluxelier mixes no audio.
 - The recording runs in real time. If Program stands still, the last image is repeated until something changes.
-- The recording uses the picture of the main window. While that window is minimized, no new images are drawn and the recording repeats the last one. Move the window behind others instead.
+- The recording uses the preview of the main window. While that window is minimized, no new images are drawn and the recording repeats the last one. Move the window behind others instead.
 
 ## Encoder and load
 

@@ -55,10 +55,12 @@ The media pool is only queried by the control owner. Decoder threads change neit
 ## Limits of this version
 
 - The existing live decoding delivers 30 FPS; the time fields are no promise of subframe precision or frame-accurate external synchronization. Preview scrubbing and the range display have been available in the editor since 0.25. Reverse and ping-pong need a known range. Live scratching is not implemented yet.
-- Complete manual loops use the continuous decoder path. Trimmed manual loops perform a new seek at the end. After a successful blend boundary, the prepared loop crossfade takes over the next decoder directly.
+- Complete manual loops use the continuous decoder path. Trimmed manual loops seek anew for every pass and prepare it before the current one ends. After a successful blend boundary, the prepared loop crossfade takes over the next decoder directly.
 - One active clip per layer has one decoder; since 0.31/0.32, one additional decoder for cue Prepare, a clip fade or a loop head can be added. Several simultaneous excerpts of the same video share the file but not a decoder instance. No proof for several high-resolution films or long-term operation.
 - A one-shot source ends with the video range; generators, images and shaders get no artificial video duration. Audio stays disabled.
 
 The search uses FFmpeg's default accurate seeking during decoding; time and filter boundaries limit the section. Technical basis: [FFmpeg: input/output options `-ss` and `-t`](https://ffmpeg.org/ffmpeg.html#Main-options).
 
 Since 0.25, live decoders, tile posters and the timeline share one seek plan: up to one second of lead-in, then a presentation time trim with an exclusive Out and normalized timestamps before scaling and frame rate adaptation. This corrects observed jumps into the following scene for very short B-frame excerpts directly before a cut. The lead-in can increase the seek effort; the limits mentioned for seamless loops and arbitrary codecs remain.
+
+A loop that needs a new FFmpeg process per pass starts it up to one second before the boundary. This applies to trimmed, reversed and ping-pong loops without a crossfade. In [measurements](PERFORMANCE_BENCHMARK.md#trimmed-loops-with-a-prepared-pass), the pause at the boundary disappeared. If the clip has no Out point, the first boundary can still pause briefly, because the length is not known yet. A source that decodes slowly or a computer under full load can also still hold the last image.

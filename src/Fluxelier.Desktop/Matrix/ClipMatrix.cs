@@ -164,6 +164,13 @@ public sealed partial class MainWindow
     private static double MatrixColumnWidth(double width) =>
         Math.Max(0, (width - (MatrixColumns - 1) * MatrixColumnGap) / MatrixColumns);
 
+    // Tiles use whole pixels. Rounding up would push the border of the last column out of view.
+    private static double MatrixTileWidth(Layoutable target, double columnWidth)
+    {
+        var scale = LayoutHelper.GetLayoutScale(target);
+        return Math.Floor(columnWidth * scale + 1e-6) / scale;
+    }
+
     private sealed class MatrixClipStrip : Panel
     {
         private double _fraction;
@@ -194,9 +201,7 @@ public sealed partial class MainWindow
         protected override Size ArrangeOverride(Size finalSize)
         {
             var width = MatrixColumnWidth(finalSize.Width);
-            // Tiles round to whole pixels. Rounding up would push the border of the last column out of view.
-            var scale = LayoutHelper.GetLayoutScale(this);
-            var tileWidth = Math.Floor(width * scale) / scale;
+            var tileWidth = MatrixTileWidth(this, width);
             for (var i = 0; i < Children.Count; i++)
                 if (Children[i].IsVisible) Children[i].Arrange(new Rect((i - _fraction) * (width + MatrixColumnGap), 0, tileWidth, finalSize.Height));
             return finalSize;

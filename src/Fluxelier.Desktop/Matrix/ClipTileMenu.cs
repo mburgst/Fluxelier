@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         if (clip is not null)
         {
             var patch = clip.Kind == SourceKind.Patch;
-            Add(ReferenceEquals(layer.ActiveClip, clip) ? "Retrigger" : "Launch", () => _engine.Execute(new(ControlAction.LaunchClip, layerId, slot)), Key.Enter);
+            Add(ReferenceEquals(layer.ActiveClip, clip) ? "Retrigger" : "Launch", () => _engine.Execute(new(ControlAction.LaunchClip, layerId, slot)));
             if (patch) Add("Edit node patch…", () => _ = OpenPatchEditor(layerId, slot));
             else if (clip.Kind != SourceKind.Spout) Add("Preview…", () => _ = PreviewSelectedClip());
             menu.Items.Add(new Separator());
@@ -52,7 +52,7 @@ public sealed partial class MainWindow
         // The presenter needs one layout pass before an item can take the keyboard focus.
         if (keyboard) menu.Opened += (_, _) => Dispatcher.UIThread.Post(() => menu.Items.OfType<MenuItem>().First().Focus(NavigationMethod.Tab),
             DispatcherPriority.Loaded);
-        menu.ShowAt(tile);
+        menu.ShowAt(tile, showAtPointer: !keyboard);
         return true;
     }
 }

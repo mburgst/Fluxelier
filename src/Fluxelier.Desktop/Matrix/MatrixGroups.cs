@@ -170,7 +170,7 @@ public sealed partial class MainWindow
             var scale = LayoutHelper.GetLayoutScale(target);
             left = LayoutHelper.RoundLayoutValue(left, scale);
             lastColumnLeft = LayoutHelper.RoundLayoutValue(lastColumnLeft, scale);
-            columnWidth = LayoutHelper.RoundLayoutValueUp(columnWidth, scale);
+            columnWidth = MatrixTileWidth(target, columnWidth);
         }
         left = Math.Clamp(left, 0, width);
         var right = Math.Clamp(lastColumnLeft + columnWidth, left, width);

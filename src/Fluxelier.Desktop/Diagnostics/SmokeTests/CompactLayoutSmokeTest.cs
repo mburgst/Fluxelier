@@ -145,6 +145,11 @@ public sealed partial class MainWindow
             try
             {
                 var root = popup.Child ?? throw new IOException("The clip menu did not create its presenter.");
+                if (!RequireNativeAuditDpi && TopLevel.GetTopLevel(root) is WindowBase host && host.RenderScaling != scale)
+                {
+                    SetAuditDpi(host,scale);
+                    await Task.Delay(50);
+                }
                 var commands = root.GetVisualDescendants().OfType<MenuItem>().ToArray();
                 var first = commands[0];
                 Check(commands.Any(item => Equals(item.Header,"New node patch…")), name + " offers a node patch from the clip");
