@@ -15,6 +15,8 @@ public sealed class MidiService : IDisposable
     private readonly List<OutputEndpoint> _outputs = [];
     private readonly Dictionary<(string Device, int Note), PadLed> _sent = [];
     public event Action<MidiMessage>? MessageReceived;
+    /// <summary>Device, signal and song position in sixteenth notes. Raised on the driver's thread.</summary>
+    public event Action<string, MidiClockSignal, int>? ClockReceived;
     public string Status { get; private set; } = "MIDI not connected";
     public IReadOnlyList<string> Devices => _inputs.Select(i => i.Name).ToArray();
 
@@ -55,6 +57,16 @@ public sealed class MidiService : IDisposable
     private void OnReceived(object? sender, MidiEventReceivedEventArgs args)
     {
         var name = (sender as InputEndpoint)?.Name ?? "MIDI";
+        switch (args.Event)
+        {
+            case TimingClockEvent: ClockReceived?.Invoke(name, MidiClockSignal.Pulse, 0); return;
+            case StartEvent: ClockReceived?.Invoke(name, MidiClockSignal.Start, 0); return;
+            case ContinueEvent: ClockReceived?.Invoke(name, MidiClockSignal.Continue, 0); return;
+            case StopEvent: ClockReceived?.Invoke(name, MidiClockSignal.Stop, 0); return;
+            case SongPositionPointerEvent position:
+                ClockReceived?.Invoke(name, MidiClockSignal.SongPosition, position.PointerValue);
+                return;
+        }
         MidiMessage? message = args.Event switch
         {
             NoteOnEvent note => new(name, MidiMessageKind.Note, note.Channel, note.NoteNumber, note.Velocity),

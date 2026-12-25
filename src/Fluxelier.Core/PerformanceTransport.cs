@@ -12,14 +12,60 @@ public sealed partial class MixerEngine
     public IReadOnlyList<QueuedLaunch> QueuedLaunches => _queued.Values.ToArray();
     public QueuedLaunch? QueuedFor(Guid layerId) => _queued.GetValueOrDefault(layerId);
 
+    /// <summary>An external clock sets the tempo. BPM entry, tempo controls and Tap have no effect meanwhile.</summary>
+    public bool FollowsExternalClock { get; private set; }
+    private bool _clockPlaying;
+    private double? _clockPhase;
+    private double _clockTempoSeconds;
+
+    /// <summary>
+    /// Called by the single control owner at its own rate. Small phase errors are corrected gradually so that visuals do not jump.
+    /// Without Start or Continue from the sender the current beat stays where the user has set it.
+    /// </summary>
+    public void FollowClock(MidiClockReading reading)
+    {
+        if (reading is not { Receiving: true, Bpm: { } bpm })
+        {
+            ReleaseClock();
+            return;
+        }
+        if (!FollowsExternalClock || reading.Playing && !_clockPlaying) _clockPhase = reading.Playing ? 0 : null;
+        var started = !FollowsExternalClock;
+        FollowsExternalClock = true;
+        _clockPlaying = reading.Playing;
+        var seconds = Transport.ReadTime().Seconds;
+        var difference = Math.Abs(bpm - Project.TempoBpm);
+        if (difference >= .08 && (started || difference >= 2 || Math.Abs(seconds - _clockTempoSeconds) >= .1))
+        {
+            _clockTempoSeconds = seconds;
+            ApplyTempo(Math.Round(bpm, 1));
+        }
+        var position = Transport.Position;
+        _clockPhase ??= position - reading.Beat;
+        // Only the place inside the four-beat bar is shared. Queued starts keep their distance.
+        var error = Math.IEEERemainder(reading.Beat + _clockPhase.Value - position, 4);
+        if (Math.Abs(error) > .2) MoveBeat(() => Transport.MovePhase(error));
+        else if (Math.Abs(error) > .004) Transport.MovePhase(Math.Clamp(error * .1, -.008, .008));
+    }
+    public void ReleaseClock()
+    {
+        FollowsExternalClock = _clockPlaying = false;
+        _clockPhase = null;
+    }
+
     public bool SetTempo(double bpm)
     {
-        if (!double.IsFinite(bpm) || bpm is < BeatClock.MinimumBpm or > BeatClock.MaximumBpm) return false;
+        if (FollowsExternalClock || !double.IsFinite(bpm) || bpm is < BeatClock.MinimumBpm or > BeatClock.MaximumBpm) return false;
+        return ApplyTempo(bpm);
+    }
+    private bool ApplyTempo(double bpm)
+    {
         if (Project.TempoBpm == bpm) return true;
         Transport.SetTempo(bpm); Project.TempoBpm = bpm; Changed?.Invoke(ChangeKind.Parameter); return true;
     }
     public void TapTempo()
     {
+        if (FollowsExternalClock) return;
         AdvanceTransport();
         if (!Transport.Tap()) return;
         var tempoChanged = Project.TempoBpm != Transport.Bpm; Project.TempoBpm = Transport.Bpm;
@@ -44,8 +90,13 @@ public sealed partial class MixerEngine
     }
     public void SynchronizeBeat()
     {
+        _clockPhase = null;
+        MoveBeat(Transport.SynchronizeBar);
+    }
+    private void MoveBeat(Action move)
+    {
         if(_follow?.Action.Clock==CueFollowClock.Beats)CancelCue();
-        Transport.SynchronizeBar();
+        move();
         var next = Transport.NextBoundary(Project.LaunchQuantization);
         foreach (var id in _queued.Keys.ToArray()) _queued[id] = _queued[id] with { Beat = next };
         if(_pendingCue is { } cue)_pendingCue=(cue.Plan,next);

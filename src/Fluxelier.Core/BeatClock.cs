@@ -56,6 +56,12 @@ public sealed class BeatClock
         AlignPhase(now, Math.Floor((_anchorBeat+(now-_anchorSeconds)*Bpm/60)/4)*4);
         _lastTap = null; _tapIntervals.Clear();
     }
+    /// <summary>Moves the phase without changing the elapsed beats that running modulations use.</summary>
+    internal void MovePhase(double beats)
+    {
+        var now = Seconds;
+        AlignPhase(now, _anchorBeat + (now - _anchorSeconds) * Bpm / 60 + beats);
+    }
     private void AlignPhase(double seconds, double beat)
     {
         _phaseOffset += _anchorBeat + (seconds - _anchorSeconds) * Bpm / 60 - beat;
