@@ -86,9 +86,9 @@ Three pairs of runs on Intel Arc with ANGLE/D3D11 use the same generated 1080p30
 
 | Feeds | Preload render | Preload source image | Crossfade render | Crossfade source image |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 20,6–20,8 → 20,4–21,0 | 49,6–50,0 → 49,9–50,1 | 18,3–18,8 → 17,8–19,1 | 49,9–50,4 → 50,0–50,7 |
-| 4 | 24,1–32,1 → 25,2–27,5 | 55,5–67,9 → 52,1–64,7 | 21,8–26,8 → 22,1–23,5 | 53,5–67,9 → 53,0–66,7 |
-| 8 | 51,2–79,8 → 53,3–81,0 | 70,2–90,9 → 84,0–109,4 | 74,4–251,9 → 73,9–102,8 | 126,6–251,9 → 97,9–136,2 |
+| 1 | 20.6–20.8 → 20.4–21.0 | 49.6–50.0 → 49.9–50.1 | 18.3–18.8 → 17.8–19.1 | 49.9–50.4 → 50.0–50.7 |
+| 4 | 24.1–32.1 → 25.2–27.5 | 55.5–67.9 → 52.1–64.7 | 21.8–26.8 → 22.1–23.5 | 53.5–67.9 → 53.0–66.7 |
+| 8 | 51.2–79.8 → 53.3–81.0 | 70.2–90.9 → 84.0–109.4 | 74.4–251.9 → 73.9–102.8 | 126.6–251.9 → 97.9–136.2 |
 
 When preloading with eight feeds, the maximum number of surface handovers per batch fell from eight to four. The longest waiting time of a single batch with its last handover within the preload phase fell from 45.0 to 29.6 ms. Its longest processing phase after acceptance fell from 60.3 to 36.6 ms. The 81.0 ms render gap of the third optimized run overlaps 51.6 ms of batch waiting time, 29.4 ms of it during the processing of the previous batch. The preload render maxima per pair were 75.0 → 68.0 ms, 79.8 → 53.3 ms and 51.2 → 81.0 ms. Measurement overview of the release version (`artifacts/performance/presentation-8cd450e995a94c14b4641e3b84ec5bc8/summary.csv`) · Detailed report of the 81 ms gap (`artifacts/performance/presentation-8cd450e995a94c14b4641e3b84ec5bc8/candidate-3.json`)
 
@@ -104,9 +104,9 @@ Three pairs of runs on Intel Arc with ANGLE/D3D11 use the same generated Full HD
 
 | Feeds | Preload render | Preload source image | Crossfade render | Crossfade source image |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 20,9–23,4 → 20,6–21,8 | 48,6–50,2 → 49,7–50,5 | 18,7–23,4 → 18,2–20,1 | 50,5–51,8 → 50,3–51,4 |
-| 4 | 26,9–44,4 → 25,2–35,6 | 56,2–62,8 → 54,8–66,8 | 23,1–39,7 → 34,1–40,4 | 51,7–71,7 → 53,1–55,8 |
-| 8 | 50,6–139,5 → 49,2–106,6 | 85,7–141,1 → 86,6–144,1 | 76,4–199,5 → 69,4–131,8 | 121,7–238,7 → 99,0–131,8 |
+| 1 | 20.9–23.4 → 20.6–21.8 | 48.6–50.2 → 49.7–50.5 | 18.7–23.4 → 18.2–20.1 | 50.5–51.8 → 50.3–51.4 |
+| 4 | 26.9–44.4 → 25.2–35.6 | 56.2–62.8 → 54.8–66.8 | 23.1–39.7 → 34.1–40.4 | 51.7–71.7 → 53.1–55.8 |
+| 8 | 50.6–139.5 → 49.2–106.6 | 85.7–141.1 → 86.6–144.1 | 76.4–199.5 → 69.4–131.8 | 121.7–238.7 → 99.0–131.8 |
 
 The longest preload render intervals of the three eight-feed pairs were 139.5 → 49.2 ms, 50.6 → 106.6 ms and 80.6 → 69.4 ms. The 139.5 ms gap overlaps the end of the fade. After a wipe, 110.5 ms with 85.3 ms of batch waiting time occurred completely within the preload window in the reference and 106.6 ms with 64.6 ms of batch waiting time in 0.53.5. Four images were published during the related 144.1 ms source image gap in 0.53.5. The share of preload render intervals above 50 ms was 119 of 2,024 and 101 of 2,008. Measurement overview (`artifacts/performance/presentation-5f3b4da8b3d048a6b99d0ff6c8f8b6c0/summary.csv`) · Remaining preload peak (`artifacts/performance/presentation-5f3b4da8b3d048a6b99d0ff6c8f8b6c0/candidate-2.json`)
 
@@ -120,9 +120,9 @@ Three new pairs of runs with the same Full HD test file at 30 fps on Intel Arc w
 
 | Feeds | Render, pair 1 / 2 / 3 | Source image, pair 1 / 2 / 3 |
 | ---: | --- | --- |
-| 1 | 18,6 → 18,8 / 20,1 → 22,1 / 20,1 → 19,9 | 50,4 → 50,0 / 49,9 → 55,0 / 50,0 → 52,6 |
-| 4 | 22,7 → 31,4 / 24,5 → 36,8 / 36,1 → 25,6 | 67,6 → 52,5 / 52,7 → 55,7 / 53,3 → 54,3 |
-| 8 | 67,5 → 67,2 / 74,9 → 71,0 / 80,3 → 72,5 | 100,6 → 94,4 / 101,3 → 93,8 / 84,8 → 105,9 |
+| 1 | 18.6 → 18.8 / 20.1 → 22.1 / 20.1 → 19.9 | 50.4 → 50.0 / 49.9 → 55.0 / 50.0 → 52.6 |
+| 4 | 22.7 → 31.4 / 24.5 → 36.8 / 36.1 → 25.6 | 67.6 → 52.5 / 52.7 → 55.7 / 53.3 → 54.3 |
+| 8 | 67.5 → 67.2 / 74.9 → 71.0 / 80.3 → 72.5 | 100.6 → 94.4 / 101.3 → 93.8 / 84.8 → 105.9 |
 
 With eight feeds, 2,664 to 2,803 direct uploads were executed per optimized run in the tested section. The largest recorded share of batch waiting in the fade peaks was 24.9 → 18.2 ms, 37.6 → 39.8 ms and 41.8 → 30.6 ms for the three pairs. In the new pairs of runs, the 213 ms peak did not occur again in the reference either. In the subsequent preloading, the second optimized run had a 109 ms render interval and a 112 ms source image interval. The results show the time between software callbacks in the local test window. Measurement overview and preload times (`artifacts/performance/presentation-e1335ddf0c7f4de1b5cb480f26a355f3/summary.csv`)
 
@@ -134,9 +134,9 @@ Two pairs of runs with the same 1080p30 test file on Intel Arc with ANGLE/D3D11.
 
 | Feeds | Source image, pair 1 | Source image, pair 2 | Render, pair 1 | Render, pair 2 |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 51,5 → 51,0 | 50,5 → 51,8 | 28,5 → 20,0 | 18,5 → 21,6 |
-| 4 | 63,9 → 63,9 | 71,1 → 64,8 | 45,7 → 52,1 | 54,6 → 24,5 |
-| 8 | 477,2 → 187,2 | 243,2 → 213,4 | 439,9 → 54,0 | 89,8 → 213,4 |
+| 1 | 51.5 → 51.0 | 50.5 → 51.8 | 28.5 → 20.0 | 18.5 → 21.6 |
+| 4 | 63.9 → 63.9 | 71.1 → 64.8 | 45.7 → 52.1 | 54.6 → 24.5 |
+| 8 | 477.2 → 187.2 | 243.2 → 213.4 | 439.9 → 54.0 | 89.8 → 213.4 |
 
 With eight feeds, the longest source image intervals in stationary playback fell from 134 to 68 ms and from 109 to 65 ms. The longest render intervals there fell from 99 to 40 ms and from 59 to 40 ms. In the subsequent preloading, the source image intervals fell from 378 to 187 ms and from 243 to 135 ms. The render intervals there were 156 → 155 ms and 96 → 123 ms. In the largest source image gap of both optimized runs, the decoder waited 36 and 24 ms before reading. The remaining peaks coincided with render pauses. During the 213 ms render pause, the decoders published seven new images. Measurement overview with all four runs (`artifacts/performance/presentation-baba95a191b643f8abda101bfec1c1a2/summary.csv`) · Detailed report of the 213 ms pause (`artifacts/performance/presentation-baba95a191b643f8abda101bfec1c1a2/candidate-2.json`)
 
@@ -146,9 +146,9 @@ The 224 ms interval in the first reference run with eight feeds began immediatel
 
 | Feeds | Longest render pause in measurement pair 1, ms | Longest render pause in measurement pair 2, ms |
 | ---: | ---: | ---: |
-| 1 | 27,4 → 19,5 | 25,3 → 19,2 |
-| 4 | 67,3 → 48,1 | 70,0 → 46,6 |
-| 8 | 224,4 → 92,9 | 440,9 → 144,6 |
+| 1 | 27.4 → 19.5 | 25.3 → 19.2 |
+| 4 | 67.3 → 48.1 | 70.0 → 46.6 |
+| 8 | 224.4 → 92.9 | 440.9 → 144.6 |
 
 The arrows compare 0.53.1 with 0.53.2. Both pairs ran on the same Intel Arc GPU with the same 1080p30 fixture. The longest render interval in the subsequent preload phase with eight feeds was 87 and 190 ms in the reference and 66 and 151 ms in the optimized version. With eight feeds, the intervals between new source images still reached up to 284 ms in the optimized run.
 
@@ -160,9 +160,9 @@ Two pairs of runs on Intel Arc with ANGLE/D3D11. The table shows the longest int
 
 | Feeds | Render interval when preloading | Render interval when crossfading | Source image interval when preloading | Source image interval when crossfading |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 52,8 → 18,5 | 52,8 → 26,1 | 68,4 → 50,9 | 68,4 → 51,0 |
-| 4 | 171,9 → 40,0 | 171,9 → 64,7 | 171,9 → 53,2 | 171,9 → 78,0 |
-| 8 | 448,2 → 86,8 | 448,2 → 249,8 | 448,2 → 216,5 | 448,2 → 285,5 |
+| 1 | 52.8 → 18.5 | 52.8 → 26.1 | 68.4 → 50.9 | 68.4 → 51.0 |
+| 4 | 171.9 → 40.0 | 171.9 → 64.7 | 171.9 → 53.2 | 171.9 → 78.0 |
+| 8 | 448.2 → 86.8 | 448.2 → 249.8 | 448.2 → 216.5 | 448.2 → 285.5 |
 
 With eight feeds, the time needed for the MediaPool synchronization at the end of the transition fell from 327–358 ms to 0.05–0.16 ms. All eight following clips were ready within 0.51–0.67 s, compared with 0.72–1.04 s before. At this load level, the wipe and push previously occupied three additional Full HD targets per surface each. The optimized version uses the existing targets for this. In the eight-feed test, the longest pauses during simultaneous transitions remain visible.
 
@@ -203,9 +203,9 @@ Two measurements each in reverse order on Intel Arc 140T with ANGLE/D3D11, the s
 
 | Video layers | Release 0.71.0, callbacks/s | Development build, callbacks/s |
 |---:|---:|---:|
-| 1 | 59,9–60,1 | 59,1–60,0 |
-| 4 | 55,0–57,6 | 49,0–60,0 |
-| 8 | 31,9–54,4 | 46,4–58,1 |
+| 1 | 59.9–60.1 | 59.1–60.0 |
+| 4 | 55.0–57.6 | 49.0–60.0 |
+| 8 | 31.9–54.4 | 46.4–58.1 |
 
 With eight layers, the CPU composition time of output 1 without uploads fell from 1.56–1.73 ms to 0.38–0.70 ms in the p95. Under higher load, the callback rate varies between the runs. With four layers, the development build once reached an average of 60 callbacks/s. With eight layers, both runs stayed below 60. Release, run 1 (`artifacts/performance/benchmark-c3d1ea7d464145fc866102f5e59fa971/benchmark.json`) · Development build, run 1 (`artifacts/performance/benchmark-8a63a0fd159a42f3976981b48fa3af2f/benchmark.json`) · Development build, run 2 (`artifacts/performance/benchmark-1fd32c5fdcff4806baa0a79cfd091536/benchmark.json`) · Release, run 2 (`artifacts/performance/benchmark-018b7f30314440b38d9873f3bec47545/benchmark.json`)
 
