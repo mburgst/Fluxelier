@@ -57,4 +57,20 @@ jobs:
           if (-not $p.WaitForExit(240000)) { $p.Kill(); '@@ TIMEOUT' }
           '@@REPORT'
           Get-Content $report -ErrorAction SilentlyContinue
+          $report = Join-Path $PWD 'artifacts/rec/compact.json'
+          $p = Start-Process "$(Resolve-Path src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe)" -ArgumentList '--smoke-test', "`"$report`"", 'compact-layout' -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); '@@ TIMEOUT' }
+          '@@COMPACT'
+          Get-Content $report -ErrorAction SilentlyContinue | Select-String -Pattern 'passed|error|: false'
+          exit 0
+      - name: Complete suite
+        run: |
+          ./scripts/Verify.ps1 -GpuOnly
+          if (-not $?) { exit 1 }
+        continue-on-error: true
+      - name: Suite report
+        run: |
+          '@@SUITE'
+          Get-Content artifacts/gpu-smoke.json | Select-String -Pattern 'passed|error|Recorded|Recording m|Recording color|Seconds|Missed|Encoder|MIDI clock'
+          (Get-Content artifacts/gpu-smoke.json | Measure-Object -Line).Lines
       - run: dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build -- xUnit.ParallelizeTestCollections=false

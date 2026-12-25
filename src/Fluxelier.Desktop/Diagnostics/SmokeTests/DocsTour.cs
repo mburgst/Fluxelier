@@ -337,11 +337,8 @@ public sealed partial class MainWindow
         await step("r-tile-menu", async () =>
         {
             var tile = this.GetVisualDescendants().OfType<ClipTile>().First(t => t.IsEffectivelyVisible);
-            tile.ContextFlyout?.ShowAt(tile);
-            tile.ContextMenu?.Open(tile);
+            OpenTileMenu(tile, layers[0].Id, 0);
             await shot(this, "r-tile-menu", 700);
-            tile.ContextFlyout?.Hide();
-            tile.ContextMenu?.Close();
         });
         await Pop("looper", OpenBeatLooper);
         await Pop("playback", () => _ = EditClipPlayback(), 2500);

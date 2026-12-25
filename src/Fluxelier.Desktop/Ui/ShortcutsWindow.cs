@@ -56,8 +56,8 @@ internal sealed class ShortcutsWindow : Window
         Width = 860; Height = 640; MinWidth = 520; MinHeight = 360;
         Background = Ui.Brush(StudioColors.Background);
         var columns = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 12 };
-        var left = Ui.Stack(Groups.Take(2).Append(Groups[3]).Select(Section).ToArray());
-        var right = Ui.Stack(Groups.Skip(2).Take(1).Append(Groups[4]).Select(Section).ToArray());
+        var left = Ui.Stack(Groups.Take(2).Select(Section).ToArray());
+        var right = Ui.Stack(Groups.Skip(2).Select(Section).ToArray());
         left.Spacing = right.Spacing = 12;
         Ui.Place(columns, left, 0);
         Ui.Place(columns, right, 1);

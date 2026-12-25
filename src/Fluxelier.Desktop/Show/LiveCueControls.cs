@@ -154,9 +154,11 @@ public sealed partial class MainWindow
         var (label, color, detail) = LiveCueReadiness(selection, _engine.PreparedCue, ready);
         var follow = _engine.FollowActive ? _engine.FollowStatus : null;
         ToolTip.SetTip(_liveCueDetail, follow is null ? detail : detail + "\n" + follow);
+        ToolTip.SetTip(_liveCueReadiness, detail);
         _liveCueReadiness.Text = label;
         _liveCueReadiness.Foreground = Ui.Brush(color);
-        _liveCueDetail.Text = follow ?? detail;
+        // The general hint does not fit beside the state. Both controls show it as their tooltip.
+        _liveCueDetail.Text = follow ?? (detail == MixerEngine.CueHint ? "" : detail);
     }
 
     private (string Label, string Color, string Detail) LiveCueReadiness(ShowCue? selection, CueLaunchPlan? plan, bool ready)

@@ -209,6 +209,11 @@
       <Setter Property="MinHeight" Value="36" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- The spin buttons take their colors from here. Fluent only dims the text field between them. -->
+    <Style Selector="NumericUpDown:disabled">
+      <Setter Property="Background" Value="#1C1B18" />
+      <Setter Property="BorderBrush" Value="#3D3933" />
+    </Style>
     <Style Selector="TextBox[AcceptsReturn=True]">
       <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>

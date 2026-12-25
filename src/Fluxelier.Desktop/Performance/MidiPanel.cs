@@ -43,14 +43,14 @@ public sealed partial class MainWindow
         var osc = Ui.Button("OSC…", OpenOscControl, "small");
         refresh.MinHeight = manage.MinHeight = osc.MinHeight = 40;
         var header = Ui.Stack(Ui.Columns("Auto,*,Auto", refresh, manage, osc), _midiStatus, pickup,
-            InspectorButtons(learnFader, learnControls), _learnStatus, BuildMidiClockPanel());
+            InspectorButtons(learnFader, learnControls), _learnStatus);
         header.Spacing = 4;
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
         Ui.Place(layout, Ui.Card(header, 8), 0);
-        var feedback = Ui.Card(_midiFeedback, 8);
-        feedback.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-        Ui.Place(layout, Ui.InspectorScroll(feedback), 0, 1);
+        var details = Ui.Stack(Ui.Card(_midiFeedback, 8), Ui.Card(BuildMidiClockPanel(), 8));
+        details.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+        Ui.Place(layout, Ui.InspectorScroll(details), 0, 1);
         return layout;
     }
     private void OpenMidiMappings(ControlTarget? target = null)
