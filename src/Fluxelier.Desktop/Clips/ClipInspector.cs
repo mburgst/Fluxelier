@@ -103,7 +103,8 @@ public sealed partial class MainWindow
         _slideSettings.MinHeight = 40;
         _sizeAndPosition = EditOnly(Ui.Button("Size & position…", () => _ = EditClipFraming()));
         _cameraMove = EditOnly(Ui.Button("Camera move…", () => _ = EditCameraMove()));
-        var body = Ui.Stack(_slideSettings, _clipPlaybackCard, _sizeAndPosition, _cameraMove, _padSettings);
+        var framing = InspectorButtons(_sizeAndPosition, _cameraMove);
+        var body = Ui.Stack(_slideSettings, _clipPlaybackCard, framing, _padSettings);
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         Ui.Place(grid, Ui.Card(header, 10), 0);
         _clipInspectorScroll = Ui.InspectorScroll(body);

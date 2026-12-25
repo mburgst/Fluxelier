@@ -1,0 +1,152 @@
+using System.Diagnostics;
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Fluxelier.Core;
+using Fluxelier.Media;
+
+namespace Fluxelier.Desktop;
+
+public sealed partial class MainWindow
+{
+    private async Task VerifyRecording(Dictionary<string, object> checks, string directory)
+    {
+        void Check(bool condition, string name, string? detail = null)
+        {
+            if (!condition) throw new IOException("Recording test failed: " + name + (detail is null ? "" : " · " + detail));
+            checks[name] = true;
+        }
+        static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        static async Task<bool> Until(Func<bool> ready, double seconds)
+        {
+            var clock = Stopwatch.StartNew();
+            while (!ready() && clock.Elapsed.TotalSeconds < seconds) await Task.Delay(20);
+            return ready();
+        }
+        var ffmpeg = _media.FfmpegPath!;
+        // Blue above red, so that a flipped image cannot pass.
+        async Task<bool> IsUpright(string file, double seconds)
+        {
+            var image = Array.Empty<byte>();
+            await ExternalProcess.ReadFramesAsync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-ss", seconds.ToString(CultureInfo.InvariantCulture),
+                "-i", file, "-frames:v", "1", "-vf", "scale=16:16:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
+                16 * 16 * 3, TimeSpan.FromSeconds(30), CancellationToken.None, pixels => image = pixels.ToArray(), _ => { });
+            var top = (2 * 16 + 8) * 3;
+            var bottom = (13 * 16 + 8) * 3;
+            checks["Recorded colors " + Path.GetExtension(file)] = string.Join(' ', image[top..(top + 3)].Concat(image[bottom..(bottom + 3)]));
+            return image[top + 2] > 200 && image[top] < 60 && image[bottom] > 200 && image[bottom + 2] < 60;
+        }
+
+        var folder = Path.Combine(directory, "recordings");
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        var source = Path.Combine(folder, "source.png");
+        await ExternalProcess.RunAsync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+            "color=blue:s=640x180[a];color=red:s=640x180[b];[a][b]vstack", "-frames:v", "1", "-y", source], null, TimeSpan.FromSeconds(30));
+        var fixture = new MixerEngine();
+        var layer = fixture.Project.Layers[0];
+        fixture.SetClip(layer.Id, 0, MediaImport.FromFile(source));
+        _engine.Load(fixture.Project);
+        _engine.Execute(new(ControlAction.LaunchClip, layer.Id, 0));
+        Check(await Until(() => _media.FrameFor(layer.Id)?.Version > 0, 10), "Recording fixture is live");
+        (_settings.RecordingFolder, _settings.RecordingHeight, _settings.RecordingFramesPerSecond) = (folder, 720, 30);
+
+        Click(_recordButton);
+        Check(await Until(() => _preview.ProgramRecorder is not null, 70), "Rec starts a recording with a working encoder", _status.Text);
+        var recorder = _preview.ProgramRecorder!;
+        var elapsed = Stopwatch.StartNew();
+        Check(_recordButton.Content is string text && text.StartsWith("■ ", StringComparison.Ordinal) && _recordButton.Classes.Contains("active"),
+            "Rec button shows the running recording");
+        await Task.Delay(1500);
+        var still = await SaveStill();
+        Check(still is not null && File.Exists(still), "Still image is saved while recording", _status.Text);
+        await Task.Delay(1500);
+        Click(_recordButton);
+        var seconds = elapsed.Elapsed.TotalSeconds;
+        Check(await Until(() => _finishingRecording is null && _recordButton.IsEnabled, 30) && _preview.ProgramRecorder is null &&
+            recorder.Error is null && _recordButton.Content is "● Rec", "Second click closes the file", _status.Text);
+        var video = Directory.GetFiles(folder, "*.mp4").Single();
+        var info = await MediaProbe.ReadAsync(SourceKind.Video, video, FfmpegLocator.FindProbe());
+        checks["Recording measurements"] = new { recorder.EncoderName, Seconds = seconds, info.DurationSeconds, recorder.MissedFrames, info.Bytes, info.Summary };
+        Check((info.Width, info.Height) == (1280, 720) && Math.Abs(info.FrameRate!.Value - 30) < .05, "Recording has the chosen size and frame rate");
+        Check(Math.Abs(info.DurationSeconds!.Value - seconds) < 1.5, "Recording keeps real time");
+        var colors = await ExternalProcess.RunAsync(FfmpegLocator.FindProbe()!, ["-v", "error", "-show_entries",
+            "stream=color_space,color_range,color_primaries,color_transfer", "-of", "csv=p=0", video], null, TimeSpan.FromSeconds(20));
+        var planes = Array.Empty<byte>();
+        await ExternalProcess.ReadFramesAsync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-ss", "1", "-i", video, "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "yuv444p", "pipe:1"], 1280 * 720 * 3, TimeSpan.FromSeconds(30), CancellationToken.None, pixels => planes = pixels.ToArray(), _ => { });
+        const int redPixel = 600 * 1280 + 640, plane = 1280 * 720;
+        checks["Recording color tags"] = colors.Trim() + $" · red as YUV {planes[redPixel]} {planes[plane + redPixel]} {planes[2 * plane + redPixel]}";
+        Check(colors.Contains("tv,bt709,bt709,bt709", StringComparison.Ordinal), "Recording names its color space", colors);
+        Check(await IsUpright(video, 1), "Recording shows Program upright");
+        var stillInfo = await MediaProbe.ReadAsync(SourceKind.Image, still!, FfmpegLocator.FindProbe());
+        Check((stillInfo.Width, stillInfo.Height) == (1920, 1080) && await IsUpright(still!, 0), "Still image shows Program upright in full size");
+        _engine.StopAll();
+    }
+
+    private async Task VerifySetMenuAndClock(Dictionary<string, object> checks, string directory)
+    {
+        void Check(bool condition, string name) { if (!condition) throw new IOException("Set menu and clock test failed: " + name); checks[name] = true; }
+        void Press(Key key, KeyModifiers modifiers = KeyModifiers.None) =>
+            RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Source = this, Key = key, KeyModifiers = modifiers });
+
+        Press(Key.F1);
+        Check(_shortcutsWindow is { IsVisible: true }, "F1 opens the shortcut overview");
+        _shortcutsWindow!.Close();
+        Check(_shortcutsWindow is null, "Shortcut overview closes");
+
+        var path = Path.Combine(directory, "recent_set.mix.json");
+        var fixture = new MixerEngine();
+        fixture.Project.Name = "recent_set";
+        fixture.SetClip(fixture.Project.Layers[0].Id, 2, new() { Name = "Rings", Kind = SourceKind.Generator, Source = "Rings" });
+        await ProjectStorage.SaveAsync(path, fixture.Project);
+        var recent = _settings.RecentSets.ToArray();
+        RememberSet(Path.Combine(directory, "missing.mix.json"));
+        RememberSet(path);
+        var names = _openMenu.Items.OfType<MenuItem>().Select(item => (item.Header as TextBlock)?.Text).OfType<string>().Take(2);
+        Check(names.SequenceEqual(["recent_set", "missing"]), "Open menu lists the latest sets first with their real names");
+        _dirty = false;
+        await OpenRecentSet(path);
+        Check(_projectPath == path && _engine.Project.Layers[0].Clips[2]?.Name == "Rings" && !_dirty, "Recent set opens as the current session");
+        await OpenRecentSet(Path.Combine(directory, "missing.mix.json"));
+        Check(_status.Text!.StartsWith("Not found", StringComparison.Ordinal) && _projectPath == path && _settings.RecentSets.Count >= 2,
+            "Missing recent set keeps the current session and its entry");
+        Press(Key.N, KeyModifiers.Control);
+        await Task.Delay(100);
+        Check(_projectPath is null && !_dirty && _engine.Project.Layers.All(layer => layer.Clips.All(clip => clip is null)), "Ctrl+N starts an empty set");
+        _settings.RecentSets = [.. recent];
+        RefreshOpenMenu();
+
+        SetMidiClockDevice("Fixture clock");
+        Check(_midiClockSource.SelectedIndex <= 0 || _midiClockStatus.Text == "No clock received yet", "Clock waits for its device");
+        var tempo = 132d;
+        using var stop = new CancellationTokenSource();
+        var sender = Task.Factory.StartNew(() =>
+        {
+            var clock = Stopwatch.StartNew();
+            ReceiveMidiClock("Fixture clock", MidiClockSignal.Start, 0);
+            for (var pulse = 0; !stop.IsCancellationRequested; pulse++)
+            {
+                while (clock.Elapsed.TotalSeconds < pulse * 60 / tempo / 24) Thread.Sleep(0);
+                ReceiveMidiClock("Fixture clock", MidiClockSignal.Pulse, 0);
+                ReceiveMidiClock("Another device", MidiClockSignal.Stop, 0);
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await Task.Delay(2500);
+        checks["MIDI clock tempo"] = _engine.Project.TempoBpm;
+        Check(_engine.FollowsExternalClock && Math.Abs(_engine.Project.TempoBpm - tempo) < 1.5 && !_tempo.IsEnabled && !_tap.IsEnabled &&
+            _beatLabel.Text!.StartsWith("MIDI", StringComparison.Ordinal), "Tempo follows the MIDI clock and locks manual entry");
+        var beat = Math.Abs(Math.IEEERemainder(_engine.Transport.Position - _midiClock.Read().Beat, 4));
+        checks["MIDI clock beat error"] = beat;
+        Check(beat < .15, "Beat 1 follows the sender");
+        await stop.CancelAsync();
+        await sender;
+        await Task.Delay(1000);
+        Check(!_engine.FollowsExternalClock && _tempo.IsEnabled && _tap.IsEnabled && Math.Abs(_engine.Project.TempoBpm - tempo) < 1.5,
+            "Lost clock keeps the tempo and returns manual control");
+        SetMidiClockDevice(null);
+        Check(_midiClockDevice is null && !_midiClockStatus.IsVisible, "MIDI clock can be switched off");
+        _dirty = false;
+    }
+}

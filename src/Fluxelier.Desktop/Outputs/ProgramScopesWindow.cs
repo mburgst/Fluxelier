@@ -34,7 +34,10 @@ internal sealed class ProgramScopesWindow : Window
         var close = Ui.Button("Close", Close);
         close.IsCancel = true;
         Ui.Place(layout, Ui.Columns("Auto,*,Auto", _mode, Ui.Text("Program · 8-bit SDR", 12, StudioColors.Muted), close), 0);
-        Ui.Place(layout, Ui.Columns("34,*", Scale(), new Border { Background = Ui.Brush(StudioColors.Recessed), Child = _image }), 0, 1);
+        var plot = Ui.Columns("34,*", Scale(), new Border { Background = Ui.Brush(StudioColors.Recessed), Child = _image });
+        // Columns centers its content. The scale has to cover the full height of the plot.
+        foreach (var part in plot.Children) part.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
+        Ui.Place(layout, plot, 0, 1);
         _status.Text = "Waiting for Program…";
         Ui.Place(layout, _status, 0, 2);
         Content = layout;

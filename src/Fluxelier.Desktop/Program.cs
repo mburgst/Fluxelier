@@ -56,10 +56,10 @@ internal static class Program
         else if (args.FirstOrDefault() == "--smoke-test")
         {
             var backend = args.Length == 4 ? PerformanceBenchmarkOptions.ParseCompositionBackend(args[3]) : null;
-            if (args.Length is < 2 or > 4 || args.Length >= 3 && args[2] is not ("compact-layout" or "clip-tempo" or "live-cues" or "show-controls" or "live-inputs" or "creative-tools" or "retro-effects" or "retro-palette" or "rendering" or "texture-uploads" or "spout-depth" or "show-rehearsal" or "midi-mappings" or "clip-excerpts" or "video-proxies" or "mask-color" or "displacement" or "look-morph" or "source-detail" or "node-patches" or "node-media-time" or "virtual-camera" or "virtual-camera-windows") ||
+            if (args.Length is < 2 or > 4 || args.Length >= 3 && args[2] is not ("compact-layout" or "clip-tempo" or "live-cues" or "show-controls" or "live-inputs" or "creative-tools" or "retro-effects" or "retro-palette" or "rendering" or "texture-uploads" or "spout-depth" or "show-rehearsal" or "midi-mappings" or "clip-excerpts" or "video-proxies" or "mask-color" or "displacement" or "look-morph" or "recording" or "source-detail" or "node-patches" or "node-media-time" or "virtual-camera" or "virtual-camera-windows") ||
                 args.Length == 4 && backend is null)
             {
-                Console.Error.WriteLine("Usage: Fluxelier --smoke-test <report.json> [compact-layout|clip-tempo|live-cues|show-controls|live-inputs|creative-tools|retro-effects|retro-palette|rendering|texture-uploads|spout-depth|show-rehearsal|midi-mappings|clip-excerpts|video-proxies|mask-color|displacement|look-morph|source-detail|node-patches|node-media-time|virtual-camera|virtual-camera-windows [--backend=dxgi|winui|dcomp]]");
+                Console.Error.WriteLine("Usage: Fluxelier --smoke-test <report.json> [compact-layout|clip-tempo|live-cues|show-controls|live-inputs|creative-tools|retro-effects|retro-palette|rendering|texture-uploads|spout-depth|show-rehearsal|midi-mappings|clip-excerpts|video-proxies|mask-color|displacement|look-morph|recording|source-detail|node-patches|node-media-time|virtual-camera|virtual-camera-windows [--backend=dxgi|winui|dcomp]]");
                 Environment.ExitCode = 2;
                 return;
             }

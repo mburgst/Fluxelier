@@ -164,6 +164,13 @@ public sealed partial class MainWindow
     private static double MatrixColumnWidth(double width) =>
         Math.Max(0, (width - (MatrixColumns - 1) * MatrixColumnGap) / MatrixColumns);
 
+    // Tiles use whole pixels. Rounding up would push the border of the last column out of view.
+    private static double MatrixTileWidth(Layoutable target, double columnWidth)
+    {
+        var scale = LayoutHelper.GetLayoutScale(target);
+        return Math.Floor(columnWidth * scale + 1e-6) / scale;
+    }
+
     private sealed class MatrixClipStrip : Panel
     {
         private double _fraction;
@@ -194,8 +201,9 @@ public sealed partial class MainWindow
         protected override Size ArrangeOverride(Size finalSize)
         {
             var width = MatrixColumnWidth(finalSize.Width);
+            var tileWidth = MatrixTileWidth(this, width);
             for (var i = 0; i < Children.Count; i++)
-                if (Children[i].IsVisible) Children[i].Arrange(new Rect((i - _fraction) * (width + MatrixColumnGap), 0, width, finalSize.Height));
+                if (Children[i].IsVisible) Children[i].Arrange(new Rect((i - _fraction) * (width + MatrixColumnGap), 0, tileWidth, finalSize.Height));
             return finalSize;
         }
     }
@@ -557,7 +565,7 @@ public sealed partial class MainWindow
         {
             var contextKey = e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None ||
                 e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift;
-            if (contextKey && _host.OpenPatchTileMenu(this, _layerId, Slot, keyboard: true))
+            if (contextKey && _host.OpenTileMenu(this, _layerId, Slot, keyboard: true))
             {
                 e.Handled = true;
                 return;
@@ -608,7 +616,7 @@ public sealed partial class MainWindow
             if (_host._directGroupKind is not null) return;
             if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonReleased)
             {
-                _host.OpenPatchTileMenu(this, _layerId, Slot);
+                _host.OpenTileMenu(this, _layerId, Slot);
                 e.Handled = true;
                 return;
             }

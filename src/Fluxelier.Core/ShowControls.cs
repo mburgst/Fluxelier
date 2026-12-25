@@ -9,7 +9,8 @@ public sealed partial class MixerEngine
     public CueLaunchPlan? PreparedCue { get; private set; }
     private (CueLaunchPlan Plan,double Beat)? _pendingCue;
     public bool CueQueued=>_pendingCue is not null || _loopExit is not null;
-    public string CueStatus { get; private set; }="Select a cue, Prepare, then Go.";
+    public const string CueHint = "Select a cue, Prepare, then Go.";
+    public string CueStatus { get; private set; }=CueHint;
     // The host checks its bounded media pool on the control owner; Core never decodes media.
     public Func<CueLaunchPlan,bool>? CueReady { get; set; }
     public Func<CueLaunchPlan,bool>? CueCanPrepare { get; set; }
@@ -191,7 +192,7 @@ public sealed partial class MixerEngine
     }
     private void ResetShow()
     {
-        _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; SelectedCueId=null; CurrentCueId=null; CueStatus="Select a cue, Prepare, then Go.";
+        _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; SelectedCueId=null; CurrentCueId=null; CueStatus=CueHint;
         foreach(var layer in Project.Layers)layer.Transition=null;
     }
 }

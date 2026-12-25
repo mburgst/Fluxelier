@@ -48,7 +48,9 @@ public sealed partial class MainWindow
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
         Ui.Place(layout, Ui.Card(header, 8), 0);
-        Ui.Place(layout, Ui.InspectorScroll(Ui.Card(_midiFeedback, 8)), 0, 1);
+        var details = Ui.Stack(Ui.Card(_midiFeedback, 8), Ui.Card(BuildMidiClockPanel(), 8));
+        details.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+        Ui.Place(layout, Ui.InspectorScroll(details), 0, 1);
         return layout;
     }
     private void OpenMidiMappings(ControlTarget? target = null)

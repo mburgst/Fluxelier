@@ -64,7 +64,8 @@ public sealed partial class MixerSurface
         if (OutputNeedsRenderTime is null) return false;
         var now = Stopwatch.GetTimestamp();
         if (!_multiLayerPreview || ProgramSpoutOutput is { Completion.IsCompleted: false } ||
-            ProgramVirtualCamera is { Completion.IsCompleted: false } || !OutputNeedsRenderTime(now))
+            ProgramVirtualCamera is { Completion.IsCompleted: false } || ProgramRecorder is { IsRunning: true } ||
+            Volatile.Read(ref _stillRequest) is not null || !OutputNeedsRenderTime(now))
         {
             ResetPreviewPacing();
             return false;

@@ -217,7 +217,7 @@ public sealed partial class MainWindow
             var previewAfterResize = _preview.Bounds.Height;
             var cardHeight = programCard.Bounds.Height;
             var reachedPlateau = firstHeight >= plateauStart - pixel && ClientSize.Height >= plateauEnd - pixel;
-            if (configuredCap != 197 || cardHeight > configuredCap + pixel || !FitsIn(_preview,programCard) ||
+            if (configuredCap != ProgramCardHeight || cardHeight > configuredCap + pixel || !FitsIn(_preview,programCard) ||
                 reachedPlateau && (Math.Abs(cardHeight - configuredCap) > pixel + .01 || previewAtLimit < 145 ||
                     Math.Abs(previewAfterResize - previewAtLimit) > pixel + .01))
                 throw new IOException($"Large windows must keep Program capped. Client {firstHeight:F2} → {ClientSize.Height:F2}, " +

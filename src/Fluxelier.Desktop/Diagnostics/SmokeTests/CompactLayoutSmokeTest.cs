@@ -94,8 +94,8 @@ public sealed partial class MainWindow
             var videoLayer = _engine.Project.Layers.First(layer => layer.Clips.Any(clip => clip?.Kind == SourceKind.Video));
             Select(videoLayer.Id, videoLayer.Clips.FindIndex(clip => clip?.Kind == SourceKind.Video), false);
             await Task.Delay(60);
-            foreach (var anchor in new[] { Find(this,"Save ▾"), Find(this,"Import link…"), Find(this,"Live inputs…"),
-                _newMatrixGroupButton, _clipActions, _liveClipMidiLearn })
+            foreach (var anchor in new[] { Find(this,"Open ▾"), Find(this,"Save ▾"), Find(this,"Import link…"), Find(this,"Live inputs…"),
+                _programActions, _newMatrixGroupButton, _clipActions, _liveClipMidiLearn })
             {
                 await CheckPopup(this,anchor);
             }
@@ -135,19 +135,28 @@ public sealed partial class MainWindow
         async Task CheckPatchTileContext(Key key, KeyModifiers modifiers)
         {
             var name = modifiers == KeyModifiers.Shift ? "Shift+F10" : "Context menu key";
-            var tile = FindTile(_selectedLayer,_selectedSlot) ?? throw new IOException("Patch context test needs a visible clip tile.");
+            var tile = FindTile(_selectedLayer,_selectedSlot) ?? throw new IOException("Clip menu test needs a visible clip tile.");
             Check(tile.Focus(NavigationMethod.Tab), name + " clip tile accepts focus");
             var input = new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = key, KeyModifiers = modifiers };
             tile.RaiseEvent(input);
             await Task.Delay(70);
-            Check(input.Handled && OpenedPopups.Count > 0, name + " opens the clip patch menu");
+            Check(input.Handled && OpenedPopups.Count > 0, name + " opens the clip menu");
             var popup = OpenedPopups.Last();
             try
             {
-                var root = popup.Child ?? throw new IOException("The patch menu did not create its presenter.");
-                var first = root.GetVisualDescendants().OfType<MenuItem>().Single(item => Equals(item.Header,"New node patch…"));
+                var root = popup.Child ?? throw new IOException("The clip menu did not create its presenter.");
+                if (!RequireNativeAuditDpi && TopLevel.GetTopLevel(root) is WindowBase host && host.RenderScaling != scale)
+                {
+                    SetAuditDpi(host,scale);
+                    await Task.Delay(50);
+                }
+                var commands = root.GetVisualDescendants().OfType<MenuItem>().ToArray();
+                var first = commands[0];
+                Check(commands.Any(item => Equals(item.Header,"New node patch…")), name + " offers a node patch from the clip");
                 Check(first.IsFocused && FitsIn(first,root) && TopLevel.GetTopLevel(root)?.RenderScaling == scale,
-                    name + " focuses the visible patch command at " + scaleLabel);
+                    name + " focuses the first command at " + scaleLabel, $"focused: {first.IsFocused}; fits: {FitsIn(first,root)}; " +
+                    $"scale: {TopLevel.GetTopLevel(root)?.RenderScaling}; active window: {IsActive}; " +
+                    $"focus: {TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement()}");
                 Press(first,Key.Escape);
                 for (var attempt = 0; attempt < 40 && (popup.IsOpen || !tile.IsFocused); attempt++) await Task.Delay(25);
                 Check(!popup.IsOpen && tile.IsFocused, name + " Escape closes the popup and restores focus",
@@ -239,6 +248,7 @@ public sealed partial class MainWindow
         {
             (OpenOscControl, window => window is OscControlWindow, "Close"),
             (OpenProgramScopes, window => window is ProgramScopesWindow, "Close"),
+            (OpenShortcuts, window => window is ShortcutsWindow, "Close"),
             (OpenSpoutIo, window => window is SpoutIoWindow, "Close"),
             (OpenVirtualCamera, window => ReferenceEquals(window,_virtualCameraWindow), "Close"),
             (() => new AudioAnalysisWindow(_engine).ShowTool(this), window => window is AudioAnalysisWindow, "Close"),

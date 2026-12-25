@@ -14,6 +14,38 @@
     <SolidColorBrush x:Key="SliderThumbBackgroundPressed">#D7AD73</SolidColorBrush>
     <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush">#F4DBAF</SolidColorBrush>
     <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush">#181715</SolidColorBrush>
+    <!-- Fluent uses pure black and cold greys here. Disabled fields must also look quieter than editable ones. -->
+    <SolidColorBrush x:Key="TextControlBackground">#141311</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#1B1A17</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBackgroundFocused">#100F0E</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled">#1C1B18</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBorderBrush">#857A6B</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#B9AEA0</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBorderBrushDisabled">#3D3933</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlForegroundDisabled">#857A6B</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBackground">#141311</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver">#1B1A17</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed">#24221F</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled">#1C1B18</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBorderBrush">#857A6B</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver">#B9AEA0</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled">#3D3933</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxForegroundDisabled">#857A6B</SolidColorBrush>
+    <SolidColorBrush x:Key="RepeatButtonBackgroundDisabled">#00000000</SolidColorBrush>
+    <SolidColorBrush x:Key="RepeatButtonForegroundDisabled">#655D51</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBackground">#2A2824</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver">#33302B</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed">#24221F</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundDisabled">#24221F</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush">#655D51</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver">#857A6B</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed">#655D51</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushDisabled">#3D3933</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderContentBackground">#201F1C</SolidColorBrush>
+    <SolidColorBrush x:Key="ExpanderContentBorderBrush">#3D3933</SolidColorBrush>
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush">#655D51</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush">#655D51</SolidColorBrush>
+    <SolidColorBrush x:Key="ToolTipBorderBrush">#655D51</SolidColorBrush>
   </Application.Resources>
   <Application.Styles>
     <Style Selector=":is(Window)">
@@ -21,7 +53,7 @@
     </Style>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#D7AD73" RegionColor="#181715" ErrorText="#F2A292" />
+        <ColorPaletteResources x:Key="Dark" Accent="#D7AD73" RegionColor="#181715" ErrorText="#F2A292" ChromeMediumLow="#2A2824" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <Style Selector="Window">
@@ -82,6 +114,24 @@
       <Setter Property="Background" Value="#66372D" />
       <Setter Property="Foreground" Value="#FFE3DA" />
     </Style>
+    <Style Selector="Button.record">
+      <Setter Property="Foreground" Value="#F2A292" />
+    </Style>
+    <Style Selector="Button.record.active">
+      <Setter Property="Background" Value="#813D32" />
+      <Setter Property="Foreground" Value="#FFE3DA" />
+      <Setter Property="BorderBrush" Value="#F2A292" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.record:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#4C2E27" />
+      <Setter Property="Foreground" Value="#FFE3DA" />
+      <Setter Property="BorderBrush" Value="#F2A292" />
+    </Style>
+    <Style Selector="Button.record.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#91483B" />
+      <Setter Property="Foreground" Value="#FFE3DA" />
+    </Style>
     <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#24221F" />
       <Setter Property="BorderBrush" Value="#3D3933" />
@@ -103,6 +153,9 @@
       <Setter Property="Background" Value="#3A3023" />
       <Setter Property="Foreground" Value="#F4DBAF" />
       <Setter Property="BorderBrush" Value="#D7AD73" />
+    </Style>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="#1B1A17" />
     </Style>
     <Style Selector="ListBoxItem.studioSelection /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderThickness" Value="2,0,0,0" />
@@ -155,6 +208,11 @@
     <Style Selector="NumericUpDown">
       <Setter Property="MinHeight" Value="36" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <!-- The spin buttons take their colors from here. Fluent only dims the text field between them. -->
+    <Style Selector="NumericUpDown:disabled">
+      <Setter Property="Background" Value="#1C1B18" />
+      <Setter Property="BorderBrush" Value="#3D3933" />
     </Style>
     <Style Selector="TextBox[AcceptsReturn=True]">
       <Setter Property="VerticalContentAlignment" Value="Top" />

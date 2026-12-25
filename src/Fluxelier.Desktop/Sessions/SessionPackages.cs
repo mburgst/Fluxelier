@@ -15,10 +15,12 @@ public sealed partial class MainWindow
         save.InputGesture = new Avalonia.Input.KeyGesture(Avalonia.Input.Key.S, Avalonia.Input.KeyModifiers.Control);
         var export = Ui.MenuAction("Export portable package…", () => _ = ExportPackage());
         ToolTip.SetTip(export, "Includes the entire media library. Open the package on another computer with Open.");
+        var shortcuts = Ui.MenuAction("Keyboard shortcuts…", OpenShortcuts);
+        shortcuts.InputGesture = new Avalonia.Input.KeyGesture(Avalonia.Input.Key.F1);
         var flyout = new MenuFlyout { Items = {
             save, Ui.MenuAction("Save session as…", () => _ = SaveProject(saveAs: true)), export,
             new Separator(),
-            Ui.MenuAction("System info…", () => _ = OpenSystemInfo()),
+            shortcuts, Ui.MenuAction("System info…", () => _ = OpenSystemInfo()),
             Ui.MenuAction("Show check & diagnostics…", OpenShowCheck),
             Ui.MenuAction("Output profiles & mapping…", OpenOutputMapping),
             EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())) } };
@@ -98,6 +100,15 @@ public sealed partial class MainWindow
             project = candidate.Project; sessionPath = candidate.SessionPath;
         }
         else project = await ProjectStorage.LoadAsync(path, _engine.Limits);
+        // Keep extracted cache sessions immutable; the next Save asks for a normal destination.
+        if (!await ReplaceSession(project, packaged ? null : sessionPath, editRevision)) return false;
+        RememberSet(path);
+        SetStatus("Opened " + Path.GetFileName(path) + (packaged ? " · local media ready · clips stopped" : ""));
+        return true;
+    }
+
+    private async Task<bool> ReplaceSession(MixerProject project, string? sessionPath, long editRevision)
+    {
         if (_closing || !CanEdit(editRevision)) return false;
         _fileDialogOpen = false;
         _confirmingClose = true;
@@ -106,11 +117,9 @@ public sealed partial class MainWindow
         if (_closing || !CanEdit(editRevision)) return false;
         _learnTarget = null; _cutClips = null;
         _engine.Load(project);
-        // Keep extracted cache sessions immutable; the next Save asks for a normal destination.
-        _projectPath = packaged ? null : sessionPath;
+        _projectPath = sessionPath;
         _dirty = false; Refresh();
         await ClearRecovery();
-        SetStatus("Opened " + Path.GetFileName(path) + (packaged ? " · local media ready · clips stopped" : ""));
         return true;
     }
 }

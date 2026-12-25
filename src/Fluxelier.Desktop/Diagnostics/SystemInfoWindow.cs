@@ -33,7 +33,9 @@ internal sealed class SystemInfoWindow : Window
         Ui.Place(root, Ui.Text(info.Product + " " + info.Version, 23, bold: true), 0);
         Ui.Place(root, ToolsStatus, 0, 1); Ui.Place(root, hint, 0, 2); Ui.Place(root, Details, 0, 3);
         Ui.Place(root, copyStatus, 0, 4);
-        Ui.Place(root, Ui.Row(copy, Ui.Button("Close", Close)), 0, 5);
+        var close = Ui.Button("Close", Close);
+        close.IsCancel = true;
+        Ui.Place(root, Ui.DialogFooter(copy, close), 0, 5);
         Content = root;
     }
 }
