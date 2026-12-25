@@ -19,4 +19,4 @@ Tempo changes keep the phase; Tap/Sync align it according to the existing transp
 
 Named values use `EditEffect`/`Execute` and the existing MIDI pickup. Copies and presets get independent effect IDs and immutable values. Session schema 9 and preset format 2 stay unchanged; older Fluxelier versions without these effect types cannot load such sets or presets. Existing Strobe effects keep their time-based 1–20 Hz contract.
 
-This extension has no general LFO on arbitrary parameters, no audio analysis, and no network tempo or hardware MIDI clock synchronization. The general modulator graph is outlined in [ALTERNATIVES_REVIEW.md](ALTERNATIVES_REVIEW.md).
+This extension has no general LFO on arbitrary parameters, no audio analysis and no network tempo. The session tempo itself can follow a [MIDI clock](TRANSPORT.md#tempo-from-a-midi-clock). The general modulator graph is outlined in [ALTERNATIVES_REVIEW.md](ALTERNATIVES_REVIEW.md).

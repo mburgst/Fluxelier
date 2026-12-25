@@ -19,8 +19,8 @@
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
 | **Presentation** | One playlist per row with timing and transitions, playable on separate computers |
-| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, macros, LFOs and audio analysis |
-| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera |
+| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, tempo from a MIDI clock, macros, LFOs and audio analysis |
+| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera, recording as MP4 |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
 The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits. All documents are listed in the [documentation index](docs/README.md).

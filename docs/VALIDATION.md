@@ -2,7 +2,7 @@
 
 ## Recording, MIDI clock, prepared loops and interface
 
-The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. @TESTS .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with @CHECKS checks. No release package was built.
+The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. 948 .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with @CHECKS checks. No release package was built.
 
 **Recording.** The suite records the real Program picture through the **Rec** button with 720p and 30 frames per second, saves a still image during the recording and decodes both files. Size, frame rate, length, orientation and the BT.709 color description are checked. The runner has no graphics card, so the H.264 encoder of Windows was used. Encoders of NVIDIA, AMD and Intel, long recordings and the additional load on a real graphics card were not tested. Further tests cover a pause of the picture, a folder that cannot be written and existing file names.
 
