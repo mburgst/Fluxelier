@@ -151,13 +151,14 @@ public sealed class FfmpegFrameSource : IDisposable
         // Native process replacement is serialized. This decoder and VideoFrame
         // retain their identity across range edits and Undo.
         Completion = Task.Run(async () => {
-            await previous;
+            // A failed cleanup of the previous decoder must not keep this one from starting.
+            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             try { if (!cancellation.IsCancellationRequested) {
                 Interlocked.Exchange(ref _firstFrameTicks,-1); Interlocked.Exchange(ref _framesPublished,0); Interlocked.Exchange(ref _pipeWaitTicks,0);
                 if (_settings.UseDedicatedFrameReader)
                 {
                     // Windows redirects FFmpeg stdout to a synchronous pipe. A dedicated worker
-                    // handles its reads and pacing without scheduling each chunk on the thread pool.
+                    // handles its reads and pacing without occupying a thread of the pool.
                     await Task.Factory.StartNew(() => Decode(playback, cancellation.Token, requested, initialOffset).GetAwaiter().GetResult(),
                         CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
                 }
@@ -169,11 +170,20 @@ public sealed class FfmpegFrameSource : IDisposable
 
     private async Task Decode(ClipPlayback playback, CancellationToken cancellation,long requested,double initialOffset)
     {
+        var dedicatedReader = _settings.UseDedicatedFrameReader;
+        // An incomplete await would continue on the pool. The dedicated worker waits instead and keeps its thread.
+        async ValueTask Settle(Task task)
+        {
+            if (dedicatedReader) task.GetAwaiter().GetResult();
+            else await task;
+        }
         if (_settings.NativeSize && _nativeSize is null)
         {
             try
             {
-                var info = await MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), cancellation, inspectImageOrientation: true);
+                var probe = MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), cancellation, inspectImageOrientation: true);
+                await Settle(probe);
+                var info = await probe;
                 var width = (info.SwapsDisplayAxes ? info.Height : info.Width) ?? 0;
                 var height = (info.SwapsDisplayAxes ? info.Width : info.Height) ?? 0;
                 if (width is < 1 or > DecodeSettings.NativeEdgeLimit || height is < 1 or > DecodeSettings.NativeEdgeLimit ||
@@ -196,10 +206,17 @@ public sealed class FfmpegFrameSource : IDisposable
         var wholeSourceLoop = temporal && playback is { Mode: ClipPlayMode.Loop, InSeconds: 0, OutSeconds: null, Direction: ClipDirection.Forward };
         var beatSynchronized = playback.LoopBeats is not null;
         var beatRange = playback.OutSeconds.GetValueOrDefault() - playback.InSeconds;
-        // Trimmed HD video can have many decoded lead-in frames. Keep their color
-        // conversion after the temporal filters, with the established conversion at source size.
-        var rgbaConversion = _clip.Kind == SourceKind.Video && frameWidth >= 1280 && playback.InSeconds > 0
-            ? "scale=iw:ih,format=rgba" : "format=rgba";
+        // Video is scaled in its own pixel format and converted once at the final size, after the temporal filters.
+        // Converting full source frames first costs about four times the CPU time. GIF palettes and still images
+        // need the conversion before scaling.
+        var resize = $"scale={frameWidth}:{frameHeight}";
+        var layout = "";
+        if (!_settings.NativeSize && !_settings.ScaleWholeSource)
+        {
+            resize += ":force_original_aspect_ratio=decrease";
+            layout = $",pad={frameWidth}:{frameHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba";
+        }
+        var picture = _clip.Kind == SourceKind.Video ? $"{resize},format=rgba{layout}" : $"format=rgba,{resize},format=rgba{layout}";
         var firstPass = true;
         var offset = initialOffset;
         var pacing = Stopwatch.StartNew(); var nextFrame = 0.0; long published = 0, decoded=0, passFrames = 0, beatPass = 0;
@@ -212,7 +229,6 @@ public sealed class FfmpegFrameSource : IDisposable
         var backwards = playback.Direction == ClipDirection.Reverse;
         var reverseCursor = playback.OutSeconds.GetValueOrDefault();
         var buffer = GC.AllocateUninitializedArray<byte>(frameBytes);
-        var dedicatedReader = _settings.UseDedicatedFrameReader;
         var readAhead = false;
         var stopped = dedicatedReader ? cancellation.WaitHandle : null;
         byte[] Publish(byte[] completeFrame) => _clip.Kind == SourceKind.Video
@@ -293,11 +309,9 @@ public sealed class FfmpegFrameSource : IDisposable
                     if (_clip.Kind == SourceKind.Gif) Add("-ignore_loop", "1");
                     if (seek.Start>0) Add("-ss",seek.Start.ToString("R",CultureInfo.InvariantCulture));
                     if (seek.Duration is { } inputDuration) Add("-t",inputDuration.ToString("R",CultureInfo.InvariantCulture));
-                    var scaling = _settings.NativeSize || _settings.ScaleWholeSource ? $"scale={frameWidth}:{frameHeight},format=rgba" :
-                        $"scale={frameWidth}:{frameHeight}:force_original_aspect_ratio=decrease,pad={frameWidth}:{frameHeight}:(ow-iw)/2:(oh-ih)/2:color=black@0,format=rgba";
                     var motion = backwards ? $",trim=end_frame={framesPerReverseChunk+1},reverse" : "";
                     Add("-protocol_whitelist", "file,pipe", "-i", _clip.Source, "-map", "0:v:0", "-an", "-sn", "-dn", "-filter_threads", "1",
-                        "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{rgbaConversion},{scaling}{motion}");
+                        "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{picture}{motion}");
                     if (temporal && stopSeconds is { } end) Add("-t", (end-startSeconds).ToString("R",CultureInfo.InvariantCulture));
                     if (_clip.Kind == SourceKind.Image) Add("-frames:v", "1");
                     Add("-f", "rawvideo", "-pix_fmt", "rgba", "-threads", "1", "pipe:1");
@@ -369,7 +383,8 @@ public sealed class FfmpegFrameSource : IDisposable
                             earliest += published == 1 ? interval : interval / 2;
                         nextFrame = Math.Max(nextFrame + interval, earliest);
                     }
-                    await process.WaitForExitAsync(cancellation);
+                    await Settle(process.WaitForExitAsync(cancellation));
+                    await Settle(errors);
                     var detail = await errors;
                     if (process.ExitCode != 0 || passFrames == 0)
                         throw new IOException(string.IsNullOrWhiteSpace(detail) ? "No frames in the selected range. Check In/Out against the media duration." : detail);
@@ -377,7 +392,9 @@ public sealed class FfmpegFrameSource : IDisposable
                 finally
                 {
                     lock (_processLock) { TryKill(process); _process = null; }
-                    if (errors is not null) try { await errors; } catch (IOException) { }
+                    // FFmpeg from a package manager can sit behind a launcher. Its own process ends with the closed pipe.
+                    process?.StandardOutput.Dispose();
+                    if (errors is not null) try { await Settle(errors); } catch (IOException) { }
                     process?.Dispose();
                 }
                 cancellation.ThrowIfCancellationRequested();
@@ -392,7 +409,7 @@ public sealed class FfmpegFrameSource : IDisposable
                 // No seek/restart takes place at a successful crossfade boundary.
                 Interlocked.Increment(ref _completedLoopPasses);
                 _atLoopBoundary=true;
-                while(_holdLoopBoundary)await Task.Delay(10,cancellation);
+                while(_holdLoopBoundary)await Delay(TimeSpan.FromMilliseconds(10));
                 _atLoopBoundary=false;
                 firstPass = false;
                 offset = 0;
@@ -449,9 +466,12 @@ public sealed class FfmpegFrameSource : IDisposable
             _ = Completion.ContinueWith(_ => _stop.Dispose(),TaskScheduler.Default);
         }
     }
+    // The control owner calls this on every clip change. Killing the process tree would first walk
+    // all processes on the computer, and FFmpeg starts none of its own.
     private static void TryKill(Process? process)
     {
-        try { if (process is { HasExited: false }) process.Kill(entireProcessTree: true); }
+        try { if (process is { HasExited: false }) process.Kill(); }
         catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
     }
 }

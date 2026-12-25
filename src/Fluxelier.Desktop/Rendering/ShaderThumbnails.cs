@@ -11,7 +11,7 @@ public sealed partial class MixerSurface
     private readonly ConcurrentQueue<CompileRequest> _compileRequests = new();
     private sealed record CompileRequest(string Source,TaskCompletionSource Completion,CancellationToken Cancellation,bool IsFilter);
     private uint _posterFbo, _posterTexture;
-    private sealed record PosterRequest(ClipDefinition Clip, TaskCompletionSource<ThumbnailPixels> Completion, CancellationToken Cancellation);
+    private sealed record PosterRequest(ClipDefinition Clip, ShaderRead? Shader, TaskCompletionSource<ThumbnailPixels> Completion, CancellationToken Cancellation);
 
     internal Task ValidateShaderAsync(ShaderAsset asset,CancellationToken cancellation)
     {
@@ -49,12 +49,13 @@ public sealed partial class MixerSurface
         catch (Exception error) { request.Completion.TrySetException(new InvalidDataException("Shader does not compile on this GPU: "+error.Message)); }
     }
 
-    internal Task<ThumbnailPixels> CaptureThumbnailAsync(ClipDefinition clip, CancellationToken cancellation)
+    internal async Task<ThumbnailPixels> CaptureThumbnailAsync(ClipDefinition clip, CancellationToken cancellation)
     {
+        var shader = clip.Kind == SourceKind.Shader ? await Task.Run(() => ReadShader(clip.Source), cancellation) : null;
         var completion = new TaskCompletionSource<ThumbnailPixels>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _posterRequests.Enqueue(new(clip, completion, cancellation));
+        _posterRequests.Enqueue(new(clip, shader, completion, cancellation));
         RequestNextFrameRendering();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        return await completion.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
     }
 
     private unsafe void RenderOneThumbnail(int framebuffer, int fullWidth, int fullHeight)
@@ -80,7 +81,11 @@ public sealed partial class MixerSurface
                 _gl.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.Texture2D, _posterTexture, 0);
                 if (_gl.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != GLEnum.FramebufferComplete) throw new IOException("Preview framebuffer is incomplete.");
             }
-            if (_shaderFiles.TryGetValue(request.Clip.Id, out var shader)) shader.NextCheck = DateTime.MinValue;
+            if (request.Shader is { } shader)
+            {
+                if (!_shaderFiles.TryGetValue(request.Clip.Id, out var file)) _shaderFiles[request.Clip.Id] = file = new();
+                ApplyShader(file, request.Clip, shader);
+            }
             var program = ProgramFor(request.Clip) ?? throw new InvalidDataException(RenderError ?? "Shader preview failed.");
             _gl!.BindFramebuffer(FramebufferTarget.Framebuffer, _posterFbo);
             _gl.Viewport(0, 0, width, height); _gl.Disable(EnableCap.Blend);

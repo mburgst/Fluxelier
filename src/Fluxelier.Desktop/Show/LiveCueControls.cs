@@ -13,7 +13,7 @@ internal static class CuePreparation
 {
     public static CueLaunchPlan? ReadyForSelection(MixerEngine engine, MediaPool media, Guid? selection) =>
         engine.PreparedCue is { } plan && plan.Cue.Id == selection && selection == engine.SelectedCueId &&
-        plan.IsCurrent(engine) && media.IsReady(plan) ? plan : null;
+        plan.IsCurrent(engine) && media.AppearsReady(plan) ? plan : null;
 }
 
 public sealed partial class MainWindow

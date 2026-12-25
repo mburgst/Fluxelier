@@ -126,6 +126,9 @@ public sealed class MediaProbeCache(string? executable)
     private readonly SemaphoreSlim _worker = new(1);
     private readonly Dictionary<string,MediaMetadata> _cache = [];
     private readonly Queue<string> _order = [];
+    private int _version;
+    /// <summary>Changes with every new result, so displays only need to read the cache again when it does.</summary>
+    public int Version => Volatile.Read(ref _version);
     private static string Key(SourceKind kind,string path)
     { var file = new FileInfo(path); return ResourceCatalog.Key(kind,path)+":"+(file.Exists ? file.Length+":"+file.LastWriteTimeUtc.Ticks : "missing"); }
     public MediaMetadata? GetCached(SourceKind kind,string path)
@@ -148,6 +151,7 @@ public sealed class MediaProbeCache(string? executable)
                 _cache[key] = result; _order.Enqueue(key);
                 while (_cache.Count > 128) _cache.Remove(_order.Dequeue());
             }
+            Interlocked.Increment(ref _version);
             return result;
         }
         finally { _worker.Release(); }

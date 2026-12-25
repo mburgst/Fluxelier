@@ -114,7 +114,8 @@ public sealed class ShowMediaTests
         using var file=await Fixture.Create(); var e=new MixerEngine(); var l=e.Project.Layers[0]; var clip=file.Clip(0); clip.Playback=new(0,2,LoopFadeSeconds:.5);
         e.SetClip(l.Id,0,clip); e.Execute(new(ControlAction.LaunchClip,l.Id)); await using var pool=new MediaPool(); pool.Synchronize(e.Project);
         await Wait(()=> { pool.CompletePlayback(e); return pool.LoopStatus(l.Id)=="Loop head ready"; });
-        File.SetLastWriteTimeUtc(file.Path,File.GetLastWriteTimeUtc(file.Path).AddSeconds(2)); pool.CompletePlayback(e);
+        File.SetLastWriteTimeUtc(file.Path,File.GetLastWriteTimeUtc(file.Path).AddSeconds(2));
+        await Wait(()=> { pool.CompletePlayback(e); return pool.ExtraDecoderCount==0; });
         Assert.Null(pool.LoopFor(l.Id)); Assert.Equal(0,pool.ExtraDecoderCount); Assert.Contains("source changed",pool.LoopStatus(l.Id));
     }
     [Fact] public async Task GifOverlapAndPortableSettingsRemainIndependentAndLoadStopped()

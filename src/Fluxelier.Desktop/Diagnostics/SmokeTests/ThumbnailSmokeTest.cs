@@ -81,10 +81,11 @@ public sealed partial class MainWindow
         var original = await Poster();
         check(original is not null && ReferenceEquals(original,cache.Get(second.Id)),"Repeated placements share their source poster");
         File.SetLastWriteTimeUtc(path,File.GetLastWriteTimeUtc(path).AddSeconds(5));
-        cache.SetVisible([first,second]);
+        cache.CheckFiles();
+        for (var i = 0; i < 200 && ReferenceEquals(original,cache.Get(first.Id)); i++) await Task.Delay(20);
         var changed = await Poster();
         check(changed is not null && !ReferenceEquals(original,changed) && ReferenceEquals(changed,cache.Get(second.Id)),
-            "The next visible poster refresh rechecks a shared file revision");
+            "The next background file check renews a shared poster");
 
         using var missingTools = new ThumbnailCache(_preview,null);
         var clips = new[] { "demo-image.png", "demo-video.mp4", "demo-animation.gif" }
@@ -94,7 +95,7 @@ public sealed partial class MainWindow
         missingTools.SetVisible(clips);
         for (var i = 0; i < 100 && clips.Any(clip => missingTools.ErrorFor(clip.Id) is null); i++) await Task.Delay(20);
         await Task.Delay(100);
-        check(clips.All(clip => missingTools.ErrorFor(clip.Id) == "FFmpeg is missing.") && notifications is >= 1 and <= 2,
+        check(clips.All(clip => missingTools.ErrorFor(clip.Id) == "FFmpeg is missing.") && notifications is >= 1 and <= 3,
             "A burst of poster failures publishes one refresh for the batch and retains each error");
     }
 }

@@ -53,7 +53,9 @@ public sealed record ShaderAsset(int Version,string Source,ShaderTexture[] Textu
     }
     public static ShaderAsset Load(string path)
     {
-        using var stream = File.OpenRead(path); var bundle = IsBundle(path);
+        // Editors may replace the file meanwhile. A file that is still being written is refused rather than read in part.
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        var bundle = IsBundle(path);
         if (stream.Length > (bundle ? MaximumBytes : 128*1024)) throw new InvalidDataException("Shader source exceeds its size limit.");
         var bytes = new byte[(int)stream.Length]; stream.ReadExactly(bytes);
         if (bundle) return Parse(bytes);
