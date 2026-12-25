@@ -373,8 +373,8 @@ Save and Export portable package both store matrix color groups. Clip groups
 follow their members when moved. See docs/CLIP_MATRIX.md.
 Save / Ctrl+S updates the current session; Save session as creates a separate copy.
 Closing with unsaved changes offers Save / Discard / Cancel.
-New sessions and portable packages use schema 20 and require Fluxelier 0.60+
-on the desktop and receiving nodes. Use Save as to keep older originals.
+Open new sessions and portable packages with the same or a newer Fluxelier version,
+on the desktop and on receiving nodes. Use Save as to keep older originals.
 Save > Save session saves a .mix.json file. Save > Export portable package copies
 the full media library into a .mixpack. Open that package on another machine.
 Save > System info shows app/runtime versions, tool locations and GPU information.

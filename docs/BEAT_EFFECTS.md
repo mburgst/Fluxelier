@@ -1,22 +1,22 @@
-# Beat pulse und Beat motion · 0.28
+# Beat pulse and Beat motion · 0.28
 
-Eigene Implementierung der verbreiteten Idee tempoabhängiger Modulation. Keine übernommenen Programme, Effektshader oder Assets. Beide Effekte sind über die Effektsuche an Clip, Ebene oder Master einsetzbar, frei sortierbar und MIDI-erlernbar.
+An original implementation of the common idea of tempo-driven modulation. No programs, effect shaders or assets were taken over. Both effects can be added to a clip, layer or master through the effect search, reordered freely and learned over MIDI.
 
-## Bedienung
+## Controls
 
-- **Cycle:** ¼, ½, 1, 2, 4 oder 8 Beats pro vollständigem Durchlauf. BPM/Tap/Sync stammen aus dem vorhandenen Transport.
-- **Waveform:** Sine, Triangle oder Gate. Der Zyklus beginnt am Maximum. Phase verschiebt ihn um 0–360°; Gate width ist der helle/aktive Anteil von 5–95% und wirkt nur auf Gate.
-- **Beat pulse / Depth:** Tiefe 0 ist neutral; bei 100% reicht der Puls bis null. Brightness dunkelt RGB ab und hält Alpha; Opacity verändert vormultipliziertes RGB und Alpha gemeinsam und gibt darunterliegende Ebenen frei.
-- **Beat motion / Travel:** Zoom von Originalgröße bis maximal 2×, Rotation bis ±90°, Pan X/Y bis ±50% der Bildbreite/-höhe. Der eingestellte Travel-Wert skaliert diese Auslenkung. Außerhalb des Bildes bleibt es transparent. Zoom beginnt groß und atmet zur Originalgröße; Pan/Rotation bewegen sich beidseitig um die Mitte.
-- **Light Leak / Beat animation** (ab 0.67.0) verwendet dieselben Beat-Parameter für einen rotgoldenen Lichteinfall. Regle die Bewegung und das Pulsieren separat von der Gesamtstärke. [Light Leak](EFFECTS.md#light-leak-und-tilt-shift)
-- Wet/Dry, einzelne Stufen und ganze Ketten lassen sich wie gewohnt mischen bzw. umgehen. Die vier mitgelieferten Beat-Presets sind eigenständige Rezepte in der Preset-Bibliothek.
+- **Cycle:** ¼, ½, 1, 2, 4 or 8 beats per full pass. BPM, Tap and Sync come from the existing transport.
+- **Waveform:** Sine, Triangle or Gate. The cycle starts at its maximum. Phase shifts it by 0–360°. Gate width is the bright/active portion from 5–95% and only affects Gate.
+- **Beat pulse / Depth:** a depth of 0 is neutral; at 100% the pulse reaches zero. Brightness darkens RGB and keeps alpha. Opacity changes premultiplied RGB and alpha together and reveals the layers below.
+- **Beat motion / Travel:** zoom from original size up to 2×, rotation up to ±90°, pan X/Y up to ±50% of the image width/height. The Travel value scales this excursion. Areas outside the image stay transparent. Zoom starts large and breathes back to the original size; pan and rotation move to both sides of the center.
+- **Light Leak / Beat animation** (from 0.67.0) uses the same beat parameters for a red-gold light leak. Adjust its movement and pulsing separately from the overall strength. [Light Leak](EFFECTS.md#light-leak-and-tilt-shift)
+- Wet/dry, single stages and whole chains can be mixed or bypassed as usual. The four bundled beat presets are independent recipes in the preset library.
 
-## Implementierungsvertrag
+## Implementation contract
 
-`BeatModulation.Evaluate` ist rein und arbeitet mit double-Präzision. Der Renderer liest den Beat einmal pro GL-Frame und lädt nur den berechneten Wellenwert in die neuen eigenen Shader. Keine History-/Dirty-Ereignisse, keine Änderungen gespeicherter Effektwerte und keine pro Frame erzeugten Parameter-Dictionaries. Nulltiefe/-Travel und Wet/Dry=0 sparen den Pass. Keine zusätzlichen FBOs.
+`BeatModulation.Evaluate` is pure and uses double precision. The renderer reads the beat once per GL frame and only loads the computed wave value into the new, original shaders. No history or dirty events, no changes to stored effect values and no parameter dictionaries created per frame. Zero depth/travel and wet/dry=0 skip the pass. No additional FBOs.
 
-Tempoänderungen behalten die Phase; Tap/Sync richten sie nach den bestehenden Transportregeln aus. Alle Effektbereiche verwenden den globalen Session-Beat. Pausieren einer Quelle pausiert deren Bild/Zeit, nicht die Beat-Effekte. Die eigenständige Clip-Vorschau verwendet ihren eigenen Beat mit dem bei Öffnung übernommenen BPM; sie ist keine phasensynchrone Vorstufe des Livesignals. Preview und Live-Ausgabe rendern auf derselben Session-Uhr, ohne Frame-Synchronitätsgarantie. Netzwerk-Nodes haben weiterhin eigene Uhren.
+Tempo changes keep the phase; Tap/Sync align it according to the existing transport rules. All effect scopes use the global session beat. Pausing a source pauses its image and time, not the beat effects. The independent clip preview uses its own beat with the BPM captured when it was opened; it is not a phase-synchronous stage of the live signal. Preview and live output render on the same session clock, without a guarantee of frame synchronization. Network nodes still have their own clocks.
 
-Benannte Werte verwenden `EditEffect`/`Execute` und vorhandenes MIDI-Pickup. Kopien/Presets erhalten unabhängige Effekt-IDs und immutable Werte. Session-Schema 9 und Presetformat 2 bleiben unverändert; ältere Fluxelier-Versionen ohne diese Effekttypen können solche Sets/Presets nicht laden. Bestehende Strobe-Effekte behalten ihren zeitbasierten 1–20-Hz-Vertrag.
+Named values use `EditEffect`/`Execute` and the existing MIDI pickup. Copies and presets get independent effect IDs and immutable values. Session schema 9 and preset format 2 stay unchanged; older Fluxelier versions without these effect types cannot load such sets or presets. Existing Strobe effects keep their time-based 1–20 Hz contract.
 
-Kein allgemeiner LFO auf beliebigen Parametern, keine Audioanalyse, keine Netzwerk-Tempo- oder Hardware-MIDI-Clock-Synchronisation in dieser Erweiterung. Der allgemeine Modulatorgraph ist in [ALTERNATIVES_REVIEW.md](ALTERNATIVES_REVIEW.md) vorbereitet.
+This extension has no general LFO on arbitrary parameters, no audio analysis, and no network tempo or hardware MIDI clock synchronization. The general modulator graph is outlined in [ALTERNATIVES_REVIEW.md](ALTERNATIVES_REVIEW.md).

@@ -1,50 +1,50 @@
-# Windows-Releases · ab 0.16
+# Windows releases · from 0.16
 
-Jede neue Version erhält einen lokalen Release-Build unter `artifacts/releases/`. Das aktuelle Paket `Fluxelier-0.73.0-win-x64.zip` enthält `Fluxelier.exe`, `Fluxelier.Node.exe` und die virtuelle Kamera `Fluxelier.VirtualCamera.dll`. ZIP und `.zip.sha256` liegen im selben Releaseverzeichnis. Das ZIP vollständig entpacken und beide EXEs zusammen mit ihren DLLs und Demo-Dateien im selben Ordner belassen. Alte Releaseordner bleiben erhalten. Die Veröffentlichung erfolgt lokal.
+Every new version receives a local release build in `artifacts/releases/`. The current package `Fluxelier-0.73.0-win-x64.zip` contains `Fluxelier.exe`, `Fluxelier.Node.exe` and the virtual camera `Fluxelier.VirtualCamera.dll`. The ZIP and `.zip.sha256` are in the same release directory. Extract the ZIP completely and keep both EXEs together with their DLLs and demo files in the same folder. Old release folders are kept. Publishing happens locally.
 
-## Startvoraussetzungen
+## Requirements to start
 
-Seit 0.20 enthält derselbe Ordner zusätzlich `Fluxelier.Node.exe`. Sie startet den benannten Host-/Render-Modus; `--name`, `--port` und `--no-discovery` sind beschrieben in [NETWORK_NODES.md](NETWORK_NODES.md). Beide EXEs teilen Bibliotheken, Medien und Artwork. Der Release-Test prüft beide Apphosts mit isolierter Runtime, beide Abbruchpfade ohne Runtime sowie Metadaten und Icons. Die publizierte GPU/UI-Suite läuft über den Node-Apphost; ihre Netzwerktests binden ausschließlich Loopback.
+Since 0.20, the same folder also contains `Fluxelier.Node.exe`. It starts the named host/render mode; `--name`, `--port` and `--no-discovery` are described in [NETWORK_NODES.md](NETWORK_NODES.md). Both EXEs share libraries, media and artwork. The release test checks both apphosts with an isolated runtime, both abort paths without a runtime as well as metadata and icons. The published GPU/UI suite runs through the node apphost; its network tests only bind loopback.
 
-Windows x64 mit **Microsoft.NETCore.App 10.0.x**. Die normale .NET 10 Runtime reicht aus; eine passende Desktop Runtime oder ein SDK enthält diese ebenfalls. Andere Hauptversionen oder eine ausschließlich installierte x86-Runtime reichen nicht. Das SDK ist nur für Entwickler/Builds nötig. Passende neuere 10.0-Patches werden verwendet (`LatestPatch`).
+Windows x64 with **Microsoft.NETCore.App 10.0.x**. The normal .NET 10 Runtime is sufficient; a matching Desktop Runtime or an SDK contains it as well. Other major versions or an x86 runtime alone are not sufficient. The SDK is only needed for developers/builds. Suitable newer 10.0 patches are used (`LatestPatch`).
 
-Für **Hand Cutout** und die modellbasierten Tiefeneffekte benötigt ONNX Runtime zusätzlich die Microsoft Visual C++ Redistributable für x64, ebenso die MIDI-Bibliothek ab DryWetMidi 9. Das Paket enthält die lokalen Modelle und die CPU-Inferenzbibliotheken. Die Spout-Bridge verwendet Direct3D 11 und setzt SSSE3 voraus. [.NET-Paket](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) · [Windows-Voraussetzungen von ONNX Runtime](https://onnxruntime.ai/docs/install/#requirements) · [Spout und modellbasierte Tiefe](SPOUT_DEPTH.md)
+For **Hand Cutout** and the model-based depth effects, ONNX Runtime additionally needs the Microsoft Visual C++ Redistributable for x64, and so does the MIDI library from DryWetMidi 9. The package contains the local models and the CPU inference libraries. The Spout bridge uses Direct3D 11 and requires SSSE3. [.NET package](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.32.0) · [Windows requirements of ONNX Runtime](https://onnxruntime.ai/docs/install/#requirements) · [Spout and model-based depth](SPOUT_DEPTH.md)
 
-Die native Apphost-EXE sucht die installierte Runtime, bevor C# oder Avalonia starten. Fehlt .NET oder das erforderliche Framework, erscheint die Windows-Fehlermeldung mit Version/Architektur und Installationshinweis; der Start bricht ab. Keine eigene verwaltete Prüfung, die selbst erst .NET benötigen würde. Kein automatischer Download oder Installer. Technische Grundlagen: [Microsoft: framework-dependent publishing](https://learn.microsoft.com/en-us/dotnet/core/deploying/) und [App-Startfehler](https://learn.microsoft.com/en-us/dotnet/core/runtime-discovery/troubleshoot-app-launch?pivots=os-windows).
+The native apphost EXE looks for the installed runtime before C# or Avalonia start. If .NET or the required framework is missing, the Windows error message with version/architecture and an installation hint appears; the start is aborted. No custom managed check that would itself need .NET first. No automatic download or installer. Technical basics: [Microsoft: framework-dependent publishing](https://learn.microsoft.com/en-us/dotnet/core/deploying/) and [app startup errors](https://learn.microsoft.com/en-us/dotnet/core/runtime-discovery/troubleshoot-app-launch?pivots=os-windows).
 
-FFmpeg für Video/Bild/GIF und ffprobe für Metadaten werden separat eingerichtet. Eigene Generatoren und lokale Shader funktionieren ohne diese Programme. Das Release enthält nur das ausdrücklich auszuführende optionale Skript `setup/Install-Ffmpeg.ps1`, keine Codec-Binärdateien. Weitere Hinweise: `START_HERE.txt` im Release.
+FFmpeg for video/image/GIF and ffprobe for metadata are set up separately. The built-in generators and local shaders work without these programs. The release only contains the optional script `setup/Install-Ffmpeg.ps1`, which has to be run explicitly, no codec binaries. Further notes: `START_HERE.txt` in the release.
 
-Bei vollständig fehlendem .NET bezeichnet der native Windows-Dialog sein Installationsangebot als „.NET Desktop Runtime“. Diese enthält die benötigte Runtime ebenfalls; die kleinere normale .NET-10-x64-Runtime reicht für Fluxelier aus und ist separat als einzige Runtime getestet.
+If .NET is missing completely, the native Windows dialog calls its installation offer ".NET Desktop Runtime". This also contains the required runtime; the smaller normal .NET 10 x64 Runtime is sufficient for Fluxelier and has been tested separately as the only runtime.
 
-## Buildablauf
+## Build process
 
-Zusammengehörige Änderungen werden für eine neue Version gesammelt. Dazwischen werden die betroffenen Projekte gebaut und gezielt getestet, bei Shaderänderungen mit einer GPU-Prüfung. Das Release-Skript führt die vollständige Suite für den gesammelten Stand aus.
+Related changes are collected for a new version. In between, the affected projects are built and tested specifically, with a GPU test for shader changes. The release script runs the complete suite for the collected state.
 
-Entwicklungsrechner mit .NET SDK laut `global.json`, PowerShell 7.2+ und für GPU-Prüfungen interaktiver Windows-Sitzung sowie separat installiertem lokalem FFmpeg:
+A development computer with the .NET SDK according to `global.json`, PowerShell 7.2+ and, for GPU tests, an interactive Windows session as well as a separately installed local FFmpeg:
 
 ```powershell
 dotnet build Fluxelier.slnx
 ./scripts/Publish-Release.ps1 -Gpu
 ```
 
-Der Skriptlauf führt die normalen gesperrten Restore-/Build-/Testprüfungen aus, publiziert mit `Properties/PublishProfiles/Windows-x64.pubxml`, ergänzt Demo-Daten/Lizenzen/Dokumentation, prüft den Start und optional die vollständige GPU-Suite mit der **publizierten EXE**. `-Gpu` ist für neue Versionsabgaben vorgesehen; ohne diesen Schalter wird keine GPU-Prüfung behauptet. Versionsquelle ist `Directory.Build.props`; Assembly, EXE-Dateiversion, Oberfläche und Manifest erhalten denselben Stand. Vor der nächsten Abgabe Version und Dokumentation aktualisieren. Ein vorhandener Versionsordner wird nicht überschrieben.
+The script performs the normal locked restore/build/test checks, publishes with `Properties/PublishProfiles/Windows-x64.pubxml`, adds demo data/licenses/documentation, checks the start and optionally the complete GPU suite with the **published EXE**. `-Gpu` is intended for new version deliveries; without this switch, no GPU test is claimed. The version source is `Directory.Build.props`; assembly, EXE file version, interface and manifest receive the same version. Update the version and documentation before the next delivery. An existing version folder is not overwritten.
 
-Produktpaket: `SelfContained=false`, `UseAppHost=true`, kein Trimming/Single-file-Bundling. Dadurch bleiben natives Rendering und Laufzeitauflösung nachvollziehbar. Das x64-Paket enthält keine .NET-Runtime/SDK, FFmpeg-/YouTube-Programme, PDB-Dateien, macOS-/Linux-Nativbibliotheken oder die ungenutzte Vorschau-DLL der Windows MIDI Services. Die normalen Buildausgaben behalten ihre Symbole für die Entwicklung.
+Product package: `SelfContained=false`, `UseAppHost=true`, no trimming/single-file bundling. Native rendering and runtime resolution stay comprehensible this way. The x64 package contains no .NET runtime/SDK, FFmpeg/YouTube programs, PDB files, macOS/Linux native libraries or the unused preview DLL of the Windows MIDI Services. The normal build outputs keep their symbols for development.
 
-Es werden nur vollständig geprüfte Staging-Ausgaben als neuer Versionsordner übernommen. ZIP und SHA256-Datei kommen hinzu. Das Dateimanifest erfasst relative Pfade, Größen und SHA256 sowie SDK-/Runtimeanforderung und ausgeführte Prüfungen. ZIP-Hashes erkennen Beschädigungen, sind keine Signaturen; die EXE ist derzeit nicht code-signiert. Das Verfahren hält Abhängigkeiten und Buildparameter fest, behauptet wegen Zeitstempeln/ZIP-Metadaten keine byteidentischen Archive verschiedener Läufe.
+Only completely tested staging outputs are adopted as a new version folder. The ZIP and SHA256 file are added. The file manifest records relative paths, sizes and SHA256 as well as the SDK/runtime requirement and the tests performed. ZIP hashes detect damage, they are not signatures; the EXE is currently not code-signed. The process pins dependencies and build parameters but, because of timestamps/ZIP metadata, claims no byte-identical archives from different runs.
 
-Die Auslieferung bleibt lokal. Frühere Entwicklungsstände besitzen hier keine gesicherten Quellcode-Snapshots; daraus werden keine nachträglich als alte Versionen ausgegebenen Builds erzeugt.
+Delivery stays local. There are no saved source snapshots of earlier development states here; no builds are created from them and passed off as old versions afterwards.
 
-## Diagnose und Verifikation
+## Diagnostics and verification
 
-**Save ▾ → System info…** zeigt App-/Runtimeversion, Architektur, GPU, erkannte Medienwerkzeuge und Logpfad. Der Text lässt sich vor dem Kopieren prüfen; keine Sessions, API-Schlüssel, Node-Einladungen oder vollständigen Umgebungsvariablen werden aufgenommen. Pfade können Benutzernamen enthalten. Änderungen an Werkzeugen erfordern einen App-Neustart.
+**Save ▾ → System info…** shows the app/runtime version, architecture, GPU, detected media tools and log path. The text can be checked before copying; no sessions, API keys, node invitations or complete environment variables are included. Paths can contain user names. Changes to tools require an app restart.
 
-Für headless Startdiagnose ohne GPU-/MIDI-Initialisierung:
+For headless startup diagnostics without GPU/MIDI initialization:
 
 ```powershell
 .\Fluxelier.exe --system-info .\system-info.json
 ```
 
-`scripts/Verify-Release.ps1 -Directory <Releaseordner> -Gpu` prüft das Paket erneut. Es kopiert vorhandene .NET-10-Dateien offline in einen eigenen temporären Runtime-Ordner **ohne SDK/Desktop Runtime**, beschränkt ausschließlich die Kindprozessumgebung und überprüft die tatsächlich verwendete Runtime. Weitere Kindprozesse testen eine Installation ohne Framework und einen leeren .NET-Ordner: Fehlermeldung, Fehlercode, keine Ausführung des verwalteten Einstiegspunkts. Maschineninstallation und Registry bleiben unverändert. Bei diesen automatisierten Fehlerfällen wird der native Dialog unterdrückt und seine Diagnose auf stderr geprüft.
+`scripts/Verify-Release.ps1 -Directory <Releaseordner> -Gpu` checks the package again. It copies existing .NET 10 files offline into its own temporary runtime folder **without an SDK/Desktop Runtime**, only restricts the child process environment and checks the runtime actually used. Further child processes test an installation without the framework and an empty .NET folder: error message, error code, no execution of the managed entry point. The machine installation and registry stay unchanged. In these automated error cases, the native dialog is suppressed and its diagnostics are checked on stderr.
 
-Der GPU-Test nutzt die kopierte Runtime, lokal eingerichtete FFmpeg-Werkzeuge, generierte Fixtures und Loopback-Nodes. Ab 0.72.0 prüft er Spout und die Tiefeneffekte über den gepackten Node-Apphost. Der Desktop-Apphost prüft zusätzlich Program und Cue-Bedienung bei 1100 × 720. Ab 0.73.0 prüft er unter Windows 11 den Bildpfad von Program zur virtuellen Kamera. Die Berichte liegen unter `artifacts/release-verification.json` und `artifacts/release-gpu/`.
+The GPU test uses the copied runtime, locally set up FFmpeg tools, generated fixtures and loopback nodes. From 0.72.0, it checks Spout and the depth effects through the packaged node apphost. The desktop apphost additionally checks Program and cue operation at 1100 × 720. From 0.73.0, it checks the image path from Program to the virtual camera on Windows 11. The reports are in `artifacts/release-verification.json` and `artifacts/release-gpu/`.

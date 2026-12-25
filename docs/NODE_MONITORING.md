@@ -1,37 +1,37 @@
-# Node-Vorschaubilder und Statusüberwachung · 0.38
+# Node previews and status monitoring · 0.38
 
-Die Control-UI zeigt den Zustand gepaarter Nodes und optional kleine Bilder eines ausgewählten Ausgabefensters. Desktop und Node verwenden denselben Renderer. Schema 14, Preset 2 und Control-Protokoll 1 bleiben unverändert; die optionale Monitor-Erweiterung hat Version 1.
+The control UI shows the state of paired nodes and, optionally, small images of a selected output window. Desktop and node use the same renderer. Schema 14, preset 2 and control protocol 1 stay unchanged; the optional monitor extension has version 1.
 
-## Bedienung
+## Usage
 
-1. Auf dem Node unter **Nodes → Host & output** die Option **Allow output preview images for the paired controller** einschalten. Die Freigabe ist beim Start aus und wird beim Stoppen des Hosts zurückgesetzt; sie wird nicht gespeichert.
-2. Auf dem Control-Laptop den Node wie bisher ausdrücklich mit Einladung und Zertifikat-Pin verbinden. Die Node-Karte zeigt Status und Diagnosedaten auch ohne Bilder.
-3. **Preview images** einschalten und das gewünschte Ausgabefenster wählen. Gibt es bei der ersten Erkennung genau ein Fenster, ist dieses vorausgewählt. Bis zu vier lokale Ausgaben sind auswählbar; pro Node wird ein Bildstrom abgerufen.
-4. Standard ist **160 × 90 · 1 fps**, optional **320 × 180 · 2 fps**. Das Bild enthält Komposition, Effekte, Output-Profil/Slices, Master und Blackout. Das Seitenverhältnis bleibt mit nötigenfalls schwarzen Rändern erhalten.
+1. On the node, enable **Allow output preview images for the paired controller** under **Nodes → Host & output**. The permission is off at startup and reset when hosting stops; it is not stored.
+2. On the control laptop, connect the node explicitly with invitation and certificate pin as before. The node card shows status and diagnostic data even without images.
+3. Enable **Preview images** and choose the desired output window. If exactly one window exists at the first detection, it is preselected. Up to four local outputs can be chosen; one image stream is requested per node.
+4. The default is **160 × 90 · 1 fps**, optionally **320 × 180 · 2 fps**. The image contains composition, effects, output profile/slices, master and blackout. The aspect ratio is preserved with black borders where needed.
 
-Im Host-Tab oder bei minimiertem Nodes-Fenster pausiert der Abruf. Nach drei Sekunden wird ein verbliebenes Bild abgedunkelt und als **STALE IMAGE** markiert. Eine geschlossene/ersetzte Ausgabe wird nie stillschweigend auf eine andere Fensterinstanz umgebunden. Nach Wiederöffnen die Ausgabe erneut wählen. Freigabeentzug löscht das Bild und deaktiviert den Abruf; erneute Freigabe schaltet Bilder nicht automatisch wieder ein. Nach einem Bildkanalfehler **Preview images** erneut einschalten. Keine automatische Control-Wiederverbindung oder Befehlswiederholung.
+Requests pause on the host tab or while the Nodes window is minimized. After three seconds, a remaining image is dimmed and marked **STALE IMAGE**. A closed or replaced output is never silently rebound to another window instance. Choose the output again after reopening it. Withdrawing the permission deletes the image and stops the requests; granting it again does not switch images back on automatically. After an image channel error, enable **Preview images** again. There is no automatic control reconnection or repetition of commands.
 
-## Status und Messwerte
+## Status and measurements
 
-- Verbindung, Alter der letzten Control-Statusantwort und RTT der letzten Anfrage. Reine Transfer-Chunk-Bestätigungen und Vorschaubilder erneuern keine Statuswerte. RTT umfasst Netzwerk und Node-Bearbeitung, ohne lokale Warteschlange.
-- Je Ausgabe: Abmessungen, Frames, FPS, Alter des letzten Rendercallbacks, CPU-Callback-Median/p95, Effektpässe und gekürzte Fehlermeldung.
-- Bis acht native Decoder: Ebene/Clip, Frames, Pause/Ende/Fehler und Wartezeit auf die FFmpeg-Pipe. Erste Framezeit zusätzlich im Statusprotokoll.
-- Bis 60 lokale Messproben je ausgewählter Ausgabe mit FPS-Spanne und höchstem CPU-p95. Auswahl-/Layoutwechsel setzt den Verlauf zurück. Keine persistente Telemetrie.
+- Connection, age of the last control status response and RTT of the last request. Mere transfer chunk confirmations and preview images do not refresh status values. The RTT covers the network and node processing, without the local queue.
+- Per output: dimensions, frames, FPS, age of the last render callback, CPU callback median/p95, effect passes and a shortened error message.
+- Up to eight native decoders: layer/clip, frames, pause/end/error and the waiting time for the FFmpeg pipe. The time to first frame is additionally in the status protocol.
+- Up to 60 local samples per selected output with the FPS range and the highest CPU p95. Changing the selection or layout resets the history. No persistent telemetry.
 
-Statuspriorität: offline, Control-Antwort älter als 3 s, Ausgabe geschlossen, Renderer-/Decoderfehler, keine bzw. mehr als 2 s alte Output-Frames, Medienuhr im Holdover, Tracking-Phasenfehler über 100 ms oder Decoderabstand über 250 ms, schließlich weniger als 20 FPS bei laufender Ausgabe. Blackout ist ein normaler Zustand. Uhrdetails bleiben in der bestehenden Shared-Media-Time-Anzeige. Die Schwellen sind Bedienhinweise, keine Leistungsgarantien.
+Status priority: offline, control response older than 3 s, output closed, renderer/decoder error, no output frames or none for more than 2 s, media clock in holdover, tracking phase error above 100 ms or decoder offset above 250 ms, and finally fewer than 20 FPS while the output is running. Blackout is a normal state. Clock details stay in the existing shared media time display. The thresholds are operating hints, not performance guarantees.
 
-## Verbindung und Ressourcen
+## Connection and resources
 
-Monitor und Control nutzen getrennte TLS-Verbindungen am selben Port. Beide prüfen denselben Zertifikat-Pin und Einladungsschlüssel. Zusätzlich bindet ein nicht gespeichertes Monitor-Ticket den Bildkanal an genau die aktuelle Control-Verbindung. Höchstens ein Bildkanal pro Controller. Alte/fremde Tickets, falsche Reihenfolge, Version, Layout, Ausgabe oder Größen werden abgewiesen. Der Monitor akzeptiert keine Control-Befehle. Control-Disconnect beendet auch seinen Bildkanal; Bildkanalfehler stoppen weder Control noch lokale Wiedergabe.
+Monitor and control use separate TLS connections on the same port. Both check the same certificate pin and invitation key. In addition, a monitor ticket that is not stored binds the image channel to exactly the current control connection. At most one image channel per controller. Old or foreign tickets and a wrong order, version, layout, output or size are rejected. The monitor accepts no control commands. A control disconnect also ends its image channel; image channel errors stop neither control nor local playback.
 
-Eine aktuelle Host-/Layoutprüfung geht jeder Aufnahme voraus. Engine-Arbeit läuft auf dem UI-Control-Owner; das asynchrone Warten auf GL blockiert diesen nicht. Projekt, Ausgabekonfiguration, Profil, Testmuster, Freigabe-Generation und Fensterinstanz werden vor/nach der Aufnahme geprüft. Veraltete/abgebrochene Bilder werden verworfen. Eine ausstehende Aufnahme pro Surface mit 750-ms-Frist, eine Anfrage pro Client und 2-s-Anfragefrist einschließlich eigener Warteschlange. Der Server begrenzt unabhängig von der UI auf höchstens 1 bzw. 2 Bilder/s. Nach 60 s ohne Anfragen läuft der Kanal ab; erneutes Einschalten startet einen neuen Bildkanal.
+A current host/layout check precedes every capture. Engine work runs on the UI control owner; waiting for GL asynchronously does not block it. The project, output configuration, profile, test pattern, permission generation and window instance are checked before and after the capture. Outdated or cancelled images are discarded. One pending capture per surface with a 750 ms deadline, one request per client and a request deadline of 2 s including its own queue. Independently of the UI, the server limits the rate to at most 1 or 2 images/s. After 60 s without requests, the channel expires; enabling it again starts a new image channel.
 
-Der GL-Callback stellt die bereits gemischte Komposition abschließend in einer kleinen kontextlokalen Textur dar. Keine neuen Decoder, Wiedergabe-/Undo-Änderungen oder GL-Aufrufe im Netzwerkthread. Framebuffer/Textur werden bei gleicher Größe wiederverwendet, nach fünf Sekunden ohne Aufnahme in einem folgenden Rendercallback sowie bei Deinitialisierung freigegeben. Kontextverlust verwirft ausstehende Aufnahmen. UI-Bitmaps werden bei Ersatz, Abschalten und Schließen freigegeben.
+The GL callback finally draws the composition that has already been mixed into a small context-local texture. No new decoders, playback/undo changes or GL calls on the network thread. The framebuffer/texture is reused at the same size and released in a following render callback after five seconds without a capture, as well as on deinitialization. A context loss discards pending captures. UI bitmaps are released when replaced, switched off or closed.
 
-Transport: begrenztes RGB24 in JSON/Base64, etwa 56 KiB je kleinem bzw. 225 KiB je großem Bild plus Metadaten/TLS. Maximal ungefähr 56 bzw. 450 KiB/s je Node. Antworten sind auf 256 KiB, Anfragen auf 2 KiB und exakte Größen begrenzt. Kein neuer Bildcodec, kein Paket und keine Speicherung empfangener Bilder.
+Transport: bounded RGB24 in JSON/Base64, about 56 KiB per small and 225 KiB per large image plus metadata/TLS. At most about 56 or 450 KiB/s per node. Responses are limited to 256 KiB, requests to 2 KiB and exact sizes. No new image codec, no package and no storage of received images.
 
-## Grenzen und Prüfung
+## Limits and testing
 
-Reduzierte erneute Präsentation der GPU-Komposition, kein Desktop-Screenshot oder Nachweis tatsächlicher Displayausgabe. Feine Pixel-/Kalibriermuster können abweichen. Auch die kleine GPU-Rücklesung kostet Zeit; CPU-Callback-Werte enthalten diese Arbeit, messen aber weder GPU- noch Displaylatenz. Kein Full-HD-Streaming, Ton, Remote-Desktop, automatischer Prozess-Neustart oder automatische Fehlerbehebung.
+This is a reduced second presentation of the GPU composition, not a desktop screenshot and not proof of the actual display output. Fine pixel or calibration patterns can differ. Even the small GPU readback takes time; CPU callback values include this work but measure neither GPU nor display latency. No Full HD streaming, sound, remote desktop, automatic process restart or automatic troubleshooting.
 
-Offline-Tests verwenden gepinnte TLS-Loopback-Verbindungen, blockierte Captures, Freigabe-/Layoutwechsel, alte Tickets und fehlerhafte Frames. GPU/UI prüfen generierte Videos/Shader, Mapping, Orientierung, Effekte/Master/Blackout, Ressourcenfreigabe, beide Bildgrößen, kompakte Bedienung und erhaltene pausierte Decoder. Physisches Mehrrechner-LAN, mehrere Displays unter Last, 4K-Medien und längerer Dauerbetrieb sind nicht nachgewiesen.
+Offline tests use pinned TLS loopback connections, blocked captures, permission/layout changes, old tickets and faulty frames. GPU/UI tests cover generated videos/shaders, mapping, orientation, effects/master/blackout, resource release, both image sizes, compact operation and preserved paused decoders. A physical LAN with several computers, several displays under load, 4K media and long continuous operation are not proven.

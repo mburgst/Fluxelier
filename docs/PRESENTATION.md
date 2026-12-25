@@ -1,30 +1,32 @@
-# Presentation-Modus · ab Fluxelier 0.53
+# Presentation mode · from Fluxelier 0.53
 
-Ein Set verwendet entweder **VJ** oder **Presentation**. In Presentation spielt jede Matrixzeile eine eigene Playlist. So können etwa Getränkekarte, Zeitplan und Werbung unabhängig auf unterschiedlichen Nodes laufen.
+![Presentation set with three feeds](images/presentation-mode.webp)
 
-## Set vorbereiten und lokal abspielen
+A set uses either **VJ** or **Presentation**. In Presentation, every matrix row plays its own playlist. A drinks menu, a schedule and advertising can run independently on different nodes, for example.
 
-1. Im rechten Inspektor unter **Set → Mode** den Modus **Presentation** wählen. Der Moduswechsel stoppt die Wiedergabe. Der gewählte Modus wird mit dem Set gespeichert.
-2. Bilder, Videos oder GIFs in eine Zeile importieren und in Anzeigereihenfolge von links nach rechts anordnen. Leere Slots werden übersprungen. Nach der letzten Folie beginnt die Zeile wieder bei der ersten. Die anfänglichen acht Zeilen können acht Feeds bilden.
-3. Oben **Playlists** öffnen und einen Feed wählen. Unter **Feed defaults** gelten anfänglich acht Sekunden für Standbilder und 0,75 Sekunden für die Überblendung. Zur Auswahl stehen **Cut**, **Dissolve**, **Soft wipe** und **Push**. Die Übergangsdauer ist von 0 bis 10 Sekunden einstellbar.
-4. Unter **Selected slide** lassen sich Wechselbedingung, Dauer und der Übergang *in* diese Folie festlegen. **After duration** beginnt mit dem tatsächlichen Start der Folie. **Clip end** wartet bei Video/GIF auf das Ende des gewählten In-/Out-Bereichs oder der Datei. Ein kürzeres Video hält bei fester Dauer sein letztes Bild bis zum Wechsel. Jeder Wechsel beginnt frühestens nach dem vorherigen Übergang.
-5. **Play from start** startet die gewählte Zeile bei der ersten Folie. **Play from slide** oder ein Klick auf eine Matrixkachel beginnt an dieser Position. **Pause**, **Stop feed** und die Statusanzeige gelten jeweils für den gewählten Feed. **Open feed output** legt diesen Feed auf das lokale primäre Ausgabefenster. F11 schaltet dort Vollbild. Die Program-Vorschau folgt der ausgewählten Zeile.
+## Preparing a set and playing it locally
 
-## Je Node einen Feed ausspielen
+1. In the right-hand inspector, choose **Presentation** under **Set → Mode**. Changing the mode stops playback. The chosen mode is stored with the set.
+2. Import images, videos or GIFs into a row and arrange them from left to right in display order. Empty slots are skipped. After the last slide, the row starts again with the first one. The initial eight rows can form eight feeds.
+3. Open **Playlists** at the top and choose a feed. The initial **Feed defaults** are eight seconds for still images and 0.75 seconds for the transition. **Cut**, **Dissolve**, **Soft wipe** and **Push** are available. The transition duration can be set from 0 to 10 seconds.
+4. **Selected slide** sets the advance condition, the duration and the transition *into* this slide. **After duration** counts from the actual start of the slide. **Clip end** waits for the end of the chosen In/Out range or of the file for video and GIF. With a fixed duration, a shorter video holds its last frame until the change. Each change starts after the previous transition at the earliest.
+5. **Play from start** starts the chosen row at its first slide. **Play from slide** or a click on a matrix tile starts at that position. **Pause**, **Stop feed** and the status display each apply to the chosen feed. **Open feed output** puts this feed on the local primary output window. F11 toggles full screen there. The program preview follows the selected row.
 
-1. Auf dem Ziel-Node Fluxelier 0.53 oder neuer mit FFmpeg betreiben. Im Nodes-Fenster den Empfang von Sets ausdrücklich freigeben und den Node wie gewohnt koppeln.
-2. Auf dem Controller das Presentation-Set vorbereiten, die gewünschten Nodes auswählen und **Stage current set on selected nodes** wählen. Auf jeden ausgewählten Node gelangt dasselbe geprüfte Paket mit dem Set und seiner Medienbibliothek.
-3. Auf jeder Node-Karte **Choose a feed for this node** verwenden und **Activate staged set** drücken. Die Auswahl bindet den Node an die stabile Zeilen-ID. Bei Bedarf ein Ausgabeprofil für Geometrie und Farbabgleich wählen. Monitor und Vollbild werden auf dem Node eingestellt.
-4. Die Aktivierung öffnet das Set gestoppt. Auf der Node-Karte eine Folie auswählen und **Play from slide** drücken. Danach läuft der Feed auf dem Node selbstständig weiter, auch wenn sich der Controller trennt. Auf der Karte sind der aktuelle und der nächste Eintrag sichtbar. Die Zuordnung gilt für das aktivierte Set in dieser Instanz.
+## Playing one feed per node
 
-[Koppeln und Node-Ausgabe](NETWORK_NODES.md) · [Paketbereitstellung und Backup](NODE_DEPLOYMENT.md)
+1. Run Fluxelier 0.53 or later with FFmpeg on the target node. In the Nodes window, explicitly allow it to receive sets and pair the node as usual.
+2. Prepare the Presentation set on the controller, select the nodes you want and choose **Stage current set on selected nodes**. Every selected node receives the same verified package with the set and its media library.
+3. On each node card, use **Choose a feed for this node** and press **Activate staged set**. The choice binds the node to the stable row ID. If needed, choose an output profile for geometry and color correction. The monitor and full screen are set on the node.
+4. Activation opens the set stopped. Select a slide on the node card and press **Play from slide**. From then on the feed runs on the node by itself, even if the controller disconnects. The card shows the current and the next entry. The assignment applies to the activated set in this instance.
 
-## Wiedergabe und Kompatibilität
+[Pairing and node output](NETWORK_NODES.md) · [Package deployment and backup](NODE_DEPLOYMENT.md)
 
-Der Control-Owner bereitet höchstens die nächste Folie je laufendem Feed vor. Beim Wechsel übernimmt er deren erstes Bild und Decoder. Während des Übergangs belegt die alte Folie diesen zusätzlichen Platz. Statische Einzelbilder bleiben stehen, einzelne Videos werden nach dem Ende erneut gestartet. Falls die nächste Folie am Wechselpunkt noch lädt, hält der Feed das letzte Bild. Dekodierfehler oder 15 Sekunden Wartezeit führen zu **Blocked**. Eine ausdrücklich gewählte Folie startet den nächsten Versuch.
+## Playback and compatibility
 
-Die Ausgabe rendert genau den gewählten Feed. Clip-, Ebenen- und Mastereffekte stehen zur Verfügung, und Master/Blackout wirken zuletzt. Ausgabeprofile liefern Geometrie und Farbabgleich. Live-Kameras, Generatoren und Shader bleiben als Inhalte im Set verfügbar und werden beim Playlist-Ablauf übersprungen.
+The control owner prepares at most the next slide for each running feed. On the change, it takes over that slide's first frame and decoder. During the transition the old slide occupies this additional slot. Feeds with a single still image keep showing it, single videos restart after their end. If the next slide is still loading at the change point, the feed holds the last frame. Decoding errors or a wait of 15 seconds lead to **Blocked**. Explicitly choosing a slide starts the next attempt.
 
-Schema 19 speichert den Set-Modus, die Feed-Standardwerte und die Einstellungen pro platzierter Folie. Sessions 1–18 öffnen als VJ-Sets und behalten ihre vorhandenen Inhalte. Presentation-Sets und portable Pakete öffnen gestoppt. Die protokollierte Prüfung verwendet erzeugte Medien, unabhängige lokale Renderflächen und gepaarte Loopback-Nodes. [Validierung](VALIDATION.md)
+The output renders exactly the chosen feed. Clip, layer and master effects are available, and master/blackout act last. Output profiles provide geometry and color correction. Live cameras, generators and shaders remain available as content in the set and are skipped when a playlist runs.
 
-Der Presentation-Benchmark misst Render- und Quellbildabstände beim Vorladen und bei gleichzeitigen Überblendungen mit 1, 4 und 8 Feeds. [Messverfahren und Ergebnisse](PERFORMANCE_BENCHMARK.md#presentation)
+Schema 19 stores the set mode, the feed defaults and the settings per placed slide. Sessions 1–18 open as VJ sets and keep their existing content. Presentation sets and portable packages open stopped. The logged validation uses generated media, independent local render surfaces and paired loopback nodes. [Validation](VALIDATION.md)
+
+The presentation benchmark measures render and source frame intervals during preloading and simultaneous transitions with 1, 4 and 8 feeds. [Method and results](PERFORMANCE_BENCHMARK.md#presentation)

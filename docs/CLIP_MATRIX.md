@@ -1,88 +1,88 @@
-# Clip-Matrix
+# Clip matrix
 
-## Verhalten
+## Behavior
 
-Die Matrix beginnt mit acht Slots und unterstützt bis zu acht Ebenen. Die horizontale Leiste unter den Clips verschiebt Kacheln und Spaltenköpfe stufenlos. Links stehen die Ebenenköpfe, rechts die Deckkraftregler. Import und **+ 8 slots** können für alle Ebenen gleichzeitig weitere Spalten bis Slot 64 anlegen. Import und Verschieben fügen ausgewählte Clips zusammenhängend ab dem Zielslot in die gewählte Ebene ein. Bestehende Clips werden bei einer Kollision weiter rechts geschoben. Lücken außerhalb des betroffenen Bereichs bleiben erhalten. Bei Kapazitätsmangel wird der ganze Vorgang abgewiesen.
+The matrix starts with eight slots and supports up to eight layers. The horizontal bar below the clips moves tiles and column headers continuously. Layer headers stay on the left, opacity faders on the right. Import and **+ 8 slots** can create more columns for all layers at once, up to slot 64. Import and move insert the selected clips contiguously into the chosen layer from the target slot. Existing clips are pushed further right on a collision. Gaps outside the affected area are kept. If there is not enough capacity, the entire operation is rejected.
 
-Seit 0.11 enthält die Startvorlage jeden Generator und jede der 24 Demo-Dateien genau einmal. Die vier vorbereiteten Kategorien Generators/Motion/Stills/Shaders sind eine explizite Vorlage für eine neue Session, kein automatischer Importüberlauf. `InsertMissingSources` ist ein gesonderter, optionaler Core-Pfad für den Demo-Button: Vergleich nach Quelltyp und normalisiertem Pfad über alle Ebenen, dann atomare Einfügung der fehlenden Quellen in genau eine Zielebene. Normales Importieren/Kopieren bleibt ohne diese Filterung. Ein wirkungsloser Demo-Klick verändert weder Auswahl noch Verlauf oder Live-Zustand.
+Since 0.11, the starter template contains every generator and each of the 24 demo files exactly once. The four prepared categories Generators/Motion/Stills/Shaders are an explicit template for a new session, not an automatic import overflow. `InsertMissingSources` is a separate, optional core path for the demo button: it compares by source type and normalized path across all layers, then atomically inserts the missing sources into exactly one target layer. Normal importing and copying does not use this filter. A demo click without effect changes neither the selection nor the history or live state.
 
-Ältere Sessions mit über 64 Slots werden nur dann gekürzt, wenn weder Clips noch Launch-Mappings den entfernten Bereich verwenden. Andernfalls schlägt das Laden mit einer Erklärung fehl, ohne die Datei oder die aktuelle Session zu ändern.
+Older sessions with more than 64 slots are only trimmed if neither clips nor launch mappings use the removed area. Otherwise, loading fails with an explanation without changing the file or the current session.
 
-Kacheln sind 104 logische Pixel hoch und mit **Compact tiles** 74. **Select** erlaubt Mehrfachauswahl per Antippen ohne Launch; bei einer bereits markierten Kachel wird das Abwählen bis zum Loslassen verzögert, damit ein Gruppendrag möglich bleibt. Im Spielmodus lässt eine Wischgeste die Matrix scrollen. Cut/Move-here ist zusätzlich ohne Ziehen bedienbar. Native Touch-Bedienung muss noch am Gerät validiert werden.
+Tiles are 104 logical pixels high, and 74 with **Compact tiles**. **Select** allows multi-selection by tapping without a launch; for a tile that is already marked, deselecting is delayed until release so that a group drag stays possible. In play mode, a swipe scrolls the matrix. Cut/Move here can also be used without dragging. Native touch operation still needs to be validated on a device.
 
-Die Pfeiltasten bewegen den Fokus zur Nachbarkachel. Beim Erreichen einer Kachel außerhalb der Ansicht macht die Matrix sie sichtbar. **Enter** oder **Leertaste** starten im Spielmodus die fokussierte Kachel am gewählten Raster oder ändern im Auswahlmodus ihre Markierung. Im VJ-Modus öffnen **Umschalt+F10** und die **Menütaste** das Patch-Kontextmenü der fokussierten Kachel, sofern die Bearbeitung freigegeben ist. **Esc** schließt das Menü und gibt der Kachel den Fokus zurück. Fokusrahmen, Auswahlhaken und beschriftete Wiedergabestatus sind unabhängig sichtbar. **Booth view** im Hauptfenster dimmt die Kachelbilder. **F12** schaltet Blackout.
+The arrow keys move the focus to the neighboring tile. When a tile outside the view is reached, the matrix makes it visible. In play mode, **Enter** or **Space** launch the focused tile on the chosen grid; in selection mode they change its mark. In VJ mode, **Shift+F10** and the **menu key** open the patch context menu of the focused tile if editing is unlocked. **Esc** closes the menu and returns the focus to the tile. The focus frame, selection check and labeled playback status are visible independently. **Booth view** in the main window dims the tile images. **F12** toggles blackout.
 
-Die Core-Operationen `InsertClips` und `MoveClips` planen zuerst auf einer unabhängigen Slotliste. Ungültige/stale IDs, Kapazitätsfehler oder eine fehlende Ebene bewirken keine Teilmutation und kein Change-Event. `MoveClips(..., preview: true)` dient der Drop-Vorschau. Die Reihenfolge der Auswahl wird anhand der ursprünglichen Slots bestimmt, nicht anhand der Reihenfolge von Strg-Klicks.
+The core operations `InsertClips` and `MoveClips` first plan on an independent slot list. Invalid or stale IDs, capacity errors or a missing layer cause no partial mutation and no change event. `MoveClips(..., preview: true)` serves the drop preview. The order of the selection is determined by the original slots, not by the order of Ctrl-clicks.
 
-Aktive Slots werden nach der Mutation anhand der vorher laufenden Clip-ID aufgelöst. Innerhalb einer Ebene bleiben Clip-Instanz, Uhr, PlaybackRevision, Pause und Decoder unverändert. Beim Entfernen aus einer Ebene endet die dortige Wiedergabe; eine andere Ebene wird nicht automatisch gestartet. Ebeneneffekte und Deckkraft bleiben bei der Ebene.
+After the mutation, active slots are resolved by the clip ID that was running before. Within a layer, the clip instance, clock, PlaybackRevision, pause and decoder stay unchanged. Removing a clip from a layer ends its playback there; another layer is not started automatically. Layer effects and opacity stay with the layer.
 
-Benutzerdefinierte Launch-Mappings auf belegte Slots werden nach einer Anordnung anhand der vorherigen Clip-ID auf den neuen Ort umgesetzt. Zuordnungen auf zuvor leere Slots bleiben positionsgebunden. Clip-Effekt-Mappings behalten Effekt-ID und erhalten die neue Ebenen-ID. Das APC-Standardprofil und die Pad-LEDs verwenden die acht Positionen der gewählten APC-Bank. Die sichtbaren Slots und die APC-Bank werden getrennt angezeigt.
+Custom launch mappings on occupied slots are moved to the new location by the previous clip ID after a rearrangement. Mappings on slots that were empty before stay bound to their position. Clip effect mappings keep the effect ID and receive the new layer ID. The APC default profile and the pad LEDs use the eight positions of the chosen APC bank. The visible slots and the APC bank are displayed separately.
 
-Die Spaltenköpfe sind Startknöpfe für alle belegten Zellen einer absoluten Spalte; leere Zellen lassen laufende Clips unverändert. Clip-/Spaltenstarts folgen dem globalen Beat-/Taktraster. Vorgemerkte Clips zeigen QUEUED und einen bernsteinfarbenen Rand. Beim Verschieben innerhalb derselben Ebene folgt die Vormerkung der Clip-ID; beim Löschen oder Ebenenwechsel entfällt sie dauerhaft. Bei 1100 DIP Fensterbreite passen Tempo, Raster und Warteschlange auf eine Zeile. [Transportsteuerung](TRANSPORT.md)
+The column headers are launch buttons for all occupied cells of an absolute column; empty cells leave running clips unchanged. Clip and column launches follow the global beat/bar grid. Queued clips show QUEUED and an amber border. When a clip moves within the same layer, the queued launch follows its ID; when it is deleted or changes layers, the launch is dropped permanently. At a window width of 1100 DIP, tempo, grid and queue fit on one line. [Transport controls](TRANSPORT.md)
 
-## Clips suchen
+## Finding clips
 
-**Find clips…** unter der Matrix oder **Strg+F** öffnet die Suche über alle belegten Plätze im Set. Die Suchbegriffe können im Clipnamen, im Ebenennamen oder in einer zugehörigen Spalten-, Bereichs- oder Clipgruppe stehen. Die Treffer zeigen die Ebene und die absolute Slotnummer. Auch mehrere gleich benannte Platzierungen lassen sich so unterscheiden.
+**Find clips…** below the matrix or **Ctrl+F** opens the search across all occupied slots in the set. The search terms can appear in the clip name, the layer name or a corresponding column, area or clip group. The matches show the layer and the absolute slot number. This also distinguishes several placements with the same name.
 
-**Show in matrix** scrollt zur Platzierung und wählt sie aus. Die Wiedergabe und die APC-Bank bleiben dabei erhalten. Die Suche funktioniert auch im Performance-Schreibschutz. Während der Dialog offen ist, schließt **Esc** die Suche und **F12** schaltet Blackout. Verschobene Clips werden beim Bestätigen anhand ihrer ID gefunden. Treffer aus einem ersetzten Set oder inzwischen entfernte Clips werden abgewiesen.
+**Show in matrix** scrolls to the placement and selects it. Playback and the APC bank are kept. The search also works under the performance edit lock. While the dialog is open, **Esc** closes the search and **F12** toggles blackout. Clips that have moved are found by their ID on confirmation. Matches from a replaced set and clips that have since been removed are rejected.
 
-Die Suche orientiert sich an der Filterbarkeit des [VDMX Media Bin](https://docs.vidvox.net/vdmx/vdmx_plugins#media-bin) und an der Navigation zu Treffern im [TouchDesigner Search Dialog](https://derivative.ca/UserGuide/SearchReplace_Dialog).
+The search is inspired by the filtering of the [VDMX Media Bin](https://docs.vidvox.net/vdmx/vdmx_plugins#media-bin) and by the navigation to matches in the [TouchDesigner Search Dialog](https://derivative.ca/UserGuide/SearchReplace_Dialog).
 
-## Farbgruppen
+## Color groups
 
-**Direkt in der Matrix anlegen.** Oben rechts **New group…** öffnen und einen Auswahlmodus wählen.
+**Creating them directly in the matrix.** Open **New group…** at the top right and choose a selection mode.
 
-- **Draw area** zeigt beim Ziehen einen Rahmen. An einer sichtbaren Kachel beginnen und bis zur gegenüberliegenden Ecke ziehen. Beide Eckzellen können leer sein. Beim Loslassen öffnet sich der Editor mit den gewählten Zeilen und Spalten.
-- **Pick clips** sammelt einzelne Clips aus beliebigen Ebenen. Anklicken fügt einen Clip hinzu, erneutes Anklicken entfernt ihn aus der Auswahl. Die Auswahl bleibt beim Scrollen erhalten. **Name group…** öffnet den Editor mit den gewählten Clips.
+- **Draw area** shows a frame while you drag. Start on a visible tile and drag to the opposite corner. Both corner cells can be empty. On release, the editor opens with the chosen rows and columns.
+- **Pick clips** collects individual clips from any layers. A click adds a clip, another click removes it from the selection. The selection is kept while scrolling. **Name group…** opens the editor with the chosen clips.
 
-Während der Auswahl sind Clipstarts über die Matrix ausgesetzt. **Cancel** oder **Esc** verwirft die Auswahl. Der Performance-Schreibschutz und Änderungen am Matrixaufbau beenden den Auswahlmodus. Im Editor Name und Farbe wählen und **Add group** drücken. Das Anlegen wird als ein Undo-Schritt gespeichert.
+During the selection, clip launches through the matrix are suspended. **Cancel** or **Esc** discards the selection. The performance edit lock and changes to the matrix structure end the selection mode. In the editor, choose a name and color and press **Add group**. Creating a group is stored as one undo step.
 
-**Gruppen im Editor verwalten.**
+**Managing groups in the editor.**
 
-1. **Groups…** oberhalb der Ebenennamen öffnet den Editor. Rechts oben **Column groups**, **Area groups** oder **Clip groups** wählen und mit **New group** einen Entwurf beginnen.
-2. Einen Namen mit bis zu 64 Zeichen eingeben. Eine Farbkachel wählen oder einen sechsstelligen RGB-Hexwert wie `#7996B5` eingeben.
-3. Bei **Column groups** die erste und letzte Spalte angeben. Für **Area groups** zusätzlich die erste und letzte Ebene wählen. Die Nummerierung beginnt bei 1. Beide Grenzen gehören zur Gruppe. Die Markierungen können freie Zellen einschließen. **+ 8 slots** legt bei Bedarf weitere Spalten an.
-4. Bei **Clip groups** die gewünschten Clips in der Liste anklicken. Ein zweiter Klick hebt die Auswahl auf. Die Liste erlaubt Clips aus mehreren Ebenen mit beliebigen Lücken. Sie enthält freie Clips und die bisherigen Mitglieder der bearbeiteten Gruppe.
-5. **Add group** übernimmt den Entwurf. Den Eintrag im Editor mit **Save group** bearbeiten oder über **Remove group** entfernen. Ein Klick auf den Streifen einer Spaltengruppe öffnet ihren Eintrag direkt.
-6. **Save** oder **Strg+S** speichert die Gruppen mit dem Set. **Export portable package…** nimmt sie in das `.mixpack` auf.
+1. **Groups…** above the layer names opens the editor. Choose **Column groups**, **Area groups** or **Clip groups** at the top right and begin a draft with **New group**.
+2. Enter a name of up to 64 characters. Choose a color tile or enter a six-digit RGB hex value such as `#7996B5`.
+3. For **Column groups**, enter the first and last column. For **Area groups**, also choose the first and last layer. Numbering starts at 1. Both boundaries belong to the group. The markings can include free cells. **+ 8 slots** creates more columns if needed.
+4. For **Clip groups**, click the desired clips in the list. A second click removes them. The list allows clips from several layers with any gaps. It contains free clips and the existing members of the edited group.
+5. **Add group** applies the draft. Edit the entry with **Save group** or remove it with **Remove group**. A click on the strip of a column group opens its entry directly.
+6. **Save** or **Ctrl+S** stores the groups with the set. **Export portable package…** includes them in the `.mixpack`.
 
-Spaltengruppen markieren durchgehende Spalten über alle Ebenen. Ihr Streifen scrollt mit den Spaltenköpfen. Der Name beginnt am linken Rand des sichtbaren Teilbereichs.
+Column groups mark contiguous columns across all layers. Their strip scrolls with the column headers. The name starts at the left edge of the visible part.
 
-Bereichsgruppen zeichnen einen benannten Rahmen um feste Zeilen und Spalten. Die Ansicht schneidet den Rahmen am Rand der sichtbaren Matrix ab. Die Kachelhöhe bleibt einheitlich. Wenn eine Ebene entfernt wird, bleiben die Koordinaten im verbliebenen Raster verankert. Hinausragende Grenzen werden gekürzt. Ein vollständig außerhalb liegendes Rechteck entfällt. Undo stellt die ursprünglichen Grenzen gemeinsam mit der Ebene wieder her.
+Area groups draw a named frame around fixed rows and columns. The view clips the frame at the edge of the visible matrix. The tile height stays uniform. When a layer is removed, the coordinates stay anchored in the remaining grid. Boundaries that extend beyond it are shortened. A rectangle that lies completely outside is dropped. Undo restores the original boundaries together with the layer.
 
-Clipgruppen zeigen auf den Mitgliedskacheln eine farbige Beschriftung. Diese folgt der Clip-ID auch bei einem Ebenenwechsel. Kopien beginnen ohne Gruppenzugehörigkeit. Das Löschen oder Ersetzen eines Clips entfernt seine Mitgliedschaft. Sobald das letzte Mitglied entfällt, wird die Gruppe entfernt. Undo stellt die Mitgliedschaften gemeinsam mit den ursprünglichen Clips wieder her.
+Clip groups show a colored label on their member tiles. It follows the clip ID, even when the clip changes layers. Copies start without group membership. Deleting or replacing a clip removes its membership. Once the last member is gone, the group is removed. Undo restores the memberships together with the original clips.
 
-Eine Spalte kann zu höchstens einer Spaltengruppe gehören, eine Zelle zu höchstens einer Bereichsgruppe und ein Clip zu höchstens einer Clipgruppe. Verschiedene Gruppentypen können dieselbe Zelle markieren.
+A column can belong to at most one column group, a cell to at most one area group and a clip to at most one clip group. Different group types can mark the same cell.
 
-Anlegen, Ändern und Entfernen sind jeweils ein Undo-Schritt. **Cancel** verwirft offene Eingaben. Der Performance-Schreibschutz sperrt Gruppenänderungen. Anlegen und Bearbeiten greifen weder in die laufende Wiedergabe noch in die APC-Zuordnung ein.
+Creating, changing and removing are one undo step each. **Cancel** discards open input. The performance edit lock blocks group changes. Creating and editing groups affect neither running playback nor the APC layout.
 
-## Zuständigkeiten
+## Responsibilities
 
-- `Core/ClipArrangement.cs`: Platzierung, Kapazitätsplanung, wachsende Slots, MIDI-/Playback-Zuordnung.
-- `Core/ClipSelection.cs`: Mehrfachauswahl einer Ebene, Range/Toggle, stabile IDs.
-- `Core/MatrixColumnGroup.cs`, `Core/MatrixAreaGroup.cs`, `Core/MatrixClipGroup.cs` und `Desktop/MatrixGroups.cs` verwalten gespeicherte Farbangaben, Spaltenbereiche, Rechtecke und Mitglieder sowie ihre Anzeige in der Matrix.
-- `Core/ClipEditing.cs`: unabhängige Gruppenkopien, atomare Gruppenlöschung und Benennung.
-- `Core/EditHistory.cs` und `Desktop/Editing.cs`: Undo/Redo ohne Wiedergabeneustart, UI-Zwischenablage, Benennungsdialoge und Preset-Dateidialoge. Siehe [EDITING.md](EDITING.md).
-- `Core/ClipPresentation.cs`: Quelltyp und getrennte Herkunftskennzeichnung.
-- `Desktop/ClipMatrix.cs`: horizontale Matrixnavigation, APC-Bank, Pointer-Schwelle, Drag-Daten, Drop-Ziele, Cut/Move-here und Batch-Import.
-- `Media/MediaImport.cs`: lokale Dateityp-Erkennung und geordnete Import-Vorbereitung mit Einzeldatei-Fehlermeldungen.
-- `Core/MediaResources.cs`: deduplizierte Quellen und neue, unabhängige Platzierungen; `Desktop/MediaLibrary.cs` / `MediaLibraryWindow.cs`: Bibliotheksfenster, Gruppen-Drops, Fortschritt und Abbruch.
-- `Media/ThumbnailExtractor.cs`: begrenzte FFmpeg-Einzelbilddekodierung, transparente Ränder und Abbruch.
-- `Desktop/ThumbnailCache.cs`: nach Quelle und Dateistand geteilter Cache für bis zu 128 Bilder mit zwei parallelen Aufträgen. Ein Sichtbarkeits-Update liest den Dateistand gemeinsam genutzter Quellen einmal. In, Out und Posterzeit bilden bei Bedarf eigene Cache-Einträge. Fertige Bilder und Fehler melden sich gesammelt bei der Oberfläche.
-- `Desktop/Rendering/ShaderThumbnails.cs`: GPU-Standbilder für Generatoren und lokale Shader, höchstens ein Bild je Rendercallback, eigener wiederverwendbarer 160×90-Framebuffer.
-- `Media/DemoLibrary.cs` und `Desktop/DemoMedia.cs`: Manifestvalidierung für 24 eigene Dateien, eindeutige Startvorlage und nur fehlende Demo-Quellen in eine gewählte Ebene einfügen; kein automatischer Medien-Launch.
-- `Core/ProjectStorage.cs` liest Sessions 1–18 und Pakete 6–18. Schema 18 erhält vorhandene Spaltengruppen und speichert Bereichs- und Clipgruppen mit stabilen IDs.
+- `Core/ClipArrangement.cs`: placement, capacity planning, growing slots, MIDI/playback mapping.
+- `Core/ClipSelection.cs`: multi-selection within a layer, range/toggle, stable IDs.
+- `Core/MatrixColumnGroup.cs`, `Core/MatrixAreaGroup.cs`, `Core/MatrixClipGroup.cs` and `Desktop/Matrix/MatrixGroups.cs` manage stored colors, column ranges, rectangles and members and their display in the matrix.
+- `Core/ClipEditing.cs`: independent group copies, atomic group deletion and naming.
+- `Core/EditHistory.cs` and `Desktop/Editing.cs`: undo/redo without restarting playback, UI clipboard, naming dialogs and preset file dialogs. See [EDITING.md](EDITING.md).
+- `Core/ClipPresentation.cs`: source type and separate origin badge.
+- `Desktop/Matrix/ClipMatrix.cs`: horizontal matrix navigation, APC bank, pointer threshold, drag data, drop targets, Cut/Move here and batch import.
+- `Media/MediaImport.cs`: local file type detection and ordered import preparation with error messages per file.
+- `Core/MediaResources.cs`: deduplicated sources and new, independent placements; `Desktop/Library/MediaLibrary.cs` / `MediaLibraryWindow.cs`: library window, group drops, progress and cancellation.
+- `Media/ThumbnailExtractor.cs`: bounded FFmpeg still decoding, transparent borders and cancellation.
+- `Desktop/Library/ThumbnailCache.cs`: a cache for up to 128 images, shared by source and file state, with two parallel jobs. The file state of visible sources is read in the background so that slow or lost network shares never block the interface. In, Out and the poster time form separate cache entries where needed. Finished images and errors are reported to the interface in batches.
+- `Desktop/Rendering/ShaderThumbnails.cs`: GPU stills for generators and local shaders, at most one image per render callback, its own reusable 160×90 framebuffer.
+- `Media/DemoLibrary.cs` and `Desktop/Library/DemoMedia.cs`: manifest validation for 24 original files, a unique starter template and inserting only missing demo sources into a chosen layer; no automatic media launch.
+- `Core/ProjectStorage.cs` reads sessions 1–18 and packages 6–18. Schema 18 keeps existing column groups and stores area and clip groups with stable IDs.
 
-Internes Drag-and-drop verwendet ein prozesslokales, typisiertes Avalonia-Datenformat mit Projektidentität, Ebene und Clip-IDs. Externe Dateien verwenden `DataFormat.File`; Pfade werden vor dem asynchronen Import kopiert. Die native Datenübertragung wird nicht nach Ende des Drop-Events weiter benutzt. Der Import schreibt ausschließlich Sessionreferenzen, niemals die Originaldateien.
+Internal drag and drop uses a process-local, typed Avalonia data format with the project identity, layer and clip IDs. External files use `DataFormat.File`; paths are copied before the asynchronous import. The native data transfer is not used after the end of the drop event. The import only writes session references, never the original files.
 
-Die Einbindung folgt den [Avalonia-12-Hinweisen zu Drag-and-drop](https://docs.avaloniaui.net/docs/how-to/drag-and-drop-how-to): PointerPressed-Argumente für den verzögerten Drag-Start aufbewahren, Transfer vom Framework freigeben lassen und DragEffects im Ziel setzen. Neue Pakete waren nicht nötig.
+The integration follows the [Avalonia 12 notes on drag and drop](https://docs.avaloniaui.net/docs/how-to/drag-and-drop-how-to): keep the PointerPressed arguments for the delayed start of the drag, let the framework release the transfer and set DragEffects at the target. No new packages were needed.
 
-## Nächster Ausbau
+## Next steps
 
-Die Medienbibliothek mit eigenen Ressourcen-IDs, Quellenmetadaten, Suche und geteilten Thumbnails ist vorhanden. Jede Platzierung erzeugt eine unabhängige Clip-Instanz; Umordnen verschiebt weiterhin dieselbe Instanz. Gruppen aus der Bibliothek lassen sich per Copy-Drop in genau eine Ebene einfügen. Quellenimport und Platzierung sind getrennte, jeweils rückgängig zu machende Schritte. Details: [MEDIA_LIBRARY.md](MEDIA_LIBRARY.md). YouTube-Einzelvideos und seit 0.13 begrenzte Shadertoy-Image/Common-Links sind importierbar; siehe [SHADERTOY_IMPORT.md](SHADERTOY_IMPORT.md).
+The media library with its own resource IDs, source metadata, search and shared thumbnails is available. Every placement creates an independent clip instance; rearranging still moves the same instance. Groups from the library can be inserted into exactly one layer by copy drop. Importing a source and placing it are separate steps, each of which can be undone. Details: [MEDIA_LIBRARY.md](MEDIA_LIBRARY.md). Single YouTube videos and, since 0.13, limited Shadertoy Image/Common links can be imported; see [SHADERTOY_IMPORT.md](SHADERTOY_IMPORT.md).
 
-Undo/Redo für ganze Anordnungsoperationen, Copy/Paste, Gruppenlöschen und Bibliotheks-Drop sind umgesetzt. Über die Bankpfeile, Tastatur, Drag-Hover oder erlernte MIDI-Taster kann man die APC-Bank wählen und zu ihrer Achtergruppe springen. Die freie Scrollposition gehört zur Ansicht. Slotzahl und APC-Bank gehören zur Session. Weitere Schritte sind Strg-Drag zum Duplizieren und vertikale Navigation beim Ziehen an den Matrixrand.
-## Kompakte Bedienung
+Undo/redo for whole arrangement operations, copy/paste, group deletion and library drops are implemented. The bank arrows, keyboard, drag hover or learned MIDI buttons choose the APC bank and jump to its group of eight. The free scroll position belongs to the view. The number of slots and the APC bank belong to the session. Further steps are Ctrl-drag to duplicate and vertical navigation when dragging to the edge of the matrix.
+## Compact operation
 
-**Compact tiles** zeigt niedrigere Clip-Kacheln. Clipnamen können an Wortgrenzen auf zwei Zeilen umbrechen. Der Tooltip zeigt den vollständigen Namen. **Hide inspector** legt Program und Cue-Bedienung über die Matrix, sodass die Clipspalten die volle Breite nutzen. Sobald der Clip-Tab ausgeblendet ist, stehen Name und Slot der aktuellen Kachel unter dem Setnamen. **View** zeigt die sichtbaren Spalten. **APC** zeigt den Bankbereich des Controllers.
+**Compact tiles** shows lower clip tiles. Clip names can wrap to two lines at word boundaries. The tooltip shows the full name. **Hide inspector** puts Program and the cue controls above the matrix so that the clip columns use the full width. While the Clip tab is hidden, the name and slot of the current tile are shown below the set name. **View** shows the visible columns. **APC** shows the bank range of the controller.
 

@@ -1,24 +1,24 @@
-# Mehrere Ausschnitte und Szenenerkennung · Fluxelier 0.44
+# Multiple excerpts and scene detection · Fluxelier 0.44
 
-**Clip → Excerpts…** oder **••• → Create excerpts…** öffnet einen Sammel-Editor für Videos und GIFs. Das gilt auch für lokal importierte YouTube-Videos. Beispielsweise lassen sich mehrere Szenen einer Demoscene-Produktion als getrennte Clips vorbereiten, ohne die Datei mehrfach zu importieren oder zu schneiden.
+**Clip → Excerpts…** or **••• → Create excerpts…** opens a collection editor for videos and GIFs. This also applies to locally imported YouTube videos. You can prepare several scenes of a demoscene production as separate clips, for example, without importing or cutting the file several times.
 
-## Szenen automatisch vorschlagen
+## Suggesting scenes automatically
 
-1. Im Ausschnitt-Editor **Detect scenes** wählen. Fluxelier prüft die ganze lokale Quelle, einschließlich der Bereiche vor und nach dem In/Out des Ausgangsclips. **Scene options…** stellt Empfindlichkeit und Mindestlänge ein. Standard ist eine Sekunde Mindestlänge. **Exclude dissolves from loops** ist standardmäßig aktiv. Wer nur harte Schnitte sucht, kann die Option ausschalten.
-2. Nach dem Scan eine Zeile auswählen. Die Namen der Vorschläge beginnen mit der Szenennummer, die auch bei gekürzten Quelltiteln in der Matrix sichtbar bleibt. Die linke Vorschau zeigt das Quellbild am In-Punkt. **Go to In**, **Before Out** und die Zeitleiste helfen beim Prüfen der Ränder. Zeit und Wiedergabeart lassen sich ändern. **Update excerpt** speichert die Änderungen im Entwurf. **Merge next** verbindet zwei angrenzende Einträge.
-3. Die Kontrollkästchen bestimmen, welche Entwürfe **Insert excerpts** gemeinsam übernimmt. Passt ein Ergebnisblock nicht in den verfügbaren Bereich, startet dieser Block ohne Häkchen. Wiederholte Scans ergänzen neue Zeitbereiche. Bereits vorhandene identische In-/Out-Paare werden übersprungen.
+1. Choose **Detect scenes** in the excerpt editor. Fluxelier checks the entire local source, including the areas before and after the In/Out of the original clip. **Scene options…** sets the sensitivity and minimum length. The default minimum length is one second. **Exclude dissolves from loops** is enabled by default. If you are only looking for hard cuts, you can switch the option off.
+2. After the scan, select a row. The names of the suggestions start with the scene number, which stays visible in the matrix even when source titles are shortened. The preview on the left shows the source image at the In point. **Go to In**, **Before Out** and the timeline help to check the edges. Time and playback mode can be changed. **Update excerpt** stores the changes in the draft. **Merge next** joins two adjacent entries.
+3. The checkboxes determine which drafts **Insert excerpts** inserts together. If a block of results does not fit into the available area, this block starts without check marks. Repeated scans add new time ranges. Identical In/Out pairs that already exist are skipped.
 
-Bei einer erkannten Überblendung endet der Vorschlag für das ausgehende Motiv vor dem Übergang. Der Vorschlag für das folgende Motiv beginnt nach dem Übergang. Bei mehreren erkannten Motiven kann der Scan auch eine Schwarzblende am Anfang oder Ende ausschließen. Der Sicherheitsabstand kann am Szenenrand zusätzliche Bilder auslassen. Stabile Abschnitte unterhalb der gewählten Mindestlänge werden ausgelassen. Zwischen solchen Vorschlägen bleibt eine sichtbare Lücke in ihren In/Out-Zeiten. **Merge next** setzt angrenzende Bereiche voraus.
+For a detected dissolve, the suggestion for the outgoing subject ends before the transition. The suggestion for the following subject starts after the transition. With several detected subjects, the scan can also exclude a fade from or to black at the beginning or end. The safety margin can leave out additional frames at the edge of a scene. Stable sections below the chosen minimum length are left out. A visible gap remains between such suggestions in their In/Out times. **Merge next** requires adjacent ranges.
 
-Der Scan verarbeitet lokale Bilddaten mit einem FFmpeg-Decoder. `scdet` prüft harte Schnitte in bis zu 320 × 180 Pixeln. Die Überblendungserkennung vergleicht 32 × 18 Pixel große RGB-Bilder bei 8 Hz über mehrere Zeitabstände. Sie berücksichtigt Bewegung vor und nach einem Wechsel sowie die Mischung der beiden Motive in der Mitte. Zeitlimit zehn Minuten, höchstens 256 Vorschläge. Abbruch verwirft das Scanergebnis. Die Quellvorschau wird für den Scan freigegeben und anschließend wieder verfügbar. [FFmpeg-Szenenerkennung](https://ffmpeg.org/ffmpeg-filters.html#scdet)
+The scan processes local image data with one FFmpeg decoder. `scdet` checks hard cuts at up to 320 × 180 pixels. The dissolve detection compares RGB images of 32 × 18 pixels at 8 Hz across several time distances. It considers movement before and after a change as well as the mix of both subjects in the middle. Time limit ten minutes, at most 256 suggestions. A cancellation discards the scan result. The source preview is released for the scan and becomes available again afterwards. [FFmpeg scene detection](https://ffmpeg.org/ffmpeg-filters.html#scdet)
 
-Der direkte YouTube-Import unterstützt bis zu 61 Minuten. Nach dem Import lässt sich die lokale Kopie wie jede andere Videodatei analysieren, sofern der Scan im Zeitbudget bleibt. [YouTube-Import](YOUTUBE_IMPORT.md)
+The direct YouTube import supports up to 61 minutes. After the import, the local copy can be analyzed like any other video file, provided the scan stays within the time budget. [YouTube import](YOUTUBE_IMPORT.md)
 
-**Use YouTube chapters** übernimmt bei einem unveränderten YouTube-Import die Kapitelzeiten und -titel als bearbeitbare In/Out-Vorschläge. Diese Zeiten kommen vom Anbieter und können mitten in einer Überblendung liegen. Sind die Kapitel bereits in der lokalen Importbeschreibung gespeichert, arbeitet der Editor offline. Bei älteren Importen kann die Taste die Metadaten ausdrücklich erneut abrufen. Die Videodatei wird dabei wiederverwendet. Ein einzelner, unveränderter Ganzvideo-Vorschlag aus einem Bildscan ohne Treffer wird durch die Kapitel ersetzt. Eigene Entwürfe bleiben erhalten.
+For an unchanged YouTube import, **Use YouTube chapters** adopts the chapter times and titles as editable In/Out suggestions. These times come from the provider and can lie in the middle of a dissolve. If the chapters are already stored in the local import description, the editor works offline. For older imports, the button can explicitly retrieve the metadata again. The video file is reused. A single, unchanged whole-video suggestion from an image scan without matches is replaced by the chapters. Your own drafts are kept.
 
-## CSV-Marker importieren
+## Importing CSV markers
 
-**Import CSV…** hängt die Bereiche einer lokalen UTF-8-Datei in Dateireihenfolge an den Entwurf an. Die Kopfzeile braucht `In` und `Out`. `Name` ist optional. Die Spaltenreihenfolge und Großschreibung sind frei. Die Zeiten beziehen sich auf die ganze Quelldatei und werden auf Millisekunden gerundet. Gib Sekunden oder `hh:mm:ss.mmm` an. Bei Semikolon als Spaltentrenner kannst du Dezimalkommas verwenden.
+**Import CSV…** appends the ranges of a local UTF-8 file to the draft in file order. The header row needs `In` and `Out`. `Name` is optional. The column order and upper/lower case do not matter. The times refer to the entire source file and are rounded to milliseconds. Enter seconds or `hh:mm:ss.mmm`. With a semicolon as the column separator, you can use decimal commas.
 
 ```csv
 Name,In,Out
@@ -26,36 +26,36 @@ Opening,0.250,00:00:04.500
 "Main, part 1",4.500,12.750
 ```
 
-Wähle einen Eintrag, um das Quellbild und den Bereich zu prüfen. Name, In/Out und Wiedergabe lassen sich mit **Update excerpt** im Entwurf übernehmen. Die Häkchen bestimmen, welche Bereiche **Insert excerpts** gemeinsam als einen Undo-Schritt einfügt. Passt der neue Block nicht in die Ebene, startet er ohne Häkchen.
+Select an entry to check the source image and the range. Name, In/Out and playback can be stored in the draft with **Update excerpt**. The check marks determine which ranges **Insert excerpts** inserts together as one undo step. If the new block does not fit into the layer, it starts without check marks.
 
-Für den Import muss die Quelldauer bekannt sein. Jede Zeile braucht einen gültigen Bereich innerhalb der Dauer. Bei einer ungültigen Datenzeile nennt der Editor den ersten Fehler und behält die bisherige Liste. Pro Datei sind bis zu 256 KiB zulässig. Der gemeinsame Entwurf fasst bis zu 256 Bereiche.
+The import requires a known source duration. Every row needs a valid range within the duration. For an invalid data row, the editor names the first error and keeps the previous list. Up to 256 KiB are permitted per file. The shared draft holds up to 256 ranges.
 
-## Bedienung
+## Usage
 
-1. Ausgangsclip auswählen und **Create excerpts…** öffnen. Links stehen die bekannte Quellbildvorschau, die gesamte Quellzeitleiste sowie In-/Out- und Wiedergabefelder. Die laufende Ausgabe bleibt unverändert.
-2. Einen Bereich mit **Set In here / Set Out here** oder den Zeitfeldern bestimmen. **Loop**, **One-shot · hold** oder **One-shot · clear** wählen, rechts einen Namen eintragen und **Add excerpt** drücken. Die Liste erhält einen unabhängigen Entwurf; die Session bleibt noch unverändert.
-3. Weitere Bereiche sammeln. Jeder Eintrag zeigt Namen, Zeitbereich und Wiedergabeart. Überlappende oder wiederholte Bereiche sind ausdrücklich erlaubt. Der Editor zählt automatisch vorgeschlagene Namen weiter; diese können geändert werden.
-4. Einen Listeneintrag auswählen, um ihn links zu betrachten und zu bearbeiten. **Update excerpt** übernimmt Änderungen in diesen Eintrag. Solange Felder geändert sind, verhindert der Editor das versehentliche Wechseln zu einem anderen Eintrag oder Einfügen der alten Liste. **Discard edits** stellt den vorherigen Feldstand wieder her. **New range** beendet eine unveränderte Eintragsauswahl und bereitet einen zusätzlichen Ausschnitt vor.
-5. **↑ / ↓** ändern die Einfügereihenfolge; **Remove** entfernt nur den gewählten Entwurf. Die Session und Quelldatei bleiben dabei unberührt.
-6. **Insert excerpts** fügt die markierten Einträge rechts neben dem Ausgangsclip in dessen Ebene ein. Belegte Slots rücken nach rechts. Ein gemeinsamer Undo-Schritt entfernt die neuen Platzierungen wieder. Redo erhält ihre IDs. **Cancel**, Escape oder Fensterschließen verwirft die Liste und bricht Quellvorschau und Scan ab.
+1. Select the original clip and open **Create excerpts…**. The familiar source image preview, the entire source timeline and the In/Out and playback fields are on the left. The running output stays unchanged.
+2. Define a range with **Set In here / Set Out here** or the time fields. Choose **Loop**, **One-shot · hold** or **One-shot · clear**, enter a name on the right and press **Add excerpt**. The list receives an independent draft; the session is still unchanged.
+3. Collect further ranges. Every entry shows the name, time range and playback mode. Overlapping or repeated ranges are explicitly allowed. The editor continues numbering automatically suggested names; these can be changed.
+4. Select a list entry to view and edit it on the left. **Update excerpt** applies changes to this entry. As long as fields have been changed, the editor prevents you from accidentally switching to another entry or inserting the old list. **Discard edits** restores the previous state of the fields. **New range** ends the selection of an unchanged entry and prepares an additional excerpt.
+5. **↑ / ↓** change the insertion order; **Remove** only removes the chosen draft. The session and source file stay untouched.
+6. **Insert excerpts** inserts the marked entries to the right of the original clip in its layer. Occupied slots move to the right. One common undo step removes the new placements again. Redo keeps their IDs. **Cancel**, Escape or closing the window discards the list and cancels the source preview and scan.
 
-Der Ausgangsclip wird beim Einfügen nicht getrimmt, umbenannt, gestoppt oder neu gestartet. Die neuen Clips werden ausgewählt, aber nicht automatisch abgespielt. Der ursprüngliche Clip und alle Ausschnitte verweisen auf dieselbe Medienressource. Die Dateien werden weder dupliziert noch geschnitten. Save/Exit behandeln die eingefügten Clips wie jede andere Sessionänderung.
+The original clip is not trimmed, renamed, stopped or restarted when inserting. The new clips are selected but not played automatically. The original clip and all excerpts refer to the same media resource. The files are neither duplicated nor cut. Save/exit treat the inserted clips like any other session change.
 
-## Kapazität, Quelle und Effekte
+## Capacity, source and effects
 
-Der Editor zeigt die tatsächlich **rechts vom Ausgangsclip** verfügbare Kapazität. Freie Plätze links davon helfen nicht, wenn rechts bereits Slot 64 belegt ist. Höchstens 64 Clips pro Ebene; es gibt keinen Überlauf in andere Ebenen. Bei Platzmangel oder ungültigem Ziel wird der ganze Batch abgewiesen. Leere Slots können nach dem bestehenden Matrixverfahren aufgefüllt werden; benötigte Achterbänke wachsen automatisch.
+The editor shows the capacity actually available **to the right of the original clip**. Free slots to its left do not help if slot 64 is already occupied on the right. At most 64 clips per layer; there is no overflow into other layers. If there is not enough room or the target is invalid, the entire batch is rejected. Empty slots can be filled according to the existing matrix behavior; banks of eight are added automatically when needed.
 
-Neue Clips erhalten eigene Clip- und Effekt-IDs. Blend-Modus, Padfarbe, Effektkette samt Bypass und benannten Werten sowie Herkunft und Attribution werden beim Öffnen des Editors unabhängig kopiert. Spätere Live-Effektänderungen verändern diesen vorbereiteten Look nicht. Clipbezogene MIDI-Zuordnungen werden nicht vervielfältigt; bestehende Zuordnungen verschobener Nachbarclips folgen weiterhin diesen Clips. Gemeinsame Ebenen- und Master-Effekte wirken anschließend wie gewohnt.
+New clips get their own clip and effect IDs. The blend mode, pad color, effect chain including bypass and named values as well as origin and attribution are copied independently when the editor opens. Later live effect changes do not alter this prepared look. MIDI mappings of the clip are not duplicated; existing mappings of neighboring clips that move still follow these clips. Shared layer and master effects then apply as usual.
 
-Der Entwurf gehört zum ursprünglichen Projekt, zur ursprünglichen Ebene und zur konkreten Ausgangsclip-Instanz. Ein Verschieben des Ausgangsclips innerhalb dieser Ebene wird über seine Identität verfolgt: eingefügt wird rechts von seiner aktuellen Position. Laden einer anderen Session, Ersetzen/Löschen des Clips, Verschieben in eine andere Ebene oder Relinking der Quelle sperrt die Übernahme. Eine neue Session mit denselben IDs genügt nicht. Eine Änderung des ursprünglichen Clipbereichs beeinflusst die bewusst separat gesammelten Bereiche nicht.
+The draft belongs to the original project, the original layer and the specific original clip instance. If the original clip moves within this layer, it is tracked by its identity: excerpts are inserted to the right of its current position. Loading another session, replacing/deleting the clip, moving it to another layer or relinking the source blocks the insertion. A new session with the same IDs is not sufficient. A change to the range of the original clip does not affect the ranges that were deliberately collected separately.
 
-Bei der Szenenerkennung und beim CSV-Import prüft Fluxelier Größe und Änderungszeit der Quelldatei vor und nach dem Laden der Vorschläge sowie vor dem Einfügen. Ein Wechsel der Quelle sperrt die Übernahme und erfordert einen neu geöffneten Editor.
+For scene detection and the CSV import, Fluxelier checks the size and modification time of the source file before and after loading the suggestions and before inserting. If the source changes, the insertion is blocked and the editor must be opened again.
 
-## Grenzen
+## Limits
 
-- Die Liste existiert bis zum Einfügen oder Schließen. Ähnliche Motive, starke Bewegung, Blitze und reines Auf- oder Abblenden können zu fehlenden oder zusätzlichen Vorschlägen führen. Ein Clip mit passendem Motiv am In- und Out-Punkt kann beim Loop dennoch einen sichtbaren Bewegungssprung haben. Beide Punkte bleiben in der Quellvorschau prüfbar und bearbeitbar.
-- Inklusive In-/exklusive Out-Grenzen, Quellzeitformat und Dauerprüfung entsprechen dem [Ausschnitt-Editor](CLIP_TIMELINE.md). Ohne lesbare Dauer ist manuelle Eingabe möglich; der Decoder meldet später ungültige Medienbereiche. Quellbilder sind keine Framegenauigkeitszusage.
-- Vorschau-Cache und Decoder gehören zum Dialog. Beide Editorwege teilen eine Öffnungssperre bis zum Abschluss der Vorschau-Bereinigung. Keine Live-Suche, kein Videoexport und keine Audioausgabe.
-- Gespeicherte Ausschnitte sind gewöhnliche Clipplatzierungen mit `ClipPlayback`. Ein `.mixpack` enthält die vollständige gemeinsame Quelldatei.
+- The list exists until it is inserted or closed. Similar subjects, strong movement, flashes and plain fades in or out can lead to missing or additional suggestions. A clip with a matching subject at the In and Out points can still have a visible jump in motion when looping. Both points can be checked and edited in the source preview.
+- Inclusive In and exclusive Out boundaries, the source time format and the duration check correspond to the [excerpt editor](CLIP_TIMELINE.md). Without a readable duration, manual input is possible; the decoder reports invalid media ranges later. Source images are no promise of frame accuracy.
+- The preview cache and decoder belong to the dialog. Both ways into the editor share a lock until the preview cleanup has finished. No live seeking, no video export and no audio output.
+- Stored excerpts are ordinary clip placements with `ClipPlayback`. A `.mixpack` contains the complete shared source file.
 
-Die Tests verwenden eigene Farbvideo-Fixtures und programmatische UI-Ereignisse. Sie prüfen echte Quell-/Live-Bildwerte, erhaltene Decoder-/Frame-Identität, Entwürfe, Reorder/Update/Discard/Cancel, atomare Kapazitätsfehler, veraltete Ziele, Session-Roundtrip und Undo/Redo. Keine Behauptung physischer Touch-/Controller- oder Mehrfach-4K-Leistung.
+The tests use original color video fixtures and programmatic UI events. They check real source/live pixel values, preserved decoder/frame identity, drafts, reorder/update/discard/cancel, atomic capacity errors, outdated targets, session round trip and undo/redo. No claim about physical touch/controller operation or performance with several 4K sources.

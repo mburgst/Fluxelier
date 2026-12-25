@@ -1,372 +1,372 @@
-# Effektketten · Fluxelier
+# Effect chains · Fluxelier
 
-## Vertrag
+## Contract
 
-Eine Quelle wird zuerst durch ihre Clip-Kette und danach durch die Ebenenkette geschickt. Anschließend wird sie mit Ebenendeckkraft und dem Blend-Modus des Clips in die Komposition gemischt. Bei aktivem A/B erhält jedes fertige Gruppenbild seine eigene Effektkette vor dem Crossfader. Outside-Ebenen kommen danach hinzu. Die Master-Kette bearbeitet die fertige Komposition, danach folgen Master-Deckkraft und Blackout. [Gruppeneffekte](SHOW_PLAYBACK.md#gruppeneffekte-bearbeiten)
+A source first passes through its clip chain and then through the layer chain. It is then mixed into the composition with the layer opacity and the blend mode of the clip. With A/B active, every finished group image receives its own effect chain before the crossfader. Outside layers are added afterwards. The master chain processes the finished composition, followed by master opacity and blackout. [Group effects](SHOW_PLAYBACK.md#editing-group-effects)
 
-Jede Kette enthält maximal 16 `EffectDefinition`-Instanzen. Die regulären Effekte laufen in Listenreihenfolge. Hand cutout verarbeitet die Kameraquelle vor den Ketten. Jede Instanz hat eine stabile ID, Typ, Enabled, Amount, Mix und benannte Parameter. Parameter sind normalisiert (0–1), nicht-endliche Werte werden abgewiesen. Ein deaktivierter Effekt oder Mix = 0 benötigt keinen Effekt-Durchlauf. Auch eine gesamte Kette lässt sich deaktivieren.
+Every chain contains at most 16 `EffectDefinition` instances. The regular effects run in list order. Hand cutout processes the camera source before the chains. Every instance has a stable ID, type, Enabled, Amount, Mix and named parameters. Parameters are normalized (0–1), values that are not finite are rejected. A disabled effect or Mix = 0 needs no effect pass. An entire chain can be disabled as well.
 
-Clip-, Ebenen- und Gruppenketten gehören zu ihrer jeweiligen stabilen ID. Clipwechsel beeinflussen keine Ebenen-/Master-Kette. Bearbeitung eines inaktiven Clips startet ihn nicht. Änderungen an aktiven Ketten wirken live. Kopieren dupliziert Parameter und Reihenfolge mit neuen IDs. Entfernen eines Clips, einer Ebene oder einer Effektinstanz entfernt verwaiste MIDI-Zuordnungen.
+Clip, layer and group chains belong to their respective stable ID. Clip changes do not affect any layer/master chain. Editing an inactive clip does not start it. Changes to active chains take effect live. Copying duplicates parameters and order with new IDs. Removing a clip, layer or effect instance removes orphaned MIDI mappings.
 
-## Zuständigkeiten
+## Responsibilities
 
-- `Fluxelier.Core/Effects.cs`: Katalog, normalisiertes Modell, Effektadressen.
-- `Fluxelier.Core/MixerEffects.cs`: Hinzufügen, Entfernen, Reihenfolge, Kopieren und Ketten-Bypass.
-- `Fluxelier.Core/EffectPresets.cs` enthält die eingebauten Rezepte. Preset-Dateiformat 2 liest auch Version 1 und unterstützt validiertes Laden/Speichern und atomare Anwendung.
-- `Fluxelier.Core/EditHistory.cs`: Undo/Redo mit erhaltenen IDs und MIDI-Zuordnungen; manuelle Parameter über `EditEffect`, Live-/MIDI-Änderungen über `Execute`.
-- `Fluxelier.Core/ProjectStorage.cs` validiert und speichert Schema 25 und migriert Schema 1–24. Benannte Effektparameter wurden in Schema 9 eingeführt. Beat pulse und Beat motion verwenden die Session-Beat-Uhr.
-- `Fluxelier.Desktop/EffectRack.cs`: Editor für genau eine ausgewählte Kette. Die anderen Ketten bleiben aktiv.
-- `Fluxelier.Desktop/Rendering/EffectShaders.cs`: eigene GLSL-Implementierungen, keine Drittanbieter-Shader.
-- `Fluxelier.Desktop/Rendering/MixerSurface.cs`: Ausführung und Lebenszyklus der GPU-Ressourcen.
+- `Fluxelier.Core/Effects.cs`: catalog, normalized model, effect addresses.
+- `Fluxelier.Core/MixerEffects.cs`: adding, removing, ordering, copying and chain bypass.
+- `Fluxelier.Core/EffectPresets.cs` contains the built-in recipes. Preset file format 2 also reads version 1 and supports validated loading/saving and atomic application.
+- `Fluxelier.Core/EditHistory.cs`: undo/redo with preserved IDs and MIDI mappings; manual parameters through `EditEffect`, live/MIDI changes through `Execute`.
+- `Fluxelier.Core/ProjectStorage.cs` validates and stores schema 25 and migrates schemas 1–24. Named effect parameters were introduced in schema 9. Beat pulse and Beat motion use the session beat clock.
+- `Fluxelier.Desktop/Effects/EffectRack.cs`: editor for exactly one selected chain. The other chains stay active.
+- `Fluxelier.Desktop/Rendering/EffectShaders.cs`: original GLSL implementations, no third-party shaders.
+- `Fluxelier.Desktop/Rendering/MixerSurface.cs`: execution and life cycle of the GPU resources.
 
-Der Renderer verwendet zwei wiederverwendbare Zwischenziele für die Effektstufen und zwei separate Kompositionsziele pro GL-Kontext. Zwischenziele enthalten vormultipliziertes RGBA. Farbeffekte rechnen mit geradem RGB und multiplizieren anschließend erneut mit Alpha; räumliche Effekte und Wet/Dry arbeiten auf vormultiplizierten Werten. Deckkraft wird erst beim Einmischen der Ebene angewandt. Shaderprogramme und Uniform-Locations werden gecacht. Texturen werden beim Größenwechsel neu angelegt und bei Kontextverlust neu erzeugt.
+The renderer uses two reusable intermediate targets for the effect stages and two separate composition targets per GL context. Intermediate targets contain premultiplied RGBA. Color effects calculate with straight RGB and then multiply with alpha again; spatial effects and wet/dry work on premultiplied values. The opacity is only applied when the layer is mixed in. Shader programs and uniform locations are cached. Textures are created again on a size change and after a context loss.
 
-Clip- und Ebeneneffekte nutzen die jeweilige Wiedergabezeit der Ebene. Pause hält diese Uhr sowie Mediendecoder an; erneuter Launch setzt beides zurück. Gruppen- und Mastereffekte verwenden die kontinuierliche Kompositionszeit. Beide Ausgabeflächen nutzen dieselben Uhren und Decoder, haben aber eigene GL-Kontexte und Kompositionen; sie sind nicht frame-genau synchronisiert.
+Clip and layer effects use the respective playback time of the layer. Pause stops this clock and the media decoder; launching again resets both. Group and master effects use the continuous composition time. Both output surfaces use the same clocks and decoders but have their own GL contexts and compositions; they are not synchronized frame-accurately.
 
-## Neue Effekte im Entwicklungsbuild
+## New effects in the development build
 
-- **Alpha Contour** zeichnet Innen- und Außenkanten aus transparenten Bildbereichen. Farbe, Breite und weicher Rand lassen sich einstellen. Setze den Effekt hinter ein Keying, eine Maske oder eine Freistellung.
-- **Directional Blur** verwischt entlang eines Winkels. **Radial Blur** arbeitet um einen verschiebbaren Mittelpunkt und bietet Zoom- und Drehunschärfe.
-- **Color Curves** bietet je eine Kurve für Luma, Rot, Grün und Blau. Ziehe einen der fünf Stützpunkte vertikal im Diagramm oder stelle ihn am Regler ein. **3D LUT** lädt eine lokale `.cube`-Datei mit einer 3D-Tabelle von 2³ bis 33³. Farbwerte werden tetraedrisch interpoliert und in der Effektkette als SDR verarbeitet. Beide Effekte können die Korrektur über **Choose PNG mask…** auf einen Bildbereich beschränken.
-- **Freeze** hält das erste Bild nach Aktivierung. **Beat Stutter** nimmt ein Bild pro Beat-Unterteilung auf und hält es für den eingestellten Anteil des Taktrasters. **Learn on/off** und **Learn** belegen Bypass und Regler per MIDI. **Motion Particles** schätzt die Richtung aus zwei verkleinerten Bildern und legt Partikel darüber. Die Richtung kann bei schnellen Wechseln oder texturarmen Flächen ungenau sein.
-- **Custom filters → Import ISF filter…** übernimmt GLSL mit ISF-Header, einem Eingang namens `inputImage` und einem Renderpass. Unterstützt sind Float, Bool, Auswahlwerte und RGBA-Farbe. Die lokale Datei darf bis zu 32 KiB groß sein. Der Build prüft den Shader auf der GPU vor der Übernahme und speichert den Quelltext samt Metadaten in Session und Preset. Mehrpass-Shader, weitere Quellen, Audioeingänge und GLSL-Direktiven liegen außerhalb dieses Importformats. [ISF-Referenz](https://docs.isf.video/ref_json)
-- **Position on image…** öffnet bei **Vignette** und **Tilt-Shift** ein Standbild des Effekteingangs. Die Griffe ändern Mittelpunkt und Radius beziehungsweise Lage, Breite und Winkel des Schärfebands. **Apply** übernimmt die Position in einem Undo-Schritt.
-- **Add…** gruppiert Einzeleffekte nach Kategorien und durchsucht Namen und Beschreibungen. Der Stern speichert lokale Favoriten. **Recent** zeigt die zuletzt hinzugefügten Stufen der laufenden App. Am Regler stehen gespeicherter Wert, wirksamer Wert, Treiber und MIDI-Pickup.
+- **Alpha Contour** draws inner and outer edges from transparent parts of the image. Color, width and soft edge can be adjusted. Put the effect after a keyer, a mask or a cutout.
+- **Directional Blur** blurs along an angle. **Radial Blur** works around a movable center and offers zoom and spin blur.
+- **Color Curves** offers one curve each for luma, red, green and blue. Drag one of the five control points vertically in the diagram or set it with the slider. **3D LUT** loads a local `.cube` file with a 3D table of 2³ to 33³. Color values are interpolated tetrahedrally and processed as SDR in the effect chain. Both effects can limit the correction to a part of the image with **Choose PNG mask…**.
+- **Freeze** holds the first image after activation. **Beat Stutter** captures one image per beat subdivision and holds it for the configured share of the grid. **Learn on/off** and **Learn** assign the bypass and controls by MIDI. **Motion Particles** estimates the direction from two reduced images and puts particles on top. The direction can be inaccurate with fast changes or areas with little texture.
+- **Custom filters → Import ISF filter…** takes GLSL with an ISF header, an input named `inputImage` and one render pass. Float, bool, choice values and RGBA color are supported. The local file may be up to 32 KiB in size. The build checks the shader on the GPU before adopting it and stores the source text including metadata in the session and preset. Multi-pass shaders, further sources, audio inputs and GLSL directives are outside this import format. [ISF reference](https://docs.isf.video/ref_json)
+- **Position on image…** opens a still image of the effect input for **Vignette** and **Tilt-Shift**. The handles change the center and radius, or the position, width and angle of the focus band. **Apply** applies the position in one undo step.
+- **Add…** groups individual effects by category and searches names and descriptions. The star stores local favorites. **Recent** shows the stages added last in the running app. The control shows the stored value, effective value, driver and MIDI pickup.
 
-## Effektkatalog mit 81 Einträgen
+## Effect catalog with 81 entries
 
 ### Displacement
 
-Unter **Distortion & geometry → Displacement** mit **Choose map image…** eine lokale Bilddatei öffnen oder unter **Generator map…** einen eingebauten visuellen Generator auswählen. Die Karte wird auf das Eingangsbild angepasst. Ihr Rotkanal steuert den horizontalen, ihr Grünkanal den vertikalen Abtastversatz. Bei Bildkarten liegt der Neutralpunkt für beide Kanäle bei 128. Transparente Bereiche einer Karte dämpfen den Versatz bis auf null. Außerhalb des Eingangsbilds wird der nächstgelegene Randwert verwendet.
+Under **Distortion & geometry → Displacement**, open a local image file with **Choose map image…** or choose a built-in visual generator under **Generator map…**. The map is fitted to the input image. Its red channel controls the horizontal sampling offset, its green channel the vertical one. For image maps, the neutral point of both channels is 128. Transparent areas of a map dampen the offset down to zero. Outside the input image, the nearest edge value is used.
 
-**Strength** regelt den maximalen Versatz pro Achse. Bei 100 % sind es bis zu 20 % der kürzeren Bildseite, der Startwert ist 25 %. **Wet / dry** mischt das verzerrte Bild mit dem Original. Die Abtastung verschiebt Farbe und Alpha gemeinsam. Generatoren werden direkt im Effekt ausgewertet und folgen der Uhr der Effektkette. **Clear** entfernt die Map. Die Auswahl der Map ist rückgängig zu machen und der Stärkeregler unterstützt MIDI und numerische Treiber.
+**Strength** controls the maximum offset per axis. At 100 %, it is up to 20 % of the shorter image side; the start value is 25 %. **Wet / dry** mixes the distorted image with the original. The sampling moves color and alpha together. Generators are evaluated directly in the effect and follow the clock of the effect chain. **Clear** removes the map. Choosing the map can be undone, and the strength control supports MIDI and numeric drivers.
 
-PNG, JPEG, BMP, WebP und das erste GIF-Bild können als Bildkarte dienen. Fluxelier reduziert die Karte bei Bedarf auf höchstens 512 Pixel an der längsten Seite und ein komprimiertes Budget von 10 KiB. Sets, portable Pakete und Effektpresets enthalten die vorbereitete Karte bzw. den Generatornamen. Zum Öffnen einer gespeicherten **Displacement**-Stufe ist ein Build mit diesem Effekttyp erforderlich. Der Effekt arbeitet in einem GPU-Pass. Bildtexturen werden in ihrem GL-Kontext nach der aktiven Nutzung freigegeben.
+PNG, JPEG, BMP, WebP and the first GIF image can serve as an image map. If necessary, Fluxelier reduces the map to at most 512 pixels on the longest side and a compressed budget of 10 KiB. Sets, portable packages and effect presets contain the prepared map or the generator name. Opening a saved **Displacement** stage requires a build with this effect type. The effect works in one GPU pass. Image textures are released in their GL context after active use.
 
 ### Color Replace
 
-**Color Replace** ersetzt eine per Pipette gewählte Quellfarbe durch eine Zielfarbe. **Tolerance** setzt den Bereich der vollständigen Ersetzung, **Feather** den weichen Übergang zur Originalfarbe. Der Einzelpass erhält die bestehende Transparenz. [Pipette und Bedienung](MASKS_COLOR.md#selektiver-farbersatz)
+**Color Replace** replaces a source color chosen with the picker by a target color. **Tolerance** sets the range of complete replacement, **Feather** the soft transition to the original color. The single pass keeps the existing transparency. [Picker and usage](MASKS_COLOR.md#selective-color-replacement)
 
 ### Depth Mask
 
-**Model depth → Depth Mask** stellt den Vorder- oder Hintergrund transparent frei. **Depth cutoff** setzt die Grenze zwischen nah und fern, **Feather** glättet den Übergang. Der Effekt verwendet die vorhandene lokale Tiefenschätzung am Eingang der gewählten Effektstufe. [Bedienung und Tiefenkarte](SPOUT_DEPTH.md#vorder--oder-hintergrund-freistellen)
+**Model depth → Depth Mask** cuts out the foreground or background with transparency. **Depth cutoff** sets the boundary between near and far, **Feather** smooths the transition. The effect uses the existing local depth estimate at the input of the chosen effect stage. [Usage and depth map](SPOUT_DEPTH.md#cutting-out-the-foreground-or-background)
 
 ### Luma Mesh
 
-Füge **Luma Mesh** im Tab **Effects** über **+ Add…** einem Clip, einer Ebene oder dem Master hinzu. Die Helligkeit des Eingangs hebt die Knoten eines perspektivischen Rasters an. **Render mode** wechselt zwischen Drahtgitter und gefüllter Oberfläche. Die übrigen Regler gelten in beiden Modi.
+Add **Luma Mesh** to a clip, a layer or the master in the **Effects** tab with **+ Add…**. The brightness of the input raises the nodes of a grid in perspective. **Render mode** switches between a wireframe and a filled surface. The other controls apply in both modes.
 
-| Regler | Wirkung |
+| Control | Effect |
 | --- | --- |
-| **Strength** | Mischt das Ergebnis von 0 bis 100 % ein. |
-| **Render mode** | **Wireframe** zeichnet die Rasterkanten. **Surface** füllt die Zellen mit der Quellfarbe und schattiert das Relief. |
-| **Grid density** | Stellt unter **Parameters** 8 bis 48 Gitterzeilen ein. Die Zahl der Spalten folgt dem Seitenverhältnis und ist auf 96 begrenzt. |
-| **Height** | Steuert unter **Parameters** den Höhenunterschied zwischen Schwarz und Weiß von 0 bis 55 % der Bildhöhe. Bei 0 bleibt das Raster flach. |
-| **Tilt** | Neigt unter **Parameters** die Rasterebene von 0° bis 80°. Bei 0° blickst du frontal auf die Ebene. |
+| **Strength** | Mixes in the result from 0 to 100 %. |
+| **Render mode** | **Wireframe** draws the grid edges. **Surface** fills the cells with the source color and shades the relief. |
+| **Grid density** | Sets 8 to 48 grid rows under **Parameters**. The number of columns follows the aspect ratio and is limited to 96. |
+| **Height** | Controls the height difference between black and white from 0 to 55 % of the image height under **Parameters**. At 0, the grid stays flat. |
+| **Tilt** | Tilts the grid plane from 0° to 80° under **Parameters**. At 0°, you look at the plane from the front. |
 
-Ein GPU-Pass zeichnet das Relief in ein vorhandenes reduziertes Effektziel. Ein zweiter mischt Eingang und Relief mit vormultiplizierter Transparenz. Im Flächenmodus bestimmt ein Tiefenpuffer, welche Dreiecke bei einer Überlappung sichtbar sind. Vollständig transparente Aussparungen geben weiter hinten liegende Dreiecke frei. Die sichtbare Fläche übernimmt das Quell-Alpha. Im Drahtgitter bleiben die Bereiche zwischen den Linien bei voller Einmischung transparent. 0 % Strength, 0 % Wet / dry und Bypass überspringen beide Pässe.
+One GPU pass draws the relief into an existing reduced effect target. A second one mixes the input and relief with premultiplied transparency. In surface mode, a depth buffer determines which triangles are visible when they overlap. Completely transparent gaps reveal triangles that lie further back. The visible surface adopts the source alpha. In the wireframe, the areas between the lines stay transparent at full strength. 0 % Strength, 0 % Wet / dry and bypass skip both passes.
 
-Die Regler unterstützen Undo und MIDI-Learn. Numerische Regler lassen sich mit einem Driver verbinden. Ältere Luma-Mesh-Einstellungen öffnen im Modus **Wireframe**. Sets, Pakete und Presets mit gespeichertem **Render mode** benötigen Fluxelier 0.71.0 oder neuer. Sie verwenden Set-Schema 20 und Presetformat 2.
+The controls support undo and MIDI learn. Numeric controls can be connected to a driver. Older Luma Mesh settings open in **Wireframe** mode. Sets, packages and presets with a stored **Render mode** need Fluxelier 0.71.0 or later. They use set schema 20 and preset format 2.
 
-[Gemeinsame Renderziele](BLOOM.md#renderpfad-und-grenzen) · [Konzeptreferenz Mosh-Pro](https://moshpro.app/guides/effects/#luma-mesh)
+[Shared render targets](BLOOM.md#render-path-and-limits) · [Concept reference Mosh-Pro](https://moshpro.app/guides/effects/#luma-mesh)
 
 ### Pixel Sorting
 
-Füge **Pixel Sorting** im Tab **Effects** über **+ Add…** einem Clip, einer Ebene oder dem Master hinzu. **Strength** mischt den vollständigen Effekt ein. Unter **Parameters** stehen drei Einstellungen zur Verfügung.
+Add **Pixel Sorting** to a clip, a layer or the master in the **Effects** tab with **+ Add…**. **Strength** mixes in the complete effect. Three settings are available under **Parameters**.
 
-| Regler | Wirkung |
+| Control | Effect |
 | --- | --- |
-| **Sort direction** | **Horizontal** sortiert von links nach rechts, **Vertical** von oben nach unten. In jeder Strecke folgen dunklere vor helleren Bildzellen. |
-| **Brightness threshold** | Sortiert ab der gewählten Helligkeit. Dunklere und vollständig transparente Zellen begrenzen die Strecken. |
-| **Max streak length** | Begrenzt die Strecke auf 1 bis 20 % der jeweiligen Bildachse. |
+| **Sort direction** | **Horizontal** sorts from left to right, **Vertical** from top to bottom. In every run, darker cells come before brighter ones. |
+| **Brightness threshold** | Sorts from the chosen brightness upwards. Darker and completely transparent cells limit the runs. |
+| **Max streak length** | Limits the run to 1 to 20 % of the respective image axis. |
 
-Der Effekt ermittelt Reihenfolge und Grenzen auf einem Raster von höchstens 320 × 180 Zellen und versetzt die zugehörigen Bildbereiche bei der Rückmischung aus der Quelle in voller Auflösung. Der Renderer verwendet für Helligkeit und Sortierung die zwei vorhandenen reduzierten GPU-Ziele. Pro aktiver Stufe laufen bis zu drei GPU-Pässe. 0 % Strength, 0 % Wet / dry und Bypass überspringen alle Pässe. Sets, Pakete und Effekt-Presets mit Pixel Sorting benötigen Fluxelier 0.69.0 oder neuer. Sie verwenden Set-Schema 20 und Presetformat 2.
+The effect determines the order and boundaries on a grid of at most 320 × 180 cells and moves the related image areas from the source in full resolution during the recombination. The renderer uses the two existing reduced GPU targets for brightness and sorting. Up to three GPU passes run per active stage. 0 % Strength, 0 % Wet / dry and bypass skip all passes. Sets, packages and effect presets with Pixel Sorting need Fluxelier 0.69.0 or later. They use set schema 20 and preset format 2.
 
-[Konzeptreferenz Glitch Lab](https://play.google.com/store/apps/details?id=com.ilixa.glitch) · [Konzeptreferenz Mosh-Pro](https://moshpro.app/guides/effects/#pixel-sort)
+[Concept reference Glitch Lab](https://play.google.com/store/apps/details?id=com.ilixa.glitch) · [Concept reference Mosh-Pro](https://moshpro.app/guides/effects/#pixel-sort)
 
 ### Retro Palette
 
-Füge **Retro Palette** im Tab **Effects** über **+ Add…** einem Clip, einer Ebene oder dem Master hinzu. **Strength** mischt den Look ein. Bei voller Stärke und vollem Wet/Dry liegen alle deckenden Pixel am Ausgang dieser Stufe auf der gewählten Palette. Die Stufe erhält das Eingangs-Alpha.
+Add **Retro Palette** to a clip, a layer or the master in the **Effects** tab with **+ Add…**. **Strength** mixes in the look. At full strength and full wet/dry, all opaque pixels at the output of this stage lie on the chosen palette. The stage keeps the input alpha.
 
-| Palette | Feste Farben in Fluxelier |
+| Palette | Fixed colors in Fluxelier |
 | --- | --- |
-| **IBM EGA** | 16 Farben der BIOS-Standardpalette einschließlich Braun. [IBM EGA](https://bitsavers.trailing-edge.com/pdf/ibm/pc/IBM_Personal_Computer_Seminar_Proceedings/PC_Seminar_V02_N11_198411.pdf#page=7) |
-| **Commodore 64 · PAL** | 16 RGB-Referenzfarben nach Philip Timmermanns Pepto-PAL-Annäherung für den analogen VIC-II. [Pepto PAL](https://raw.githubusercontent.com/VICE-Team/svn-mirror/main/vice/data/C64/pepto-pal.vpl) · [Timmermann zur Berechnung](https://www.pepto.de/projects/colorvic/) |
-| **ZX Spectrum** | Acht Farbtöne bei normaler und erhöhter Helligkeit mit gemeinsamem Schwarz. In dieser sRGB-Darstellung entsprechen die Kanalstufen 205 und 255. [Sinclair BASIC Programming](https://worldofspectrum.org/ZXBasicManual/zxmanchap16.html) |
-| **IBM CGA · Mode 4** | Schwarz mit hellem Cyan, Magenta und Weiß. Diese Auswahl entspricht Palette 1 mit hoher Intensität. [IBM Color/Graphics Monitor Adapter](https://bitsavers.org/pdf/ibm/pc/cards/Technical_Reference_Options_and_Adapters_Volume_2_Apr84.pdf#page=52) |
-| **Amstrad CPC** | Die 27 Hardwarefarben als RGB-Gitter mit drei Stufen pro Kanal. [Amstrad Firmware Guide, Anhang V](https://www.cpcwiki.eu/imgs/e/ef/S968ap05.pdf) |
-| **Game Boy · DMG** | Vier Helligkeitsstufen in den Grüntönen einer festen LCD-Annäherung. [Nintendo Game Boy Programming Manual](https://files.nekoblog.org/uploads/pdf/39999184-GameBoy-Programming-Manual.pdf#page=46) |
-| **Sega Master System** | 64 Farben des Master-System-VDP als RGB-Gitter mit vier Stufen pro Kanal. [Sega Master System VDP](https://www.smspower.org/Development/SMSOfficialDocs) |
+| **IBM EGA** | 16 colors of the BIOS default palette including brown. [IBM EGA](https://bitsavers.trailing-edge.com/pdf/ibm/pc/IBM_Personal_Computer_Seminar_Proceedings/PC_Seminar_V02_N11_198411.pdf#page=7) |
+| **Commodore 64 · PAL** | 16 RGB reference colors after Philip Timmermann's Pepto PAL approximation of the analog VIC-II. [Pepto PAL](https://raw.githubusercontent.com/VICE-Team/svn-mirror/main/vice/data/C64/pepto-pal.vpl) · [Timmermann on the calculation](https://www.pepto.de/projects/colorvic/) |
+| **ZX Spectrum** | Eight hues at normal and increased brightness with a shared black. In this sRGB representation, the channel levels are 205 and 255. [Sinclair BASIC Programming](https://worldofspectrum.org/ZXBasicManual/zxmanchap16.html) |
+| **IBM CGA · Mode 4** | Black with light cyan, magenta and white. This selection corresponds to palette 1 with high intensity. [IBM Color/Graphics Monitor Adapter](https://bitsavers.org/pdf/ibm/pc/cards/Technical_Reference_Options_and_Adapters_Volume_2_Apr84.pdf#page=52) |
+| **Amstrad CPC** | The 27 hardware colors as an RGB grid with three levels per channel. [Amstrad Firmware Guide, Appendix V](https://www.cpcwiki.eu/imgs/e/ef/S968ap05.pdf) |
+| **Game Boy · DMG** | Four brightness levels in the green tones of a fixed LCD approximation. [Nintendo Game Boy Programming Manual](https://files.nekoblog.org/uploads/pdf/39999184-GameBoy-Programming-Manual.pdf#page=46) |
+| **Sega Master System** | 64 colors of the Master System VDP as an RGB grid with four levels per channel. [Sega Master System VDP](https://www.smspower.org/Development/SMSOfficialDocs) |
 
-Unter **Parameters** wählt **Dithering** zwischen **Off**, drei geordneten Bayer-Rastern (2 × 2, 4 × 4 und 8 × 8), **Clustered dots** für gruppierte Rasterpunkte und **Random** für ein räumlich stabiles Zufallsmuster. **Dither strength** beeinflusst, wie häufig Zwischenfarben durch die zweite Palettenfarbe im Muster dargestellt werden. **Dither cell size** skaliert das Raster relativ zur Bildhöhe von 1 bis 12 Pixeln bei 1080p.
+Under **Parameters**, **Dithering** chooses between **Off**, three ordered Bayer grids (2 × 2, 4 × 4 and 8 × 8), **Clustered dots** for grouped dots and **Random** for a spatially stable random pattern. **Dither strength** influences how often intermediate colors are represented by the second palette color in the pattern. **Dither cell size** scales the grid relative to the image height from 1 to 12 pixels at 1080p.
 
-#### Eigene Paletten
+#### Custom palettes
 
-Im Entwicklungsbuild nach 0.71.0 öffnet **Custom palette…** den Paletteneditor. Gib einen Namen und 1 bis 32 Farben als `#RRGGBB` oder `#RGB` ein. Die Farbfelder zeigen beim Tippen den jeweiligen Farbton. **Save and apply** speichert die Palette lokal und wendet sie auf den Effekt an. **Apply** übernimmt die aktuellen Farben für dieses Set. **Use system palette** schaltet zur zuvor ausgewählten Systempalette zurück. Die Dithering-Regler stehen in beiden Fällen unter **Parameters**.
+In the development build after 0.71.0, **Custom palette…** opens the palette editor. Enter a name and 1 to 32 colors as `#RRGGBB` or `#RGB`. The color swatches show the respective color while you type. **Save and apply** stores the palette locally and applies it to the effect. **Apply** adopts the current colors for this set. **Use system palette** switches back to the system palette selected before. In both cases, the dithering controls are under **Parameters**.
 
-Über **Effects → ••• → Retro palettes…** erreichst du dieselbe Bibliothek auch ohne ausgewählten Effekt. Wähle eine gespeicherte Palette, ändere Name oder Farben und bestätige mit **Save palette**. **Delete…** fragt vor dem Löschen des ausgewählten Eintrags nach. Sets, portable Set-Pakete und Effekt-Presets speichern Name und verwendete Farben in der Effektstufe. Sie behalten ihre Farben auch nach einer Umbenennung oder Löschung in der Bibliothek. Anwenden und Rückkehr zur Systempalette sind jeweils ein Undo-Schritt.
+**Effects → ••• → Retro palettes…** opens the same library even without a selected effect. Choose a stored palette, change the name or colors and confirm with **Save palette**. **Delete…** asks before deleting the selected entry. Sets, portable set packages and effect presets store the name and the colors used in the effect stage. They keep their colors even after the palette has been renamed or deleted in the library. Applying and returning to the system palette are one undo step each.
 
-Unter **Export → Selected palette…** speicherst du einen Eintrag als `.palette.json`. **Export → Palette package…** schreibt die angehakten gespeicherten Paletten gemeinsam als `.palettepack.json`. Öffne auf dem anderen Rechner **Import…** und wähle die Datei. Ein Paket wird vollständig übernommen, wenn alle Einträge Platz haben. Bei Namenskollisionen erhalten die importierten Paletten einen Nummernzusatz wie **Ink (2)**. In der lokalen Bibliothek unter `%LOCALAPPDATA%/VideoMixer/retro-palettes/library.json` ist Platz für 128 Paletten.
+**Export → Selected palette…** saves an entry as `.palette.json`. **Export → Palette package…** writes the ticked stored palettes together as `.palettepack.json`. On the other computer, open **Import…** and choose the file. A package is adopted completely if there is room for all entries. In case of name collisions, the imported palettes receive a number such as **Ink (2)**. The local library in `%LOCALAPPDATA%/VideoMixer/retro-palettes/library.json` has room for 128 palettes.
 
-#### Paletten automatisch erstellen
+#### Creating palettes automatically
 
-Öffne **Custom palette… → Generate…**. Mit **From image…** wählst du eine lokale PNG-, JPEG-, BMP-, WebP- oder GIF-Datei. Bei einem GIF wird das erste Bild gelesen. **Capture frame** übernimmt das Videobild am Eingang der gewählten Effektstufe in der Program-Vorschau. Das funktioniert auch bei pausierter Wiedergabe. Die Bibliothek unter **Effects → ••• → Retro palettes…** bietet die Erstellung aus einer Bilddatei.
+Open **Custom palette… → Generate…**. With **From image…**, choose a local PNG, JPEG, BMP, WebP or GIF file. For a GIF, the first image is read. **Capture frame** takes the video image at the input of the chosen effect stage in the Program preview. This also works with paused playback. The library under **Effects → ••• → Retro palettes…** offers creation from an image file.
 
-Mit **Colors** wählst du die gewünschte Anzahl von 1 bis 32 Farben. **Original** und **With palette** zeigen dieselbe Aufnahme nebeneinander. **Zoom** vergrößert beide Ansichten von 100 bis 800 %. Ziehe bei vergrößerter Ansicht mit der linken Maustaste in einem der beiden Bilder, um denselben Ausschnitt bis an die Bildränder zu verschieben. **Center** zentriert beide Ansichten bei der gewählten Vergrößerung. Darunter kannst du **Dithering method**, **Dither strength** und **Dither cell size** ausprobieren. Die Zellgröße wird wie im Effekt in Pixeln bei 1080p angezeigt. Die Ergebnisansicht berechnet das Raster in der Aufnahmeauflösung. Häufige, deckende Farben erhalten bei der Analyse mehr Gewicht. Bei weniger verfügbaren Farben zeigt die Vorschau die vorhandenen Farbfelder an.
+With **Colors**, choose the desired number of 1 to 32 colors. **Original** and **With palette** show the same capture next to each other. **Zoom** enlarges both views from 100 to 800 %. In the enlarged view, drag with the left mouse button in one of the two images to move the same section up to the image edges. **Center** centers both views at the chosen magnification. Below, you can try out **Dithering method**, **Dither strength** and **Dither cell size**. As in the effect, the cell size is shown in pixels at 1080p. The result view calculates the grid in the capture resolution. Frequent, opaque colors receive more weight in the analysis. If fewer colors are available, the preview shows the existing swatches.
 
-**Use colors** übernimmt die Farbfelder und deine Dithering-Änderungen in den Entwurf. **Save and apply** speichert die benannte Palette in der Bibliothek und übernimmt die Farben samt geänderter Dithering-Regler in einem Undo-Schritt in den Effekt. Die Dithering-Einstellungen werden mit dem Effekt im Set gespeichert. Die benannte Bibliothekspalette enthält ihre RGB-Farben.
+**Use colors** takes the swatches and your dithering changes into the draft. **Save and apply** stores the named palette in the library and applies the colors including changed dithering controls to the effect in one undo step. The dithering settings are stored with the effect in the set. The named library palette contains its RGB colors.
 
-Die Analyse arbeitet mit einer Aufnahme von höchstens 512 Pixeln an der längsten Seite. Bilddateien dürfen bis zu 64 MiB groß sein und bis zu 40 Megapixel enthalten. Die Bibliothek speichert die ermittelten RGB-Farben mit ihrem Namen.
+The analysis works with a capture of at most 512 pixels on the longest side. Image files may be up to 64 MiB in size and contain up to 40 megapixels. The library stores the determined RGB colors with their name.
 
-Die Farbzuordnung und das Dithering laufen in einem GPU-Pass. 0 % Strength, 0 % Wet / dry und Bypass überspringen die Stufe. Die Systempaletten sind ab Fluxelier 0.69.0 verfügbar, eigene Farben ab dem Entwicklungsbuild nach 0.71.0. Beide verwenden Set-Schema 20 und Presetformat 2.
+The color assignment and dithering run in one GPU pass. 0 % Strength, 0 % Wet / dry and bypass skip the stage. The system palettes are available from Fluxelier 0.69.0, custom colors from the development build after 0.71.0. Both use set schema 20 and preset format 2.
 
 ### Slit Scan
 
-Füge **Slit Scan** im Tab **Effects** über **+ Add…** einem Clip, einer Ebene oder dem Master hinzu. Der Effekt teilt das Bild in 64 Streifen. An der Startkante zeigt er das aktuelle Bild. In der gewählten Richtung folgen Streifen aus zunehmend älteren Bildständen.
+Add **Slit Scan** to a clip, a layer or the master in the **Effects** tab with **+ Add…**. The effect divides the image into 64 strips. At the starting edge, it shows the current image. In the chosen direction follow strips from increasingly older images.
 
-| Regler | Wirkung |
+| Control | Effect |
 | --- | --- |
-| **Strength** | Mischt den gesamten Effekt von 0 bis 100 % ein. |
-| **Direction** | **Left to right** und **Right to left** ergeben senkrechte Streifen. **Top to bottom** und **Bottom to top** ergeben waagerechte Streifen. Die erste Kante zeigt jeweils den jüngsten Stand. |
-| **Time span** | Wählt die maximale Zeitspanne von 0 bis 2 Sekunden. Beim Hinzufügen beträgt sie 1 Sekunde. Eine kürzere Zeitspanne hält schnelle Bewegungen enger zusammen. |
+| **Strength** | Mixes in the entire effect from 0 to 100 %. |
+| **Direction** | **Left to right** and **Right to left** produce vertical strips. **Top to bottom** and **Bottom to top** produce horizontal strips. The first edge always shows the most recent state. |
+| **Time span** | Chooses the maximum time span from 0 to 2 seconds. When added, it is 1 second. A shorter time span keeps fast movements closer together. |
 
-Der Verlauf füllt sich während der Wiedergabe. Solange eine angeforderte Bildzeit vor der ältesten verfügbaren Aufnahme im Zeitfenster liegt, verwendet der Streifen diese älteste Aufnahme. Dazwischen werden benachbarte Aufnahmen anhand ihrer Zeitstempel überblendet. Änderungen an Richtung oder Zeitspanne nutzen den vorhandenen Verlauf direkt. Clip- und Ebeneneffekte halten diesen Verlauf bei pausierter Quelle. Master-Effekte folgen der laufenden Renderer-Zeit.
+The history fills up during playback. As long as a requested image time lies before the oldest available capture in the time window, the strip uses this oldest capture. In between, neighboring captures are blended based on their timestamps. Changes to the direction or time span use the existing history directly. Clip and layer effects hold this history while the source is paused. Master effects follow the running renderer time.
 
-Pro Effektzweig und GL-Kontext verwendet Slit Scan eine RGBA8-Textur mit bis zu 25 Bildkacheln von höchstens 240 × 135 Pixeln. Zwischen Aufnahmen liegen mindestens 1/12 Sekunde. Pro Frame läuft ein Pass zum Mischen der Streifen und bei neuer Aufnahme ein weiterer in reduzierter Auflösung. Der Verlauf folgt der gemeinsamen Lebensdauer der [zeitbasierten Effekte](#trails-echo-und-feedback). 0 % Strength, 0 % Wet / dry, Time span 0 und Bypass geben die Textur frei. Sets, Pakete und Effekt-Presets mit Slit Scan benötigen Fluxelier 0.68.0 oder neuer. Sie verwenden Set-Schema 20 und Presetformat 2.
+Per effect branch and GL context, Slit Scan uses one RGBA8 texture with up to 25 image tiles of at most 240 × 135 pixels. There is at least 1/12 second between captures. One pass per frame mixes the strips, and a new capture takes another one in reduced resolution. The history follows the shared life cycle of the [time-based effects](#trails-echo-and-feedback). 0 % Strength, 0 % Wet / dry, Time span 0 and bypass release the texture. Sets, packages and effect presets with Slit Scan need Fluxelier 0.68.0 or later. They use set schema 20 and preset format 2.
 
-[Konzeptreferenz TimeSlicer Camera](https://apps.apple.com/us/app/timeslicer-camera/id6753163891) · [Konzeptreferenz Mosh-Pro](https://moshpro.app/guides/effects/#slit-scan)
+[Concept reference TimeSlicer Camera](https://apps.apple.com/us/app/timeslicer-camera/id6753163891) · [Concept reference Mosh-Pro](https://moshpro.app/guides/effects/#slit-scan)
 
-### Light Leak und Tilt-Shift
+### Light Leak and Tilt-Shift
 
-Wähle im Tab **Effects** den Clip, die Ebene oder den Master. Suche unter **+ Add…** nach **Light Leak** oder **Tilt-Shift**. **Strength** mischt den vollständigen Effekt von 0 bis 100 % ein. **Wet / dry** und Bypass funktionieren wie bei anderen Effekten.
+In the **Effects** tab, choose the clip, layer or master. Search for **Light Leak** or **Tilt-Shift** under **+ Add…**. **Strength** mixes in the complete effect from 0 to 100 %. **Wet / dry** and bypass work as with other effects.
 
-**Light Leak** überlagert einen weichen rotgoldenen Lichteinfall am linken Bildrand. Unter **Parameters** verstärkt **Beat animation** die Bewegung und das Pulsieren von 0 % (statisch) bis 100 % (volle Modulation). **Cycle** wählt ¼ bis 8 Beats pro Durchlauf. **Waveform**, **Phase** und **Gate width** formen die Bewegung. Die Animation verwendet BPM, Tap und Sync der Session und läuft bei pausiertem Quellbild weiter. Der prozedurale Shader erhält das Eingangs-Alpha. [Session-Beat](BEAT_EFFECTS.md) · [Konzeptreferenz 8mm Vintage Camera](https://apps.apple.com/de/app/8mm-vintage-camera/id406541444)
+**Light Leak** overlays a soft red-golden light leak at the left edge of the image. Under **Parameters**, **Beat animation** increases the movement and pulsing from 0 % (static) to 100 % (full modulation). **Cycle** chooses ¼ to 8 beats per pass. **Waveform**, **Phase** and **Gate width** shape the movement. The animation uses the BPM, Tap and Sync of the session and continues while the source image is paused. The procedural shader keeps the input alpha. [Session beat](BEAT_EFFECTS.md) · [Concept reference 8mm Vintage Camera](https://apps.apple.com/de/app/8mm-vintage-camera/id406541444)
 
-**Tilt-Shift** hält ein Band scharf und zeichnet die Umgebung mit einem weichen Übergang unscharf. Unter **Parameters** verschiebt **Band position X** die Mitte von links nach rechts und **Band position Y** von oben nach unten. **Band angle** dreht das Band von −90° bis +90°, mit 0° als waagerechtem Band. **Band width** misst die Breite relativ zur kürzeren Bildkante. Vier Pässe verwenden die zwei reduzierten GPU-Ziele aus Bloom für Weichzeichnung und Rückmischung. In der unscharfen Zone werden Farbe und Alpha gemeinsam gefiltert. [Gemeinsame Renderziele](BLOOM.md#renderpfad-und-grenzen) · [Konzeptreferenz Snapseed](https://support.google.com/snapseed/answer/3113907?hl=en)
+**Tilt-Shift** keeps a band in focus and blurs the surroundings with a soft transition. Under **Parameters**, **Band position X** moves the center from left to right and **Band position Y** from top to bottom. **Band angle** turns the band from −90° to +90°, with 0° as a horizontal band. **Band width** measures the width relative to the shorter image edge. Four passes use the two reduced GPU targets from Bloom for blurring and recombination. In the blurred zone, color and alpha are filtered together. [Shared render targets](BLOOM.md#render-path-and-limits) · [Concept reference Snapseed](https://support.google.com/snapseed/answer/3113907?hl=en)
 
-0 % Strength, 0 % Wet / dry und Bypass überspringen alle zugehörigen Pässe. Die Regler stehen für Undo und MIDI-Learn zur Verfügung. Sets, Pakete und Effekt-Presets mit einer der beiden Stufen benötigen Fluxelier 0.67.0 oder neuer. Sie verwenden Set-Schema 20 und Presetformat 2.
+0 % Strength, 0 % Wet / dry and bypass skip all related passes. The controls are available for undo and MIDI learn. Sets, packages and effect presets with one of the two stages need Fluxelier 0.67.0 or later. They use set schema 20 and preset format 2.
 
-### Selektive Farbkorrektur mit HSL
+### Selective color correction with HSL
 
-Füge **HSL Color Mixer** im Tab **Effects** für Clip, Ebene oder Master hinzu. Unter **Color ranges** wählst du Rot, Orange, Gelb, Grün, Cyan, Blau, Violett oder Magenta. Die Anzeige zeigt jeweils **Hue** (−60° bis +60°), **Saturation** und **Lightness** (je −100 % bis +100 %). Die neutrale Reglermitte entspricht 0. Die Korrekturen aller eingestellten Farbbereiche wirken gleichzeitig.
+Add **HSL Color Mixer** in the **Effects** tab to a clip, layer or master. Under **Color ranges**, choose red, orange, yellow, green, cyan, blue, violet or magenta. The display shows **Hue** (−60° to +60°), **Saturation** and **Lightness** (−100 % to +100 % each). The neutral center of the control corresponds to 0. The corrections of all configured color ranges act at the same time.
 
-Für gedämpftes Grün wähle **Green** und senke **Saturation**. Wechsle dann zu **Blue** und senke **Lightness** für dunkleres Blau. Orange lässt sich dabei neutral lassen. Benachbarte Bereiche überblenden weich anhand des ursprünglichen Farbtons. Nahezu graue Bildteile erhalten entsprechend ihrer Farbigkeit eine schwächere Korrektur.
+For muted green, choose **Green** and lower **Saturation**. Then switch to **Blue** and lower **Lightness** for darker blue. Orange can stay neutral. Neighboring ranges blend softly based on the original hue. Almost gray parts of the image receive a weaker correction according to their colorfulness.
 
-**Skin-tone protection** dämpft bei Werten über 0 % die Korrektur in warmen Rot- bis Gelborange-Tönen. Das Gewicht richtet sich nach dem Farbton und gilt auch für ähnlich gefärbte Objekte. **Strength** dosiert die gesamte Stufe. Die Regler unterstützen MIDI-Learn, Driver und Undo. Sets und eigene Presets speichern ihre Werte.
+At values above 0 %, **Skin-tone protection** dampens the correction in warm red to yellow-orange tones. The weight depends on the hue and also applies to objects of a similar color. **Strength** doses the entire stage. The controls support MIDI learn, drivers and undo. Sets and your own presets store their values.
 
-Die aktive Korrektur verwendet einen GPU-Pass auf den vorhandenen Effektzielen und übernimmt das Eingangs-Alpha. Mittige HSL-Regler, 0 % Strength, 0 % Wet / dry und Bypass überspringen den Pass. Sets, Pakete und Effekt-Presets mit dieser Stufe benötigen Fluxelier 0.59.0 oder neuer, auch auf Render-Nodes. Sie verwenden Set-Schema 19 und Presetformat 2.
+The active correction uses one GPU pass on the existing effect targets and adopts the input alpha. Centered HSL controls, 0 % Strength, 0 % Wet / dry and bypass skip the pass. Sets, packages and effect presets with this stage need Fluxelier 0.59.0 or later, also on render nodes. They use set schema 19 and preset format 2.
 
-### Objektiv-Looks
+### Lens looks
 
-Wähle im Tab **Effects** den Clip, die Ebene oder den Master. Suche nach **Vintage Glass** oder **Anamorphic Streaks** und klicke **+ Add**. Die beiden Presets findest du unter **Effects → ••• → Browse library…** mit dem Suchwort **lens**.
+In the **Effects** tab, choose the clip, layer or master. Search for **Vintage Glass** or **Anamorphic Streaks** and click **+ Add**. The two presets are under **Effects → ••• → Browse library…** with the search word **lens**.
 
-- **Vintage Glass** gewichtet leichte Unschärfe, Vignette und rot-blaue Farbsäume mit zunehmendem Abstand zur Bildmitte. Der Farbfilter verwendet einen GPU-Pass und übernimmt das Eingangs-Alpha.
-- **Anamorphic Streaks** zieht aus hellen Bildstellen schmale, kühle Streifen nach links und rechts. Die Helligkeit fällt mit dem Abstand ab. Der Schein kann über transparente Bereiche reichen. Die Stufe verwendet die Helligkeitsauswahl aus Bloom, drei horizontale Filterdurchläufe und eine Rückmischung auf den vorhandenen Zielen. [Gemeinsamer SDR-Renderpfad](BLOOM.md#renderpfad-und-grenzen)
+- **Vintage Glass** weights slight blur, vignette and red-blue color fringes with increasing distance from the image center. The color filter uses one GPU pass and adopts the input alpha.
+- **Anamorphic Streaks** draws narrow, cool streaks to the left and right from bright parts of the image. The brightness decreases with the distance. The glow can extend across transparent areas. The stage uses the brightness selection from Bloom, three horizontal filter passes and a recombination on the existing targets. [Shared SDR render path](BLOOM.md#render-path-and-limits)
 
-**Strength** mischt den vollständigen Look von 0 bis 100 % ein. **Learn** und **Drive** binden den Regler an MIDI bzw. numerische Modulatoren. Bypass, 0 % Strength und 0 % Wet / dry überspringen alle zugehörigen Pässe.
+**Strength** mixes in the complete look from 0 to 100 %. **Learn** and **Drive** bind the control to MIDI or numeric modulators. Bypass, 0 % Strength and 0 % Wet / dry skip all related passes.
 
-Sets, Pakete und Presets mit diesen zwei Effekttypen benötigen Fluxelier 0.58.0 oder neuer, auch auf Render-Nodes. Sie verwenden Set-Schema 19 und Presetformat 2.
+Sets, packages and presets with these two effect types need Fluxelier 0.58.0 or later, also on render nodes. They use set schema 19 and preset format 2.
 
-### Foto-Looks und Halation
+### Photo looks and Halation
 
-Wähle im Tab **Effects** den Clip, die Ebene oder den Master. Suche nach dem Namen und klicke **+ Add**. Die drei Foto-Looks stehen auch unter **Effects → ••• → Browse library…** mit dem Suchwort **photo** bereit.
+In the **Effects** tab, choose the clip, layer or master. Search for the name and click **+ Add**. The three photo looks are also available under **Effects → ••• → Browse library…** with the search word **photo**.
 
-| Look | Wirkung |
+| Look | Effect |
 | --- | --- |
-| **Golden Hour** | Wärmt vor allem die Lichter und mildert den Kontrast. |
-| **Matte Editorial** | Hebt die dunklen Töne an, dämpft Weiß und entsättigt die Farben. |
-| **Bleach Bypass** | Vertieft die Schatten, betont helle Töne und lässt nur einen Teil der ursprünglichen Farbe stehen. |
+| **Golden Hour** | Mainly warms the highlights and softens the contrast. |
+| **Matte Editorial** | Raises the dark tones, dampens white and desaturates the colors. |
+| **Bleach Bypass** | Deepens the shadows, emphasizes bright tones and leaves only part of the original color. |
 
-**Strength** mischt den vollständigen Look ein. 0 % zeigt den Eingang, 100 % den vollen Look. Jede Stufe verwendet einen GPU-Pass und erhält das Eingangs-Alpha. **Learn** und **Drive** binden Strength an MIDI bzw. numerische Modulatoren.
+**Strength** mixes in the complete look. 0 % shows the input, 100 % the full look. Every stage uses one GPU pass and keeps the input alpha. **Learn** and **Drive** bind Strength to MIDI or numeric modulators.
 
-**Halation** legt einen rotorangenen Saum um helle Kanten. Unter **Parameters** wählt **Threshold** die Helligkeit aus, **Transition** regelt den weichen Übergang und **Radius** bestimmt die Ausdehnung bis 3,5 % der Bildhöhe. Der Effekt zieht den lokalen Anteil der Lichter vom unscharfen Lichtsignal ab. Dadurch bleibt der Saum in der Umgebung der Lichter und kann über eine transparente Kante hinausreichen. Er verwendet vier Pässe und dieselben beiden reduzierten Ziele wie Bloom. Bypass, 0 % Strength, 0 % Wet / dry und Radius null überspringen alle Halation-Pässe. [Gemeinsamer SDR-Renderpfad](BLOOM.md#renderpfad-und-grenzen)
+**Halation** puts a red-orange fringe around bright edges. Under **Parameters**, **Threshold** selects the brightness, **Transition** controls the soft transition and **Radius** determines the extent up to 3.5 % of the image height. The effect subtracts the local share of the highlights from the blurred light signal. The fringe therefore stays in the surroundings of the highlights and can extend beyond a transparent edge. It uses four passes and the same two reduced targets as Bloom. Bypass, 0 % Strength, 0 % Wet / dry and a radius of zero skip all Halation passes. [Shared SDR render path](BLOOM.md#render-path-and-limits)
 
-Sets, Pakete und Presets mit diesen vier Effekttypen benötigen Fluxelier 0.57.0 oder neuer, auch auf Render-Nodes. Sie verwenden Set-Schema 19 und Presetformat 2.
+Sets, packages and presets with these four effect types need Fluxelier 0.57.0 or later, also on render nodes. They use set schema 19 and preset format 2.
 
-### Fluid warp, Image / text mask, Relief light und HUD Scanner
+### Fluid warp, Image / text mask, Relief light and HUD Scanner
 
-- **Fluid warp** biegt Schrift, Konturen und Texturen mit einem bewegten zweidimensionalen Feld. **Strength** dosiert den Versatz. Unter **Parameters** ändert **Structure size** die Größe der Falten bezogen auf die kürzere Bildkante. **Speed** regelt die Zyklen pro Sekunde. Bei 0 Hz steht das Feld still. Die Bewegung folgt der jeweiligen Clip-, Ebenen- oder Master-Uhr. Die drei Regler können über **Learn** und **Drive** an MIDI bzw. numerische Modulatoren gebunden werden. [Number One / Another One bei 3:42](https://www.youtube.com/watch?v=TaEoAJw_0Zc&t=222s)
-- **Image / text mask** öffnet über **Choose PNG…** eine lokale Maske. Wähle **Alpha** für eine PNG mit transparentem Hintergrund oder **Luminance** für helle Schrift und Formen auf dunklem Grund. **Feather** macht den Rand weich, **Keep → Outside** invertiert die Maske. Die PNG-Fläche sitzt zentriert und in ihrem Seitenverhältnis. **Clear** entfernt die Maske und gibt den Eingang frei. [Sokia bei 0:47](https://www.youtube.com/watch?v=ilHnGKGPsy8&t=47s)
-- **Relief light** berechnet Schatten und Glanz aus den Helligkeitskanten im Eingang. **Strength**, **Light direction** und **Highlight sharpness** formen das Licht. Das Eingangs-Alpha bleibt erhalten. [Ziphead bei 1:13](https://www.youtube.com/watch?v=Y_lm0cZOkeA&t=73s)
-- **HUD Scanner** liegt unter **Set → Add content** in der Generatorauswahl. Wähle einen leeren Slot mit höherer Ebenennummer als das Motiv und klicke **Add generator**. Ringe, Skalenstriche und Scannerarm liegen auf transparentem Grund. Der Arm dreht sich einmal pro acht Beats, ein Ring pulsiert auf jedem Beat. Der Takt folgt dem Set-Tempo auch bei pausierter Quelle. [Sokia bei 1:57](https://www.youtube.com/watch?v=ilHnGKGPsy8&t=117s)
+- **Fluid warp** bends lettering, contours and textures with a moving two-dimensional field. **Strength** doses the offset. Under **Parameters**, **Structure size** changes the size of the folds relative to the shorter image edge. **Speed** controls the cycles per second. At 0 Hz, the field stands still. The movement follows the respective clip, layer or master clock. The three controls can be bound to MIDI or numeric modulators with **Learn** and **Drive**. [Number One / Another One at 3:42](https://www.youtube.com/watch?v=TaEoAJw_0Zc&t=222s)
+- **Image / text mask** opens a local mask with **Choose PNG…**. Choose **Alpha** for a PNG with a transparent background or **Luminance** for bright lettering and shapes on a dark background. **Feather** makes the edge soft, **Keep → Outside** inverts the mask. The PNG area is centered and keeps its aspect ratio. **Clear** removes the mask and releases the input. [Sokia at 0:47](https://www.youtube.com/watch?v=ilHnGKGPsy8&t=47s)
+- **Relief light** calculates shadow and gloss from the brightness edges in the input. **Strength**, **Light direction** and **Highlight sharpness** shape the light. The input alpha is kept. [Ziphead at 1:13](https://www.youtube.com/watch?v=Y_lm0cZOkeA&t=73s)
+- **HUD Scanner** is in the generator selection under **Set → Add content**. Choose an empty slot with a higher layer number than the subject and click **Add generator**. Rings, scale marks and a scanner arm lie on a transparent background. The arm turns once per eight beats, one ring pulses on every beat. The rhythm follows the set tempo even while the source is paused. [Sokia at 1:57](https://www.youtube.com/watch?v=ilHnGKGPsy8&t=117s)
 
-Die drei Effektstufen stehen an Clip, Ebene und Master zur Verfügung und benötigen je einen Pass auf vorhandenen GPU-Zielen. Null Stärke, Null Mix und Bypass überspringen den Pass. Ohne gewählte PNG wird die Maskenstufe ebenfalls übersprungen.
+The three effect stages are available on clips, layers and the master and need one pass each on existing GPU targets. Zero strength, zero mix and bypass skip the pass. Without a chosen PNG, the mask stage is skipped as well.
 
-Die Maske speichert Alpha und alpha-gewichtete Helligkeit mit höchstens 512 Pixeln an der längsten Kante. Komplexe Masken werden weiter verkleinert, bis die komprimierte Abdeckung in die Effektdatei passt. Der Import akzeptiert PNGs bis 64 MiB und 40 Megapixel. Set, Paket und Preset tragen die Abdeckung mit. Import und Clear sind einzeln rückgängig zu machen. Jeder GL-Kontext lädt die gerade verwendeten Masken als kleine Zweikanaltexturen, verwendet sie erneut und gibt ungenutzte Texturen frei.
+The mask stores alpha and alpha-weighted brightness with at most 512 pixels on the longest edge. Complex masks are reduced further until the compressed coverage fits into the effect file. The import accepts PNGs up to 64 MiB and 40 megapixels. The set, package and preset carry the coverage along. Import and Clear can be undone individually. Every GL context loads the masks currently in use as small two-channel textures, reuses them and releases unused textures.
 
-Sets, Pakete und Presets mit diesen Stufen oder dem Generator benötigen Fluxelier 0.56.0 oder neuer. Set-Schema 19 und Presetformat 2 bleiben erhalten.
+Sets, packages and presets with these stages or the generator need Fluxelier 0.56.0 or later. Set schema 19 and preset format 2 are kept.
 
-### Contour lines, Beat multi-echo und Partikellinien
+### Contour lines, Beat multi-echo and particle lines
 
-- **Contour lines** interpretiert die Bildhelligkeit als Höhe und zeichnet Linien an den Stufen gleicher Helligkeit. **Density** setzt die Zahl der Stufen, **Line width** die Breite bezogen auf 1080p. **Scan strength** dosiert den Lichtstreifen von links nach rechts. **Scan rate** bestimmt die Durchläufe pro Sekunde und parkt den Streifen bei 0 Hz in der Bildmitte. Der Effekt erhält das Eingangs-Alpha und nutzt einen GPU-Pass. [Sokia bei 0:23](https://www.youtube.com/watch?v=ilHnGKGPsy8&t=23s)
-- **Beat multi-echo** mischt bis zu drei frühere Bildstände über den aktuellen Eingang. **Spacing** wählt das Raster von ⅛ bis 2 Beats, **X offset per echo** staffelt die Kopien zur Seite und **Opacity per step** bestimmt, wie stark jede ältere Kopie verblasst. Für Tanzsilhouetten lässt sich ein Keying-Effekt davor einsetzen. [Ziphead bei 2:50](https://www.youtube.com/watch?v=Y_lm0cZOkeA&t=170s)
-- **Image to particles** zeichnet ab **Link strength** über 0 % Linien zwischen Paaren aus dem ursprünglichen Punktraster. **Link reach** bestimmt, bis zu welcher Entfernung die auseinanderdriftenden Punkte verbunden bleiben. Die Linien übernehmen Farbe und Transparenz von beiden Enden. Bei Link strength 0 % erscheint die bisherige Punktdarstellung. [Ziphead bei 0:24](https://www.youtube.com/watch?v=Y_lm0cZOkeA&t=24s)
+- **Contour lines** interprets the image brightness as height and draws lines at the steps of equal brightness. **Density** sets the number of steps, **Line width** the width relative to 1080p. **Scan strength** doses the light strip from left to right. **Scan rate** determines the passes per second and parks the strip in the image center at 0 Hz. The effect keeps the input alpha and uses one GPU pass. [Sokia at 0:23](https://www.youtube.com/watch?v=ilHnGKGPsy8&t=23s)
+- **Beat multi-echo** mixes up to three earlier images over the current input. **Spacing** chooses the grid from ⅛ to 2 beats, **X offset per echo** staggers the copies to the side and **Opacity per step** determines how much every older copy fades. For dance silhouettes, a keying effect can be placed before it. [Ziphead at 2:50](https://www.youtube.com/watch?v=Y_lm0cZOkeA&t=170s)
+- With **Link strength** above 0 %, **Image to particles** draws lines between pairs from the original dot grid. **Link reach** determines up to which distance the dots stay connected as they drift apart. The lines adopt the color and transparency from both ends. At Link strength 0 %, the previous dot display appears. [Ziphead at 0:24](https://www.youtube.com/watch?v=Y_lm0cZOkeA&t=24s)
 
-Beat multi-echo nimmt pro beobachtetem Beat-Intervall höchstens ein Bild auf. Der aktuelle Stand und die drei früheren Stände belegen vier Kacheln einer RGBA8-Textur bis 480 × 270 pro Effektzweig und GL-Kontext. Pro Bild läuft ein Durchgang zur Rückmischung, plus ein Durchgang bei neuer Aufnahme. Pausierte Quellen halten ihre Historie. Änderungen am Abstand, ein zurückgesetzter Beat oder übersprungene Intervalle leeren die Folge. Quellwechsel, Bypass, Kontextverlust und Blackout verwenden die gemeinsame Historienverwaltung.
+Beat multi-echo captures at most one image per observed beat interval. The current state and the three earlier states occupy four tiles of an RGBA8 texture of up to 480 × 270 per effect branch and GL context. One pass for the recombination runs per image, plus one pass for a new capture. Paused sources hold their history. Changes to the spacing, a reset beat or skipped intervals empty the sequence. Source changes, bypass, context loss and blackout use the shared history management.
 
-Partikellinien nutzen einen zusätzlichen Zeichenpass auf demselben reduzierten Ziel wie die Punkte. Pro Punkt gibt es höchstens zwei Kandidaten für eine Verbindung. Ein vollständig transparenter Endpunkt unterdrückt die Verbindung. Scan und Partikeldrift folgen der Clip-, Ebenen- oder Master-Uhr. Die Beat-Abstände des Echos folgen dem Set-Tempo.
+Particle lines use an additional drawing pass on the same reduced target as the dots. There are at most two candidates for a connection per dot. A completely transparent end point suppresses the connection. Scan and particle drift follow the clip, layer or master clock. The beat spacing of the echo follows the set tempo.
 
-Sets, Pakete und Presets mit Contour lines, Beat multi-echo oder gespeicherten Werten für die Partikellinien erfordern Fluxelier 0.55.0 oder neuer, auch auf Render-Nodes. Sie verwenden Schema 19 und Presetformat 2.
+Sets, packages and presets with Contour lines, Beat multi-echo or stored values for the particle lines require Fluxelier 0.55.0 or later, also on render nodes. They use schema 19 and preset format 2.
 
-### Prismatic shards, Light rays und Image to particles
+### Prismatic shards, Light rays and Image to particles
 
-Die drei Effekte stehen über **Effects → + Add…** an Clip, Ebene und Master zur Verfügung. Zusätzliche Regler öffnen sich unter **Parameters**.
+The three effects are available on clips, layers and the master through **Effects → + Add…**. Additional controls open under **Parameters**.
 
-| Effekt | Einstellung und Wirkung |
+| Effect | Setting and result |
 | --- | --- |
-| **Prismatic shards** | **Offset** versetzt schräge Segmente gegeneinander. **Shard size** ändert das Raster. **Color fringe** trennt Rot und Blau an den Kanten der Segmente. Bei 0 % Offset fügt sich das Bild zusammen. |
-| **Light rays** | **Ray strength** dosiert den Lichtfächer. **Highlight threshold** wählt die hellen Bereiche. **Ray length** bestimmt die Reichweite. **Light origin X/Y** positionieren den Ursprung von links und von oben. Helle Bereiche können Strahlen über die Alphakante hinaus erzeugen. |
-| **Image to particles** | **Scatter** blendet das Eingangsbild in eine bewegte 2D-Punktwolke über. Die Punkte übernehmen Farbe und Alpha des Eingangs. **Density**, **Dot size** und **Drift rate** steuern Raster, Punktgröße und Bewegung. Ein PNG mit Alpha oder vorgeschaltetes Keying liefert eine Silhouette. Bei 0 % Scatter erscheint das Originalbild. |
+| **Prismatic shards** | **Offset** moves slanted segments against each other. **Shard size** changes the grid. **Color fringe** separates red and blue at the edges of the segments. At 0 % Offset, the image fits together. |
+| **Light rays** | **Ray strength** doses the fan of light. **Highlight threshold** selects the bright areas. **Ray length** determines the reach. **Light origin X/Y** position the origin from the left and from the top. Bright areas can create rays beyond the alpha edge. |
+| **Image to particles** | **Scatter** fades the input image into a moving 2D point cloud. The dots adopt the color and alpha of the input. **Density**, **Dot size** and **Drift rate** control the grid, dot size and movement. A PNG with alpha or a keyer placed before it provides a silhouette. At 0 % Scatter, the original image appears. |
 
-Für MIDI **Learn** neben **Offset** wählen und den gewünschten Regler bewegen. Für einen regelmäßigen Puls **Drive** neben **Offset** öffnen, **LFO**, **Sine** und **Beats** wählen, **Cycle** auf 1 sowie **From** auf 0 und **To** auf etwa 0,8 setzen und **Apply driver** drücken. Die Session-Beat-Uhr läuft auch bei pausiertem Clip weiter. Eine manuelle Änderung oder MIDI nach der Werteabholung übernimmt den Regler. **Resume driver** gibt ihn wieder an den LFO. [Performance-Steuerung](PERFORMANCE_CONTROLS.md)
+For MIDI, choose **Learn** next to **Offset** and move the desired control. For a regular pulse, open **Drive** next to **Offset**, choose **LFO**, **Sine** and **Beats**, set **Cycle** to 1, **From** to 0 and **To** to about 0.8 and press **Apply driver**. The session beat clock continues while the clip is paused. A manual change or MIDI after the pickup takes over the control. **Resume driver** gives it back to the LFO. [Performance controls](PERFORMANCE_CONTROLS.md)
 
-Prismatic shards benötigt einen GPU-Pass. Light rays wählt in verkleinerter Auflösung Highlights aus, tastet sie mit 24 gewichteten Abfragen in Richtung des Lichtursprungs ab und mischt die Strahlen im dritten Pass zurück. Image to particles zeichnet höchstens 11.520 Punkte je Stufe und mischt sie über Wet / dry mit dem Eingang. Die Verarbeitung braucht zwei Pässe für Punkte oder drei mit Partikellinien. Beide Mehrpass-Effekte teilen die zwei reduzierten RGBA8-Ziele (höchstens 960 × 540) mit Bloom. Die Stufen arbeiten ohne Bildhistorie. Bypass, Wet / dry bei 0 % oder der jeweilige Hauptregler bei 0 % überspringen alle Pässe.
+Prismatic shards needs one GPU pass. Light rays selects highlights in reduced resolution, samples them with 24 weighted lookups in the direction of the light origin and mixes the rays back in the third pass. Image to particles draws at most 11,520 dots per stage and mixes them with the input through Wet / dry. The processing needs two passes for dots or three with particle lines. Both multi-pass effects share the two reduced RGBA8 targets (at most 960 × 540) with Bloom. The stages work without an image history. Bypass, Wet / dry at 0 % or the respective main control at 0 % skip all passes.
 
-Sets, portable Pakete und Effekt-Presets mit einer dieser Stufen benötigen Fluxelier 0.54.0 oder neuer, auch auf Render-Nodes. Sie verwenden Schema 19 bzw. Presetformat 2. Die Bildideen stammen aus [Number One / Another One von CNCD und Fairlight](https://www.youtube.com/watch?v=TaEoAJw_0Zc).
+Sets, portable packages and effect presets with one of these stages need Fluxelier 0.54.0 or later, also on render nodes. They use schema 19 or preset format 2. The visual ideas come from [Number One / Another One by CNCD and Fairlight](https://www.youtube.com/watch?v=TaEoAJw_0Zc).
 
 ### Hand cutout
 
-Eine Webcam oberhalb eines Hintergrundclips starten und **Hand cutout** in der Clip- oder Ebenenkette aktivieren. Das gleichnamige Preset verwendet 100 % **Coverage** und **Opacity**. Die Freistellung folgt einer lokal erkannten Hand anhand von 21 Punkten. Eine gefüllte Handfläche und geformte Finger ergeben die Maske. Außerhalb der erkannten Form bleibt der Kamera-Clip transparent. **Coverage** beeinflusst die Abdeckung an den Konturen. **Opacity** steuert die Deckkraft des Ausschnitts.
+Start a webcam above a background clip and enable **Hand cutout** in the clip or layer chain. The preset of the same name uses 100 % **Coverage** and **Opacity**. The cutout follows a locally detected hand based on 21 points. A filled palm and shaped fingers form the mask. Outside the detected shape, the camera clip stays transparent. **Coverage** influences the coverage at the contours. **Opacity** controls the opacity of the cutout.
 
-Der Kamera-Key läuft vor den übrigen Clip- und Ebeneneffekten. Bei mehreren aktiven Hand-Stufen für dieselbe Kameraquelle hat die erste Stufe in der Clip-Kette Vorrang, dann die Ebene. Die Auswertung verwendet die erste geeignete laufende Kamera und teilt dasselbe ausgewertete Kamerabild mit Vorschau und Ausgabe. Bei verdeckten oder am Bildrand abgeschnittenen Fingern kann die modellbasierte Kontur von der realen Handkante abweichen. Beim Start, bei fehlender Erkennung und bei Inferenzfehlern bleibt der aktive Kamera-Key transparent. Der Tooltip des Live-Status zeigt den Zustand an.
+The camera key runs before the other clip and layer effects. With several active hand stages for the same camera source, the first stage in the clip chain takes precedence, then the layer. The evaluation uses the first suitable running camera and shares the same evaluated camera image with the preview and output. If fingers are covered or cut off at the image edge, the model-based contour can differ from the real edge of the hand. At the start, without a detection and after inference errors, the active camera key stays transparent. The tooltip of the live status shows the state.
 
-Die mitgelieferten CPU-Modelle werden erst für einen aktiven Kamera-Key geladen. Die Analyse verwendet höchstens ein laufendes Modellpaar und greift bei jedem Durchlauf auf das jeweils letzte Kamerabild zu. Bilder und Handpunkte bleiben während des Betriebs im Arbeitsspeicher. Das Auswertungsmodell benötigt unter Windows das Microsoft Visual C++ Redistributable für x64. Sets und Presets mit dieser Stufe benötigen Fluxelier 0.51 oder neuer. [Lizenz- und Modellnachweise](../THIRD_PARTY_NOTICES.md)
+The included CPU models are only loaded for an active camera key. The analysis uses at most one running pair of models and accesses the latest camera image with every pass. Images and hand points stay in memory during operation. On Windows, the evaluation model needs the Microsoft Visual C++ Redistributable for x64. Sets and presets with this stage need Fluxelier 0.51 or later. [License and model references](../THIRD_PARTY_NOTICES.md)
 
-### Gradient map und Frame difference
+### Gradient map and Frame difference
 
-**Gradient map** färbt Schatten, Mitteltöne und Lichter nach Helligkeit ein. Unter **Parameters** lassen sich die RGB-Farben aller drei Bereiche und der Helligkeitspunkt der mittleren Farbe einstellen. Der Effekt braucht einen GPU-Pass und erhält Eingangs-Alpha. **Copper dusk** und **Glacier ink** sind zwei vorkonfigurierte Looks. [Konzeptreferenz: Notch Tritone](https://manual.notch.one/2026.2/en/docs/reference/nodes/post-fx/colour/tritone/?versionRedirect=2026.1)
+**Gradient map** colors shadows, midtones and highlights according to brightness. Under **Parameters**, the RGB colors of all three ranges and the brightness point of the middle color can be adjusted. The effect needs one GPU pass and keeps the input alpha. **Copper dusk** and **Glacier ink** are two preconfigured looks. [Concept reference: Notch Tritone](https://manual.notch.one/2026.2/en/docs/reference/nodes/post-fx/colour/tritone/?versionRedirect=2026.1)
 
-**Frame difference** vergleicht das Eingangsbild mit der vorherigen Stichprobe auf demselben Raster. **Change threshold** blendet geringe Änderungen aus, **Transition** steuert den weichen Übergang. **Motion matte** zeigt die Änderung in Graustufen. Bei Datei-, Shader- und Masterketten gibt **Motion cutout** die Farbe an veränderten Stellen aus und macht unveränderte Stellen transparent. [Konzeptreferenz: Notch Frame Difference](https://manual.notch.one/2026.2/en/docs/reference/nodes/post-fx/image-processing/frame-difference/?versionRedirect=2026.1)
+**Frame difference** compares the input image with the previous sample on the same grid. **Change threshold** hides small changes, **Transition** controls the soft transition. **Motion matte** shows the change in grayscale. In file, shader and master chains, **Motion cutout** outputs the color at changed places and makes unchanged places transparent. [Concept reference: Notch Frame Difference](https://manual.notch.one/2026.2/en/docs/reference/nodes/post-fx/image-processing/frame-difference/?versionRedirect=2026.1)
 
-Sets und Presets mit diesen beiden Typen benötigen Fluxelier 0.50 oder neuer, auch auf Nodes.
+Sets and presets with these two types need Fluxelier 0.50 or later, also on nodes.
 
-**Motion cutout auf einer Webcam** vergleicht neue Bilder in Clip- und Ebenenketten mit einer Referenz der Kameraansicht. Halte den Bereich beim Einschalten oder nach einem Wechsel für etwa anderthalb Sekunden frei. Der Effekt schätzt gemeinsame Farb- und Helligkeitsverschiebungen, glättet kleine Löcher und übernimmt die Kameraansicht nach rund fünf Sekunden gemessener Ruhe als neue Referenz. Ein länger still gehaltenes Objekt kann dadurch in den Hintergrund übergehen. Bewegen sich Gesicht, Kamera oder Gegenstände im Raum, kann der Effekt diese Änderungen als Vordergrund erfassen. Zum bewussten Neueinlernen den Effekt kurz aus- und einschalten.
+**Motion cutout on a webcam** compares new images in clip and layer chains with a reference of the camera view. Keep the area clear for about one and a half seconds when enabling it or after a change. The effect estimates common color and brightness shifts, smooths small holes and adopts the camera view as a new reference after about five seconds of measured rest. An object that is held still for longer can therefore merge into the background. If a face, the camera or objects in the room move, the effect can detect these changes as foreground. To learn the background again deliberately, switch the effect off and on briefly.
 
-Bei wiederholtem Rendern desselben Kamerabilds und bei Pause hält die Maske. Sie bleibt im GL-Kontext und nutzt zwei bisherige Halbauflösungs-Ziele und ein kleines Raster für die Ruhe-Erkennung. Die Master-Kette vergleicht zeitlich abgetastete Bilder der gesamten Komposition.
+The mask holds when the same camera image is rendered repeatedly and during a pause. It stays in the GL context and uses two existing half-resolution targets and a small grid to detect rest. The master chain compares temporally sampled images of the entire composition.
 
-#### Bewegte Motive vor statischem Hintergrund
+#### Moving subjects in front of a static background
 
-**Motion cutout + hands** kombiniert die Bewegungsmaske einer Live-Kamera mit der gefüllten Form einer lokal erkannten Hand. Wähle dafür **Output → Motion cutout** und **Camera hand fill → On** oder verwende das Preset. Richte eine fest montierte Kamera auf einen möglichst gleichbleibenden Hintergrund und halte diesen beim Start etwa 1,35 Sekunden frei. Die Referenz bleibt danach fest, damit auch langsame Bewegungen und kurz stillstehende Motive sichtbar bleiben. Bei einem neuen Hintergrund den Clip neu starten oder die Stufe aus- und wieder einschalten. Der kombinierte Kamera-Key verarbeitet das abgestimmte Bild vor den übrigen Effekten. Bei fehlender Handerkennung bleibt die Bewegungsmaske verfügbar.
+**Motion cutout + hands** combines the motion mask of a live camera with the filled shape of a locally detected hand. Choose **Output → Motion cutout** and **Camera hand fill → On** for this, or use the preset. Point a fixed camera at a background that stays as constant as possible and keep it clear for about 1.35 seconds at the start. The reference then stays fixed so that slow movements and subjects that briefly stand still remain visible. With a new background, launch the clip again or switch the stage off and on. The combined camera key processes the matched image before the other effects. If no hand is detected, the motion mask stays available.
 
-Bei Video- und GIF-Dateien setzt das Preset **File reference → Static background**. Der Effekt verwendet je Renderfläche das erste Bild beim Start der Stufe als feste Referenz. Öffne die Ausgabe vor dem Clipstart und setze den In-Punkt auf ein Bild mit freiem Hintergrund. Das passt zu einer Aufnahme mit fester Kamera und möglichst gleichbleibendem Hintergrund. **Previous frame** vergleicht stattdessen mit der vorherigen Stichprobe. Beide Zusatzparameter stehen ab 0.51 bereit.
+For video and GIF files, the preset sets **File reference → Static background**. For each render surface, the effect uses the first image at the start of the stage as a fixed reference. Open the output before launching the clip and set the In point to an image with a clear background. This suits a recording with a fixed camera and a background that stays as constant as possible. **Previous frame** compares with the previous sample instead. Both additional parameters are available from 0.51.
 
-Mit 0.51.1 berücksichtigt das Preset Farbunterschiede unabhängig von der Helligkeit und rechnet am Rand den Anteil der Referenzfarbe aus dem Vordergrund heraus. Eine lokale Personenerkennung ergänzt die Maske, wenn die Stufe direkt das Video oder GIF verarbeitet. Sie untersucht die erste geeignete laufende Quelle anhand des jeweils letzten dekodierten Bildes und liefert die Maske passend zu genau diesem Bild. Die Hintergrundreferenz trägt die Freistellung auch bei nicht verfügbarer Personenerkennung, bei vorgelagerten Effekten oder während einer Loop-Überblendung. Modell und Auswertung bleiben lokal. [Modellnachweis](../THIRD_PARTY_NOTICES.md)
+From 0.51.1, the preset considers color differences independently of the brightness and removes the share of the reference color from the foreground at the edge. A local person detection supplements the mask if the stage processes the video or GIF directly. It examines the first suitable running source based on the latest decoded image and delivers the mask matching exactly this image. The background reference also carries the cutout when person detection is not available, with effects placed before it or during a loop crossfade. The model and evaluation stay local. [Model reference](../THIRD_PARTY_NOTICES.md)
 
-Ab 0.51.2 prüft das Preset nach der Maskenfüllung erneut, ob Farbe und relative Sättigung zum farbigen Referenzhintergrund passen. Dadurch kann auch dessen beschattete Fläche zwischen Arm und Körper transparent bleiben. Deckkraft und Randübergang folgen weiterhin den Einstellungen des Presets.
+From 0.51.2, the preset checks again after filling the mask whether color and relative saturation match the colored reference background. Its shaded area between arm and body can therefore stay transparent as well. Opacity and edge transition still follow the settings of the preset.
 
-### Trails, Echo und Feedback
+### Trails, Echo and Feedback
 
-Die Effekte sind unter **Effects** verfügbar. Starte mit **Light trails**, **Step echo** oder **Spiral feedback** in der Preset-Bibliothek.
+The effects are available under **Effects**. Start with **Light trails**, **Step echo** or **Spiral feedback** in the preset library.
 
-| Effekt | Verhalten |
+| Effect | Behavior |
 | --- | --- |
-| **Trails** | Helle Bildanteile früherer Frames bleiben sichtbar und klingen mit der gewählten Halbwertszeit aus. |
-| **Echo** | Mischt ein gespeichertes früheres Eingangsbild bei. Der Effekt aktualisiert die Stichprobe in Abständen von 0,1 bis 1 Sekunde. |
-| **Feedback** | Mischt das vorherige Ergebnis mit dem aktuellen Eingang. Zoom, Drehung und Drift formen die Wiederholung. |
+| **Trails** | Bright parts of earlier frames stay visible and fade with the chosen half-life. |
+| **Echo** | Mixes in a stored earlier input image. The effect updates the sample at intervals of 0.1 to 1 second. |
+| **Feedback** | Mixes the previous result with the current input. Zoom, rotation and drift shape the repetition. |
 
-Trails und Feedback bieten eine Halbwertszeit von 0,1 bis 2,5 Sekunden. Die Historie eines Clip- oder Ebeneneffekts folgt seiner Wiedergabezeit. Master-Effekte verwenden die kontinuierliche Renderer-Zeit. Bei Quell- oder Bereichswechsel, Retrigger, Größenwechsel und Blackout wird die betroffene Historie verworfen. Bypass und Mix 0 geben unbenutzte Bilder frei. Fade-Zweige besitzen getrennte Historien.
+Trails and Feedback offer a half-life of 0.1 to 2.5 seconds. The history of a clip or layer effect follows its playback time. Master effects use the continuous renderer time. On a source or range change, a retrigger, a size change and blackout, the affected history is discarded. Bypass and Mix 0 release unused images. Fade branches have separate histories.
 
-Pro GL-Kontext können bis zu acht Effektzweige eigene Historien führen. Trails, Echo, Feedback und Frame difference nutzen je zwei RGBA8-Ziele in halber Auflösung, begrenzt auf 480 × 270. Das Grundbudget für diese Historien umfasst knapp 8 MiB pro Kontext. Beat multi-echo nutzt innerhalb dieses Budgets ein Ziel gleicher Maximalgröße. Slit Scan belegt je Zweig höchstens rund 3,1 MiB und erreicht bei acht aktiven Zweigen insgesamt knapp 25 MiB. Der Webcam-Cutout ergänzt je aktivem Zweig ein 20 × 13 großes Raster. Für Trails, Echo, Feedback und Motion matte läuft ein GPU-Pass für das Ergebnis und bei neuer Stichprobe ein zweiter in reduzierter Auflösung. Der Webcam-Cutout aktualisiert Referenz, Raster und Maske in reduzierter Auflösung. Für die Statistik verwendet er ein Pixel eines vorhandenen Zwischenziels. Darüber hinausgehende Effektzweige geben das Eingangssignal durch und melden die Grenze. Der Renderer arbeitet mit vormultipliziertem Alpha. Die Bildhistorie bleibt zur Laufzeit im jeweiligen GL-Kontext. Trails, Echo und Feedback benötigen Fluxelier 0.42 oder neuer, auch auf Nodes.
+Up to eight effect branches per GL context can keep their own histories. Trails, Echo, Feedback and Frame difference use two RGBA8 targets each in half resolution, limited to 480 × 270. The basic budget for these histories is just under 8 MiB per context. Within this budget, Beat multi-echo uses one target of the same maximum size. Slit Scan takes at most about 3.1 MiB per branch and reaches just under 25 MiB in total with eight active branches. The webcam cutout adds a grid of 20 × 13 per active branch. For Trails, Echo, Feedback and Motion matte, one GPU pass runs for the result and, for a new sample, a second one in reduced resolution. The webcam cutout updates the reference, grid and mask in reduced resolution. For the statistics, it uses one pixel of an existing intermediate target. Effect branches beyond this pass the input signal through and report the limit. The renderer works with premultiplied alpha. At runtime, the image history stays in the respective GL context. Trails, Echo and Feedback need Fluxelier 0.42 or later, also on nodes.
 
-### Retro-Effekte und Filmlooks
+### Retro effects and film looks
 
-Unter **Effects** stehen die fünf neuen Effektstufen auf Clip-, Ebenen- und Master-Ebene bereit. Der Filter **retro** unter **Effects → ••• → Browse library…** zeigt die neuen Rezepte zusammen mit **CRT lines**.
+The five new effect stages are available on clips, layers and the master under **Effects**. The filter **retro** under **Effects → ••• → Browse library…** shows the new recipes together with **CRT lines**.
 
-| Effekt | Einstellung und Wirkung |
+| Effect | Setting and result |
 | --- | --- |
-| **CRT** | Röhrenwölbung, Scanlines, Phosphormaske, Rasterdichte und Randabfall. **Studio CRT** bietet einen Ausgangspunkt. |
-| **VHS** | Zeilenversatz, Farbverschmierung, wanderndes Tracking-Band und Aussetzer. **Worn tape** verstärkt den abgenutzten Bandlook. |
-| **1-bit dithering** | Geordnetes 4×4-Dither mit Schwellwert, Zellgröße und zwei RGB-Farben. Bei Mix 100 % hat die Effektstufe zwei Ausgabefarben. **Two-tone print** verwendet dunkles Petrol und warmes Papierweiß. |
-| **Film grain** | Größe, Schattendosierung, farbiges Korn und Änderungsrate. Eine Rate von 0 hält das Muster fest. |
-| **Film look** | Tonwertkurve, Fade, Sättigung, Wärme getrennt für Schatten und Lichter sowie gewichtetes Schwarzweiß. **Cool slide**, **Faded negative** und **Silver print** kombinieren die Farbkorrektur mit Filmkorn. |
+| **CRT** | Tube curvature, scanlines, phosphor mask, grid density and edge falloff. **Studio CRT** offers a starting point. |
+| **VHS** | Line offset, color smear, a moving tracking band and dropouts. **Worn tape** intensifies the worn tape look. |
+| **1-bit dithering** | Ordered 4×4 dither with threshold, cell size and two RGB colors. At Mix 100 %, the effect stage has two output colors. **Two-tone print** uses dark petrol and warm paper white. |
+| **Film grain** | Size, shadow weighting, colored grain and rate of change. A rate of 0 holds the pattern. |
+| **Film look** | Tone curve, fade, saturation, warmth separately for shadows and highlights as well as weighted black and white. **Cool slide**, **Faded negative** and **Silver print** combine the color correction with film grain. |
 
-**Pixelize** kombiniert **Pixelate** mit Farbstufenreduktion. In der Effektsuche finden beide Schreibweisen die Rasterstufe. Die fünf neuen Effekte verwenden je einen GPU-Pass auf vorhandenen Zwischenzielen. VHS und Filmkorn folgen der Zeit ihres Clip-, Ebenen- oder Master-Kontexts. Die Filmlooks verwenden eigene analytische Kurven. Bei der Verwendung neuer Effekttypen benötigen Sets und Presets Fluxelier 0.41 oder neuer, auch auf Nodes.
+**Pixelize** combines **Pixelate** with a reduction of color levels. The effect search finds the stage with both spellings. The five new effects use one GPU pass each on existing intermediate targets. VHS and film grain follow the time of their clip, layer or master context. The film looks use original analytical curves. When new effect types are used, sets and presets need Fluxelier 0.41 or later, also on nodes.
 
 ### VHS Glitch
 
-Füge **VHS Glitch** über **Effects → + Add…** einem Clip, einer Ebene oder dem Master hinzu. Der Effekt simuliert einen kurzen Tracking-Ausfall. Das Bild rollt vertikal aus dem sichtbaren Bereich, horizontale Streifen springen seitlich und helle Störstriche liegen über dem Bild. Zwischen den Ausfällen kehrt das saubere Bild zurück. Als Ausgangspunkt für den kräftigen Look aus dem Intro findest du **Tracking failure** unter **Effects → ••• → Presets**. [Videoreferenz ab 0:02](https://www.youtube.com/watch?v=vdSFpNo9Yzs&t=2s)
+Add **VHS Glitch** to a clip, a layer or the master with **Effects → + Add…**. The effect simulates a short tracking failure. The image rolls vertically out of the visible area, horizontal strips jump sideways and bright noise lines lie over the image. Between the failures, the clean image returns. As a starting point for the strong look from the intro, use **Tracking failure** under **Effects → ••• → Presets**. [Video reference from 0:02](https://www.youtube.com/watch?v=vdSFpNo9Yzs&t=2s)
 
-| Regler | Wirkung |
+| Control | Effect |
 | --- | --- |
-| **Strength** | Mischt den gesamten Glitch ein. |
-| **Picture roll** | Steuert den vertikalen Bildsprung. Bei 100 % kann die Bildinformation kurz vollständig ausfallen. |
-| **Horizontal tear** | Steuert den seitlichen Versatz von Zeilen und breiteren Streifen. |
-| **Tape static** | Dosiert helle Punkte und kurze horizontale Störstriche. |
-| **Color bleed** | Mischt verschobene Farbe und farbige Störlinien am Rand des Signalbands ein. |
-| **Burst rate** | Wiederholt die Störung mit 0,25 bis 2 Hz. |
-| **Start delay** | Verschiebt den ersten Ausfall um bis zu vier Sekunden auf der jeweiligen Effektzeit. |
+| **Strength** | Mixes in the entire glitch. |
+| **Picture roll** | Controls the vertical image jump. At 100 %, the image information can briefly fail completely. |
+| **Horizontal tear** | Controls the sideways offset of lines and wider strips. |
+| **Tape static** | Doses bright dots and short horizontal noise lines. |
+| **Color bleed** | Mixes in shifted color and colored noise lines at the edge of the signal band. |
+| **Burst rate** | Repeats the disturbance at 0.25 to 2 Hz. |
+| **Start delay** | Moves the first failure by up to four seconds on the respective effect time. |
 
-Clip- und Ebeneneffekte folgen der Wiedergabezeit des aktiven Clips. Beim Pausieren friert der Glitch dort mit ein. Auf dem Master läuft er mit der Rendererzeit weiter. Der Effekt zeichnet in einem GPU-Pass auf vorhandene Ziele und erhält das Eingangs-Alpha. Die Regler stehen für MIDI-Learn zur Verfügung. Sets und Presets mit **VHS Glitch** benötigen einen Build mit diesem Effekttyp, auch auf Nodes.
+Clip and layer effects follow the playback time of the active clip. When it is paused, the glitch freezes as well. On the master, it continues with the renderer time. The effect draws in one GPU pass on existing targets and keeps the input alpha. The controls are available for MIDI learn. Sets and presets with **VHS Glitch** need a build with this effect type, also on nodes.
 
-### Retro- und Glitch-Presets
+### Retro and glitch presets
 
-Alle fünf Looks sind unter **Effects → ••• → Presets** und in **Browse library…** verfügbar. Wähle die Effektkette eines Clips, einer Ebene oder des Masters.
+All five looks are available under **Effects → ••• → Presets** and in **Browse library…**. Choose the effect chain of a clip, a layer or the master.
 
-| Preset | Effektkette und Look |
+| Preset | Effect chain and look |
 | --- | --- |
-| **VHS Tracking Intro** | **VHS → VHS Glitch → CRT**. Leichter Bandlook, dann ein kräftiger Bildsprung mit dunklem Signalausfall und hellen Störstrichen. Auf einem frisch gestarteten Clip setzt der erste Ausfall nach 2,6 Sekunden ein. |
-| **Tube Monitor** | **Film grain → CRT**. Feines Rauschen, sichtbare Scanlines, Phosphormaske und Röhrenwölbung. |
-| **RGB Fringes** | **RGB shift → Chromatic aberration**. Seitlich versetzte Farbkanäle und zusätzliche Farbsäume am Bildrand. |
-| **Pixel Tear** | **Pixel Sorting → RGB shift**. Helle Bildbereiche ziehen waagerechte Streifen mit einem leichten Farbversatz. |
-| **Beat Skip** | **Beat Stutter → Slit Scan**. Hält das Bild auf halben Beats kurz fest und verschleppt es in waagerechten Zeitstreifen. |
+| **VHS Tracking Intro** | **VHS → VHS Glitch → CRT**. A slight tape look, then a strong image jump with a dark signal failure and bright noise lines. On a freshly launched clip, the first failure starts after 2.6 seconds. |
+| **Tube Monitor** | **Film grain → CRT**. Fine noise, visible scanlines, phosphor mask and tube curvature. |
+| **RGB Fringes** | **RGB shift → Chromatic aberration**. Color channels shifted sideways and additional color fringes at the image edge. |
+| **Pixel Tear** | **Pixel Sorting → RGB shift**. Bright areas draw horizontal streaks with a slight color offset. |
+| **Beat Skip** | **Beat Stutter → Slit Scan**. Briefly holds the image on half beats and drags it along in horizontal time strips. |
 
-### Schwarzweiß, Vignette und Filmkorn
+### Black and white, vignette and film grain
 
-- **Film look** wandelt das Bild bei **Monochrome** 100 % mit getrennten Gewichtungen für Rot, Grün und Blau in Schwarzweiß um. **Tone curve contrast** und **Fade** formen die Tonwerte. **Silver print** ist ein fertiger Schwarzweiß-Look mit Filmkorn.
-- **Vignette** dunkelt den Bildrand ab. Im Entwicklungsbuild steuern **Center X** und **Center Y** den Mittelpunkt, **Radius** den inneren Bereich und **Feather** die Breite des Übergangs. **Strength** dosiert die Abdunklung. Die Standardwerte entsprechen der bisherigen mittigen Vignette.
-- **Film grain** bietet **Strength**, **Grain size**, **Shadow weighting**, **Color grain** und **Grain rate**. Für neutrales Korn stellst du **Color grain** auf 0 %.
+- At **Monochrome** 100 %, **Film look** converts the image to black and white with separate weights for red, green and blue. **Tone curve contrast** and **Fade** shape the tones. **Silver print** is a finished black-and-white look with film grain.
+- **Vignette** darkens the image edge. In the development build, **Center X** and **Center Y** control the center, **Radius** the inner area and **Feather** the width of the transition. **Strength** doses the darkening. The default values correspond to the previous centered vignette.
+- **Film grain** offers **Strength**, **Grain size**, **Shadow weighting**, **Color grain** and **Grain rate**. For neutral grain, set **Color grain** to 0 %.
 
-Beat pulse, Beat motion und die Animation von Light Leak folgen dem Session-Beat, auch bei pausierter Quelle. Jede dieser Stufen rendert in einem Pass. [Parameter und Zeitvertrag](BEAT_EFFECTS.md)
+Beat pulse, Beat motion and the animation of Light Leak follow the session beat, even while the source is paused. Each of these stages renders in one pass. [Parameters and time contract](BEAT_EFFECTS.md)
 
-Bloom verwendet seit 0.24 einen vierstufigen Mehrpasspfad. Zwei reduzierte RGBA8-Ziele pro GL-Kontext werden seriell mit Halation, Light rays, Anamorphic Streaks, Tilt-Shift, Pixel Sorting, Luma Mesh und Image to particles geteilt. Die Ziele haben etwa halbe Auflösung und sind auf 960 × 540 begrenzt. Nach einem Frame ohne aktiven Nutzer werden diese Ziele freigegeben. [Alpha-Vertrag und Grenzen von Bloom](BLOOM.md)
+Since 0.24, Bloom uses a four-stage multi-pass path. Two reduced RGBA8 targets per GL context are shared serially with Halation, Light rays, Anamorphic Streaks, Tilt-Shift, Pixel Sorting, Luma Mesh and Image to particles. The targets have about half the resolution and are limited to 960 × 540. After a frame without an active user, these targets are released. [Alpha contract and limits of Bloom](BLOOM.md)
 
-Alle Effekte lassen sich auf Clip, Ebene und Master kombinieren, umsortieren, umgehen und über Wet/Dry mischen. Die bisherigen Stufen behalten ihren Hauptparameter. Luma Key, Chroma Key und Transform ergänzen mehrere Zahlen-/Auswahlparameter; siehe [EFFECT_PARAMETERS.md](EFFECT_PARAMETERS.md).
+All effects can be combined on clips, layers and the master, reordered, bypassed and mixed with Wet/Dry. The previous stages keep their main parameter. Luma Key, Chroma Key and Transform add several numeric/choice parameters; see [EFFECT_PARAMETERS.md](EFFECT_PARAMETERS.md).
 
-| Familie | Implementiert | Hauptparameter / Verhalten |
+| Family | Implemented | Main parameter / behavior |
 | --- | --- | --- |
-| Farbe | Desaturate, Invert, Brightness, Contrast, Saturation, Hue shift, Retro Palette | Entsättigung, Inversion, Gain, Kontrast, Sättigung, Farbrotation und Paletten mit Dithering |
-| Tonwerte | Posterize, Threshold, Sepia, Solarize | Anzahl Tonstufen, Schwelle, Sepiastärke, kanalweise Solarisation oberhalb der Schwelle |
-| Bildstruktur | Pixelate, Blur, Edge detect, Sharpen, Pixel Sorting | Blockgröße, einfacher Neunpunkt-Blur, Kantenstärke, Schärfung und sortierte Helligkeitsstreifen |
-| Geometrie | Mirror, Zoom, Rotate, Kaleidoscope, Twirl, Wave distortion, Fluid warp, Luma Mesh | Spiegelung, Zoom, Winkel, Segmente, Wirbel, Wellen, bewegtes Verzerrungsfeld und perspektivisches Höhenraster |
-| Optik | Vignette, RGB shift, Chromatic aberration, Vintage Glass, Anamorphic Streaks, Tilt-Shift | Randabdunklung, Farbtrennung, Glaslook, waagerechte Lichtstreifen und selektive Unschärfe |
-| Raster / Zeit | Halftone, Scanlines, Strobe | Schwarzweiß-Punktraster nach Helligkeit, horizontale Linien, Blitzfrequenz |
-| Beat-Animation | Beat pulse, Beat motion, Light Leak | BPM-synchrone Helligkeit, Bewegung oder Lichteinfall mit einstellbarer Wellenform, Phase und Zyklusdauer |
-| Bildhistorie | Slit Scan | Senkrechte oder waagerechte Zeitstreifen mit bis zu zwei Sekunden Abstand zwischen erster und letzter Kante |
-| Keying | Luma key, Chroma key | Helligkeits-/RGB-Schlüssel, weiche Kante, Invertierung; Chroma zusätzlich RGB-Farbe und Spill-Unterdrückung |
-| Mehrparameter-Geometrie | Transform | X/Y-Position, Gesamt-/Achsskalierung, Drehung und Pivot; transparente Außenseiten |
-| Maskierung | Shape mask, Image / text mask | Prozedurales Rechteck/Ellipse oder PNG-Abdeckung. Invertierung, weiche Kanten und Multiplikation mit Eingangs-Alpha |
-| Licht | Bloom, Halation, Relief light | Weicher Schein, rotorangener Saum aus SDR-Highlights oder richtungsabhängiger Glanz und Schatten an Helligkeitskanten |
+| Color | Desaturate, Invert, Brightness, Contrast, Saturation, Hue shift, Retro Palette | Desaturation, inversion, gain, contrast, saturation, color rotation and palettes with dithering |
+| Tones | Posterize, Threshold, Sepia, Solarize | Number of tone levels, threshold, sepia strength, per-channel solarization above the threshold |
+| Image structure | Pixelate, Blur, Edge detect, Sharpen, Pixel Sorting | Block size, simple nine-point blur, edge strength, sharpening and sorted brightness streaks |
+| Geometry | Mirror, Zoom, Rotate, Kaleidoscope, Twirl, Wave distortion, Fluid warp, Luma Mesh | Mirroring, zoom, angle, segments, twirl, waves, a moving distortion field and a height grid in perspective |
+| Optics | Vignette, RGB shift, Chromatic aberration, Vintage Glass, Anamorphic Streaks, Tilt-Shift | Edge darkening, color separation, glass look, horizontal light streaks and selective blur |
+| Grid / time | Halftone, Scanlines, Strobe | Black-and-white dot grid by brightness, horizontal lines, flash frequency |
+| Beat animation | Beat pulse, Beat motion, Light Leak | BPM-synchronous brightness, movement or light leak with adjustable waveform, phase and cycle length |
+| Image history | Slit Scan | Vertical or horizontal time strips with up to two seconds between the first and last edge |
+| Keying | Luma key, Chroma key | Brightness/RGB key, soft edge, inversion; Chroma additionally RGB color and spill suppression |
+| Multi-parameter geometry | Transform | X/Y position, overall/axis scaling, rotation and pivot; transparent outside |
+| Masking | Shape mask, Image / text mask | Procedural rectangle/ellipse or PNG coverage. Inversion, soft edges and multiplication with the input alpha |
+| Light | Bloom, Halation, Relief light | Soft glow, red-orange fringe from SDR highlights, or directional gloss and shadow at brightness edges |
 
-Die acht Erweiterungen in 0.4 verwenden ausschließlich eigene GLSL-Implementierungen. Chromatic Aberration unterscheidet sich vom vorhandenen RGB shift durch die radiale Trennung. Halftone stellt dunkle Flächen als größere schwarze Rasterpunkte dar und bewahrt die Eingangs-Transparenz. Scanlines dunkelt ein festes Linienraster ab. Twirl ist bei Amount 50 % neutral; Wave distortion folgt der jeweiligen Clip-/Ebenen- bzw. Master-Uhr. Pixel-/Rastergrößen orientieren sich überwiegend an einer normierten Bildhöhe; Antialiasing kann zwischen Vorschau und großer Ausgabe abweichen.
+The eight extensions in 0.4 only use original GLSL implementations. Chromatic Aberration differs from the existing RGB shift through its radial separation. Halftone represents dark areas as larger black dots and preserves the input transparency. Scanlines darkens a fixed line grid. Twirl is neutral at Amount 50 %; Wave distortion follows the respective clip/layer or master clock. Pixel/grid sizes are mostly based on a normalized image height; antialiasing can differ between the preview and a large output.
 
-## Weitere umsetzbare Effektfamilien
+## Further feasible effect families
 
-Einschätzung anhand der bestehenden Renderarchitektur; folgende Funktionen sind noch nicht implementiert:
+Assessment based on the existing render architecture; the following functions are not implemented yet:
 
-| Ausbau | Nötige Erweiterung | Sinnvolle Reihenfolge |
+| Extension | Required work | Sensible order |
 | --- | --- | --- |
-| Größerer Gaussian Blur, weitere Glow-Varianten | Bloom-Mehrpasspfad seit 0.24 vorhanden; zusätzliche Qualitäts-/Auflösungsstufen benötigen eigene Tests | Der aktuelle Blur bleibt ein einfacher Filter; Bloom verändert ihn nicht |
-| Motion Blur | Zeitlich gewichtete Mehrfachabtastung und eigene Lastmessungen | Auf den begrenzten zeitbasierten Effektpfad aufbauen |
-| Eigene Effekt-Shader | Dokumentierter Eingangstextur-/Uniform-Vertrag, Versionierung, Diagnose, Grenzen für Ressourcen | Nach Mehrparameter- und Mehrpassmodell |
+| Larger Gaussian blur, further glow variants | The Bloom multi-pass path has been available since 0.24; additional quality/resolution levels need their own tests | The current Blur stays a simple filter; Bloom does not change it |
+| Motion blur | Temporally weighted multisampling and separate load measurements | Build on the limited time-based effect path |
+| Multi-pass effect shaders | Single-pass ISF filters are available; multi-pass needs resource limits, versioning and diagnostics | After the multi-parameter and multi-pass model |
 
-Diese Familien sind in C#/OpenGL grundsätzlich ohne zusätzliche kommerzielle Pakete darstellbar. Für hochwertige Ergebnisse brauchen sie die genannten Architekturarbeiten und jeweils eigene Pixel-/Leistungstests; sie sollten nicht als weitere Bedeutung eines einzelnen Amount-Reglers versteckt werden.
+These families can in principle be implemented in C#/OpenGL without additional commercial packages. For high-quality results, they need the architecture work mentioned and their own pixel/performance tests; they should not be hidden as another meaning of a single Amount control.
 
-## Einen Effekt ergänzen
+## Adding an effect
 
-1. Einen neuen `EffectKind` am Ende des Enums ergänzen und einen Katalogeintrag mit verständlichem Parameter, neutralem Standard und Beschreibung hinzufügen.
-2. Für Einzelpass-Effekte den GLSL-Zweig in `EffectShaders.Body` ergänzen. `ReducedEffectPipeline.cs` verwaltet die gemeinsamen Ziele für Bloom, Halation, Light rays, Anamorphic Streaks, Tilt-Shift, Pixel Sorting, Luma Mesh und Image to particles. Transparenz bewahren und GL im Kontextcallback ausführen. Bestehende Zwischenziele im nächsten Frame wiederverwenden.
-3. Der Editor unterstützt den Katalogeintrag automatisch. Weitere Zahlen-/Auswahlparameter in EffectParameters mit stabilen Keys definieren; Uniforms und Editor werden daraus erzeugt. Ressourcenparameter brauchen einen eigenen Vertrag.
-4. Erwartete Bildwerte oder räumliche Unterschiede in `EffectSmokeTest` ergänzen. Der vorhandene Test kompiliert jeden Katalogeintrag und prüft Bypass; spezifisches Verhalten braucht eine zusätzliche Pixelprüfung.
-5. Den Effekt gezielt auf der GPU prüfen. Für ein gebündeltes Release läuft die vollständige GPU-Suite. README und Katalog aktualisieren, bei neuen Abhängigkeiten auch die Lizenzübersicht.
+1. Add a new `EffectKind` at the end of the enum and a catalog entry with an understandable parameter, neutral default and description.
+2. For single-pass effects, add the GLSL branch in `EffectShaders.Body`. `ReducedEffectPipeline.cs` manages the shared targets for Bloom, Halation, Light rays, Anamorphic Streaks, Tilt-Shift, Pixel Sorting, Luma Mesh and Image to particles. Preserve transparency and execute GL in the context callback. Reuse existing intermediate targets in the next frame.
+3. The editor supports the catalog entry automatically. Define further numeric/choice parameters in EffectParameters with stable keys; uniforms and the editor are generated from them. Resource parameters need their own contract.
+4. Add expected pixel values or spatial differences in `EffectSmokeTest`. The existing test compiles every catalog entry and checks bypass; specific behavior needs an additional pixel check.
+5. Test the effect specifically on the GPU. The complete GPU suite runs for a bundled release. Update the README and catalog and, for new dependencies, the license overview as well.
 
-## Nächste Ausbaustufen
+## Next stages
 
-Seit 0.23 liest die Pipette ein begrenztes Standbild vor der gewählten Stufe im GL-Callback. PNG-Masken sind ab 0.56.0 verfügbar. [Formmasken, Farbdialog und Reset](MASKS_COLOR.md)
+Since 0.23, the color picker reads a limited still image before the chosen stage in the GL callback. PNG masks are available from 0.56.0. [Shape masks, color dialog and reset](MASKS_COLOR.md)
 
-Benannte Preset-Dateien und Undo/Redo für Struktur-/manuelle Parameteränderungen sind seit 0.5 umgesetzt, einschließlich zusammengefasster Reglergesten. Presets lassen sich pro Scope ersetzen oder anhängen; Export/Import bewahrt Parameter und Bypass, erzeugt aber unabhängige IDs. Details: [EDITING.md](EDITING.md).
+Named preset files and undo/redo for structural/manual parameter changes have been implemented since 0.5, including merged control gestures. Presets can be replaced or appended per scope; export/import preserves parameters and bypass but creates independent IDs. Details: [EDITING.md](EDITING.md).
 
-1. Seit 0.26: durchsuchbare persönliche Preset-Bibliothek mit Tags, Favoriten und isolierter Generatorvorschau ([PRESET_LIBRARY.md](PRESET_LIBRARY.md)). Vorschauen eigener Medien und Preset-Automation bleiben offen.
-2. Zusätzliche Ressourcenparameter über den bestehenden Vertrag für benannte Effektwerte und stabile MIDI-IDs.
-3. Ein gemeinsames GPU-Kompositionsergebnis für Vorschau und Ausgabe, Profiling mit 1/2/4/8 Videos und langen Ketten.
-4. Eigene Effekt-Shader mit Eingangstextur, explizitem Uniform-Vertrag, Diagnose und Ressourcenlimits.
+1. Since 0.26: a searchable personal preset library with tags, favorites and an isolated generator preview ([PRESET_LIBRARY.md](PRESET_LIBRARY.md)). Previews of your own media and preset automation remain open.
+2. Additional resource parameters through the existing contract for named effect values and stable MIDI IDs.
+3. A shared GPU composition result for preview and output, profiling with 1/2/4/8 videos and long chains.
+4. Multi-pass effect shaders with an explicit uniform contract, diagnostics and resource limits.
 
-Diese Ausbaustufen sind geplant, noch nicht implementiert. Der aktuelle lokale `mainImage`-Import ist eine Quelle ohne Eingangstexturen und ersetzt keine Effekt-Plugin-Schnittstelle.
+These stages are planned and not implemented yet. The local `mainImage` import is a source without input textures; effects with an input image use the ISF filter import.

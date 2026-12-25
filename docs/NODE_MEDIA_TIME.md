@@ -1,80 +1,80 @@
-# Gemeinsame Medienzeit und Driftkorrektur · 0.37
+# Shared media time and drift correction · 0.37
 
-Der Controller kann vorbereitete Node-Cues auf einer gemeinsamen fortlaufenden Medienzeit starten. Das ist eine
-optionale Media-Time-Erweiterung 1 über dem authentifizierten/gepinnten Control-Protokoll 1, Cue 1 und Timing 1.
-Session-Schema 14 und Preset 2 ändern sich nicht. Es werden keine zusätzlichen Pakete oder nativen Tools benötigt.
+The controller can start prepared node cues on a shared, continuous media time. This is an
+optional media time extension 1 on top of the authenticated, pinned control protocol 1, cue 1 and timing 1.
+Session schema 14 and preset 2 do not change. No additional packages or native tools are needed.
 
-## Bedienung
+## Usage
 
-1. Desktop und beteiligte Nodes auf 0.37+ aktualisieren, koppeln und je Node einen Cue wählen.
-2. Medien müssen lokal bereitliegen; das vorhandene Paket-Deployment kann sie vorher verteilen. Für identischen
-   Inhalt gleiche Dateien, Ausschnitte und Loop-Einstellungen verwenden. Unterschiedliche Inhalte sind ebenfalls erlaubt.
-3. **Prepare selected cues**, **Shared media time** einschalten und **Timed Go** mit 2/3/5 Sekunden Vorlauf.
-   Alle Teilnehmer müssen Timing und Media Time unterstützen. Es gibt keinen stillen Ersatzstart ohne gemeinsame Zeit.
-4. Das Nodes-Fenster offen lassen. Es misst weiter und zeigt je Node Tracking, Holdover oder Local, Mediensekunden,
-   Korrekturrate, zuletzt gemessenen Phasenfehler, Decoder-Bildabstand, Messalter und Anzahl der Korrekturen.
-5. **Release shared time** löst laufende Zeitbindungen. Bilddecoder, aktuelle Position und Wiedergabe bleiben erhalten.
-   **Cancel preparation** betrifft weiterhin ausstehende Starts. Ein neuer gemeinsamer Start benötigt ein neues Prepare/Go.
+1. Update the desktop and participating nodes to 0.37+, pair them and choose a cue per node.
+2. Media must be available locally; the existing package deployment can distribute them beforehand. For identical
+   content, use the same files, excerpts and loop settings. Different content is allowed as well.
+3. **Prepare selected cues**, switch on **Shared media time** and use **Timed Go** with a lead time of 2/3/5 seconds.
+   All participants must support timing and media time. There is no silent substitute start without shared time.
+4. Keep the Nodes window open. It continues measuring and shows Tracking, Holdover or Local per node, media seconds,
+   correction rate, last measured phase error, decoder frame offset, measurement age and number of corrections.
+5. **Release shared time** ends running time bindings. Image decoders, the current position and playback are kept.
+   **Cancel preparation** still concerns pending starts. A new shared start needs a new Prepare/Go.
 
-## Was gemeinsam läuft
+## What runs on shared time
 
-- Jeder Cue hat einen festen Ursprung in der monotonen Controller-Uhr. Jeder Node übersetzt ihn mit seinem frisch
-  geschätzten Offset in die eigene monotone Uhr. Die Medienzeit beginnt bei der verstrichenen Zeit seit diesem Termin,
-  einschließlich einer zulässigen kleinen Verspätung des Owner-Takts.
-- Alle Ziel-Ebenen auf einem Node teilen dieselbe `MediaTimeline`. Generatoren, Shader/iTime und zeitbasierte
-  eingehende Clip-/Layer-Effekte lesen diese Zeit. Bei Video/GIF bezeichnet sie die seit Cue-Start abgespielte Zeit;
-  In/Out und Loop/OnceHold/OnceClear bleiben pro Platzierung erhalten.
-- Der bestehende FFmpeg-Pfad erzeugt 30-fps-Frames. Zu frühe Frames warten, verspätete Frames werden übersprungen.
-  Ein abgeschlossener One-Shot veröffentlicht auch beim Aufholen sein letztes Bild. Trim-Loops behalten eine
-  fortlaufende Bildzählung über ihre Prozessdurchläufe. Es gibt keinen zusätzlichen Decoder, keinen Seek pro Messung
-  und keine wachsende Frame-Warteschlange. Die vorhandene Vorbereitungs-/Auslaufbudgetierung bleibt bestehen.
-- Bilder selbst sind statisch; ihre zeitbasierten Clip-/Layer-Effekte können die gemeinsame Zeit nutzen.
+- Every cue has a fixed origin in the controller's monotonic clock. Every node translates it into its own monotonic
+  clock with its freshly estimated offset. Media time begins with the time that has elapsed since this moment,
+  including a permitted small delay of the owner tick.
+- All target layers on a node share the same `MediaTimeline`. Generators, shaders/iTime and time-based
+  incoming clip/layer effects read this time. For video/GIF it denotes the time played since the cue started;
+  In/Out and Loop/OnceHold/OnceClear are kept per placement.
+- The existing FFmpeg path produces 30 fps frames. Frames that are too early wait, late frames are skipped.
+  A finished one-shot also publishes its last image while catching up. Trimmed loops keep a
+  continuous frame count across their process passes. There is no additional decoder, no seek per measurement
+  and no growing frame queue. The existing budget for prepared and outgoing sources remains.
+- Images themselves are static; their time-based clip/layer effects can use the shared time.
 
-## Regelung, Grenzen und Besitz
+## Control, limits and ownership
 
-Der Controller wartet zwischen Messrunden mindestens zwei Sekunden; der einsekündige UI-Poll kann das verlängern.
-Eine Runde nimmt fünf Vier-Zeitstempel-Proben je beteiligtem Node. Weiterhin gelten mindestens drei gültige Proben,
-RTT höchstens 100 ms, geschätzte Unsicherheit höchstens 25 ms und Alter höchstens 15 s. Schlechte Messungen ändern
-die Zeit nicht. Bereits bestätigte Starts werden nie erneut gesendet.
+The controller waits at least two seconds between measurement rounds; the UI poll of one second can extend this.
+A round takes five four-timestamp probes per participating node. As before, at least three valid probes are required,
+with an RTT of at most 100 ms, an estimated uncertainty of at most 25 ms and an age of at most 15 s. Bad measurements
+do not change the time. Starts that have been confirmed are never sent again.
 
-Die Korrektur lautet sinngemäß `rate = 1 + clamp(phaseError / 4s, -0.02, +0.02)`; unter 2 ms wird nominale Rate
-verwendet. Ein immutable Anchor hält die aktuelle Zeit ohne Sprung fest. Laufgeschwindigkeit bleibt zwischen 0,98×
-und 1,02×. Fehler über 500 ms lösen die Zeitbindung statt eines sichtbaren Sprungs. Das ist eine begrenzte Regelung,
-keine Zusage, jede Netz-/Decoderstörung ausgleichen zu können.
+The correction is, in essence, `rate = 1 + clamp(phaseError / 4s, -0.02, +0.02)`; below 2 ms the nominal rate
+is used. An immutable anchor holds the current time without a jump. The playback rate stays between 0.98×
+and 1.02×. Errors above 500 ms release the time binding instead of causing a visible jump. This is bounded control,
+not a promise that every network or decoder disturbance can be compensated.
 
-Updates binden sich an ursprüngliche Verbindung, Layout, Cue-ID und Ticket. Die Node-Probe muss bekannt, frisch und
-unverbraucht sein; angenommene Updates verbrauchen ihre Probe. Alte Tickets können weder neue Cues verändern noch
-eine gelöste Zeitbindung wiederherstellen. Die UI hält ältere laufende Gruppen auch während einer neuen Vorbereitung
-weiter aktuell; sobald ein Node einen neuen Cue übernimmt, endet die alte Ticketbindung.
+Updates are bound to the original connection, layout, cue ID and ticket. The node probe must be known, fresh and
+unused; accepted updates consume their probe. Old tickets can neither change new cues nor
+restore a released time binding. The UI keeps older running groups up to date even during a new
+preparation; as soon as a node takes over a new cue, the old ticket binding ends.
 
-Ohne verwertbares Update zeigt der Node nach fünf Sekunden **Holdover** und läuft zunächst mit der letzten Rate.
-Nach 15 Sekunden, bei rückläufiger Uhr, Verbindungsende oder explizitem Release setzt er lokal mit nominaler Rate fort.
-Manuelle Wiedergabeaktionen, Pause, Struktur-/Projektwechsel, geänderte Cue-/Quell-/Range-/Qualitätsidentität oder
-Decoderfehler lösen die Gruppe auf diesem Node. Dateiversionen werden höchstens alle 500 ms sowie bei Updates geprüft.
-Fader/Blackout ändern die Bindung nicht. Undo/Redo und neue Netzwerkverbindungen reaktivieren sie niemals.
-Sind alle OnceClear-Ziele fertig, wird die Bindung ebenfalls freigegeben; OnceHold hält seinen Endframe.
+Without a usable update, the node shows **Holdover** after five seconds and initially continues at the last rate.
+After 15 seconds, with a clock running backwards, at the end of the connection or after an explicit release, it continues locally at the nominal rate.
+Manual playback actions, pause, structural/project changes, a changed cue/source/range/quality identity or
+decoder errors release the group on this node. File versions are checked at most every 500 ms and on updates.
+Faders/blackout do not change the binding. Undo/redo and new network connections never reactivate it.
+When all OnceClear targets have finished, the binding is released as well; OnceHold keeps its final frame.
 
-Engine-Arbeit und Regelung erfolgen ausschließlich auf dem Control-Owner. Decoder lesen nur immutable Zeit-Anker;
-GL bleibt in den Kontextcallbacks. Weder Session-History noch PlaybackRevision werden durch Messungen verändert.
+Engine work and control run exclusively on the control owner. Decoders only read immutable time anchors;
+GL stays in the context callbacks. Measurements change neither the session history nor PlaybackRevision.
 
-## Bewusst abgegrenzter erster Umfang
+## Deliberately limited initial scope
 
-**Kein Genlock und keine garantiert gleichen Scanout-Frames.** Verschiedene GPUs, Monitore, Decoderlatenzen und
-Bildraten bleiben relevant. Der Decoder-Abstand misst veröffentlichte CPU-Frames, keine GPU-/Display-Latenz.
-Gleiche Zeit macht beliebige Shader mit Zufalls-/externen Eingängen nicht automatisch deterministisch.
+**No genlock and no guarantee of identical scanout frames.** Different GPUs, monitors, decoder latencies and
+frame rates remain relevant. The decoder offset measures published CPU frames, not GPU/display latency.
+The same time does not automatically make arbitrary shaders with random or external inputs deterministic.
 
-Shared media time akzeptiert Cues mit ausgeschaltetem Follow sowie Video-/GIF-Ziele mit manueller Geschwindigkeit und ausgeschaltetem Loop-Fade. Die manuelle Geschwindigkeit skaliert auf allen Nodes die Quellposition auf der gemeinsamen Uhr.
-Normales Timed Go und lokaler Betrieb unterstützen auch Follow, Loop-Fade und **Set tempo**. Gemeinsame Follow-Ketten und
-Überblendungsphase benötigen eine eigene Erweiterung des Besitz-/Decodervertrags. Globale Beat-/LFO-/Gesture-Zeit,
-Master-Effekte, auslaufende Clips und Übergangsfortschritt bleiben lokal. Laufende synchronisierte Pause/Seek/Reverse,
-externe SMPTE-/LTC-Zeit, kontinuierlicher automatischer Rejoin und Geräte-Genlock sind nicht implementiert.
+Shared media time accepts cues with Follow switched off and video/GIF targets with manual speed and loop fade switched off. The manual speed scales the source position on the shared clock on all nodes.
+Normal Timed Go and local operation also support Follow, loop fade and **Set tempo**. Shared Follow chains and
+the transition phase need a separate extension of the ownership/decoder contract. Global beat/LFO/gesture time,
+master effects, outgoing clips and transition progress stay local. Synchronized pause/seek/reverse during playback,
+external SMPTE/LTC time, continuous automatic rejoining and device genlock are not implemented.
 
-## Prüfung
+## Testing
 
-Deterministische monotone Uhren prüfen unterschiedliche Offsets und ±1000-ppm-Taktdrift über simulierte zwei Minuten,
-stetige Zeit, begrenzte Rate, Konvergenz und Freigabe. TLS-Loopback prüft Fähigkeitsbarrieren, Tickets/Proben,
-fehlende Aktualisierung, Abbruch, lokale Eingriffe, Edit/Undo und fehlende automatische Wiederaufnahme.
-Generierte Video-/GIF-Fixtures prüfen Halten/Verwerfen, Trim-Loops, One-Shot-Endbilder, Decoderidentität und Cleanup.
-Die GPU-/UI-Suite startet über echte Node-Controls, prüft laufende Aktualisierungen sowie Shader-/Video-Pixel in
-Preview und Output, kompakte Bedienung, explizites Release und Disconnect. Reale LAN-/Langzeit-/Mehrmonitor- und
-4K-Lasttests bleiben vor Ort nötig. Siehe [Prüfstand](VALIDATION.md).
+Deterministic monotonic clocks check different offsets and ±1000 ppm clock drift over a simulated two minutes,
+continuous time, bounded rate, convergence and release. TLS loopback checks capability barriers, tickets/probes,
+missing updates, cancellation, local intervention, edit/undo and that nothing resumes automatically.
+Generated video/GIF fixtures check holding/dropping, trimmed loops, final one-shot images, decoder identity and cleanup.
+The GPU/UI suite starts through real node controls and checks ongoing updates as well as shader/video pixels in
+preview and output, compact operation, explicit release and disconnect. Real LAN, long-term, multi-monitor and
+4K load tests are still needed on site. See the [validation log](VALIDATION.md).

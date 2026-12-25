@@ -1,33 +1,33 @@
-# Effekt-Preset-Bibliothek · 0.26
+# Effect preset library · 0.26
 
-**Effects → ••• → Browse library…** öffnet die Bibliothek für die gewählte Clip-, Ebenen- oder Master-Kette. Die bisherige schnelle Auswahl und die direkten `.vfx.json`-Dateibefehle bleiben verfügbar.
+**Effects → ••• → Browse library…** opens the library for the chosen clip, layer or master chain. The previous quick selection and the direct `.vfx.json` file commands stay available.
 
-## Finden und vergleichen
+## Finding and comparing
 
-- Suche über Name, Tags und enthaltene Effekte; mehrere Suchwörter müssen alle vorkommen. Beispielsweise findet `soft bloom` das Preset **Soft glow**.
-- Filter **All presets**, **Included**, **My presets**, **Favorites** und **Archived**. Favoriten stehen zuerst, danach alphabetisch.
-- Zwei animierte GPU-Ansichten zeigen denselben wählbaren Demo-Generator vor und nach der Kette. Der Renderer berücksichtigt Reihenfolge, benannte Parameter, Amount, Wet/Dry, Stufen- und Ketten-Bypass einschließlich Mehrpass-Bloom.
-- Diese Vorschau verwendet eigene Engines, Uhr und Medienverwaltung auf dem UI-Besitzer. Sie startet keine Live-Clips und bearbeitet keine Session. Sie zeigt einen Demo-Generator, nicht das gewählte Video oder den aktuellen Master-Mix. Beide Ansichten rendern getrennt; ihre Frames sind nicht synchron garantiert.
-- Die Effektreihenfolge darunter zeigt den Bypass-Zustand, Amount und Wet/Dry pro Stufe. Ab 0.55.1 scrollt diese Liste separat. Demo-Auswahl, Favorit und Verwaltungsaktionen bleiben dabei sichtbar. **Close**, **Append** und **Replace** stehen in der festen Fußleiste mit 44 DIP hohen Schaltflächen.
+- Search by name, tags and included effects; with several search words, all of them have to occur. For example, `soft bloom` finds the preset **Soft glow**.
+- Filters **All presets**, **Included**, **My presets**, **Favorites** and **Archived**. Favorites come first, then alphabetically.
+- Two animated GPU views show the same selectable demo generator before and after the chain. The renderer takes into account the order, named parameters, Amount, Wet/Dry, stage and chain bypass including multi-pass bloom.
+- This preview uses its own engines, clock and media management on the UI owner. It starts no live clips and edits no session. It shows a demo generator, not the chosen video or the current master mix. Both views render separately; their frames are not guaranteed to be synchronous.
+- The effect order below shows the bypass state, Amount and Wet/Dry per stage. From 0.55.1, this list scrolls separately. The demo selection, favorite and management actions stay visible. **Close**, **Append** and **Replace** are in the fixed footer with buttons 44 DIP high.
 
-## Eigene Presets
+## Your own presets
 
-**Save current…** kopiert die aktuelle Zielkette beim Klick. Im folgenden Dialog Name (1–128 Zeichen) und bis zu acht durch Kommas getrennte Tags (je höchstens 32 Zeichen) vergeben. MIDI-Änderungen während des Namensdialogs verändern diese Momentaufnahme nicht. Jeder Speichervorgang erzeugt ein neues persönliches Preset mit eigener Bibliotheks-ID.
+**Save current…** copies the current target chain when you click. In the following dialog, assign a name (1–128 characters) and up to eight tags separated by commas (at most 32 characters each). MIDI changes while the name dialog is open do not alter this snapshot. Every save creates a new personal preset with its own library ID.
 
-**Edit details…** ändert Namen und Tags eines persönlichen Presets. **Archive** blendet es aus; im Filter **Archived** lässt es sich mit **Restore** zurückholen. Archivierte Presets lassen sich betrachten und exportieren, erst nach Wiederherstellung anwenden. Eingebaute Rezepte können favorisiert und exportiert werden; sie werden nicht umbenannt oder archiviert. Zum Ableiten eines eigenen Rezepts die Kette anwenden, bearbeiten und als neues Preset speichern.
+**Edit details…** changes the name and tags of a personal preset. **Archive** hides it; in the **Archived** filter, **Restore** brings it back. Archived presets can be viewed and exported but only applied after they have been restored. Built-in recipes can be marked as favorites and exported; they are not renamed or archived. To derive your own recipe, apply the chain, edit it and save it as a new preset.
 
-**Import…** liest `.vfx.json` (Format 1 oder 2) und speichert eine unabhängige Bibliothekskopie. **Export…** schreibt Format und Effektwerte des gewählten Presets; Bibliotheks-Tags, Favoriten, IDs und Archivstatus bleiben lokal. Keine Fremddatei wird beim Archivieren entfernt. Ein leerer Effektstapel ist zulässig; Replace mit diesem Preset leert die Zielkette.
+**Import…** reads `.vfx.json` (format 1 or 2) and stores an independent library copy. **Export…** writes the format and effect values of the chosen preset; library tags, favorites, IDs and archive status stay local. No external file is removed when archiving. An empty effect stack is permitted; Replace with this preset empties the target chain.
 
-## Übernehmen und Speichern
+## Applying and saving
 
-**Replace** ersetzt die Zielkette samt Ketten-Bypass. **Append** hängt Stufen an und erhält bestehende IDs, MIDI-Zuordnungen und Ketten-Bypass. Jede Übernahme ist ein Undo-Schritt und erzeugt unabhängige Effekt-IDs. Maximal 16 Stufen pro Kette; bei Überfüllung wird nichts verändert. Die Oberfläche bindet sich an das ursprüngliche Projekt und die konkrete Zielliste. Ein neu geladenes Projekt mit identischen IDs oder ein ersetztes Ziel kann nicht versehentlich bearbeitet werden. Eine gültige laufende Parameteränderung wird bei Append erhalten, bei bewusstem Replace durch das Preset ersetzt.
+**Replace** replaces the target chain including the chain bypass. **Append** adds stages at the end and keeps existing IDs, MIDI mappings and the chain bypass. Every application is one undo step and creates independent effect IDs. At most 16 stages per chain; if there is not enough room, nothing is changed. The interface binds to the original project and the specific target list. A newly loaded project with identical IDs or a replaced target cannot be edited by accident. A valid parameter change in progress is kept with Append and replaced by the preset with a deliberate Replace.
 
-Bibliotheksaktionen speichern sofort in `%LOCALAPPDATA%\VideoMixer\effect-presets\library.json`. Der vorhandene Datenpfad bleibt aus Kompatibilitätsgründen VideoMixer benannt. Das reine Öffnen schreibt nichts. Bibliotheksformat 1 ist unabhängig von Session-Schema 9 und Effekt-Presetformat 2; Sessions und `.mixpack` enthalten angewandte Ketten, nicht die persönliche Bibliothek. Vor einem Rechnerwechsel einzelne Presets exportieren oder die geschlossene Bibliotheksdatei sichern. Bibliotheksänderungen gehören nicht zum Session-Undo und lösen keine Session-Speicherrückfrage aus.
+Library actions save immediately to `%LOCALAPPDATA%\VideoMixer\effect-presets\library.json`. The existing data path is still named VideoMixer for compatibility reasons. Merely opening the library writes nothing. Library format 1 is independent of session schema 9 and effect preset format 2; sessions and `.mixpack` contain applied chains, not the personal library. Before changing computers, export individual presets or back up the closed library file. Library changes are not part of the session undo and trigger no session save prompt.
 
-Die Bibliothek ist auf 128 persönliche Einträge einschließlich Archiv und 4 MiB begrenzt. Validierung, temporäre Datei und atomare Ersetzung schützen abgeschlossene Dateien. Ein Schreib-Lock und Dateifingerabdruck erkennen konkurrierende Fluxelier-Instanzen: Bei Konflikt **Reload** verwenden und die Aktion wiederholen; keine automatische Zusammenführung oder stilles Überschreiben. Beschädigte/zu große Dateien blockieren persönliche Schreibaktionen bis zum erfolgreichen Reload; eingebaute Presets bleiben erreichbar. Keine automatische Reparatur oder Löschung. Schließen bricht noch nicht veröffentlichte Dateioperationen ab; bereits abgeschlossene Bibliotheksspeicherungen bleiben bestehen.
+The library is limited to 128 personal entries including the archive and to 4 MiB. Validation, a temporary file and atomic replacement protect completed files. A write lock and a file fingerprint detect competing Fluxelier instances: in case of a conflict, use **Reload** and repeat the action; no automatic merging or silent overwriting. Damaged or oversized files block personal write actions until a successful reload; built-in presets stay available. No automatic repair or deletion. Closing cancels file operations that have not been published yet; library saves that have already been completed are kept.
 
-## Grenzen und Prüfung
+## Limits and testing
 
-Die animierten Vorschauen erzeugen zwei zusätzliche kleine GL-Kontexte; keine Aussage zur Mehrfach-4K-Leistung. Es gibt noch keine Vorschau eigener Medien, Preset-Automation, automatische Katalogsynchronisierung zwischen Nodes oder permanente Archivlöschung in der UI. Alle Inhalte und der Code dieser Erweiterung sind eigene MIT-Arbeit, ohne neue Pakete oder native Werkzeuge.
+The animated previews create two additional small GL contexts; no statement about performance with several 4K sources. There is no preview of your own media yet, no preset automation, no automatic catalog synchronization between nodes and no permanent deletion of the archive in the UI. All content and code of this extension are original MIT work, without new packages or native tools.
 
-Offline-Tests prüfen Persistenz, unabhängige Kopien, Suche, Metadaten, Archiv, Limits, Abbruch, beschädigte Dateien, konkurrierende Writer und `.vfx.json`-Kompatibilität. GPU/UI-Tests verwenden eigene Video-Fixtures, tatsächliche Kontrollaktionen und Pixelproben: zwei isolierte Renderansichten, unveränderter pausierter Live-Decoder, Replace/Append/Undo, Kapazitätsgrenzen und ungültig gewordene Ziele. Native Datei-Picker und physische Touch-/Controllerbedienung werden nicht automatisiert nachgewiesen.
+Offline tests check persistence, independent copies, search, metadata, archive, limits, cancellation, damaged files, competing writers and `.vfx.json` compatibility. GPU/UI tests use original video fixtures, actual control actions and pixel samples: two isolated render views, an unchanged paused live decoder, Replace/Append/undo, capacity limits and targets that have become invalid. Native file pickers and physical touch/controller operation are not proven by automation.

@@ -1,19 +1,19 @@
-# Unabhängige Clip-Vorschau · 0.28
+# Independent clip preview · 0.28
 
-Im Clip-Inspector öffnet **Preview…** ein separates Fenster, während das Hauptfenster weiter bedienbar bleibt. Um einen anderen Clip ohne Start auszuwählen, den vorhandenen Select-Modus verwenden. Das normale direkte Auslösen per Kachel bleibt bestehen.
+**Preview…** in the clip inspector opens a separate window while the main window stays usable. To select another clip without launching it, use the existing Select mode. Launching directly by clicking a tile still works as usual.
 
-Die Vorschau unterstützt Generatoren, Bilder, Videos, GIFs sowie die vorhandenen lokalen GLSL-/Shadertoy-Importformate. YouTube-Clips sind nach dem Import lokale Videos. Automatisch eingepasste Dateiclips verwenden einen eigenen Decoder mit 360p-Qualität. Bei **Use original pixel size** liest der Vorschau-Decoder die Originalauflösung. Dazu übernimmt die Vorschau beim Öffnen die logische Canvas-Größe, den Ausschnitt und das Seitenverhältnis. Bei aktivem Output-Mapping rendert sie diese Ansicht mit einem Pixelbudget von 640 × 360 Pixeln. Video-/GIF-In/Out und Loop/OnceHold/OnceClear werden von der gewählten Platzierung übernommen.
+The preview supports generators, images, videos, GIFs and the existing local GLSL/Shadertoy import formats. YouTube clips are local videos once imported. File clips that are fitted automatically use their own decoder at 360p quality. With **Use original pixel size**, the preview decoder reads the original resolution. For this, the preview adopts the logical canvas size, crop and aspect ratio when it opens. With active output mapping, it renders this view within a pixel budget of 640 × 360 pixels. Video/GIF In/Out and Loop/OnceHold/OnceClear are taken from the chosen placement.
 
-**Pause/Resume**, **Restart preview** und **Include saved effects** wirken ausschließlich auf die Vorschau. Der Effektvergleich berücksichtigt den gespeicherten Bypass der Clip-, Ebenen- und Masterketten. Vorschau auf schwarzem Hintergrund, normal gemischt, volle Deckkraft; andere Ebenen, Clip-Blend gegen deren Inhalt sowie Live-Master-/Ebenenfader und Blackout sind hier nicht repräsentiert. Die echte Programmansicht bleibt dafür maßgeblich. Beat-Effekte folgen einer eigenen Vorschau-Uhr mit dem eingefrorenen BPM.
+**Pause/Resume**, **Restart preview** and **Include saved effects** only affect the preview. The effect comparison respects the stored bypass of the clip, layer and master chains. The preview sits on black, blended normally at full opacity; other layers, the clip blend against their content, live master/layer faders and blackout are not represented here. The actual program view remains authoritative for those. Beat effects follow a separate preview clock with the frozen BPM.
 
-**Go live** startet den aktuellen Originalclip an seinem In-Punkt über den vorhandenen Launch-/Quantisierungspfad. Es übernimmt nicht die momentan sichtbare Previewposition. Einstellungen sind beim Öffnen eingefroren; erneutes Preview öffnet den aktuellen Stand. Go live verwendet die dann aktuellen Originaleinstellungen. Bei Projekt-/Clip-/Quellwechsel wird die Aktion gesperrt; same-layer Moves folgen der Originalinstanz. Cross-layer Moves oder ersetzte Clips sind ungültig.
+**Go live** launches the current original clip at its In point through the existing launch and quantization path. It does not adopt the preview position that is currently visible. Settings are frozen when the window opens; opening Preview again shows the current state. Go live uses the original settings at that moment. The action is blocked after a project, clip or source change; moves within the same layer follow the original instance. Moves across layers and replaced clips are invalid.
 
-## Ressourcen und Zuständigkeit
+## Resources and ownership
 
-- `ClipAudition` bindet sich an Originalprojekt, Ebene, Clip und Quellenidentität, kopiert Look/Playback mit unabhängigen IDs und erzeugt eine eigene Engine. Kein Zugriff auf Live-Frame-/Decoderobjekte.
-- Beide Engines werden ausschließlich vom UI-/Control-Besitzer bedient. Nur explizites Go live darf einen Befehl an die Live-Engine senden. Preview erzeugt keine Sessionhistorie/Dirty-Markierung.
-- Ein Vorschaufenster zur Zeit. Vor einer neuen Instanz wird die vorherige geschlossen und deren `MediaPool.DisposeAsync` abgewartet, einschließlich bereits ersetzter Decoder. Close stoppt Timer und Engine, kündigt Medienarbeit und gibt GL-Ressourcen über den Kontext-Lebenszyklus frei.
-- Natürliche Preview-EOF-Ereignisse werden nur in der privaten Engine verarbeitet. Fehler bleiben im Vorschaufenster sichtbar; keine automatischen Tooldownloads.
-- Der Snapshot kopiert Einstellungen, nicht die Quelldatei. Externe Dateiveränderungen sind wie bei anderen lokalen Quellen sichtbar; nicht als eingefrorene Medienbytes verstehen.
+- `ClipAudition` binds to the original project, layer, clip and source identity, copies look and playback with independent IDs and creates its own engine. It never touches live frame or decoder objects.
+- Both engines are only operated by the UI/control owner. Only an explicit Go live may send a command to the live engine. The preview creates no session history and no dirty flag.
+- One preview window at a time. Before a new instance opens, the previous one is closed and its `MediaPool.DisposeAsync` is awaited, including decoders that were already replaced. Close stops the timer and engine, cancels media work and releases GL resources through the context life cycle.
+- Natural end-of-file events in the preview are only processed in the private engine. Errors stay visible in the preview window; there are no automatic tool downloads.
+- The snapshot copies settings, not the source file. External file changes remain visible, as with other local sources. Do not think of it as frozen media bytes.
 
-Dies ist eine Abhör-/Audition-Analogie für stumme Visuals, kein zweites Live-Deck, kein Crossfader und kein Hintergrund-Preload für nahtlosen Decodertransfer. Die Trim-Zeitleiste bleibt die separate Funktion zum Scrubbing und Entwerfen von In/Out.
+This is a cue/audition analogy for silent visuals. It is not a second live deck, not a crossfader and not a background preload for seamless decoder handover. The trim timeline remains the separate tool for scrubbing and drafting In/Out.

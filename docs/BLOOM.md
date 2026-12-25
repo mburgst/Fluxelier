@@ -1,45 +1,45 @@
-# Bloom · ab Fluxelier 0.24
+# Bloom · from Fluxelier 0.24
 
-Bloom verteilt helle Bildteile als weichen Lichtschein in ihre Umgebung. Er arbeitet auf dem Eingang seiner Position in der Effektkette: Clip → Ebene → Komposition → Master. Er kann mit Masken, Keying und anderen Effekten kombiniert und umsortiert werden. Jede Instanz hat unabhängige Werte, stabile MIDI-Ziele, Undo/Redo sowie Session-, Paket- und Preset-Persistenz.
+Bloom spreads bright parts of the image into their surroundings as a soft glow. It works on the input at its position in the effect chain: clip → layer → composition → master. It can be combined with masks, keying and other effects and reordered. Every instance has independent values, stable MIDI targets, undo/redo as well as session, package and preset persistence.
 
-## Bedienung
+## Usage
 
-Im Tab **Effects** den gewünschten Scope wählen, nach **Bloom** suchen und **+ Add** drücken. Unter **Parameters · 3** stehen die zusätzlichen Regler:
+In the **Effects** tab, choose the desired scope, search for **Bloom** and press **+ Add**. The additional controls are under **Parameters · 3**:
 
-| Regler | Verhalten |
+| Control | Behavior |
 | --- | --- |
-| Glow strength | Stärke des hinzugefügten Scheins, 0–100 %. Bei 0 wird der gesamte Effekt übersprungen. |
-| Threshold | Helligkeitsschwelle nach RGB-Luminanz. Nur hellere Pixel tragen zum Schein bei. 100 % schließt alle Pixel aus. |
-| Transition | Weicher Anstieg oberhalb der Schwelle bis Threshold + Transition, begrenzt auf Weiß. 0 erzeugt eine harte Auswahl. |
-| Radius | Maximale Ausdehnung des Unschärfekerns relativ zur Bildhöhe, 0–5 %. Der angezeigte Wert bleibt bei anderer Ausgabeauflösung gleich. |
-| Wet / dry | Mischung mit dem unveränderten Eingang. 0 umgeht alle vier Bloom-Durchläufe. |
+| Glow strength | Strength of the added glow, 0–100 %. At 0, the entire effect is skipped. |
+| Threshold | Brightness threshold by RGB luminance. Only brighter pixels contribute to the glow. 100 % excludes all pixels. |
+| Transition | Soft rise above the threshold up to Threshold + Transition, limited to white. 0 creates a hard selection. |
+| Radius | Maximum extent of the blur kernel relative to the image height, 0–5 %. The displayed value stays the same at another output resolution. |
+| Wet / dry | Mix with the unchanged input. 0 bypasses all four bloom passes. |
 
-**Soft glow** ist ein einzelner breiter Bloom mit weicher Auswahl. **Neon halo** kombiniert Sättigung, Bloom und leichte chromatische Aberration. Beide stehen im oberen **•••**-Menü unter **Presets**. Replace ersetzt die gewählte Kette, Append hängt das Rezept an. Undo ist jeweils verfügbar.
+**Soft glow** is a single wide bloom with a soft selection. **Neon halo** combines saturation, bloom and slight chromatic aberration. Both are in the upper **•••** menu under **Presets**. Replace replaces the chosen chain, Append adds the recipe at the end. Undo is available for both.
 
-Die Parametersektion bleibt beim Umsortieren, Hinzufügen oder Entfernen anderer Stufen aufgeklappt. Dieser Zustand gehört zur aktuellen Ansicht und wird nicht in der Session gespeichert.
+The parameter section stays expanded when other stages are reordered, added or removed. This state belongs to the current view and is not stored in the session.
 
-## Transparenz und Reihenfolge
+## Transparency and order
 
-Der Schein darf vorhandene Alpha-Kanten erweitern. Vollständig transparente Pixel erzeugen keinen Schein, auch wenn ihre unsichtbare RGB-Farbe weiß ist. Die Ausgabe bleibt vormultipliziert und wird danach mit Ebenendeckkraft und Clip-Blend-Modus gemischt. Eine Maske **vor** Bloom begrenzt die leuchtende Quelle; eine Maske **danach** schneidet auch den entstandenen Schein ab. Master-Gain und Blackout bleiben nach sämtlichen Master-Effekten wirksam.
+The glow may extend existing alpha edges. Completely transparent pixels create no glow, even if their invisible RGB color is white. The output stays premultiplied and is then mixed with the layer opacity and clip blend mode. A mask **before** Bloom limits the glowing source; a mask **after** it also cuts off the resulting glow. Master gain and blackout remain effective after all master effects.
 
-Die Rückmischung addiert den farbigen Schein zum Eingang, erweitert Alpha über die Vereinigung beider Deckungen und begrenzt RGB auf das resultierende Alpha. Wet/Dry mischt danach die beiden vormultiplizierten Ergebnisse. Es gibt keinen Bildspeicher über mehrere Frames, daher auch keine Nachbilder beim Clipwechsel oder Seek.
+The recombination adds the colored glow to the input, extends alpha by the union of both coverages and limits RGB to the resulting alpha. Wet/dry then mixes the two premultiplied results. There is no image memory across several frames, so there are no afterimages when changing clips or seeking.
 
-## Renderpfad und Grenzen
+## Render path and limits
 
-Vier GPU-Durchläufe: Helligkeitsauswahl in ein kleineres Ziel, horizontale und vertikale Unschärfe mit je 13 gewichteten Abtastungen, anschließend Rückmischung in voller Kompositionsauflösung. Der bisherige Blur bleibt unverändert. Die Passanzeige zählt für einen aktiven Bloom vier Durchläufe.
+Four GPU passes: brightness selection into a smaller target, horizontal and vertical blur with 13 weighted samples each, then recombination in full composition resolution. The previous Blur stays unchanged. The pass display counts four passes for an active bloom.
 
-Je GL-Kontext teilen sich Bloom, Halation, Light rays, Anamorphic Streaks, Tilt-Shift, Pixel Sorting, Luma Mesh und Image to particles zwei RGBA8-Ziele in der Reihenfolge der Effektkette. Sie haben etwa die halbe Renderauflösung, höchstens 960 × 540 Pixel und zusammen rund 4 MiB. Der Renderer nutzt sie bei gleicher Größe wieder, ersetzt sie bei Größenwechsel und gibt sie nach einem Frame ohne aktiven Nutzer frei. Nach Kontextverlust legt er sie bei Bedarf neu an. Quell-, Kompositions- und Zwischenziele sind getrennte Lese- und Schreibziele. Alle GL-Aufrufe laufen in Kontext-Callbacks.
+Per GL context, Bloom, Halation, Light rays, Anamorphic Streaks, Tilt-Shift, Pixel Sorting, Luma Mesh and Image to particles share two RGBA8 targets in the order of the effect chain. They have about half the render resolution, at most 960 × 540 pixels and together about 4 MiB. The renderer reuses them at the same size, replaces them on a size change and releases them after a frame without an active user. After a context loss, it creates them again when needed. Source, composition and intermediate targets are separate read and write targets. All GL calls run in context callbacks.
 
-Halation nutzt dieselbe Helligkeitsauswahl und dieselbe separierbare Unschärfe. In der Rückmischung bestimmt die Helligkeit oberhalb des lokalen Highlight-Signals, wie viel rotorangener Saum hinzukommt. Damit behalten gleichmäßig helle Flächen ihren Farbton. [Halation-Regler](EFFECTS.md#foto-looks-und-halation)
+Halation uses the same brightness selection and the same separable blur. In the recombination, the brightness above the local highlight signal determines how much red-orange fringe is added. Evenly bright areas therefore keep their hue. [Halation controls](EFFECTS.md#photo-looks-and-halation)
 
-Anamorphic Streaks verteilt die ausgewählten Lichter in drei Pässen ausschließlich horizontal. Die Kombination aus kurzen und längeren Abständen erzeugt einen durchgehenden, abklingenden Streifen. Bei der Rückmischung wird das lokale Highlight-Signal abgezogen und der Streifen kühl eingefärbt. [Objektiv-Looks](EFFECTS.md#objektiv-looks)
+Anamorphic Streaks spreads the selected lights in three passes, exclusively horizontally. The combination of short and longer distances creates a continuous, fading streak. In the recombination, the local highlight signal is subtracted and the streak is tinted cool. [Lens looks](EFFECTS.md#lens-looks)
 
-Tilt-Shift verkleinert den Eingang, filtert vormultiplizierte Farbe und Alpha horizontal und vertikal mit einem Dreiecksfilter und mischt die Unschärfe außerhalb des Schärfebands ein. Der Filter tastet an den Bildrändern die äußersten Pixel ab. [Tilt-Shift-Regler](EFFECTS.md#light-leak-und-tilt-shift)
+Tilt-Shift reduces the input, filters premultiplied color and alpha horizontally and vertically with a triangle filter and blends in the blur outside the focus band. At the image edges, the filter samples the outermost pixels. [Tilt-Shift controls](EFFECTS.md#light-leak-and-tilt-shift)
 
-Pixel Sorting nutzt die Ziele für Helligkeitsschlüssel und Zellverschiebungen. Der Sortierdurchgang bestimmt für jede Zelle ihren Rang innerhalb ihrer Strecke. Die Rückmischung verschiebt vormultiplizierte Bereiche des vollständigen Eingangs anhand dieser Ränge. [Pixel-Sorting-Regler](EFFECTS.md#pixel-sorting)
+Pixel Sorting uses the targets for brightness keys and cell offsets. For every cell, the sorting pass determines its rank within its run. The recombination moves premultiplied areas of the complete input based on these ranks. [Pixel Sorting controls](EFFECTS.md#pixel-sorting)
 
-Luma Mesh tastet die Helligkeit an den Gitterknoten ab, projiziert das angehobene Raster perspektivisch und zeichnet Kanten oder Flächendreiecke in eines der reduzierten Ziele. **Surface** verwendet dort einen separaten 16-Bit-Tiefenpuffer in derselben reduzierten Auflösung mit höchstens rund 1 MiB pro GL-Kontext. Der Renderer gibt ihn nach einem Frame ohne aktiven Flächenmodus frei. Der zweite Durchgang mischt das Relief mit dem Effekt-Eingang. [Luma-Mesh-Regler](EFFECTS.md#luma-mesh)
+Luma Mesh samples the brightness at the grid nodes, projects the raised grid in perspective and draws edges or surface triangles into one of the reduced targets. **Surface** uses a separate 16-bit depth buffer there, in the same reduced resolution with at most about 1 MiB per GL context. The renderer releases it after a frame without an active surface mode. The second pass mixes the relief with the effect input. [Luma Mesh controls](EFFECTS.md#luma-mesh)
 
-Dies ist ein eigener **SDR-Effekt auf den vorhandenen 8-Bit-Farben**, keine HDR- oder physikalische Optiksimulation und keine pixelgleiche Resolume-Nachbildung. Sehr kleine Highlights können durch die Verkleinerung abgeschwächt werden; Vorschau und Ausgabe können an feinen Kanten abweichen. Auch Radius 0 behält die verkleinerte Helligkeitsauswahl und deren Interpolation. Breite/mehrfache Bloom-Ketten kosten zusätzliche GPU-Zeit; ein Leistungsnachweis für mehrere 4K-Videos steht aus.
+This is an original **SDR effect on the existing 8-bit colors**, not an HDR or physical optics simulation and not a pixel-identical copy of Resolume. Very small highlights can be weakened by the reduction; the preview and output can differ at fine edges. Radius 0 also keeps the reduced brightness selection and its interpolation. Wide or multiple bloom chains cost additional GPU time; there is no performance proof for several 4K videos yet.
 
-Session-Schema 9 und Presetformat 2 bleiben erhalten. Dateien mit Bloom benötigen **Fluxelier 0.24 oder neuer**; ältere Versionen erkennen den neuen Effekttyp nicht. Importierte Bildmasken, HDR, Lens flares und zeitbasiertes Feedback sind damit nicht implementiert. Keine neuen Pakete, nativen Komponenten oder Downloads.
+Session schema 9 and preset format 2 are kept. Files with Bloom need **Fluxelier 0.24 or later**; older versions do not recognize the new effect type. Imported image masks, HDR, lens flares and time-based feedback are not implemented by this. No new packages, native components or downloads.

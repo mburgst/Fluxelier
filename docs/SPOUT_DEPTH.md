@@ -1,37 +1,37 @@
-# Spout und modellbasierte Tiefe
+# Spout and model-based depth
 
-## Spout-Ein- und Ausgabe unter Windows
+## Spout input and output on Windows
 
-Im Hauptfenster **Live inputs… → Spout I/O…** öffnen. Unter **Spout input** einen Sender aus der Liste wählen oder seinen exakten Namen eingeben. **Place clip** fügt ihn am ausgewählten Matrixplatz ein. Ein lokaler Launch öffnet den Empfänger. **Retry input** wiederholt einen fehlgeschlagenen Empfang. Mehrere laufende Platzierungen desselben Senders nutzen einen gemeinsamen Empfänger. Bis zu vier Sender können gleichzeitig aktiv sein oder auslaufen.
+Open **Live inputs… → Spout I/O…** in the main window. Under **Spout input**, choose a sender from the list or enter its exact name. **Place clip** inserts it at the selected matrix position. A local launch opens the receiver. **Retry input** repeats a failed reception. Several running placements of the same sender use a shared receiver. Up to four senders can be active or fading out at the same time.
 
-Unter **Program output** den Sendernamen und 720p oder 1080p wählen und **Start sending** drücken. Der Stream enthält den gemischten Program-Canvas einschließlich Master-Effekten, Master-Fader und Blackout. Die Pixelauflösung ist unabhängig von der Größe des Program-Bereichs. Bei abweichendem Canvas-Seitenverhältnis füllen schwarze Ränder das 16:9-Bild. Projektionsprofile und deren Kalibrierung gelten für die jeweiligen gemappten Ausgaben. **Stop** entfernt den Sender. Ein gestarteter Sender bleibt beim Schließen des Spout-Dialogs aktiv und endet beim Schließen des Hauptfensters.
+Under **Program output**, choose the sender name and 720p or 1080p and press **Start sending**. The stream contains the mixed Program canvas including master effects, master fader and blackout. The pixel resolution is independent of the size of the Program area. If the canvas has a different aspect ratio, black borders fill the 16:9 image. Projection profiles and their calibration apply to the respective mapped outputs. **Stop** removes the sender. A started sender stays active when the Spout dialog is closed and ends when the main window is closed.
 
-Die Windows-x64-Bridge verwendet SpoutDX 2.007.018 und D3D11-Freigabetexturen. Sie tauscht mit dem Avalonia-Renderer über einen begrenzten CPU-Transfer aus. Ein- und Ausgabe verarbeiten bis zu 30 Bilder/s. Die Eingabe unterstützt 8-Bit-RGBA/BGRA/BGRX bis 2.073.600 Pixel mit maximal 1920 Pixeln pro Seite. Das Teilen setzt kompatible Grafikadapter und dieselbe Windows-Sitzung voraus. Ausgabe und Empfänger gehören zur jeweiligen lokalen Fluxelier-Instanz.
+The Windows x64 bridge uses SpoutDX 2.007.018 and D3D11 shared textures. It exchanges images with the Avalonia renderer through a limited CPU transfer. Input and output process up to 30 images/s. The input supports 8-bit RGBA/BGRA/BGRX up to 2,073,600 pixels with at most 1920 pixels per side. Sharing requires compatible graphics adapters and the same Windows session. The output and receivers belong to the respective local Fluxelier instance.
 
-Schema 23 speichert die Spout-Quelle als exakten lokalen Sendernamen und öffnet sie gestoppt. Im portablen Paket steht die Bindung im Set-Manifest. Die Matrix dient zum lokalen Starten von Spout-Clips im VJ-Modus.
+Schema 23 stores the Spout source as an exact local sender name and opens it stopped. In a portable package, the binding is in the set manifest. The matrix is used to launch Spout clips locally in VJ mode.
 
-## Modellbasierte Tiefeneffekte
+## Model-based depth effects
 
-Im Effektkatalog **Model depth** öffnen. Die Effekte können in Clip-, Ebenen- und Master-Ketten eingesetzt werden.
+Open **Model depth** in the effect catalog. The effects can be used in clip, layer and master chains.
 
-- **Depth Fog** färbt Bildbereiche ab einer relativen Entfernung ein. Dichte, Start, Verlauf und RGB-Farbe sind einstellbar.
-- **Depth Focus** verwischt Bildbereiche vor und hinter dem gewählten Fokus. Fokusdistanz, Fokusbereich und Radius sind einstellbar.
-- **Depth Map** macht die relative Tiefe als Graustufen sichtbar. Nahe Bereiche erscheinen heller.
-- **Depth Mask** stellt Bildbereiche anhand derselben relativen Tiefenschätzung frei. Im Clip- oder Ebeneneffekt wird die Mischung darunter durch die transparenten Bereiche sichtbar. In der Master-Kette wirkt die Maske auf die gesamte Mischung.
+- **Depth Fog** tints parts of the image from a relative distance onwards. Density, start, gradient and RGB color can be adjusted.
+- **Depth Focus** blurs parts of the image in front of and behind the chosen focus. Focus distance, focus range and radius can be adjusted.
+- **Depth Map** makes the relative depth visible as grayscale. Near areas appear brighter.
+- **Depth Mask** cuts out parts of the image using the same relative depth estimate. As a clip or layer effect, the mix below becomes visible through the transparent areas. In the master chain, the mask acts on the entire mix.
 
-### Vorder- oder Hintergrund freistellen
+### Cutting out the foreground or background
 
-**Model depth → Depth Mask** in der gewünschten Effektkette hinzufügen. Mit **Keep** wählst du **Foreground** oder **Background**. **Depth cutoff** setzt die Grenze auf der relativen Skala von nah (0 %) bis fern (100 %). **Feather** regelt die Breite des weichen Übergangs um diese Grenze. Bei 0 % ist die Trennung hart. **Strength** und **Mix** dosieren die Freistellung. Für den Einstieg sind Vordergrund, eine Tiefengrenze von 50 % und ein Übergang von 15 % eingestellt.
+Add **Model depth → Depth Mask** to the desired effect chain. With **Keep**, choose **Foreground** or **Background**. **Depth cutoff** sets the boundary on the relative scale from near (0 %) to far (100 %). **Feather** controls the width of the soft transition around this boundary. At 0 %, the separation is hard. **Strength** and **Mix** dose the cutout. The start values are the foreground, a depth boundary of 50 % and a transition of 15 %.
 
-Für eine Kamerafreistellung legst du den gewünschten neuen Hintergrund in der Mischreihenfolge unter die Kameraebene und setzt die Maske auf deren Clip oder Ebene. Wähle die Grenze im laufenden Bild. Die Tiefe wird relativ für das jeweilige Eingangsbild geschätzt und kann sich bei einer anderen Kameraposition, Bildkomposition oder Beleuchtung verschieben. Die Effektparameter werden mit Set und Preset gespeichert. Zum Öffnen eines gespeicherten **Depth Mask**-Effekts ist ein Build mit diesem Effekttyp erforderlich.
+To cut out a camera image, place the desired new background below the camera layer in the mixing order and add the mask to the clip or layer. Choose the boundary in the running image. The depth is estimated relatively for the respective input image and can shift with another camera position, composition or lighting. The effect parameters are stored with the set and preset. Opening a saved **Depth Mask** effect requires a build with this effect type.
 
-### Tiefenkarte und Ressourcen
+### Depth map and resources
 
-Fluxelier wertet Depth Anything V2 Small lokal mit der vorhandenen ONNX Runtime aus. Das Modell verarbeitet das Bild am jeweiligen Effekt-Eingang. Die Auflösung der Inferenz beträgt typischerweise 224 × 126 Pixel bei 16:9. Die Abtastung läuft zeitversetzt mit einer begrenzten Warteschlange. Während Modellstart und fehlender aktueller Karte bleibt der Effekt-Eingang sichtbar. Bypass, Quellenwechsel, Blackout und Kontextabbau verwerfen die zugehörigen Karten. Die Skala bezieht sich auf die geschätzte Entfernung innerhalb des Bilds. Eingabepixel bleiben lokal.
+Fluxelier evaluates Depth Anything V2 Small locally with the existing ONNX Runtime. The model processes the image at the respective effect input. The inference resolution is typically 224 × 126 pixels at 16:9. The sampling runs with a delay and a limited queue. While the model starts and no current map is available, the effect input stays visible. Bypass, source changes, blackout and context teardown discard the related maps. The scale refers to the estimated distance within the image. Input pixels stay local.
 
-Die mitgelieferte Modell- und Bridge-Datei werden beim Bauen lokal kopiert. Der Windows-x64-Build benötigt für die Bridge einen SSSE3-fähigen Rechner. Herkunft, Lizenz und Prüfsummen stehen in den [Drittanbieterhinweisen](../THIRD_PARTY_NOTICES.md).
+The included model and bridge files are copied locally during the build. The Windows x64 build needs a computer with SSSE3 support for the bridge. Origin, license and checksums are in the [third-party notices](../THIRD_PARTY_NOTICES.md).
 
-## Prüfung
+## Testing
 
-- `Fluxelier.exe --smoke-test <report.json> spout-depth` nutzt generierte Bilder, den SpoutDX-Transfer und das echte Modell. Geprüft werden Vorder-/Hintergrundmaske, weiche Transparenz über einer zweiten Ebene, Mix, Master, Blackout, Bildorientierung, Bypass und Signalverlust.
-- `Fluxelier.Node.exe --smoke-test <report.json> show-rehearsal` prüft die kompakte Cue-UI, simulierte APC-Eingaben und die authentifizierte Node-Steuerung über Loopback. Falls eine zweite Anzeige vorhanden ist, wird dort das Node-Ausgabefenster geöffnet.
+- `Fluxelier.exe --smoke-test <report.json> spout-depth` uses generated images, the SpoutDX transfer and the real model. It checks the foreground/background mask, soft transparency over a second layer, mix, master, blackout, image orientation, bypass and signal loss.
+- `Fluxelier.Node.exe --smoke-test <report.json> show-rehearsal` checks the compact cue UI, simulated APC inputs and authenticated node control over loopback. If a second display is available, the node output window is opened there.

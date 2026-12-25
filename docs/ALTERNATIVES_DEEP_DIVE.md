@@ -1,345 +1,345 @@
-# Einzelanalyse der VJ-, Visual- und Mapping-Werkzeuge
+# Individual analysis of the VJ, visual and mapping tools
 
-**Neueste Fortsetzung gegen 0.38:** [Weitere Show-/Medienwerkzeuge und öffentliche Nutzerwünsche](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md) ergänzt elf Referenzen mit aktuellem Quellcode-Abgleich und zwanzig priorisierten Umsetzungspaketen.
+**Latest continuation against 0.38:** [Further show/media tools and public user requests](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md) adds eleven references with a current source code comparison and twenty prioritized work packages.
 
-**Aktualisierung 10. November 2026:** [Vertiefung gegen Fluxelier 0.37 und öffentliche Nutzerwünsche](ALTERNATIVES_UPDATE_2026_11.md) ergänzt HeavyM/NestDrop, korrigiert die aktuelle UltimateVJ-Library-Einordnung und enthält priorisierte Anschlussaufgaben. Die nachfolgende Ausgangslage bleibt ein historischer Vergleich gegen 0.28; inzwischen umgesetzte Etappen stehen im Implementierungsplan.
+**Update November 10, 2026:** [Deeper review against Fluxelier 0.37 and public user requests](ALTERNATIVES_UPDATE_2026_11.md) adds HeavyM/NestDrop, corrects the classification of the current UltimateVJ library and contains prioritized follow-up tasks. The starting point below remains a historical comparison against 0.28; stages implemented in the meantime are in the implementation plan.
 
-Stand: **9. November 2026**, Vergleichsbasis **Fluxelier 0.28.0**. Diese Untersuchung vertieft [ALTERNATIVES_REVIEW.md](ALTERNATIVES_REVIEW.md). Sie untersucht kostenlose, eingeschränkt kostenlose und kommerzielle Programme als Konzeptquellen. Es geht um eigenständige Funktionen und Arbeitsabläufe, nicht um Code-, Shader-, Asset- oder UI-Migration.
+As of **November 9, 2026**, comparison basis **Fluxelier 0.28.0**. This study goes deeper than [ALTERNATIVES_REVIEW.md](ALTERNATIVES_REVIEW.md). It examines free, partly free and commercial programs as sources of concepts. It is about independent functions and workflows, not about migrating code, shaders, assets or UI.
 
-## Untersuchungsumfang und Aussagekraft
+## Scope and significance
 
-Ausgewertet wurden öffentliche Handbücher, Projekt-Dokumentationen, Hersteller-Funktionsseiten und einzelne Änderungsprotokolle. Die Programme wurden **nicht installiert oder im praktischen Vergleich vermessen**. Ein dokumentiertes Feature belegt weder dessen Zuverlässigkeit noch unsere Fähigkeit, die genannte Leistung zu erreichen. Detailangaben können zudem einen Entwicklungsstand beschreiben, der noch nicht im Download enthalten ist.
+Public manuals, project documentation, manufacturers' function pages and individual change logs were evaluated. The programs were **not installed or measured in a practical comparison**. A documented feature proves neither its reliability nor our ability to reach the stated performance. Details can also describe a development state that is not yet part of the download.
 
-18 Werkzeuge sind einzeln eingeordnet. Für 17 ergeben sich konkrete, belegbare Konzepte; bei EWOCvj2 bleiben erhebliche Dokumentationslücken. Der geteilte ChatGPT-Link liefert beim aktuellen Abruf nur eine Hülle, keinen auswertbaren Gesprächsinhalt. Die Untersuchung verwendet daher den bisherigen Werkzeugkatalog und eigenständig recherchierte Primärquellen. GrandVJ konnte inzwischen über die offizielle VJ-Unterseite genauer berücksichtigt werden.
+18 tools are classified individually. For 17 of them, there are concrete, documentable concepts; for EWOCvj2, considerable documentation gaps remain. When accessed now, the shared ChatGPT link only provides a shell, no conversation content that can be evaluated. The study therefore uses the previous tool catalog and independently researched primary sources. GrandVJ could meanwhile be considered in more detail through the official VJ page.
 
-**Leseschlüssel:** „Dokumentiert“ beschreibt das andere Produkt. „Für Fluxelier“ ist unsere eigene Produktentscheidung. „Erster sinnvoller Umfang“ beschreibt geplante Arbeit, keine schon ausgelieferte Funktion. Die Quellen stehen jeweils direkt bei den belegten Angaben. Preise und Versionsnummern sind kein Auswahlkriterium; wichtiger sind Workflow, Nutzen und technische Anschlussfähigkeit.
+**Reading key:** "Documented" describes the other product. "For Fluxelier" is our own product decision. "Sensible first scope" describes planned work, not a function that has already been delivered. The sources are directly next to the documented statements. Prices and version numbers are not selection criteria; workflow, benefit and technical compatibility are more important.
 
-## Ausgangslage bei uns
+## Our starting point
 
-Fluxelier besitzt bereits eine starke Grundlage: acht dynamische Ebenen mit bis zu 64 Platzierungen pro Ebene, unabhängige Clip-Einstellungen und Ausschnitte, 24 Blend-Modi, 33 geordnete Effekte auf Clip/Ebene/Master, benannte Parameter, MIDI-Learn/Pickup, Ressourcen- und Effektpreset-Bibliotheken, quantisierte Starts, isolierte Clip-Vorschau und explizit gepaarte Render-Nodes.
+Fluxelier already has a strong foundation: eight dynamic layers with up to 64 placements per layer, independent clip settings and excerpts, 24 blend modes, 33 ordered effects on clip/layer/master, named parameters, MIDI learn/pickup, resource and effect preset libraries, quantized launches, isolated clip preview and explicitly paired render nodes.
 
-Die größten Lücken liegen bei **Übergängen und Medienvorbereitung**, **gemeinsamer Parametersteuerung**, **vollständigen Looks/Cues**, **Ausgabegeometrie** und **Betriebssicherheit**. Mehr Einzel-Effekte allein lösen diese Lücken nicht. Die beiden Beat-Effekte sind noch keine allgemeine Modulationsarchitektur. Die Clip-Audition zeigt eine isolierte Quelle mit eingefrorenen Effekten auf Schwarz; sie ist keine Vorschau der kompletten laufenden Mischung. Nodes besitzen noch keine Medienverteilung, Panorama-Geometrie oder Frame-Synchronisierung.
+The largest gaps are **transitions and media preparation**, **common parameter control**, **complete looks/cues**, **output geometry** and **operational safety**. More individual effects alone do not close these gaps. The two beat effects are not yet a general modulation architecture. Clip audition shows an isolated source with frozen effects on black; it is not a preview of the complete running mix. Nodes do not have media distribution, panorama geometry or frame synchronization yet.
 
-## 1. UltimateVJ — Parameteranimation und sichere Projektarbeit
+## 1. UltimateVJ — parameter animation and safe project work
 
-**Dokumentiert:** Numerische Parameter können über Wellenformen, Clipposition, Hüllkurven oder Audio getrieben werden. Manuelle Grundwerte und temporär berechnete Werte bleiben getrennt; nicht verfügbare Treiber haben definierte Rückfälle. Die Bibliothek verbindet Suche, Typfilter, Favoriten, zuletzt ausgelöste Clips und Collections. Diese Bibliotheksseite ist ausdrücklich als Entwicklungsdokumentation gekennzeichnet. [Animation](https://ultimatevj.com/docs/effects/animation-and-modulation/), [Library/Collections](https://ultimatevj.com/docs/using-ultimate-vj/library-and-collections/).
+**Documented:** numeric parameters can be driven by waveforms, clip position, envelopes or audio. Manual base values and temporarily calculated values stay separate; unavailable drivers have defined fallbacks. The library combines search, type filters, favorites, recently triggered clips and collections. This library page is explicitly marked as development documentation. [Animation](https://ultimatevj.com/docs/effects/animation-and-modulation/), [Library/Collections](https://ultimatevj.com/docs/using-ultimate-vj/library-and-collections/).
 
-Die Speicherdokumentation beschreibt atomare Dateien, periodische Recovery, Besitzkennzeichen zur Unterscheidung laufender Instanzen und eine Wiederherstellung, die das ursprüngliche Showfile nicht still überschreibt. Unterschiedliche Preset-Arten trennen Show, Look und Ausgabeaufbau. [Sets und Speicherung](https://ultimatevj.com/docs/files/sets-presets-and-storage/).
+The storage documentation describes atomic files, periodic recovery, ownership marks to distinguish running instances and a restoration that does not silently overwrite the original show file. Different preset types separate the show, look and output setup. [Sets and storage](https://ultimatevj.com/docs/files/sets-presets-and-storage/).
 
-**Für Fluxelier:** Das wichtigste Konzept ist eine eindeutige Antwort auf „Wer steuert diesen Wert gerade?“. Jeder geeignete Regler sollte Grundwert, wirksamen Wert, Treiber und manuelle Übernahme anzeigen. Abschalten der Animation stellt den Grundwert wieder her. Ein Suchfilter darf weder Clip-IDs noch die APC-Belegung umnummerieren. Recovery verdient einen eigenen Einstieg beim nächsten Start, getrennt vom bewussten Speichern.
+**For Fluxelier:** the most important concept is a clear answer to "Who is controlling this value right now?". Every suitable control should display the base value, effective value, driver and manual takeover. Switching off the animation restores the base value. A search filter must renumber neither clip IDs nor the APC mapping. Recovery deserves its own entry at the next start, separate from deliberate saving.
 
-**Erster sinnvoller Umfang:** LFO für vorhandene numerische Effektparameter; Anzeige „Manuell / LFO / übernommen“, Min/Max, Beat-/Sekunden-Uhr. Dazu eine begrenzte, atomare Recovery-Datei je Session/Instanz. Favoriten und Collections gehören an Ressourcen bzw. eine ausdrücklich gewählte Platzierung, nicht versehentlich an beide.
+**Sensible first scope:** an LFO for existing numeric effect parameters; a display "Manual / LFO / taken over", min/max, a beat/seconds clock. In addition, a limited, atomic recovery file per session/instance. Favorites and collections belong to resources or an explicitly chosen placement, not accidentally to both.
 
-**Abgrenzung:** Keine automatischen Netzwerkverbindungen nach dem Laden. Keine endlos wachsende Recent-Liste. Die beschriebenen Entwicklungsfeatures sind keine Zusage zum aktuellen UltimateVJ-Binary. Priorität bei uns: **sehr hoch**.
+**Limits:** no automatic network connections after loading. No endlessly growing recent list. The described development features are no promise about the current UltimateVJ binary. Priority for us: **very high**.
 
-## 2. Phosphor — einheitliche Bedienung und Installationsbetrieb
+## 2. Phosphor — uniform operation and installation use
 
-**Dokumentiert:** Ein Listen-/Learn-Ablauf gilt für Regler, Buttons, Pads und Clips. Zuordnungen zeigen ihre Quelle und erlauben Umkehrung/Bereichsbegrenzung. Eigene Bedienflächen können mehrere Parameter gemeinsam beeinflussen; Modulation, quantisierte Starts, Trigger-Arten und Controller-Rückmeldungen sind beschrieben. [MIDI-Workflow](https://phosphorfx.com/guides/midi-controller-vj/).
+**Documented:** one list/learn workflow applies to controls, buttons, pads and clips. Mappings show their source and allow inversion/range limits. Custom control surfaces can influence several parameters together; modulation, quantized launches, trigger types and controller feedback are described. [MIDI workflow](https://phosphorfx.com/guides/midi-controller-vj/).
 
-Die Installationsanleitung beschreibt exportierte Shows, gesperrte Bedienung, Autopilot, Wiederherstellungs-Snapshots, Watchdog und Telefonsteuerung. Die Mapping-Anleitung beschreibt Oberflächen, Mesh, Masken, Edge-Blending und Ausgangsfarbkorrektur. Das sind Herstellerangaben; insbesondere die Installations-/Mapping-Anleitungen beziehen sich auf Macs, weshalb allgemeine Plattformwerbung nicht als Nachweis identischer Windows-Funktionen dient. [Installation](https://phosphorfx.com/guides/installation-that-runs-itself/), [Mapping](https://phosphorfx.com/guides/projection-mapping/).
+The installation guide describes exported shows, locked operation, autopilot, recovery snapshots, a watchdog and phone control. The mapping guide describes surfaces, mesh, masks, edge blending and output color correction. These are manufacturer statements; the installation/mapping guides in particular refer to Macs, so general platform advertising does not serve as proof of identical Windows functions. [Installation](https://phosphorfx.com/guides/installation-that-runs-itself/), [Mapping](https://phosphorfx.com/guides/projection-mapping/).
 
-**Für Fluxelier:** Unsere bestehenden MIDI-Wege sollten als einheitliches UI-Konzept sichtbar werden: kleine Zuordnungsanzeige am Control, direktes Bearbeiten und ein eigener Monitor für eingehende Nachrichten und wartenden Pickup. Eine Performance-Seite kann aus vorhandenen Parameteradressen aufgebaut werden. Für Dauerbetrieb sind Wiederherstellung und ein bewusst aktivierter Nur-Abspielen-Modus wertvoll.
+**For Fluxelier:** our existing MIDI paths should become visible as a uniform UI concept: a small mapping display at the control, direct editing and a separate monitor for incoming messages and waiting pickup. A performance page can be built from existing parameter addresses. For permanent operation, recovery and a deliberately activated play-only mode are valuable.
 
-**Erster sinnvoller Umfang:** Anheftbare Controls, acht benennbare Makros, Zuordnungsanzeige und Show-Preflight. Später ein explizites Installationsprofil mit festgelegtem Startprojekt und Ausgaben.
+**Sensible first scope:** pinnable controls, eight nameable macros, a mapping display and a show preflight. Later an explicit installation profile with a defined start project and outputs.
 
-**Abgrenzung:** Watchdog und Wiederaufnahme sind ein eigener Betriebsmodus; sie dürfen nicht heimlich lokale Wiedergabe oder Node-Befehle erneut auslösen. Telefonzugang bleibt authentifiziert und opt-in. Kein Grund für Accounts oder Cloud-Zwang. Priorität: **Bedienung hoch, Installationsautomatik später**.
+**Limits:** a watchdog and resumption are a separate operating mode; they must not secretly trigger local playback or node commands again. Phone access stays authenticated and opt-in. No reason for accounts or mandatory cloud use. Priority: **operation high, installation automation later**.
 
-## 3. Ghost Arcade — Makros, Decks und realistische Leistungsdiagnose
+## 3. Ghost Arcade — macros, decks and realistic performance diagnostics
 
-**Dokumentiert:** Die Makro-Dokumentation beschreibt acht globale Regler mit mehreren Zielparametern, individuellen Bereichen und festen Zielbindungen. Fehlende Ziele werden sichtbar. Ein Parameter besitzt eine eindeutige Makro-Zuständigkeit. Zugleich nennt das Handbuch Grenzen: Makros steuern dort derzeit numerische Effektparameter, nicht pauschal sämtliche Ebenen- und Instrumentwerte. [Makros und Snapshots](https://ghostarcade.live/docs/macros-snapshots).
+**Documented:** the macro documentation describes eight global controls with several target parameters, individual ranges and fixed target bindings. Missing targets become visible. A parameter has a unique macro responsibility. At the same time, the manual names limits: macros currently control numeric effect parameters there, not all layer and instrument values in general. [Macros and snapshots](https://ghostarcade.live/docs/macros-snapshots).
 
-Die Leistungsdokumentation unterscheidet hardwarebeschleunigte Standardcodecs, HAP-Pfade und Fallbacks. Sie behandelt begrenztes Vorbereiten von Clips und unterschiedliche Belastungen bei kalten/warmen Starts, Spaltenstarts und unterbrochenen Übergängen. Die Produktbeschreibung ergänzt Decks, Crossfader, Touch-Bedienung und Mapping. [Performance](https://ghostarcade.live/docs/performance), [Produkt](https://ghostarcade.live/).
+The performance documentation distinguishes hardware-accelerated standard codecs, HAP paths and fallbacks. It deals with limited preparation of clips and different loads for cold/warm launches, column launches and interrupted transitions. The product description adds decks, a crossfader, touch operation and mapping. [Performance](https://ghostarcade.live/docs/performance), [Product](https://ghostarcade.live/).
 
-**Für Fluxelier:** Besonders passend sind acht Makros für die acht LPD8-Regler. „Energy“ könnte Bloom, Sättigung und Bewegungsstärke mit unterschiedlichen Bereichen verändern. Ziele dürfen nicht der zufälligen Inspector-Auswahl folgen. Zusätzlich sollte die UI zeigen, ob ein Clip vorbereitet ist und welcher Teil des Bildpfads langsam ist.
+**For Fluxelier:** eight macros for the eight LPD8 knobs are particularly suitable. "Energy" could change bloom, saturation and motion strength with different ranges. Targets must not follow the random inspector selection. In addition, the UI should show whether a clip is prepared and which part of the image path is slow.
 
-**Erster sinnvoller Umfang:** Makroliste mit Zielnamen, Bereichen, invertierter Zuordnung und fehlenden Zielen; statischer Grundwert plus eindeutig geregelte Live-Steuerung. Medienstatus zunächst „nicht vorbereitet / wird vorbereitet / bereit / Fehler“, gekoppelt an Quelle, Range und Qualitätsstufe.
+**Sensible first scope:** a macro list with target names, ranges, inverted mapping and missing targets; a static base value plus clearly regulated live control. Media status at first "not prepared / being prepared / ready / error", coupled to the source, range and quality level.
 
-**Abgrenzung:** Hardware-Decoding ist kein Synonym für HAP und keine automatische Lösung aller Ruckler. Wir brauchen Messungen des vollständigen Wegs bis zum sichtbaren Bild. Stage-Simulatoren und 3D-Venue-Modelle hätten aktuell deutlich weniger Nutzen. Priorität: **sehr hoch**.
+**Limits:** hardware decoding is not a synonym for HAP and not an automatic solution to all stutters. We need measurements of the complete path up to the visible image. Stage simulators and 3D venue models would currently have much less benefit. Priority: **very high**.
 
-## 4. SynapseRack — Verbindungen verständlich machen, Loops verbessern
+## 4. SynapseRack — making connections understandable, improving loops
 
-**Dokumentiert:** Mixer, Knoten, Gruppen und eigene Panels verbinden Bildverarbeitung mit Kontrollsignalen. Der MIDI-Learn-Modus markiert zuweisbare Elemente; ein Pad-Grid lässt sich über vier Eckpunkte einlernen. Das Handbuch benennt auch Fallstricke: Geräte werden bei bestimmten Zuordnungen nicht unterschieden, und sehr geringe Note-Velocity kann unter der Button-Schwelle bleiben. [Produkt](https://synapserack.com/en/), [MIDI-Mapping](https://synapserack.com/en/docs/midi-mapping/).
+**Documented:** mixer, nodes, groups and custom panels connect image processing with control signals. The MIDI learn mode marks assignable elements; a pad grid can be learned through four corner points. The manual also names pitfalls: devices are not distinguished in certain mappings, and a very low note velocity can stay below the button threshold. [Product](https://synapserack.com/en/), [MIDI mapping](https://synapserack.com/en/docs/midi-mapping/).
 
-Crossfade Loop überlagert Ende und Anfang eines Videos. Die Dauer beträgt fest zehn Prozent der Cliplänge; die Einstellung wird als Materialeigenschaft wiederverwendet. Das Handbuch nennt eine mögliche noch nicht vorbereitete Überlagerung beim zu frühen Aktivieren. [Crossfade Loop](https://synapserack.com/en/docs/crossfade-loop/).
+Crossfade Loop overlaps the end and beginning of a video. The duration is fixed at ten percent of the clip length; the setting is reused as a material property. The manual names a possible overlap that is not yet prepared if activated too early. [Crossfade Loop](https://synapserack.com/en/docs/crossfade-loop/).
 
-**Für Fluxelier:** Der visuelle Learn-Modus ist eine gute Verbesserung, während wir unsere Geräteidentität, Pickup- und Note-Gate-Regeln behalten sollten. Noch wertvoller für die YouTube-/Demoscene-Ausschnitte ist ein optional geglätteter Loop. Bei uns muss er zur **Platzierung mit ihrem In/Out** gehören, damit zwei Ausschnitte derselben Datei unabhängig bleiben.
+**For Fluxelier:** the visual learn mode is a good improvement, while we should keep our device identity, pickup and note gate rules. Even more valuable for the YouTube/demoscene excerpts is an optionally smoothed loop. For us, it has to belong to the **placement with its In/Out**, so that two excerpts of the same file stay independent.
 
-**Erster sinnvoller Umfang:** Loop-Überblendung mit einstellbarer Dauer und eigener Vorschau, begrenzt durch Ausschnittlänge und Decoderbudget. Bei fehlender Vorbereitung klare Rückmeldung statt unerwartetem halbfertigem Übergang. Einstellungen erhalten ein Undo; Live-Position und andere Platzierungen bleiben erhalten.
+**Sensible first scope:** a loop crossfade with an adjustable duration and its own preview, limited by the excerpt length and decoder budget. If preparation is missing, clear feedback instead of an unexpected half-finished transition. Settings receive an undo; the live position and other placements are kept.
 
-**Abgrenzung:** Ein frei programmierbarer Knoteneditor ist hierfür nicht erforderlich. Grid-Learn wäre nur für zusätzliche Controller sinnvoll; das APC-Profil bleibt der schnelle Standard. Priorität: **Loops hoch, Patch-Editor später**.
+**Limits:** a freely programmable node editor is not required for this. Grid learn would only make sense for additional controllers; the APC profile stays the fast default. Priority: **loops high, patch editor later**.
 
-## 5. Splode Lab Live — schnelle Experimente und Bewegungsrezepte
+## 5. Splode Lab Live — fast experiments and motion recipes
 
-**Dokumentiert:** Die kostenlose Beta kombiniert Clip-Decks, Shader, MilkDrop, JavaScript und Livequellen mit MIDI/OSC und Videoaustausch. Decks können unterschiedlich gestaltet werden. Der Entwickler beschreibt außerdem textbasierte Vōdl-Choreografien mit Ausdrücken, Oszillatoren, Hüllkurven und Hot-Reload. [Produkt](https://splodelab.com/), [Entwickler-Dokumentation](https://addr010.github.io/splodelab-releases/).
+**Documented:** the free beta combines clip decks, shaders, MilkDrop, JavaScript and live sources with MIDI/OSC and video exchange. Decks can be designed differently. The developer also describes text-based Vōdl choreographies with expressions, oscillators, envelopes and hot reload. [Product](https://splodelab.com/), [Developer documentation](https://addr010.github.io/splodelab-releases/).
 
-**Für Fluxelier:** Der attraktive Teil ist, mit wenig Vorbereitung einen lebendigen Look zu erzeugen. Dafür brauchen wir zuerst gute Rezepte: „über vier Beats hineinzoomen“, „Titel in zwei Takten einblenden“, „Farben je Takt wechseln“. Solche Rezepte sollten die gleichen gespeicherten Treiber benutzen wie der normale Parameter-Editor. Dazu passen eigene Text-/Titelquellen und visuell erkennbare Performance-Bänke.
+**For Fluxelier:** the attractive part is creating a lively look with little preparation. For this, we first need good recipes: "zoom in over four beats", "fade in a title in two bars", "change colors every bar". Such recipes should use the same stored drivers as the normal parameter editor. Our own text/title sources and visually recognizable performance banks fit with this.
 
-**Erster sinnvoller Umfang:** Eine kleine Bibliothek eigener Bewegungsrezepte mit verständlichen Vorschauen, Parametern und Reset. Text als echte Quelle mit Schriftwahl, Ausrichtung, transparentem Hintergrund und optionalem Ein-/Ausblenden; keine fest gerasterten Fremdvorlagen.
+**Sensible first scope:** a small library of our own motion recipes with understandable previews, parameters and reset. Text as a real source with font selection, alignment, a transparent background and optional fades; no fixed rasterized third-party templates.
 
-**Abgrenzung:** Eine JavaScript-Laufzeit, MilkDrop-Kompatibilität und beliebiger Hot-Reload wären drei zusätzliche Projekte. Sie sollten nicht vorausgesetzt werden, um einfache Animationen zu ermöglichen. Geänderte Shader müssen weiterhin vor Veröffentlichung kompilieren. Die betrachteten Quellen sind überwiegend Entwickler-Funktionsbeschreibungen, keine vollständige Referenz sämtlicher Fehlerfälle. Priorität: **Rezepte/Text mittel bis hoch, Skriptlaufzeit niedrig**.
+**Limits:** a JavaScript runtime, MilkDrop compatibility and arbitrary hot reload would be three additional projects. They should not be a requirement for simple animations. Changed shaders still have to compile before publishing. The sources viewed are mostly function descriptions by the developer, not a complete reference of all error cases. Priority: **recipes/text medium to high, script runtime low**.
 
-## 6. vimix — Geometrie direkt im Bild bearbeiten
+## 6. vimix — editing geometry directly in the image
 
-**Dokumentiert:** vimix stellt räumliches Mischen und die direkte Bearbeitung von Bildgeometrie in den Mittelpunkt. Das ältere Handbuch zeigt getrennte Ansichten für Deckkraft, Geometrie, Ebenenreihenfolge und Textur/Masken, Gruppenbearbeitung und numerische Werte. Es beschreibt auch Aufnahmeparameter und die Abwägung zwischen Bildrate und korrekter Laufzeit bei überfülltem Aufnahmebuffer. Das Wiki bezeichnet sich inzwischen selbst als veraltet; die neue Projektdokumentation ist noch im Aufbau. [Projekt](https://brunoherbelin.github.io/vimix/), [älteres Handbuch](https://github.com/brunoherbelin/vimix/wiki/User-manual), [neue Dokumentation](https://brunoherbelin.github.io/vimix-docs/).
+**Documented:** vimix focuses on spatial mixing and direct editing of the image geometry. The older manual shows separate views for opacity, geometry, layer order and texture/masks, group editing and numeric values. It also describes recording parameters and the trade-off between frame rate and correct running time with a full recording buffer. The wiki now calls itself outdated; the new project documentation is still being built. [Project](https://brunoherbelin.github.io/vimix/), [older manual](https://github.com/brunoherbelin/vimix/wiki/User-manual), [new documentation](https://brunoherbelin.github.io/vimix-docs/).
 
-**Für Fluxelier:** Transform und Shape mask sind vorhanden, aber Griffe im Bild wären intuitiver als ausschließlich Zahlenregler. Verschieben, Skalieren, Drehen und Drehpunkt sollten direkt in einer Editor-Vorschau möglich sein. Zahlen bleiben für genaue Anpassung verfügbar. Die Matrix muss dabei nicht durch eine räumliche Mixerfläche ersetzt werden.
+**For Fluxelier:** Transform and Shape mask are available, but handles in the image would be more intuitive than numeric controls alone. Moving, scaling, rotating and the pivot should be possible directly in an editor preview. Numbers stay available for precise adjustment. The matrix does not have to be replaced by a spatial mixer surface for this.
 
-**Erster sinnvoller Umfang:** Ein klarer „Transform bearbeiten“-Modus mit großen Griffen, optionalem Raster, Seitenverhältnissperre und Reset. Eine Drag-Geste entspricht genau einem Undo. Vorschau und Apply müssen das ursprüngliche Effektziel prüfen; keine heimlichen Live-Starts.
+**Sensible first scope:** a clear "edit transform" mode with large handles, an optional grid, an aspect ratio lock and reset. One drag gesture corresponds to exactly one undo. Preview and Apply have to check the original effect target; no secret live launches.
 
-**Abgrenzung:** Aufnahme ist ein eigener Ausgabeabnehmer mit begrenzter Queue; ein langsamer Encoder darf die Show nicht blockieren. Die genaue heutige vimix-UI lässt sich aus dem älteren Wiki nicht vollständig ableiten. Priorität: **direkte Manipulation hoch, Recording anschließend**.
+**Limits:** recording is a separate output consumer with a limited queue; a slow encoder must not block the show. The exact current vimix UI cannot be derived completely from the older wiki. Priority: **direct manipulation high, recording afterwards**.
 
-## 7. EWOCvj2 — Recherchegrenze sichtbar halten
+## 7. EWOCvj2 — keeping the limits of the research visible
 
-**Belegbar:** Das offizielle Repository beschreibt einen modernen offenen Videomixer im Beta-Stadium, verweist auf externe Dokumentation und empfiehlt einen Entwicklungsbuild von der Website. Die verlinkten Projekt-/Dokumentationsseiten waren beim wiederholten Abruf nicht erreichbar. Die Repository-Beschreibung allein reicht für belastbare Aussagen über Loopstation, Automationsumfang, Übergangsverhalten oder aktuelle Controller-Unterstützung nicht aus. [Offizielles Projekt und README](https://github.com/paleajed/EWOCvj2).
+**Documentable:** the official repository describes a modern open video mixer in the beta stage, refers to external documentation and recommends a development build from the website. The linked project/documentation pages could not be reached after repeated attempts. The repository description alone is not sufficient for reliable statements about a loop station, the range of automation, transition behavior or current controller support. [Official project and README](https://github.com/paleajed/EWOCvj2).
 
-**Für Fluxelier:** Aus diesen begrenzten Belegen leite ich bewusst keine weitere Funktionspriorität ab. Die Tatsache, dass das Repository Integrationsbestandteile enthält, beweist nicht, wie gut ein konkreter Workflow funktioniert. Eine allgemeine Mixeridee wäre ohnehin bereits durch mehrere bessere Quellen abgedeckt.
+**For Fluxelier:** I deliberately derive no further function priority from this limited evidence. The fact that the repository contains integration components does not prove how well a specific workflow functions. A general mixer idea would already be covered by several better sources anyway.
 
-**Offener Vergleich:** Sobald die Dokumentation zugänglich ist, wären die interessanten Fragen: Wie werden Clipvarianten organisiert? Gibt es Aufzeichnung und Wiederholung von Gesten? Wie verhalten sich Vorschau, Loopgrenzen, Deckwechsel und laufende Medien bei Änderungen? Welche Teile bleiben unter Last reaktionsfähig? Diese Punkte sind **Prüffragen, keine bestätigten Features**.
+**Open comparison:** as soon as the documentation is accessible, the interesting questions would be: how are clip variants organized? Are gestures recorded and repeated? How do the preview, loop boundaries, deck changes and running media behave on changes? Which parts stay responsive under load? These points are **questions to check, not confirmed features**.
 
-**Entscheidung:** EWOCvj2 bleibt im Katalog, erhält aber keine scheinpräzise Bewertung und keinen eigenen Implementierungsauftrag. Das ist eine Lücke der vorliegenden Recherche, keine negative Qualitätsbewertung des Programms. Priorität: **weitere Belege abwarten**.
+**Decision:** EWOCvj2 stays in the catalog but receives no seemingly precise rating and no implementation task of its own. This is a gap in the present research, not a negative quality judgment of the program. Priority: **wait for further evidence**.
 
-## 8. TiXL / Tooll3 — selektive Snapshots und Look-Morphing
+## 8. TiXL / Tooll3 — selective snapshots and look morphing
 
-**Dokumentiert:** TiXL kombiniert wiederverwendbare Operatoren, prozedurale Animation und Keyframes. Presets betreffen Operatoren; Snapshots fassen ausgewählte Instanzparameter zusammen. Einzelne Parameter können ausdrücklich einbezogen oder ausgeschlossen werden. Geänderte Werte sind sichtbar, Variationen lassen sich überblenden, und APC-Mini-Steuerung wird beschrieben. [Einführung](https://help.tixl.app/), [Presets und Snapshots](https://help.tixl.app/using/PresetsAndSnapshots/).
+**Documented:** TiXL combines reusable operators, procedural animation and keyframes. Presets concern operators; snapshots combine selected instance parameters. Individual parameters can be explicitly included or excluded. Changed values are visible, variations can be blended, and APC mini control is described. [Introduction](https://help.tixl.app/), [Presets and snapshots](https://help.tixl.app/using/PresetsAndSnapshots/).
 
-**Für Fluxelier:** Unsere Effektpresets beantworten „Welche Kette möchte ich einsetzen?“. Ein Look-Snapshot beantwortet etwas anderes: „Welche Werte bestimmter vorhandener Effekte möchte ich später wieder abrufen?“. Das kann mehrere Ebenen umfassen, ohne Clips neu zu laden oder die ganze Session zurückzusetzen. Besonders nützlich wäre die Auswahl „nur Farbe und FX, keine Masterdeckkraft, keine Medien, kein Blackout“.
+**For Fluxelier:** our effect presets answer "Which chain do I want to use?". A look snapshot answers something else: "Which values of certain existing effects do I want to recall later?". This can cover several layers without reloading clips or resetting the whole session. The selection "only color and FX, no master opacity, no media, no blackout" would be particularly useful.
 
-**Erster sinnvoller Umfang:** Benannte Looks mit einer expliziten Liste stabiler Zieladressen. Recall verändert nur diese Ziele; fehlende Ziele werden vorab angezeigt. Eine Vorschau der erfassten Werte und „vom gespeicherten Look verändert“ verhindern versehentliches Überschreiben. Danach Morphing zwischen kompatiblen numerischen Parametern.
+**Sensible first scope:** named looks with an explicit list of stable target addresses. A recall only changes these targets; missing targets are shown in advance. A preview of the captured values and "changed from the stored look" prevent accidental overwriting. Then morphing between compatible numeric parameters.
 
-**Abgrenzung:** Blend-Modi, Boolesche Werte und Ressourcen dürfen nicht wie kontinuierliche Zahlen interpoliert werden. Unterschiedliche Effektketten erfordern entweder harte Zustandswechsel oder eine echte Bildüberblendung. Keine Live-Hover-Experimente auf dem Program-Ausgang. Das TiXL-APC-Konzept ersetzt nicht unsere feste Zuordnung der neun Fader. Priorität: **hoch**.
+**Limits:** blend modes, Boolean values and resources must not be interpolated like continuous numbers. Different effect chains require either hard state changes or a real image crossfade. No live hover experiments on the Program output. The TiXL APC concept does not replace our fixed assignment of the nine faders. Priority: **high**.
 
-## 9. cables.gl — wiederverwendbare Bausteine mit klarer Oberfläche
+## 9. cables.gl — reusable building blocks with a clear interface
 
-**Dokumentiert:** Aus mehreren Operatoren lassen sich Subpatch-Operatoren erzeugen. Veröffentlichte Variablen erlauben die Anbindung von außen. Ein Profiler analysiert die CPU-Kosten von Operatoren und Unterpatches. Das ist eine andere Tätigkeit als das bloße Abspielen von Clips. [Subpatches](https://cables.gl/docs/5_writing_ops/patchingops/subpatchops), [Variablen](https://cables.gl/docs/4_export_embed/dev_embed_vars/dev_embed_vars), [Profiler](https://cables.gl/docs/9_performance_optimization/01_tools/02_profiler/profiler_howto).
+**Documented:** subpatch operators can be created from several operators. Published variables allow a connection from outside. A profiler analyzes the CPU costs of operators and subpatches. This is a different activity from merely playing clips. [Subpatches](https://cables.gl/docs/5_writing_ops/patchingops/subpatchops), [Variables](https://cables.gl/docs/4_export_embed/dev_embed_vars/dev_embed_vars), [Profiler](https://cables.gl/docs/9_performance_optimization/01_tools/02_profiler/profiler_howto).
 
-**Für Fluxelier:** Wiederverwendbare „Visual-Instrumente“ wären sinnvoll: intern eine Kombination eigener Generatoren und Effekte, außen wenige benannte Regler wie Density, Speed und Palette. Auch eine komplexe Kreation sollte in der Matrix wie eine normale Quelle verwendbar sein. Das einfache Außeninterface ist dabei wichtiger als die spätere grafische Verkabelung.
+**For Fluxelier:** reusable "visual instruments" would make sense: internally a combination of our own generators and effects, externally a few named controls such as density, speed and palette. Even a complex creation should be usable in the matrix like a normal source. The simple outer interface is more important than the later graphical wiring.
 
-**Erster sinnvoller Umfang:** Eigene Generator-Presets mit benannten, typisierten Eingängen, stabilen Schlüsseln und Versionskennzeichen. Später zusammengesetzte Instrumente mit expliziten Ein-/Ausgängen. Die technische Auswertung kann zunächst ohne grafischen Patch-Editor entstehen.
+**Sensible first scope:** our own generator presets with named, typed inputs, stable keys and version marks. Later composite instruments with explicit inputs/outputs. The technical evaluation can be created without a graphical patch editor at first.
 
-**Abgrenzung:** Nicht die Browser-/JavaScript-Engine einbetten und nicht jedes neue Instrument zu einem beliebigen Programm mit Datei-/Netzwerkzugriff machen. CPU-Profiling allein sagt nichts über die gesamten GPU-Kosten aus. Typfehler, fehlende Ressourcen und Zyklen müssen vor dem Start verständlich gemeldet werden. Priorität: **Architektur vorbereiten, Autoreneditor später**.
+**Limits:** do not embed the browser/JavaScript engine and do not turn every new instrument into an arbitrary program with file/network access. CPU profiling alone says nothing about the entire GPU costs. Type errors, missing resources and cycles have to be reported understandably before the start. Priority: **prepare the architecture, authoring editor later**.
 
-## 10. Hydra — Feedback und Bild-zu-Bild-Modulation
+## 10. Hydra — feedback and image-to-image modulation
 
-**Dokumentiert:** Hydra verknüpft Quellen, Transformationen und Bildoperationen in einer live codierbaren Videosynthese. Mehrere virtuelle Ausgänge können wieder als Quelle dienen. Die Modulationsoperationen verwenden ein Bild, um die Geometrie eines anderen zu verändern; das unterscheidet sich vom Mischen ihrer Farben. [Überblick](https://hydra.ojack.xyz/docs/), [Ausgänge](https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/outputs/), [Modulation](https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/modulate/).
+**Documented:** Hydra links sources, transformations and image operations in a live-codable video synthesis. Several virtual outputs can serve as a source again. The modulation operations use one image to change the geometry of another; this differs from mixing their colors. [Overview](https://hydra.ojack.xyz/docs/), [Outputs](https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/outputs/), [Modulation](https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/modulate/).
 
-**Für Fluxelier:** Das eröffnet sichtbar neue Looks: Nachleuchten, Trails, Zoom-Feedback, rotierende Rückkopplungen und Displacement durch eine andere Bildquelle. Anders als ein weiterer einfacher Farbfilter können diese Effekte den zeitlichen Charakter des Materials verändern. Eine kontrollierte Feedback-Stufe passt zu unseren geordneten Effektketten.
+**For Fluxelier:** this opens up visibly new looks: afterglow, trails, zoom feedback, rotating feedback loops and displacement by another image source. Unlike another simple color filter, these effects can change the temporal character of the material. A controlled feedback stage fits our ordered effect chains.
 
-**Erster sinnvoller Umfang:** Ein eigener Feedback-Effekt mit Decay, Zoom, Rotation und Reset, zunächst mit genau definiertem Speicher je Instanz und Auflösungsbudget. Danach Noise-Displacement; externe Layer-/Bild-Eingänge erst mit einem ausdrücklichen Ressourcenmodell.
+**Sensible first scope:** an original feedback effect with decay, zoom, rotation and reset, at first with precisely defined memory per instance and a resolution budget. Then noise displacement; external layer/image inputs only with an explicit resource model.
 
-**Abgrenzung:** Parameter-Modulation und Bild-Modulation sind verschiedene Funktionen. Ein gewöhnlicher Effektgraph darf keine unkontrollierten Zyklen bekommen; Feedback braucht eine ausdrücklich um ein Bild verzögerte Verbindung. Bei Stop, Quellenwechsel, Resize und Context Loss müssen Speicher und Reset-Semantik klar sein. Vorschau und Live benötigen getrennte Historien. Priorität: **mittel bis hoch**.
+**Limits:** parameter modulation and image modulation are different functions. An ordinary effect graph must not get uncontrolled cycles; feedback needs a connection that is explicitly delayed by one image. For stop, source changes, resize and context loss, the memory and reset semantics have to be clear. Preview and live need separate histories. Priority: **medium to high**.
 
-## 11. TouchDesigner — Zuständigkeit von Parametern und Messbarkeit
+## 11. TouchDesigner — responsibility for parameters and measurability
 
-**Dokumentiert:** Parameter-Binding verbindet mehrere Bedienelemente mit einer zentralen Wertquelle und kennzeichnet gebundene Parameter. Performance Monitor und Probe helfen, Auswertungsreihenfolge, Laufzeiten und Speicherlast zu verstehen. Dabei ist die Unterscheidung CPU/GPU ausdrücklich wichtig; der normale Performance Monitor ist kein vollständiges GPU-Profil. [Binding](https://derivative.ca/UserGuide/Binding), [Performance Monitor](https://docs.derivative.ca/Performance_Monitor), [Probe](https://derivative.ca/UserGuide/Palette%3Aprobe).
+**Documented:** parameter binding connects several controls with a central source of values and marks bound parameters. The Performance Monitor and Probe help to understand the evaluation order, running times and memory load. The distinction between CPU and GPU is explicitly important here; the normal Performance Monitor is not a complete GPU profile. [Binding](https://derivative.ca/UserGuide/Binding), [Performance Monitor](https://docs.derivative.ca/Performance_Monitor), [Probe](https://derivative.ca/UserGuide/Palette%3Aprobe).
 
-**Für Fluxelier:** Inspector, Makro-Seite, MIDI und spätere OSC-Steuerung müssen dieselbe fachliche Adresse bedienen, nicht jeweils eigenen Zustand speichern. Ein Diagnosefenster sollte schlechte Bildrate aufschlüsseln: Decode-Wartezeit, Upload, Effekte, Komposition, UI, Ausgabe. „60 FPS“ allein verdeckt späte oder wiederholte Medienframes.
+**For Fluxelier:** the inspector, macro page, MIDI and later OSC control have to use the same functional address, not store their own state each. A diagnostics window should break down a poor frame rate: decode waiting time, upload, effects, composition, UI, output. "60 FPS" alone hides late or repeated media frames.
 
-**Erster sinnvoller Umfang:** Eine zentrale Parameterbeschreibung mit Typ, Einheit, Bereich, neutralem Wert und erlaubten Steuerquellen; dazu begrenzte Diagnosesnapshots mit Median/hohen Perzentilen, wiederholten Frames und Pufferbelegung. Messpunkte dürfen den Renderpfad nicht durch synchrone GPU-Abfragen ausbremsen.
+**Sensible first scope:** a central parameter description with type, unit, range, neutral value and permitted control sources; in addition limited diagnostic snapshots with a median/high percentiles, repeated frames and buffer occupancy. Measuring points must not slow down the render path through synchronous GPU queries.
 
-**Abgrenzung:** Keine zweite universelle 3D-/Sensor-Entwicklungsumgebung bauen. Bidirektionale Bindung ist nicht immer eine gute Makroregel: Bei mehreren Zielbereichen lässt sich ein manuell geänderter Zielwert nicht eindeutig in einen einzigen Makrowert zurückübersetzen. Zuständigkeit und Übernahme müssen dafür bewusst definiert werden. Priorität: **Grundlagen sehr hoch, universelle Graphen später**.
+**Limits:** do not build a second universal 3D/sensor development environment. Bidirectional binding is not always a good macro rule: with several target ranges, a target value changed manually cannot be translated back unambiguously into a single macro value. Responsibility and takeover have to be defined deliberately for this. Priority: **foundations very high, universal graphs later**.
 
-## 12. Resolume — fein definierte Performance-Aktionen
+## 12. Resolume — finely defined performance actions
 
-**Dokumentiert:** Clip-Trigger können normal, umschaltend oder gehalten sein. Fader-Start, Ausnahmen von Spaltenstarts, anpassbare Thumbnails, Auto-Pilot und individuelle Übergangsdauer sind beschrieben. Parameteranimation kann Zeit, Beat, Clipposition oder analysierten Ton verwenden; auch Auswahlwerte und Bypass besitzen eigene Regeln. [Clips](https://resolume.com/support/en/clips), [Parameteranimation](https://resolume.com/support/en/parameter-animation).
+**Documented:** clip triggers can be normal, toggling or held. Fader start, exceptions from column launches, adjustable thumbnails, autopilot and individual transition durations are described. Parameter animation can use time, beat, clip position or analyzed sound; choice values and bypass have their own rules as well. [Clips](https://resolume.com/support/en/clips), [Parameter animation](https://resolume.com/support/en/parameter-animation).
 
-**Für Fluxelier:** Besonders nützlich wären „Ebene von Spaltenstart ausschließen“ für ein Logo oder einen Hintergrund, ein selbst gewähltes Posterframe pro Ausschnitt und unterschiedliche Trigger-Arten. Zwei Ausschnitte derselben Datei brauchen unterscheidbare Vorschauen. Ein Clip-Übergang sollte einen Layer-Standard erben können, aber pro Platzierung ausdrücklich überschreibbar sein. Der gespeicherte **Blend-Modus** bleibt davon getrennt: Er beschreibt die Mischung mit unteren Ebenen, nicht den zeitlichen Wechsel zum nächsten Clip.
+**For Fluxelier:** "exclude a layer from column launches" for a logo or background, a self-chosen poster frame per excerpt and different trigger types would be particularly useful. Two excerpts of the same file need distinguishable previews. A clip transition should be able to inherit a layer default but be explicitly overridden per placement. The stored **blend mode** stays separate from this: it describes the mix with the layers below, not the temporal change to the next clip.
 
-**Erster sinnvoller Umfang:** Spaltenstart-Schutz und Posterwahl; anschließend Cut/Fade mit Dauer, klarer Vererbung und vorbereiteter Zielquelle. Toggle/Hold benötigen einen sichtbaren Status und eine klare Regel für Note-Off nach Bankwechsel oder nach bereits ersetztem Clip.
+**Sensible first scope:** column launch protection and poster selection; then cut/fade with a duration, clear inheritance and a prepared target source. Toggle/Hold need a visible status and a clear rule for Note-Off after a bank change or after a clip that has already been replaced.
 
-**Abgrenzung:** „Freie Ebene automatisch belegen“ und automatische Verteilung nach unten widersprechen unserem gewünschten Workflow. Auch Schnappschüsse sollen nur am gewählten Ziel eingefügt werden. Keine UI-Kopie. Späterer Auto-Pilot darf nach Stop oder Projektwechsel keine alten Starts wiederbeleben. Priorität: **sehr hoch**.
+**Limits:** "automatically occupy a free layer" and automatic distribution downwards contradict our desired workflow. Snapshots should also only be inserted at the chosen target. No UI copy. A later autopilot must not revive old launches after a stop or project change. Priority: **very high**.
 
-## 13. VDMX — Gesten aufnehmen und als Steuerquelle wiederverwenden
+## 13. VDMX — recording gestures and reusing them as a control source
 
-**Dokumentiert:** VDMX verbindet wiederverwendbare UI-Controls mit typisierten Datenempfängern und Sendern. LFO, Step-Sequencer, Cue List, Kommunikationsmonitor und eigene Control Surfaces nutzen dieses Modell. Der Data Looper nimmt Steuerwerte in Tracks auf und spielt sie an einer gewählten Uhr quantisiert wieder ab; Aufnahme-, Overdub- und manuelle Modi sind beschrieben. [Datensteuerung](https://docs.vidvox.net/vdmx/vdmx_data_io), [Plugins und Data Looper](https://docs.vidvox.net/vdmx/vdmx_plugins).
+**Documented:** VDMX connects reusable UI controls with typed data receivers and senders. LFO, step sequencer, cue list, communication monitor and custom control surfaces use this model. The Data Looper records control values in tracks and plays them back quantized to a chosen clock; record, overdub and manual modes are described. [Data control](https://docs.vidvox.net/vdmx/vdmx_data_io), [Plugins and Data Looper](https://docs.vidvox.net/vdmx/vdmx_plugins).
 
-**Für Fluxelier:** Eine aufgenommene Reglerbewegung ist oft musikalischer und schneller erstellt als eine gezeichnete Kurve. Beispiel: vier Takte am LPD8 die Farbe und das Zoom-Makro bewegen, danach beide Bewegungen loopen lassen und mit den Händen andere Clips starten. Damit würde vorhandene Hardware stärker genutzt, ohne eine komplette Video-Timeline bauen zu müssen.
+**For Fluxelier:** a recorded control movement is often more musical and faster to create than a drawn curve. Example: move the color and the zoom macro on the LPD8 for four bars, then let both movements loop and launch other clips with your hands. This would make more use of existing hardware without having to build a complete video timeline.
 
-**Erster sinnvoller Umfang:** Aufnahme eines einzelnen Makros über 1/2/4/8 Takte, Start am nächsten Takt, sichtbarer Countdown, begrenzte Samplezahl und Play/Stop/Replace. Gespeichert wird die Kurve als eine Bearbeitung; das Abspielen schreibt nicht fortlaufend History. Mehrere Spuren und Overdub kommen später.
+**Sensible first scope:** recording a single macro over 1/2/4/8 bars, start at the next bar, a visible countdown, a limited number of samples and Play/Stop/Replace. The curve is stored as one edit; playing it does not continuously write history. Several tracks and overdub come later.
 
-**Abgrenzung:** Kein zweites Steuersystem neben MIDI und Effekten. Der Recorder erzeugt einen Treiber für dieselben Zieladressen. Manueller Eingriff und Wiederaufnahme brauchen klare Regeln; eine Aufnahme darf bei Projektwechsel oder entferntem Ziel nicht weiterlaufen. Priorität: **hoch, nach Makro-/Treibergrundlage**.
+**Limits:** no second control system next to MIDI and effects. The recorder creates a driver for the same target addresses. Manual intervention and resumption need clear rules; a recording must not continue after a project change or with a removed target. Priority: **high, after the macro/driver foundation**.
 
-## 14. MadMapper — Show-Inhalt und realen Ausgabeaufbau trennen
+## 14. MadMapper — separating show content and the real output setup
 
-**Dokumentiert:** MadMapper bietet Oberflächen, Mesh-Warping, Béziermasken, Soft-Edge, Ausgangskalibrierung, Testbilder und Cues. Die Cue-Dokumentation unterscheidet vollständige Szenen von selektiv gespeicherten Parametern; so können beispielsweise Medienzuordnung und Oberflächenfarben getrennt abgerufen werden. [Funktionen](https://madmapper.com/madmapper/features), [Szenen-/Cue-Erklärung](https://madmapper.com/madmapper/faq), [Cue-Handbuch](https://download.madmapper.com/guides/Scenes%20and%20Cues.pdf).
+**Documented:** MadMapper offers surfaces, mesh warping, Bezier masks, soft edges, output calibration, test patterns and cues. The cue documentation distinguishes complete scenes from selectively stored parameters; media assignment and surface colors can be recalled separately, for example. [Functions](https://madmapper.com/madmapper/features), [Scene/cue explanation](https://madmapper.com/madmapper/faq), [Cue manual](https://download.madmapper.com/guides/Scenes%20and%20Cues.pdf).
 
-**Für Fluxelier:** Der Veranstaltungsort braucht ein eigenes Ausgabeprofil. Darin stehen Screens, Quellrechtecke, Auflösungen, Warps, Masken und Kalibrierung. Ein anderes Set auf derselben Bühne darf die Geometrie nicht versehentlich verlieren. Ein Look-Recall darf weder einen Projektor verschieben noch dessen Kalibrierung ersetzen.
+**For Fluxelier:** the venue needs its own output profile. It contains screens, source rectangles, resolutions, warps, masks and calibration. Another set on the same stage must not accidentally lose the geometry. A look recall must neither move a projector nor replace its calibration.
 
-**Erster sinnvoller Umfang:** Virtuelle Leinwand mit benannten Screens und Quellrechtecken; zunächst lokal. Testbild, Bildschirmidentifikation und Vier-Punkt-Korrektur mit Vorschau/Apply. Danach Mesh, Masken und Edge-Blending inklusive getrennter Farb-/Helligkeitskorrektur.
+**Sensible first scope:** a virtual canvas with named screens and source rectangles; local at first. Test pattern, screen identification and four-point correction with preview/Apply. Then mesh, masks and edge blending including separate color/brightness correction.
 
-**Abgrenzung:** Edge-Blending ist keine bloße Alpha-Rampe: Überlappung, Gamma und Schwarzwert müssen praktisch geprüft werden. Automatische 3D-Kalibrierung und Scanning sind deutlich größere Projekte. Ausgangsgeometrie gehört hinter die künstlerische Mischung; das abschließende Blackout muss sämtliche Ausgänge sicher verdunkeln. Priorität: **hoch für den Mehrschirmweg**.
+**Limits:** edge blending is not just an alpha ramp: overlap, gamma and black level have to be tested in practice. Automatic 3D calibration and scanning are considerably larger projects. Output geometry belongs after the artistic mix; the final blackout has to darken all outputs safely. Priority: **high for the multi-screen path**.
 
-## 15. Millumin / MilluNode — Editieren und verteiltes Abspielen
+## 15. Millumin / MilluNode — editing and distributed playback
 
-**Dokumentiert:** Millumins Dashboard unterstützt mehrere Boards und Silent Edition: Änderungen werden in der Arbeitsansicht vorbereitet, während die laufende Ausgabe bestehen bleibt. MilluNode-Ausgänge erscheinen im Controller ähnlich lokalen Ausgängen; Medien werden auf die Nodes übertragen, Rendering kann zurückbeobachtet werden und Projekte können autonom laufen. Die Help-Seite bezeichnet MilluNode weiterhin als Beta. [Dashboard/Silent Edition](https://help.millumin.com/docs/playback/dashboard/), [MilluNode](https://www.millumin.com/millunode/), [Status](https://help.millumin.com/docs/millunode/getting-started/).
+**Documented:** Millumin's dashboard supports several boards and Silent Edition: changes are prepared in the workspace while the running output is kept. MilluNode outputs appear in the controller similarly to local outputs; media are transferred to the nodes, the rendering can be observed remotely and projects can run autonomously. The help page still calls MilluNode a beta. [Dashboard/Silent Edition](https://help.millumin.com/docs/playback/dashboard/), [MilluNode](https://www.millumin.com/millunode/), [Status](https://help.millumin.com/docs/millunode/getting-started/).
 
-**Für Fluxelier:** Das ist die direkteste Referenz für den gewünschten Control-Laptop mit drei Renderrechnern. Der Anwender sollte mit „links / Mitte / rechts“ arbeiten können, während IP, Medienkopien und tatsächliche Auflösung im Ausgabeprofil liegen. Vor einem Cue muss sichtbar sein, welcher Node das richtige Medium und die benötigten Funktionen bereit hat.
+**For Fluxelier:** this is the most direct reference for the desired control laptop with three render computers. The user should be able to work with "left / center / right", while the IP, media copies and actual resolution are in the output profile. Before a cue, it has to be visible which node has the right medium and the required functions ready.
 
-**Erster sinnvoller Umfang:** Inhaltshashes und Medienmanifest, ausdrücklich ausgelöste Übertragung, Fortschritt und atomare Veröffentlichung. Anschließend Prepare/Ready/Go für unveränderliche Cue-Versionen. Rückmeldungen zeigen Ausgabestatus, Projekt-/Medienversion und Fehler; eine sparsame Node-Vorschau folgt getrennt davon.
+**Sensible first scope:** content hashes and a media manifest, explicitly triggered transfer, progress and atomic publishing. Then Prepare/Ready/Go for immutable cue versions. Feedback shows the output status, project/media version and errors; an economical node preview follows separately.
 
-**Abgrenzung:** Das ist weder Netzwerkvideo noch automatisch Frame-Synchronisierung. Unterschiedliche Rechner/Grafikkarten benötigen messbare Uhr- und Ausgabecharakteristik. Ein verlorenes Acknowledgement erlaubt kein blindes Replay. „Silent Edition“ einer vollständigen Show ist deutlich größer als unsere schon isolierte Clip-Vorschau. Priorität: **hoch für Nodes; vollständiger Blind-Editor später**.
+**Limits:** this is neither network video nor automatically frame synchronization. Different computers/graphics cards need measurable clock and output characteristics. A lost acknowledgement does not allow a blind replay. A "Silent Edition" of a complete show is considerably larger than our clip preview, which is already isolated. Priority: **high for nodes; complete blind editor later**.
 
-## 16. Synesthesia — musikalisch sinnvolle Regler und selektive Presets
+## 16. Synesthesia — musically meaningful controls and selective presets
 
-**Dokumentiert:** Szenen besitzen eigene gruppierte Controls, ergänzt durch globale und medienbezogene Controls. Presets können Scene-, Meta- und Media-Anteile getrennt anwenden. Favoritenplätze und Playlists rufen Szene/Preset-Kombinationen ab; die Dokumentation beschreibt auch musikalisch angeregte Wechsel. Eigene Szenen deklarieren ihre Controls als Metadaten für Shader-Uniforms. [Controls](https://app.synesthesia.live/docs/manual/controls.html), [Presets und Playlists](https://app.synesthesia.live/docs/manual/presets.html), [Szenen erstellen](https://app.synesthesia.live/docs/tutorials/first_scene.html).
+**Documented:** scenes have their own grouped controls, supplemented by global and media-related controls. Presets can apply scene, meta and media parts separately. Favorite slots and playlists recall scene/preset combinations; the documentation also describes changes stimulated by music. Custom scenes declare their controls as metadata for shader uniforms. [Controls](https://app.synesthesia.live/docs/manual/controls.html), [Presets and playlists](https://app.synesthesia.live/docs/manual/presets.html), [Creating scenes](https://app.synesthesia.live/docs/tutorials/first_scene.html).
 
-**Für Fluxelier:** Ein Generator sollte sich über künstlerisch sinnvolle Werte steuern lassen: Geschwindigkeit, Dichte, Symmetrie, Farbpalette und Energie. Gemeinsame Makronamen erleichtern den Wechsel zwischen ganz unterschiedlichen Quellen. Selektive Presets passen zu unserem Wunsch, Clip/Layer/Master getrennt zu behandeln und Live-Fader nicht unbeabsichtigt zurückzusetzen.
+**For Fluxelier:** a generator should be controlled by artistically meaningful values: speed, density, symmetry, color palette and energy. Common macro names make it easier to change between completely different sources. Selective presets fit our wish to treat clip/layer/master separately and not to reset live faders unintentionally.
 
-**Erster sinnvoller Umfang:** Eigene Generator-Controls mit klaren Standardwerten und MIDI-Zielen; kuratierte Variationen mit verständlichen Namen. Eine begrenzte Variation-Funktion darf nur ausdrücklich freigegebene Parameter verändern, unterstützt Sperren und erzeugt einen Undo-Schritt.
+**Sensible first scope:** our own generator controls with clear defaults and MIDI targets; curated variations with understandable names. A limited variation function may only change explicitly released parameters, supports locks and creates one undo step.
 
-**Abgrenzung:** Audioanalyse wäre optionaler **Eingang als Steuerquelle**, weiterhin ohne Audioausgabe. Stille, fehlendes Gerät und fehlender Beat sind unterschiedliche Zustände. Ein BPM-LFO bleibt auch ohne Ton bedienbar. Fremde Szenenbibliotheken werden nicht übernommen. Priorität: **Generatorbedienung hoch, Audioanalyse danach**.
+**Limits:** audio analysis would be an optional **input as a control source**, still without audio output. Silence, a missing device and a missing beat are different states. A BPM LFO stays usable even without sound. Third-party scene libraries are not adopted. Priority: **generator operation high, audio analysis afterwards**.
 
-## 17. Isadora — eindeutige Cues und benannte Ausgänge
+## 17. Isadora — clear cues and named outputs
 
-**Dokumentiert:** Szenen können linear oder frei angesprungen werden, mit getrennten Fade-In/Fade-Out-Zeiten. Background Scenes und Blind Mode trennen laufende Teile von vorbereiteten Änderungen. Stage Setup ordnet virtuelle und physische Ausgänge zu und bietet Keystone-/Blend-Werkzeuge. [Cueing](https://troikatronix.com/isadora/cueing-show-control/), [Stages und Routing](https://troikatronix.com/isadora/multi-projector-setups-blending-and-routing/).
+**Documented:** scenes can be run linearly or jumped to freely, with separate fade-in/fade-out times. Background Scenes and Blind Mode separate running parts from prepared changes. Stage Setup assigns virtual and physical outputs and offers keystone/blend tools. [Cueing](https://troikatronix.com/isadora/cueing-show-control/), [Stages and routing](https://troikatronix.com/isadora/multi-projector-setups-blending-and-routing/).
 
-**Für Fluxelier:** Die wichtigste Idee ist eine klar sichtbare Showfolge mit „Jetzt“, „Als Nächstes“ und „Go“. Ein Cue kann mehrere stabile Clip-IDs plus ausgewählte Looks enthalten. Dauerhaft sichtbare Teile, etwa Logo oder Hintergrund, sollen außerhalb dieser Wechsel bleiben können. Ausgänge bekommen fachliche Namen, unabhängig von der Windows-Monitornummer.
+**For Fluxelier:** the most important idea is a clearly visible show sequence with "Now", "Next" and "Go". A cue can contain several stable clip IDs plus selected looks. Permanently visible parts such as a logo or background should be able to stay outside these changes. Outputs receive functional names, independent of the Windows monitor number.
 
-**Erster sinnvoller Umfang:** Cue-Liste mit manueller Freigabe, nächstem Cue, optionaler Vorbereitungsphase und gezielten Startgruppen. Eine Notiz pro Cue kann Bedienhinweise enthalten. Der nächste Cue darf bearbeitet werden, ohne den aktuellen zu verändern.
+**Sensible first scope:** a cue list with manual release, the next cue, an optional preparation phase and specific start groups. A note per cue can contain operating instructions. The next cue may be edited without changing the current one.
 
-**Abgrenzung:** Ein Cue ist kein unkontrolliertes Zurückladen der gesamten Projektdatei. In einer unterbrochenen Überblendung muss definiert sein, welches Bild als Ausgang für den nächsten Übergang gilt. OSC/MIDI-Show-Control können später dieselben Aktionen auslösen; dafür ist keine Kopie des Actor-Systems erforderlich. Priorität: **hoch nach Start-/Übergangsgrundlage**.
+**Limits:** a cue is not an uncontrolled reload of the entire project file. In an interrupted crossfade, it has to be defined which image is the starting point for the next transition. OSC/MIDI show control can trigger the same actions later; no copy of the actor system is required for this. Priority: **high after the launch/transition foundation**.
 
-## 18. GrandVJ — Browser-Vorhören und instrumentartige Trigger
+## 18. GrandVJ — browser preview and instrument-like triggers
 
-**Dokumentiert:** Die nun erreichbaren offiziellen Seiten beschreiben A/B-Mischen mit unabhängiger Vorschau, eine Browser-Vorschau für Medien/Effekte/Übergänge, Synth-/Mixer-Modus, MIDI-Feedback sowie Ausgabezuordnung. Die Seiten nennen unterschiedliche Release-Stände und enthalten historische Formate; sie sind keine belastbare vollständige Kompatibilitätsliste für heutige Systeme. [Produkt](https://vj.arkaos.com/grandvj/about), [Detailfunktionen](https://vj.arkaos.com/grandvj/detailed-features).
+**Documented:** the official pages that can now be reached describe A/B mixing with an independent preview, a browser preview for media/effects/transitions, a synth/mixer mode, MIDI feedback and output assignment. The pages name different release states and contain historical formats; they are not a reliable complete compatibility list for today's systems. [Product](https://vj.arkaos.com/grandvj/about), [Detailed functions](https://vj.arkaos.com/grandvj/detailed-features).
 
-**Für Fluxelier:** Das DJ-Prinzip ist überzeugend: auswählen, vorab ansehen, vorbereiten, bewusst auf die Ausgabe bringen. Unsere Clip-Audition deckt davon bereits einen Teil ab. Als nächster Schritt wäre dieselbe sichere Voransicht aus der Medienbibliothek hilfreich, ohne zuerst einen Matrixplatz belegen zu müssen. Danach kann eine komplette A/B-Gruppe vorbereitet werden.
+**For Fluxelier:** the DJ principle is convincing: choose, view in advance, prepare, deliberately bring to the output. Our clip audition already covers part of this. As a next step, the same safe preview from the media library would be helpful, without having to occupy a matrix slot first. After that, a complete A/B group can be prepared.
 
-**Erster sinnvoller Umfang:** Ressourcen-Audition mit ausdrücklichem Einfügeziel und weiterlaufender Show; anschließend eine vorbereitete Gruppe, die per zusätzlichem Crossfader eingeblendet werden kann. Für Pads sind gehaltene und umschaltende Trigger interessant, nicht nur Neustart.
+**Sensible first scope:** resource audition with an explicit insertion target while the show continues; then a prepared group that can be faded in with an additional crossfader. For pads, held and toggling triggers are interesting, not just a restart.
 
-**Abgrenzung:** Keine implizite automatische Ebenenzuteilung. Unsere acht Layerfader bleiben Layerfader und der neunte Master. Ein A/B-Regler wird zusätzlich gemappt. Historische Flash-/Quartz-Composer-Unterstützung ist kein sinnvoller neuer Formatfokus. Priorität: **Bibliotheksvorschau hoch, A/B danach**.
+**Limits:** no implicit automatic layer assignment. Our eight layer faders stay layer faders and the ninth the master. An A/B control is mapped additionally. Historical Flash/Quartz Composer support is not a sensible new format focus. Priority: **library preview high, A/B afterwards**.
 
-## Konkrete Verbesserungen vorhandener Fluxelier-Funktionen
+## Concrete improvements of existing Fluxelier functions
 
-Diese Liste ist unser abgeleiteter Entwurf. Sie beschreibt keine weiteren behaupteten Funktionen der untersuchten Programme.
+This list is our derived draft. It describes no further claimed functions of the examined programs.
 
-| Vorhanden | Verbesserung | Praktischer Gewinn |
+| Existing | Improvement | Practical benefit |
 | --- | --- | --- |
-| Clip- und Ressourcenbibliothek | Favoriten, Tags, Collections, begrenztes Recent; unabhängig von Matrixreihenfolge | Große Sets finden, ohne APC-Adressen zu verschieben |
-| Kachel-Thumbnails und Ausschnitte | Posterframe je Platzierung innerhalb ihres Bereichs; sichtbare Range-/Loop-/Once-Kennzeichnung | Verschiedene Teile desselben Videos sofort unterscheiden |
-| Clip-Audition | Einstieg aus Bibliothek; klarer Titel „Quelle mit Look“, später separate Mischungs-Vorschau | Keine Verwechslung isolierter Quelle mit tatsächlichem Blend-Ergebnis |
-| Clip/Layer/Master-Effekte | Aktuellen Scope, Vererbung und wirksame Reihenfolge sichtbar machen | Verstehen, warum derselbe Clip auf zwei Ebenen unterschiedlich aussieht |
-| Effektsuche und geordnete Ketten | Kategorien, Favoriten, angeheftete Parameter, Reset auf Neutralwert, Vergleich mit gespeichertem Look | Weniger Scrollen und weniger Fehlbedienung |
-| MIDI-Learn und Pickup | Ziel-Overlay, Geräte-/Kanal-/CC-Anzeige, Pickup-Richtung, Testmonitor und Konfliktanzeige | LPD8/APC-Mappings nachvollziehen statt raten |
-| Numerische Effektparameter | Einheit und neutralen Wert anzeigen; Grundwert und momentan wirksamen Wert trennen | Prozentangaben wie „50 % = neutral“ nicht bei jedem Effekt neu lernen |
-| Transform/Shape mask | Direkte Griffe in isolierter Vorschau plus Zahlenwerte | Touch-Bedienung und präzises Positionieren kombinieren |
-| BPM/Startgrid | Sichtbar getrennte Startquantisierung, Effektuhr und spätere Medienspeed-Synchronisierung | „Beat-synchron“ wird keine mehrdeutige Zusage |
-| Program-FPS und Medienfehler | Decode-/Upload-/Renderzeiten, wiederholte Frames und Vorbereitungsstatus | Ruckeln einer Ursache zuordnen |
-| Node-Verbindung und Discovery | Fähigkeits-/Medienstatus und Ausgabeprofil nach authentifiziertem Pairing | Vor dem Start erkennen, welcher Rechner bereit ist |
-| Touch-freundliche Matrix | Arbeitsbereiche „Mix“, „Perform“, „Outputs“ mit geteiltem Zustand | Mehr Funktionen aufnehmen, ohne den Clip-Inspector weiter zu überladen |
+| Clip and resource library | Favorites, tags, collections, a limited recent list; independent of the matrix order | Find large sets without shifting APC addresses |
+| Tile thumbnails and excerpts | A poster frame per placement within its range; visible range/loop/once marking | Immediately distinguish different parts of the same video |
+| Clip audition | Entry from the library; a clear title "Source with look", later a separate mix preview | No confusion of an isolated source with the actual blend result |
+| Clip/layer/master effects | Make the current scope, inheritance and effective order visible | Understand why the same clip looks different on two layers |
+| Effect search and ordered chains | Categories, favorites, pinned parameters, reset to the neutral value, comparison with a stored look | Less scrolling and fewer operating errors |
+| MIDI learn and pickup | Target overlay, device/channel/CC display, pickup direction, test monitor and conflict display | Understand LPD8/APC mappings instead of guessing |
+| Numeric effect parameters | Show the unit and neutral value; separate the base value and currently effective value | No need to relearn percentages such as "50 % = neutral" with every effect |
+| Transform/Shape mask | Direct handles in an isolated preview plus numeric values | Combine touch operation and precise positioning |
+| BPM/launch grid | Visibly separate launch quantization, effect clock and later media speed synchronization | "Beat-synchronous" does not become an ambiguous promise |
+| Program FPS and media errors | Decode/upload/render times, repeated frames and preparation status | Assign stutter to a cause |
+| Node connection and discovery | Capability/media status and output profile after authenticated pairing | Recognize before the start which computer is ready |
+| Touch-friendly matrix | Workspaces "Mix", "Perform", "Outputs" with shared state | Take in more functions without overloading the clip inspector further |
 
-Für den UI-Ausbau gilt: Labels links, Werte rechts, gleiche Control-Höhen und Baselines, gemeinsame Slider-/Zahlen-Spalten, reservierter Scrollleistenbereich, textlich erkennbare Zustände zusätzlich zu Farbe. Große Hauptaktionen bleiben direkt erreichbar. Detailoptionen werden nach Aufgabe aufgeklappt, nicht in immer längeren Button-Reihen ergänzt. Layoutprüfung bei 1100×720 und 1600×960 bleibt Bestandteil der Abnahme; physische Touch-/DPI-Prüfung ist davon getrennt.
+For the UI extension: labels on the left, values on the right, equal control heights and baselines, common slider/number columns, a reserved scroll bar area, states recognizable as text in addition to color. Large main actions stay directly reachable. Detailed options are expanded by task, not added in ever longer rows of buttons. The layout check at 1100×720 and 1600×960 remains part of the acceptance; a physical touch/DPI check is separate from this.
 
-## Effekt- und Quellenausbau mit dem größten Zusatznutzen
+## Effect and source extension with the greatest additional benefit
 
-Chromatic aberration, Pixelate, Invert, Halftone, Keying, Transform, Shape mask und Bloom sind bereits enthalten. Die nächste Auswahl soll neue Ausdrucksmöglichkeiten erschließen statt bestehende Filter unter neuen Namen zu duplizieren.
+Chromatic aberration, Pixelate, Invert, Halftone, Keying, Transform, Shape mask and Bloom are already included. The next selection should open up new means of expression instead of duplicating existing filters under new names.
 
-| Ausbau | Nutzen und erste Grenze | Voraussetzungen |
+| Extension | Benefit and first limit | Requirements |
 | --- | --- | --- |
-| Feedback / Trails / Afterimage | Bewegung hinterlässt gestaltbare Spuren; begrenzte History und expliziter Reset | Kontextlokale persistente Renderziele, eigene Preview-History |
-| Noise-/Bild-Displacement | Eine Quelle verformt eine andere; zuerst internes Noise | Später typisierte Ressourcen-/Bild-Eingänge |
-| Text / Titel / Countdown | Praktische Bühneninhalte und kombinierbare generative Quelle | Textlayout, Font-Herkunft, transparente Textur, verständliche Controls |
-| Gradient-/Palette-Map | Schneller Wechsel der gesamten Farbwelt | Farbparameter und Interpolation explizit modellieren |
-| Dither / ASCII / Richtungsblur / Glitch | Ergänzende Looks mit eigenem Charakter | Alpha-/Auflösungstests, begrenzte Kosten, Originalrezepte |
-| Bildmasken | Logo-/Form-Aussparungen jenseits Rechteck/Ellipse | Ressourcenreferenzen, Relink und portable Pakete erweitern |
-| ISF-Teilmenge | Shader erhalten beschriebene Parameter und Kategorien | Eigener validierender Adapter; keine Zusage „vollständig kompatibel“ |
-| Spout-/Kameraquelle | Livebilder und andere Kreativprogramme in dieselbe Matrix bringen | Explizite Auswahl, Ausfallverhalten, Abhängigkeitsprüfung |
+| Feedback / trails / afterimage | Movement leaves traces that can be shaped; limited history and explicit reset | Context-local persistent render targets, a separate preview history |
+| Noise/image displacement | One source deforms another; internal noise first | Later typed resource/image inputs |
+| Text / title / countdown | Practical stage content and a combinable generative source | Text layout, font origin, transparent texture, understandable controls |
+| Gradient/palette map | Quick change of the entire color world | Model color parameters and interpolation explicitly |
+| Dither / ASCII / directional blur / glitch | Supplementary looks with their own character | Alpha/resolution tests, limited costs, original recipes |
+| Image masks | Logo/shape cutouts beyond the rectangle/ellipse | Extend resource references, relink and portable packages |
+| ISF subset | Shaders receive described parameters and categories | An own validating adapter; no promise of "fully compatible" |
+| Spout/camera source | Bring live images and other creative programs into the same matrix | Explicit selection, failure behavior, dependency check |
 
-ISF beschreibt Generatoren, Effekte und Übergänge samt Metadaten und typisierten Eingängen; Multipass und persistente Puffer sind zusätzliche Anforderungen. Ein erster Adapter sollte seine erlaubte Teilmenge eindeutig benennen und andere Dateien atomar ablehnen. Das ersetzt weder Shadertoy-Buffer-Unterstützung noch übernimmt es automatisch die Lizenz eines gefundenen Shaders. [ISF-Spezifikation](https://docs.isf.video/ref_json.html).
+ISF describes generators, effects and transitions including metadata and typed inputs; multipass and persistent buffers are additional requirements. A first adapter should clearly name its permitted subset and reject other files atomically. This neither replaces Shadertoy buffer support nor does it automatically adopt the license of a shader that was found. [ISF specification](https://docs.isf.video/ref_json.html).
 
-## Priorisierung und konkrete Arbeitspakete
+## Prioritization and concrete work packages
 
-**P0** zuerst: sichere Grundlage und unmittelbar häufige Bedienung. **P1** anschließend: neue zusammenhängende Performance-/Ausgabefähigkeiten. **P2** später: umfangreiche Autoren-/Integrationsfunktionen. Die Reihenfolge ist eine Empfehlung aus dem Vergleich, kein Fertigstellungsversprechen. Aufwand: S = lokal begrenzt, M = mehrere bestehende Komponenten, L = neuer Zustands-/Renderpfad, XL = mehrere eigenständige Meilensteine.
+**P0** first: a safe foundation and immediately frequent operation. **P1** next: new coherent performance/output capabilities. **P2** later: extensive authoring/integration functions. The order is a recommendation from the comparison, not a promise of completion. Effort: S = locally limited, M = several existing components, L = a new state/render path, XL = several independent milestones.
 
-| ID | Arbeitspaket | Prio / Aufwand | Abhängigkeit und prüfbarer erster Umfang |
+| ID | Work package | Prio / effort | Dependency and verifiable first scope |
 | --- | --- | --- | --- |
-| F01 | Recovery und Show-Preflight | P0 / M | Getrennte atomare Snapshots, Instanzbesitz, begrenzte Aufbewahrung; Recovery überschreibt Original nicht. Fehlende Medien/Shader/Tools vor dem Gig sichtbar. |
-| F02 | Medienbereitschaft und Diagnose | P0 / L | Zuerst messen; anschließend begrenzter Prepared-Pool für explizit nächste Clips. Status an Quelle/Range/Qualität binden, Cache bei Änderung verwerfen. |
-| F03 | Bibliotheksvorschau und Posterwahl | P0 / M | Bestehende isolierte Preview-/Thumbnail-Pfade; Auswahl erzeugt weder Live-Start noch Matrixplatz. Poster pro Placement und Source-Revision. |
-| F04 | Performance-Controls und Makros | P0 / M–L | Gemeinsame stabile Zieladressen, acht Makros und XY; Bereiche, fehlende Ziele, klare Zuständigkeit, eine Edit-Geste pro Undo. |
-| F05 | Allgemeine Parameter-Treiber | P0 / L | Grundwert getrennt von Ergebnis; zunächst numerische FX-Parameter, LFO/Beat/Range/Phase. Keine History pro Frame, keine rekursiven Zyklen. |
-| F06 | Selektive Look-Snapshots | P1 / L | F04/F05-Zielmodell; nur ausdrücklich erfasste Werte, keine Decoder-Neustarts. Recall und Morph semantisch trennen. |
-| F07 | Clip-Übergänge und Loop-Crossfade | P1 / L | F02, begrenzte gleichzeitige Decoder; zuerst Cut/Fade. Bei schnellen erneuten Starts kein unbeschränktes Ansammeln auslaufender Quellen. |
-| F08 | Trigger-Arten und Spaltenstart-Schutz | P0–P1 / M | Schutz zuerst; Hold/Toggle danach mit Besitzer des Press/Release-Paars und quantisiertem Abbruch. Start-/Endmodus getrennt. |
-| F09 | Gruppen und A/B | P1 / L | Eigene Gruppen-IDs, definierte FX-/Alpha-Reihenfolge und Zwischenziele; acht Ebenen bleiben unabhängig bedienbar. |
-| F10 | Cues und Follow-Actions | P1 / L | F02/F07; zuerst manuelles Prepare/Go, danach feste Follow-Ziele und Dauer. Stop/Projektwechsel cancelt, keine Wiederbelebung durch Undo. |
-| F11 | Gesture Looper / Step-Sequencer | P1 / M–L | F04/F05; zuerst ein Makro aufnehmen, Taktstart, Samplelimit, Commit als eine Bearbeitung. |
-| F12 | Ausgabeprofile und Slices | P1 / L | Virtuelle Leinwand und Screen-IDs, native Ausgabeauflösung unabhängig vom Quellrechteck; lokale Testbilder zuerst. |
-| F13 | Vier-Punkt-Warp, Masken, Soft-Edge | P1 / XL | F12; getrennte Schritte, Draft/Apply, Geometrievalidierung, Kalibrierung; Blackout bleibt abschließend. |
-| F14 | Node-Medien und vorbereitete Cues | P1 / XL | Authentifizierter Fähigkeitscheck, Manifest/Hashes, Übertragungsbudget, atomare Veröffentlichung, unveränderliche Cue-Version. |
-| F15 | Generator-Controls, Text und Rezepte | P1 / M–L | F04/F05 für Steuerung wiederverwenden; eigene Assets, transparente Titel, stabile benannte Inputs. |
-| F16 | Feedback und Ressourcen-FX | P1 / L | Begrenzte kontextlokale History; Ressourcenobjekte separat versionieren, Preview vollständig isoliert. |
-| F17 | MIDI Clock / OSC | P1 / L | Clock-Master-Wechsel und Signalverlust definieren; OSC explizit aktiviert und begrenzt, dieselben Core-Aktionen. Link gesondert prüfen. |
-| F18 | Spout / Kamera / ISF | P1–P2 / XL | Drei einzelne Integrationen; Paket-/Lizenzprüfung vor jeder neuen Abhängigkeit, klare Teilmengen und Geräteausfälle. |
-| F19 | Audioanalyse als Kontrollsignal | P2 / M–L | Optionaler Eingang, Bänder/Pegel/Glättung; keine Audioausgabe. Fehlt das Gerät, bleibt BPM/MIDI bedienbar. |
-| F20 | Recording und Hardware-Decoding | P2 / XL | Getrennte Projekte. Aufnahme begrenzt und asynchron; Decoder-Auswahl nach F02-Messungen und realen Lastfixtures. |
-| F21 | Patch-Editor / Instrument-Designer | P2 / XL | Erst F04/F05/F16 und typisierte Operatoren; veröffentlichte Inputs, Zyklenkontrolle, eigene Ansicht. |
+| F01 | Recovery and show preflight | P0 / M | Separate atomic snapshots, instance ownership, limited retention; recovery does not overwrite the original. Missing media/shaders/tools visible before the gig. |
+| F02 | Media readiness and diagnostics | P0 / L | Measure first; then a limited prepared pool for explicitly next clips. Bind the status to source/range/quality, discard the cache on a change. |
+| F03 | Library preview and poster selection | P0 / M | Existing isolated preview/thumbnail paths; a selection creates neither a live launch nor a matrix slot. A poster per placement and source revision. |
+| F04 | Performance controls and macros | P0 / M–L | Common stable target addresses, eight macros and XY; ranges, missing targets, clear responsibility, one edit gesture per undo. |
+| F05 | General parameter drivers | P0 / L | Base value separate from the result; at first numeric FX parameters, LFO/beat/range/phase. No history per frame, no recursive cycles. |
+| F06 | Selective look snapshots | P1 / L | F04/F05 target model; only explicitly captured values, no decoder restarts. Separate recall and morph semantically. |
+| F07 | Clip transitions and loop crossfade | P1 / L | F02, limited simultaneous decoders; cut/fade first. With fast repeated launches, no unlimited accumulation of outgoing sources. |
+| F08 | Trigger types and column launch protection | P0–P1 / M | Protection first; then Hold/Toggle with an owner of the press/release pair and quantized cancellation. Separate start/end mode. |
+| F09 | Groups and A/B | P1 / L | Own group IDs, a defined FX/alpha order and intermediate targets; eight layers stay independently operable. |
+| F10 | Cues and follow actions | P1 / L | F02/F07; first manual Prepare/Go, then fixed follow targets and duration. Stop/project change cancels, no revival through undo. |
+| F11 | Gesture looper / step sequencer | P1 / M–L | F04/F05; first record one macro, bar start, sample limit, commit as one edit. |
+| F12 | Output profiles and slices | P1 / L | Virtual canvas and screen IDs, native output resolution independent of the source rectangle; local test patterns first. |
+| F13 | Four-point warp, masks, soft edge | P1 / XL | F12; separate steps, draft/apply, geometry validation, calibration; blackout stays last. |
+| F14 | Node media and prepared cues | P1 / XL | Authenticated capability check, manifest/hashes, transfer budget, atomic publishing, immutable cue version. |
+| F15 | Generator controls, text and recipes | P1 / M–L | Reuse F04/F05 for control; own assets, transparent titles, stable named inputs. |
+| F16 | Feedback and resource FX | P1 / L | Limited context-local history; version resource objects separately, preview completely isolated. |
+| F17 | MIDI Clock / OSC | P1 / L | Define clock master changes and signal loss; OSC explicitly activated and limited, the same core actions. Check Link separately. |
+| F18 | Spout / camera / ISF | P1–P2 / XL | Three individual integrations; package/license check before every new dependency, clear subsets and device failures. |
+| F19 | Audio analysis as a control signal | P2 / M–L | An optional input, bands/levels/smoothing; no audio output. If the device is missing, BPM/MIDI stays usable. |
+| F20 | Recording and hardware decoding | P2 / XL | Separate projects. Recording limited and asynchronous; decoder selection after F02 measurements and real load fixtures. |
+| F21 | Patch editor / instrument designer | P2 / XL | First F04/F05/F16 and typed operators; published inputs, cycle control, a view of its own. |
 
-Die frühere lineare Liste im Kurzvergleich wird hiermit präzisiert: Recovery, Diagnose und häufige UI-Verbesserungen laufen vor bzw. neben den kreativen Grundlagen. Ein gewaltiger Modulationsgraph muss nicht vollständig fertig sein, bevor wir Posterwahl, Spaltenschutz oder bessere Mappings liefern können.
+This refines the earlier linear list in the short comparison: recovery, diagnostics and frequent UI improvements run before or alongside the creative foundations. A huge modulation graph does not have to be completely finished before we can deliver poster selection, column protection or better mappings.
 
-## Technischer Anschluss an den vorhandenen Code
+## Technical connection to the existing code
 
-Diese Zuordnung wurde gegen den aktuellen Repository-Stand geprüft; sie ist ein Entwurf für kommende Änderungen, keine neue API-Zusage.
+This assignment was checked against the current state of the repository; it is a draft for coming changes, not a new API promise.
 
-| Grundlage | Heute | Nächste Entwicklung / unveränderter Vertrag |
+| Foundation | Today | Next development / unchanged contract |
 | --- | --- | --- |
-| Parameter und Controls | `Core/Models.cs`, `EffectParameters.cs`, `MidiControl.cs`, `MixerEffects.cs` | `ControlTarget` enthält für Launches auch Slot-Adressen. Makros/Cues müssen bewusst stabile fachliche Zielidentitäten bekommen; nicht pauschal Slot-Koordinaten übernehmen. Alte gespeicherte Targets bleiben lesbar. |
-| Beat-Auswertung | `Core/BeatClock.cs`, `BeatModulation.cs` | Reine Auswertung als Vorbild; Uhr einmal ablesen, Ergebnisse getrennt vom Projektmodell. Vorschau kann eigene Zeitbasis besitzen, keine implizite Live-Clock-Kopplung. |
-| Undo und Speicherung | `Core/EditHistory.cs`, `ProjectStorage.cs`, `PresetLibrary.cs` | Modelländerungen mit expliziter Migration; alte Schema-9-/Preset-2-Dateien erhalten. Persönliche Presets, projektgebundene Looks und Recovery bleiben unterschiedliche Besitzbereiche. |
-| Medien | `Media/MediaPool.cs`, `FfmpegFrameSource.cs`, `DecodeSettings.cs` | Heute ein aktiver Decoder pro Medienebene. Preload/Transitions sind eine echte Erweiterung dieses Vertrags, kein zusätzlicher Hintergrundprozess ohne Budget. Serielle Bereinigung und Live-Identität erhalten. |
-| Isolierte Vorschau | `Core/ClipAudition.cs`, `Media/ScrubPreview.cs`, Desktop-Vorschaufenster | Weiterhin eigene Engine/Medien/Bitmaps. Eine vorbereitete Live-Quelle ist eine andere Rolle als ein Decoder im Editor. Übergabe nur über klaren Commit, nicht durch gemeinsame mutable Objekte. |
-| Renderer | `Desktop/Rendering/MixerSurface.cs`, `BloomPipeline.cs` | Gruppen, Feedback und Output-Warp benötigen ausdrückliche Pass-/Lifetime-Regeln. GL nur in Kontextcallbacks, Alpha vormultipliziert, Speicher begrenzt. |
-| Netzwerk | `Network/NodeProtocol.cs`, `NodeClient.cs`, `NodeSession.cs` | Neues Fähigkeits-/Manifest-/Cue-Protokoll explizit versionieren. Discovery bleibt untrusted Metadaten; Geheimnisse nie speichern/loggen; keine automatische Wiederholung unklar bestätigter Starts. |
-| Bedienung | `Desktop/EffectRack.cs`, `MediaLibraryWindow.cs`, gemeinsame UI-Helfer | Zusätzliche Arbeitsbereiche lesen denselben Core-Zustand. Kein separater Wert pro Inspector-/Makro-/MIDI-Control. |
+| Parameters and controls | `Core/Models.cs`, `EffectParameters.cs`, `MidiControl.cs`, `MixerEffects.cs` | `ControlTarget` also contains slot addresses for launches. Macros/cues have to receive deliberately stable functional target identities; do not adopt slot coordinates in general. Old stored targets stay readable. |
+| Beat evaluation | `Core/BeatClock.cs`, `BeatModulation.cs` | Pure evaluation as a model; read the clock once, keep results separate from the project model. The preview can have its own time base, no implicit coupling to the live clock. |
+| Undo and storage | `Core/EditHistory.cs`, `ProjectStorage.cs`, `PresetLibrary.cs` | Model changes with explicit migration; keep old schema 9/preset 2 files. Personal presets, project-bound looks and recovery stay different areas of ownership. |
+| Media | `Media/MediaPool.cs`, `FfmpegFrameSource.cs`, `DecodeSettings.cs` | Today one active decoder per media layer. Preload/transitions are a real extension of this contract, not an additional background process without a budget. Keep serial cleanup and live identity. |
+| Isolated preview | `Core/ClipAudition.cs`, `Media/ScrubPreview.cs`, desktop preview window | Still its own engine/media/bitmaps. A prepared live source is a different role from a decoder in the editor. Handover only through a clear commit, not through shared mutable objects. |
+| Renderer | `Desktop/Rendering/MixerSurface.cs`, `BloomShaders.cs` | Groups, feedback and output warp need explicit pass/lifetime rules. GL only in context callbacks, alpha premultiplied, memory limited. |
+| Network | `Network/NodeProtocol.cs`, `NodeClient.cs`, `NodeSession.cs` | Version the new capability/manifest/cue protocol explicitly. Discovery stays untrusted metadata; never store/log secrets; no automatic repetition of launches with unclear confirmation. |
+| Operation | `Desktop/Effects/EffectRack.cs`, `MediaLibraryWindow.cs`, common UI helpers | Additional workspaces read the same core state. No separate value per inspector/macro/MIDI control. |
 
-Ein universeller Parametergraph sollte klein anfangen: **ein klarer Treiber pro Ziel**, nachvollziehbare Bereichsabbildung und manuelle Übernahme. Erst danach mehrere kombinierte Quellen, additive Modulation und verschachtelte Makros. Sonst werden Konflikte zwischen MIDI-Pickup, Modulator, Cue und Maus praktisch unbedienbar.
+A universal parameter graph should start small: **one clear driver per target**, comprehensible range mapping and manual takeover. Only then several combined sources, additive modulation and nested macros. Otherwise conflicts between MIDI pickup, modulator, cue and mouse become practically unusable.
 
-## Was den gewünschten Mehrschirmbetrieb voranbringt
+## What advances the desired multi-screen operation
 
-1. **Benannte Ausgänge:** links, Mitte, rechts, jeweils eigener Node/Display mit seiner nativen Auflösung.
-2. **Zwei Routingarten:** eigene Komposition je Ausgang oder Quellrechteck einer gemeinsamen virtuellen Leinwand. Die 4K-Mitte ist nicht automatisch physisch doppelt so breit wie ein 1080p-Seitenschirm; Geometrie und Pixeldichte sind getrennt.
-3. **Medienmanifest:** Dateien, Shader, statische Kanäle und benötigte Fähigkeiten vorab prüfen. Fehlende Inhalte explizit übertragen oder auf zulässigem gemeinsamem Storage zuordnen.
-4. **Prepare/Ready/Go:** Teilnehmer und Cue-Version festhalten; alle benötigten Nodes bestätigen Bereitschaft. Bei Ausfall klare Entscheidung über Teilstart statt heimlicher Annahme.
-5. **Beobachtung:** niedriger priorisierte Status-/Preview-Daten; langsame Vorschau blockiert nie Rendering oder Steuerung.
-6. **Synchronisierung als eigener Meilenstein:** gemessene Uhrabweichung, geplanter Start und Jitter zuerst. Das ist noch keine Frame- oder Scanout-Synchronisierung. Bereits gestartete Nodes laufen bei Verbindungsverlust entsprechend dem bestehenden Vertrag weiter.
+1. **Named outputs:** left, center, right, each its own node/display with its native resolution.
+2. **Two routing types:** a separate composition per output or a source rectangle of a shared virtual canvas. The 4K center is not automatically physically twice as wide as a 1080p side screen; geometry and pixel density are separate.
+3. **Media manifest:** check files, shaders, static channels and required capabilities in advance. Transfer missing content explicitly or assign it on permitted shared storage.
+4. **Prepare/Ready/Go:** hold the participants and cue version; all required nodes confirm readiness. In case of a failure, a clear decision about a partial start instead of a secret assumption.
+5. **Observation:** status/preview data with lower priority; a slow preview never blocks rendering or control.
+6. **Synchronization as a separate milestone:** measured clock deviation, scheduled start and jitter first. This is not yet frame or scanout synchronization. Nodes that have already started continue after a connection loss according to the existing contract.
 
-Damit entsteht schrittweise der gewünschte kleine Medienserver. NDI-Streaming wäre eine alternative Transportfunktion, kein Ersatz für lokale Medien, Ausgabeprofile oder abgestimmte Starts.
+This creates the desired small media server step by step. NDI streaming would be an alternative transport function, not a replacement for local media, output profiles or coordinated starts.
 
-## Empfohlene Umsetzung in zusammenhängenden Etappen
+## Recommended implementation in coherent stages
 
-**Etappe A – verlässlich vorbereiten und bedienen:** Recovery/Preflight, Diagnose, Bibliotheks-Audition, individuelle Poster und Spaltenstart-Schutz. Zeitgleich das minimale gemeinsame Adressmodell für neue Controls festlegen. Ergebnis: weniger Überraschungen während einer Show und besser erkennbare Clips.
+**Stage A – preparing and operating reliably:** recovery/preflight, diagnostics, library audition, individual posters and column launch protection. At the same time, define the minimal common address model for new controls. Result: fewer surprises during a show and clips that are easier to recognize.
 
-Umgesetzt in **0.29**: [Bedienung und konkrete Grenzen](SHOW_PREPARATION.md). Diagnose misst CPU-Callbacks und aktive Decoder; ein Prepared-Pool gehört weiterhin zu Etappe C. Das minimale gemeinsame Adressmodell baut auf bestehenden `ControlTarget`-IDs und benannten Parametern auf.
+Implemented in **0.29**: [usage and concrete limits](SHOW_PREPARATION.md). Diagnostics measure CPU callbacks and active decoders; a prepared pool still belongs to stage C. The minimal common address model builds on existing `ControlTarget` IDs and named parameters.
 
-**Etappe B – Looks spielen:** acht Makros, XY, allgemeine numerische Modulation, selektive Looks und ein einfacher Gesture Looper. Ergebnis: die vorhandenen Effekte und beide Controller werden deutlich ausdrucksstärker, ohne die Matrix mit zusätzlichen Spezialknöpfen zu belasten.
+**Stage B – playing looks:** eight macros, XY, general numeric modulation, selective looks and a simple gesture looper. Result: the existing effects and both controllers become considerably more expressive without burdening the matrix with additional special buttons.
 
-Erster zusammenhängender Umfang in **0.30 umgesetzt**: [Perform](PERFORMANCE_CONTROLS.md), mit festen Ziel-IDs, einem Treiber je Parameter, gespeicherten manuellen Übernahmen, numerischem Look-Recall und einer begrenzten Makrospur. Look-Morphing, mehrspurige Gesten und Step-Sequencer bleiben eigenständige Ausbauschritte.
+First coherent scope **implemented in 0.30**: [Perform](PERFORMANCE_CONTROLS.md), with fixed target IDs, one driver per parameter, stored manual takeovers, numeric look recall and a limited macro track. Look morphing, multi-track gestures and a step sequencer remain independent stages.
 
-**Etappe C – musikalisch wechseln:** begrenzte Medienvorbereitung, Clip-/Loop-Übergänge, Gruppen/A-B und Cues. Ergebnis: vom abrupten Clipstarter zum bewusst spielbaren Mixer. Vorbereitung und Übergänge müssen gemeinsam unter Last getestet werden.
+**Stage C – changing musically:** limited media preparation, clip/loop transitions, groups/A-B and cues. Result: from an abrupt clip launcher to a mixer that can be played deliberately. Preparation and transitions have to be tested together under load.
 
-Erster zusammenhängender Umfang in **0.31 umgesetzt**: [Show](SHOW_PLAYBACK.md), mit vorbereitetem ersten Frame, Decoder-Übergabe, Cut/Fade, zwei A/B-Gruppen und Cue-Liste samt Prepare/Go und optionalem Look. Acht synthetische aktive plus acht zusätzliche Decoder und parallele Fades auf zwei GL-Flächen sind funktional geprüft. 0.32 ergänzt vorbereitete Loop-Crossfades mit gemeinsamem Decoderbudget und automatische Next-/Jump-Folgen in Sekunden oder Beats. Gruppen-FX und weitere Übergangstypen bleiben offen; keine 4K-Leistungszusage.
+First coherent scope **implemented in 0.31**: [Show](SHOW_PLAYBACK.md), with a prepared first frame, decoder handover, cut/fade, two A/B groups and a cue list including Prepare/Go and an optional look. Eight synthetic active plus eight additional decoders and parallel fades on two GL surfaces have been tested functionally. 0.32 adds prepared loop crossfades with a shared decoder budget and automatic Next/Jump sequences in seconds or beats. Group FX and further transition types remain open; no 4K performance promise.
 
-**Etappe D – Bühnen und mehrere Rechner:** Ausgabeprofile, lokale Slices/Warps, dann dieselbe Geometrie auf gepaarten Nodes, Medienverteilung und vorbereitete Cues. Unabhängige Screens und Panorama benutzen dasselbe Ausgabemodell.
+**Stage D – stages and several computers:** output profiles, local slices/warps, then the same geometry on paired nodes, media distribution and prepared cues. Independent screens and panorama use the same output model.
 
-**0.36 ergänzt Uhrabgleich und terminierte Node-Starts:** fünf begrenzte Zeitproben je Node, Arm/Commit für einen gemeinsamen zukünftigen Termin, Owner-Deadline-Prüfung und sichtbare Startabweichung. Keine OS-Zeitänderung, Catch-up-Starts oder Genlock-/Driftkorrektur-Zusage. [Bedienung und Grenzen](NODE_TIMING.md).
+**0.36 adds clock alignment and scheduled node starts:** five limited time samples per node, Arm/Commit for a common future deadline, an owner deadline check and a visible start deviation. No OS time change, catch-up starts or promise of genlock/drift correction. [Usage and limits](NODE_TIMING.md).
 
-**0.35 ergänzt gemeinsam vorbereitete Node-Cues:** eigene Cue-Zuordnung je Teilnehmer, gehaltene erste Medienframes, frische All-Ready-Barriere und einmalige explizite Freigabe. Bei Ausfall während Go sind Teilstarts/unbestätigte Ergebnisse sichtbar; keine automatische Wiederholung oder Frame-Synchronisation. [Vertrag und Grenzen](NODE_CUES.md).
+**0.35 adds jointly prepared node cues:** a separate cue assignment per participant, held first media frames, a fresh all-ready barrier and a single explicit release. In case of a failure during Go, partial starts/unconfirmed results are visible; no automatic repetition or frame synchronization. [Contract and limits](NODE_CUES.md).
 
-**0.34 ergänzt Node-Deployment:** authentifizierte Paket-/Medienverteilung, Hintergrundprüfung, getrennte Aktivierung je Node samt vorherigem Set-Backup und Auswahl der übertragenen Profil-ID. Bereitschaft bedeutet validierte Dateien; vorbereitete Node-Cues folgen in 0.35, Zeitsynchronisierung bleibt offen. [Bedienung und Protokoll](NODE_DEPLOYMENT.md).
+**0.34 adds node deployment:** authenticated package/media distribution, a background check, separate activation per node including a backup of the previous set and selection of the transferred profile ID. Readiness means validated files; prepared node cues follow in 0.35, time synchronization stays open. [Usage and protocol](NODE_DEPLOYMENT.md).
 
-Erster Umfang in **0.33 umgesetzt**: [Outputs & mapping](OUTPUT_MAPPING.md), gemeinsame Canvas, acht Profile mit Ebenenauswahl und je acht Slices, Ausschnitte/Rotation/Spiegelung/projektiver Warp, vier lokale Ausgabefenster und Kalibrierbilder. Desktop und Node teilen das Modell; Transfer erfolgt vorerst über lokal geöffnete Sets/Pakete. Medienbereitstellung folgt in 0.34, gemeinsame vorbereitete Node-Cues in 0.35. Remote-Geometriebearbeitung und eine kontinuierlich gemeinsame Medienzeit bleiben weitere D-Schritte; Clock-Abgleich und Starttermine folgen in 0.36.
+First scope **implemented in 0.33**: [Outputs & mapping](OUTPUT_MAPPING.md), a shared canvas, eight profiles with layer selection and eight slices each, sections/rotation/mirroring/projective warp, four local output windows and calibration images. Desktop and node share the model; for now, the transfer uses locally opened sets/packages. Media provision follows in 0.34, jointly prepared node cues in 0.35. Remote geometry editing and a continuously shared media time remain further D steps; clock alignment and start deadlines follow in 0.36.
 
-**Etappe E – neue Bildquellen und Autorenwerkzeuge:** Feedback, Text/Generatorrezepte, Spout/Kamera, begrenztes ISF; später Audioanalyse, umfassendere Automation und Patch-Editor. Einzelne überschaubare Kreativfunktionen können früher eingeschoben werden, sobald ihr Ressourcenvertrag steht.
+**Stage E – new image sources and authoring tools:** feedback, text/generator recipes, Spout/camera, limited ISF; later audio analysis, more extensive automation and a patch editor. Individual manageable creative functions can be inserted earlier as soon as their resource contract is defined.
 
-## Was wir vorerst nicht priorisieren sollten
+## What we should not prioritize for now
 
-Ein vollständiger 3D-Bühnenbaukasten, universelles Skripting, KI-/Cloud-Generierung, eigene Mobil-App, umfassendes Lichtpult, beliebige native Effektplugins und vollautomatische Projektorvermessung würden die Kernarbeit stark ausweiten. Sie bleiben mögliche Richtungen, sollten aber erst nach einem belastbaren Mixer-/Ausgabekern beginnen.
+A complete 3D stage construction kit, universal scripting, AI/cloud generation, a mobile app of our own, an extensive lighting desk, arbitrary native effect plugins and fully automatic projector measurement would greatly expand the core work. They remain possible directions but should only begin after there is a resilient mixer/output core.
 
-„Kostenlos“ ist weiterhin ein Angebotsmerkmal, keine Freigabe zum Einbauen einer Laufzeit oder zum Verteilen von Assets. Diese Recherche übernimmt ausschließlich Konzepte. Jede tatsächliche neue SDK-/Paketintegration erhält die bestehende Abhängigkeitsprüfung; fremde Medien behalten ihre Herkunft und Lizenz. Keine neue Dependency wurde für diese Untersuchung hinzugefügt.
+"Free" is still a feature of an offer, not permission to integrate a runtime or distribute assets. This research only adopts concepts. Every actual new SDK/package integration receives the existing dependency check; third-party media keep their origin and license. No new dependency was added for this study.
 
-## Abnahme der späteren Implementierungen
+## Acceptance of the later implementations
 
-Für jedes Paket gehören positive **und** unterbrochene Abläufe zur Abnahme: Projektwechsel, gelöschte Ziele, schnelle Wiederholungen, Abbruch, Undo/Redo, fehlende Medien, Gerätereconnect und Kontextverlust. Live-Fader, Blackout, pausierte Decoder und vorhandene IDs dürfen nicht durch fremde Edit-Aktionen zurückgerollt werden. Tests verwenden eigene Medien, keine echten MIDI-Controller oder physisches LAN in regulären Suiten.
+Positive **and** interrupted sequences are part of the acceptance of every package: project changes, deleted targets, fast repetitions, cancellation, undo/redo, missing media, device reconnects and context loss. Live faders, blackout, paused decoders and existing IDs must not be rolled back by unrelated edit actions. Tests use our own media, no real MIDI controllers or physical LAN in regular suites.
 
-Synthetische GPU-Tests belegen korrekte Pixel/Zustände, keine Leistung mit acht realen 4K-Videos. Ein späterer Leistungsvergleich muss Quellcodec, Auflösung, Bildrate, GPU, Decoderpfad, Anzahl aktiver/preparierter Clips und Ausgänge nennen. Sichtbare Startlatenz ist getrennt von Command-Quantisierung zu messen.
+Synthetic GPU tests prove correct pixels/states, not performance with eight real 4K videos. A later performance comparison has to name the source codec, resolution, frame rate, GPU, decoder path, number of active/prepared clips and outputs. Visible start latency has to be measured separately from command quantization.
 
-Die Recherche verglich ursprünglich Stand 0.28; die Umsetzung von Etappe A/B/C ist oben und in den verlinkten Bedienverträgen nachgeführt. Für jede Produktversion gelten Build, Verify einschließlich GPU und lokale Veröffentlichung beider frameworkabhängigen Apphosts gemäß [RELEASES.md](RELEASES.md).
+The research originally compared state 0.28; the implementation of stages A/B/C has been updated above and in the linked operating contracts. For every product version, build, Verify including GPU and local publishing of both framework-dependent apphosts according to [RELEASES.md](RELEASES.md) apply.

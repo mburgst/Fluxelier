@@ -5,23 +5,23 @@ artifacts/
 TestResults/
 *.binlog
 
-# Lokal eingerichtete Werkzeuge (scripts/Install-*.ps1)
+# Locally installed tools (scripts/Install-*.ps1)
 tools/ffmpeg/
 tools/youtube/
 
-# Editoren
+# Editors
 .vs/
 .vscode/
 .idea/
 *.user
 *.suo
 
-# Eigene Sets und Pakete
+# Personal sets and packages
 *.mix.json
 *.mixpack
 !samples/*.mix.json
 
-# Betriebssysteme und NAS
+# Operating systems and NAS
 Thumbs.db
 .DS_Store
 @eaDir/

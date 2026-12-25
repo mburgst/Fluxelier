@@ -1,38 +1,38 @@
-# Beat- und Startsteuerung · 0.10
+# Beat and launch control · 0.10
 
-## Bedienung
+## Usage
 
-Das globale Tempo liegt zwischen 30 und 300 BPM, Standard 120. Eine Tempoänderung erhält die aktuelle Beat-Phase. Tap misst bis zu sieben Intervalle aus acht Betätigungen, mittelt sie und richtet die Phase auf einen ganzen Beat aus. Zwei Taps reichen für die erste Schätzung. Sehr kurze Doppelimpulse werden ignoriert; eine Pause über 2,2 Sekunden beginnt eine neue Messfolge. `Sync 1` setzt den Moment auf den Anfang eines Vierer-Taktes und plant wartende Starts für die nächste Rastergrenze neu.
+The global tempo is between 30 and 300 BPM, with a default of 120. A tempo change keeps the current beat phase. Tap measures up to seven intervals from eight presses, averages them and aligns the phase to a whole beat. Two taps are enough for the first estimate. Very short double impulses are ignored; a pause of more than 2.2 seconds begins a new series. `Sync 1` makes the moment the start of a bar of four and reschedules waiting launches to the next grid boundary.
 
-Das Raster ist Immediate, nächster Beat oder nächster Vierer-Takt. Die Beat-Uhr läuft dauerhaft, unabhängig von aktiven Clips, Pause und Blackout. Es gibt noch keine wählbare Taktart. Tempo und Raster sind globale Sessionwerte und keine Undo-Schritte. Die Phase selbst wird nicht gespeichert.
+The grid is Immediate, next beat or next bar of four. The beat clock runs permanently, independent of active clips, pause and blackout. There is no selectable time signature yet. Tempo and grid are global session values and not undo steps. The phase itself is not stored.
 
-Spaltenknöpfe über der Matrix starten alle belegten Zellen der betreffenden absoluten Spalte. Leere Zellen lassen bereits laufende Clips weiterlaufen. Die Knöpfe scrollen zusammen mit ihren Kacheln. Erlernte MIDI-Spaltenziele adressieren die jeweilige absolute Slotnummer. Vollständig leere Spalten erzeugen keine Änderung.
+Column buttons above the matrix launch all occupied cells of the respective absolute column. Empty cells let clips that are already running continue. The buttons scroll together with their tiles. Learned MIDI column targets address the respective absolute slot number. Completely empty columns cause no change.
 
-## Zustandsvertrag
+## State contract
 
-- `Core/BeatClock.cs` misst monotone Zeit über einen injizierbaren `TimeProvider`. Tempoänderungen setzen einen neuen Anker bei gleicher Phase; es wird keine Wanduhrzeit verwendet. Nächster Beat/Takt bedeutet stets die nächste Grenze, auch bei einer Anforderung genau auf einer Grenze.
-- `Core/PerformanceTransport.cs` hält höchstens eine `QueuedLaunch` je Ebene: stabile Ebenen-ID, Clip-ID und Zielbeat. Ein späterer Clipwunsch ersetzt nur diese Ebene. Ein Spaltenstart ersetzt den gesamten bisherigen Startplan.
-- Vormerken verändert weder ActiveSlot noch Pause, Wiedergabeuhr oder PlaybackRevision. `ChangeKind.Transport` aktualisiert Matrix, Anzeige und MIDI-LEDs, löst aber keine Decoder-Synchronisierung und keine Speichermarkierung aus. Bei tatsächlich ausgeführtem Start gilt der bestehende Playback-Pfad.
-- `AdvanceTransport()` läuft ausschließlich beim Control-Besitzer. Alle fälligen Starts eines Durchlaufs erhalten denselben Wiedergabe-Zeitstempel und genau ein Playback-Ereignis. Ein verspäteter Aufruf startet jeden fälligen Clip einmal; es gibt keine nachholenden Mehrfachstarts. Ohne Vormerkungen entsteht kein Startplan-Snapshot pro Timer-Tick.
-- `Desktop/TransportPanel.cs` ruft den Scheduler mit einem 16-ms-DispatcherTimer auf und aktualisiert die kleine Beat-Anzeige. Die ganze Matrix wird nicht mit jedem Tick erneuert. UI und MIDI verwenden dieselben Core-Befehle.
-- Tempoänderungen erhalten die Zielbeats. Ein Wechsel zwischen Beat und Takt plant wartende Starts an der nächsten neuen Rastergrenze; Immediate führt sie sofort gemeinsam aus. Tap kann eine fällige Grenze erreichen und den Start freigeben.
-- Stop einer Ebene löscht ihre Vormerkung sofort; Stop all löscht alle. Cancel queued lässt laufende Clips unverändert. Pause und Blackout löschen Vormerkungen nicht. Ein später ausgeführter Clipstart beginnt von vorne und hebt die Ebenenpause auf.
-- Strukturänderungen prüfen die wartenden IDs vor der UI-Benachrichtigung. Einfügen, Verschieben und Undo innerhalb derselben Ebene erhalten den Bezug. Löschen, Entfernen der Ebene und Wechsel in eine andere Ebene verwerfen ihn. Undo stellt verworfene Startwünsche niemals wieder her. Laden einer Session leert den Plan und setzt die Phase zurück.
+- `Core/BeatClock.cs` measures monotonic time through an injectable `TimeProvider`. Tempo changes set a new anchor at the same phase; no wall clock time is used. Next beat/bar always means the next boundary, even for a request exactly on a boundary.
+- `Core/PerformanceTransport.cs` holds at most one `QueuedLaunch` per layer: stable layer ID, clip ID and target beat. A later clip request only replaces this layer. A column launch replaces the entire previous launch plan.
+- Queueing changes neither ActiveSlot nor pause, the playback clock or PlaybackRevision. `ChangeKind.Transport` updates the matrix, display and MIDI LEDs but triggers no decoder synchronization and no unsaved mark. When a launch is actually executed, the existing playback path applies.
+- `AdvanceTransport()` runs exclusively on the control owner. All due launches of one pass receive the same playback timestamp and exactly one playback event. A late call launches every due clip once; there are no multiple launches to catch up. Without queued launches, no plan snapshot is created per timer tick.
+- `Desktop/Performance/TransportPanel.cs` calls the scheduler with a 16 ms DispatcherTimer and updates the small beat display. The whole matrix is not refreshed with every tick. UI and MIDI use the same core commands.
+- Tempo changes keep the target beats. A change between beat and bar schedules waiting launches at the next new grid boundary; Immediate executes them together at once. Tap can reach a due boundary and release the launch.
+- Stopping a layer deletes its queued launch immediately; Stop all deletes all of them. Cancel queued leaves running clips unchanged. Pause and blackout do not delete queued launches. A clip launch executed later starts from the beginning and lifts the layer pause.
+- Structural changes check the waiting IDs before the UI is notified. Inserting, moving and undo within the same layer keep the reference. Deleting, removing the layer and moving to another layer discard it. Undo never restores discarded launch requests. Loading a session empties the plan and resets the phase.
 
-## MIDI und Persistenz
+## MIDI and persistence
 
-`ControlAction` ergänzt Tempo, TapTempo, LaunchColumn, CancelQueued und SyncBeat; bestehende numerische Befehlswerte bleiben gleich. Ein absoluter BPM-Regler bildet 0–1 linear auf 30–300 BPM ab. Schaltbefehle nutzen die vorhandene CC-Flankenerkennung; Note-Off startet nichts. Eigene Zuordnungen haben weiterhin Vorrang vor dem APC-Profil.
+`ControlAction` adds Tempo, TapTempo, LaunchColumn, CancelQueued and SyncBeat; existing numeric command values stay the same. An absolute BPM control maps 0–1 linearly to 30–300 BPM. Switch commands use the existing CC edge detection; Note-Off launches nothing. Your own mappings still take precedence over the APC profile.
 
-APC-LEDs erhalten optional denselben Startplan. Vorgemerkte Clips werden vorübergehend mit der bestehenden Farb-/Helligkeitsnachricht hell bernsteinfarben angezeigt; PadColor wird nicht verändert. Nach Start oder Abbruch gelten wieder die konfigurierten Farben und der normale Live-Status. Die physische LED-Darstellung muss am Gerät geprüft werden.
+APC LEDs optionally receive the same launch plan. Queued clips are temporarily shown in bright amber with the existing color/brightness message; PadColor is not changed. After the launch or a cancellation, the configured colors and the normal live status apply again. The physical LED appearance must be checked on the device.
 
-Seit Schema 5 werden `TempoBpm`, `LaunchQuantization` und Transport-MIDI-Ziele gespeichert. Das aktuelle Schema 6 ergänzt optionale MIDI-Werteabholung und Bankziele; Versionen 1–5 bleiben lesbar. Fehlende Transportwerte werden zu 120 BPM/Immediate. Vorhandene Ressourcen-IDs aus Schema 4 bleiben erhalten. Ungültige Zahlen, unbekannte Rasterwerte und Spalten außerhalb des Slotlimits werden abgewiesen. Startplan, Beat-Phase und Tap-Historie werden nicht serialisiert. Neu gespeicherte Sessions benötigen VideoMixer 0.10 oder neuer.
+Since schema 5, `TempoBpm`, `LaunchQuantization` and transport MIDI targets are stored. The current schema 6 adds optional MIDI value pickup and bank targets; versions 1–5 can still be read. Missing transport values become 120 BPM/Immediate. Existing resource IDs from schema 4 are kept. Invalid numbers, unknown grid values and columns outside the slot limit are rejected. The launch plan, beat phase and tap history are not serialized. Newly saved sessions need VideoMixer 0.10 or later.
 
-MIDI-BPM-Regler unterstützen die optionale Werteabholung. Ein neuer Tap-/UI-Tempo-Wert erfordert beim nächsten Reglereingang erneutes Abholen. Banknavigation ist per MIDI-Learn zuweisbar und erhält alle wartenden Starts. Details: [MIDI_CONTROL.md](MIDI_CONTROL.md).
+MIDI BPM controls support the optional value pickup. A new Tap/UI tempo value requires another pickup on the next control input. Bank navigation can be assigned through MIDI learn and keeps all waiting launches. Details: [MIDI_CONTROL.md](MIDI_CONTROL.md).
 
-## Prüfungen und Grenzen
+## Tests and limits
 
-`TransportTests` nutzt eine manuelle monotone Uhr für Grenzzeitpunkte, Tempo/Tap/Sync, spätes Tick-Verhalten, Spalten über 16 Core-Ebenen, Stop/Abbruch, Verschieben/Undo, Schema-Migration und MIDI. Eine echte FFmpeg-Decoderprüfung bestätigt, dass Vormerken und Abbruch die laufende Instanz erhalten und erst die Freigabe den Decoder ersetzt.
+`TransportTests` uses a manual monotonic clock for boundary times, tempo/tap/sync, late tick behavior, columns across 16 core layers, stop/cancel, move/undo, schema migration and MIDI. A real FFmpeg decoder check confirms that queueing and cancelling keep the running instance and that only the release replaces the decoder.
 
-Die GPU-/UI-Prüfung betätigt die echten Controls, prüft Wartemarkierungen, unveränderte pausierte Pixel, Bank-Spalten, Freigabe durch den DispatcherTimer, beide GPU-Ausgaben, Stop, Session-Roundtrip und das Layout bei 1100 × 720. Kontrollaufnahmen: `artifacts/transport-queued.png` und `artifacts/transport-compact.png`.
+The GPU/UI test operates the real controls and checks waiting marks, unchanged paused pixels, bank columns, release by the DispatcherTimer, both GPU outputs, stop, session round trip and the layout at 1100 × 720. Check images: `artifacts/transport-queued.png` and `artifacts/transport-compact.png`.
 
-Das Startraster quantisiert die Startbefehle. Bei gewöhnlichen Datei-Starts liefert FFmpeg das erste Bild anschließend asynchron. Unter Last kann der UI-Timer den Start später freigeben. Im Entwicklungsbuild verwenden Video- und GIF-Loops mit **Set tempo** das Session-BPM auch für die Dauer jedes Durchlaufs. Tempoänderungen erhalten die laufende Loop-Phase. [Clip-Wiedergabe](CLIP_PLAYBACK.md) · [Beat-Effekte](BEAT_EFFECTS.md)
+The launch grid quantizes the launch commands. With ordinary file launches, FFmpeg then delivers the first image asynchronously. Under load, the UI timer can release the launch later. In the development build, video and GIF loops with **Set tempo** also use the session BPM for the duration of every pass. Tempo changes keep the running loop phase. [Clip playback](CLIP_PLAYBACK.md) · [Beat effects](BEAT_EFFECTS.md)
