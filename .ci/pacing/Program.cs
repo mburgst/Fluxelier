@@ -42,7 +42,7 @@ foreach (var scenario in new[] { "whole", "trimmed", "beat" })
     {
         "trimmed" => new ClipPlayback(.5, 2.5),
         "beat" => new ClipPlayback(.5, 2.5, LoopBeats: 4),
-        _ => ClipPlayback.Default
+        _ => new ClipPlayback()
     };
     for (var i = 0; i < 8; i++)
         for (var slot = 0; slot < 2; slot++)
