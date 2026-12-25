@@ -124,8 +124,8 @@ public sealed partial class MainWindow
         header.Spacing = 4;
 
         var layer = Ui.Stack(_setLayerName, EditOnly(ColumnProtection),
-            InspectorButtons(Ui.Button("Layer effects", () => { _inspector.SelectedIndex = 1; _effectRack.SelectScope(EffectScope.Layer); }),
-                EditOnly(Ui.Button("Rename layer", () => _ = RenameSelection(true)))));
+            InspectorButtons(_layerEffects = Ui.Button("Layer effects", () => { _inspector.SelectedIndex = 1; _effectRack.SelectScope(EffectScope.Layer); }),
+                EditOnly(_renameLayer = Ui.Button("Rename layer", () => _ = RenameSelection(true)))));
         layer.Spacing = 2;
 
         var addGenerator = Ui.Button("Add generator", AddGenerator);

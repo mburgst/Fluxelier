@@ -7,6 +7,9 @@ public sealed partial class MainWindow
 {
     private readonly ComboBox _setMode = new() { Name = "SetMode", ItemsSource = new[] { "VJ", "Presentation" }, MinHeight = 40 };
     private Button _showOrPlaylists = null!;
+    private Button _removeLayer = null!;
+    private Button _layerEffects = null!;
+    private Button _renameLayer = null!;
     private TextBlock _matrixRowsHeading = null!;
     private PlaylistWindow? _playlistsWindow;
     internal bool IsPresentationSet => _engine.Project.Mode == SetMode.Presentation;
@@ -67,6 +70,9 @@ public sealed partial class MainWindow
         _setMode.SelectedIndex = (int)_engine.Project.Mode;
         _showOrPlaylists.Content = IsPresentationSet ? "Playlists" : "Show";
         _addLayer.Content = IsPresentationSet ? "+ Feed" : "+ Layer";
+        _removeLayer.Content = IsPresentationSet ? "Remove feed" : "Remove layer";
+        _layerEffects.Content = IsPresentationSet ? "Feed effects" : "Layer effects";
+        _renameLayer.Content = IsPresentationSet ? "Rename feed" : "Rename layer";
         _matrixRowsHeading.Text = IsPresentationSet ? "Feeds" : "Layers ↑";
         ToolTip.SetTip(_matrixRowsHeading, IsPresentationSet ? "Independent playlists follow the matrix from left to right." : "Layer order from bottom to top in the mix.");
         _preview.PlaylistFeedId = layer.Id;

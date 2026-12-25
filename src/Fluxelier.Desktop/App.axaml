@@ -94,6 +94,7 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Background" Value="#2A2824" />
       <Setter Property="Foreground" Value="#E8DFD3" />
       <Setter Property="BorderBrush" Value="#655D51" />

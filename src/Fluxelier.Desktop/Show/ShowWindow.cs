@@ -150,7 +150,7 @@ internal sealed partial class ShowWindow : Window
             _routing.Children.Clear(); _cueRows.Children.Clear(); _choices.Clear(); _routingRefresh.Clear(); _missingRows.Clear();
             _aName.Text=_project.Show.A.Name; _bName.Text=_project.Show.B.Name;
             foreach(var layer in _project.Layers) {
-                var group=new ComboBox { ItemsSource=new[] { "Outside","A","B" },SelectedIndex=layer.GroupId==_project.Show.A.Id ? 1 : layer.GroupId==_project.Show.B.Id ? 2 : 0,MinHeight=40 };
+                var group=new ComboBox { ItemsSource=new[] { "Outside","A","B" },SelectedIndex=layer.GroupId==_project.Show.A.Id ? 1 : layer.GroupId==_project.Show.B.Id ? 2 : 0,MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch };
                 var fade=new NumericUpDown { Minimum=0,Maximum=10,Increment=.1m,Value=(decimal)layer.TransitionSeconds,FormatString="0.0",MinHeight=40 };
                 var project=_project;
                 group.SelectionChanged+=(_,_)=> { if(!_refreshing && ReferenceEquals(project,_engine.Project))_engine.SetLayerGroup(layer.Id,group.SelectedIndex==1 ? project.Show.A.Id : group.SelectedIndex==2 ? project.Show.B.Id : null); };
