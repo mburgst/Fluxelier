@@ -1,36 +1,36 @@
-# Namensideen · Recherche vom 6. November 2026
+# Name ideas · research of 6 November 2026
 
-**Entscheidung vom 6. November 2026: Fluxelier bleibt für den Moment der Produktname.** Seit 0.18 tragen Oberfläche, Fenstertitel, Systeminformationen und Windows-EXE (`Fluxelier.exe`) diesen Namen. Das vorhandene Lichtband-Icon wird weiterverwendet. Die Auswahl ist vorläufig; eine Marken-/Domainprüfung oder Registrierung ist damit nicht behauptet.
+**Decision of 6 November 2026: Fluxelier remains the product name for now.** Since 0.18 the interface, window titles, system information and Windows executable (`Fluxelier.exe`) carry this name. The existing light ribbon icon stays in use. The choice is provisional and does not imply a trademark or domain check or a registration.
 
-Die technischen Projekt-/Namespace-Namen `VideoMixer.*`, Umgebungsvariablen `VIDEOMIXER_*`, Cache-/Logpfade unter `%LOCALAPPDATA%/VideoMixer` und bestehenden Dateiformate bleiben erhalten. Kein Verschieben von Nutzerdaten, kein Schemawechsel. Frühere Releases behalten ihren Namen und Inhalt.
+The technical project and namespace names `VideoMixer.*`, environment variables `VIDEOMIXER_*`, cache and log paths below `%LOCALAPPDATA%/VideoMixer` and existing file formats were kept at the time. No user data was moved and no schema changed. Earlier releases keep their name and content. (The solution, projects and namespaces were renamed to `Fluxelier.*` in December 2026.)
 
-## Frühere Auswahl (archiviert)
+## Earlier shortlist (archived)
 
-Fluxelier wurde ausgewählt. LumaFalter, RasterReef und LumaQuiver wurden als zu gestelzt bzw. sperrig verworfen. Die folgende Tabelle dokumentiert die ursprüngliche Ideenrunde.
+Fluxelier was chosen. LumaFalter, RasterReef and LumaQuiver were dropped as too contrived or unwieldy. The following table documents the original round of ideas.
 
-| Name | Gedanke und Wirkung | Einschätzung |
+| Name | Idea and effect | Assessment |
 | --- | --- | --- |
-| **Fluxelier** | Flux + Atelier: ein Instrument für bewegte Bilder. Kreativ, eigenständig, auch für spätere Nodes passend. | Mein Favorit für eine internationale Produktidentität. Aussprache etwa „Fluks-el-je“. |
-| **LumaFalter** | Licht und gefaltete Ebenen; zugleich die Assoziation eines Falters. | Passt besonders gut zum gefalteten Lichtband des Icons. Deutsch geprägt und gut merkbar. |
-| **RasterReef** | Viele Bildelemente bilden eine lebendige, farbige Szene wie ein Riff. | Technischer und spielerischer; gut für ein offenes Visual-Tool. |
-| **LumaQuiver** | Licht in Bewegung, kleine Impulse und Schwingungen. | Dynamisch, eher Performance-/VJ-orientiert; englische Aussprache weniger selbstverständlich. |
+| **Fluxelier** | Flux + atelier: an instrument for moving images. Creative, distinctive and also suitable for later nodes. | My favorite for an international product identity. Pronounced roughly "flooks-el-yay". |
+| **LumaFalter** | Light and folded layers, with the added association of a moth ("Falter" in German). | Fits the folded light ribbon of the icon particularly well. German in character and easy to remember. |
+| **RasterReef** | Many picture elements form a lively, colorful scene like a reef. | More technical and playful; good for an open visual tool. |
+| **LumaQuiver** | Light in motion, small impulses and vibrations. | Dynamic, more performance/VJ oriented; the English pronunciation is less obvious for German speakers. |
 
-Für diese vier Namen ergaben die durchgeführten exakten Websuchen und ergänzenden Software-/VJ-/GitHub-Abfragen keine offensichtliche gleichnamige VJ-Anwendung. Das beschreibt nur den gefundenen Stand, keine gesicherte weltweite Verfügbarkeit. Domains, Paket-/Repository-Namen und Markenregister sind damit noch nicht geprüft. Insbesondere „Fluxelier“ taucht außerhalb von Software als Ortsbezug in einem historischen naturkundlichen Kontext auf; das ist kein Softwaretreffer.
+For these four names, the exact web searches and additional software, VJ and GitHub queries found no obvious VJ application with the same name. This only describes the state that was found and is not proof of worldwide availability. Domains, package and repository names and trademark registers have not been checked. "Fluxelier" in particular appears outside software as a place reference in a historical natural history context; that is not a software match.
 
-**Reserve: Prismotive** – Prisma + Motion, klanglich sehr passend. Allerdings gibt es bereits andere Nutzungen, unter anderem den [PrisMotive-Blog](https://prismotive.blogspot.com/search/label/ECZ) und eine entsprechende Automotive-Gestaltung im [Portfolio eines Designers](https://www.behance.net/ertangogo0ca7). Deshalb hinter den obigen Kandidaten eingeordnet.
+**Reserve: Prismotive** – prism + motion, a very fitting sound. However, there are existing uses, among them the [PrisMotive blog](https://prismotive.blogspot.com/search/label/ECZ) and a matching automotive design in a [designer's portfolio](https://www.behance.net/ertangogo0ca7). It therefore ranks behind the candidates above.
 
-## Bewusst verworfene Kandidaten
+## Candidates dropped on purpose
 
-Die ersten Ideen klingen passend, überschneiden sich aber bereits sichtbar mit Software oder verwandten Kreativangeboten:
+The first ideas sound fitting but already overlap visibly with software or related creative products:
 
-- **PrismDeck**: bereits ein [Präsentationswerkzeug](https://prismdeck.net/).
-- **LumaWeave**: bereits eine [Graph-Visualisierungsanwendung](https://github.com/bitmosh/lumaweave).
-- **ChromaFlow**: bereits unter anderem eine [Videoverarbeitungsbibliothek](https://github.com/alconblue/chromaflow).
-- **PrismFold**: bereits ein [Fotobearbeitungswerkzeug](https://prismfold.site/).
-- **PhaseLoom**: bereits ein [Software-/API-Anbieter](https://www.phaseloom.com/).
-- **CueLoom**: bereits ein [Video-Asset-Angebot](https://cueloom.com/).
-- **RasterLoom**: bereits ein [Anbieter von Grafik-Assets](https://rasterloom.github.io/).
-- **LumaVane**: bereits ein [Shaderpaket](https://modrinth.com/shader/lumavaneshaders).
-- **PrismRelay**: bereits unter anderem ein [MCP-Softwareprojekt](https://github.com/Arnoldkevin/prismrelay-mcp).
+- **PrismDeck**: already a [presentation tool](https://prismdeck.net/).
+- **LumaWeave**: already a [graph visualization application](https://github.com/bitmosh/lumaweave).
+- **ChromaFlow**: already, among others, a [video processing library](https://github.com/alconblue/chromaflow).
+- **PrismFold**: already a [photo editing tool](https://prismfold.site/).
+- **PhaseLoom**: already a [software/API provider](https://www.phaseloom.com/).
+- **CueLoom**: already a [video asset offering](https://cueloom.com/).
+- **RasterLoom**: already a [provider of graphic assets](https://rasterloom.github.io/).
+- **LumaVane**: already a [shader package](https://modrinth.com/shader/lumavaneshaders).
+- **PrismRelay**: already, among others, an [MCP software project](https://github.com/Arnoldkevin/prismrelay-mcp).
 
-Vor einer öffentlichen Marken-/Domainregistrierung bleibt eine gezielte Verfügbarkeitsprüfung offen. Der vorläufige lokale Produktname ist bereits ausgewählt; die technischen Identitäten bleiben aus Kompatibilitätsgründen bestehen.
+A dedicated availability check is still open before any public trademark or domain registration. The provisional local product name has been chosen; the technical identities remain for compatibility.

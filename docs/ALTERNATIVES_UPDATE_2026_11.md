@@ -1,95 +1,95 @@
-# Weitere Konzeptprüfung und öffentliche Nutzerwünsche · 10. November 2026
+# Further concept review and public user requests · November 10, 2026
 
-**Fortsetzung gegen 0.38:** [Elf zusätzliche Werkzeuge, elf geprüfte Diskussionen und zwanzig Umsetzungspakete](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md). Enthält Show-Control, Medienversionen/Proxies, Cue-Sets, Loop-Ende-Aktionen, Feedback und Bedienrechte. Die nachfolgende ursprüngliche Runde bleibt als Vergleich gegen 0.37 erhalten; Node-Monitoring ist inzwischen implementiert.
+**Continuation against 0.38:** [Eleven additional tools, eleven reviewed discussions and twenty work packages](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md). Contains show control, media versions/proxies, cue sets, loop end actions, feedback and operating rights. The original round below is kept as a comparison against 0.37; node monitoring has been implemented in the meantime.
 
-Ergänzung zur [Einzelanalyse von 18 Alternativen](ALTERNATIVES_DEEP_DIVE.md), nun gegen Fluxelier 0.37 geprüft.
-Diese Runde vertieft 13 Produkte/Projekte und ergänzt HeavyM und NestDrop als Referenzen. Kostenfrei, kommerziell
-und Open Source werden als Ideenquellen berücksichtigt. Es wurden öffentliche Herstellerdokumentation und
-Originaldiskussionen gelesen, keine fremden Programme vollständig praktisch getestet und kein Code migriert.
-Ein offenes Ticket ist kein Beweis, dass eine Funktion heute fehlt; Antworten und konkrete Release-Hinweise zählen.
-Hersteller-Leistungsangaben werden nicht als eigene Messergebnisse übernommen. Kein Anspruch auf sämtliche Wünsche
-in privaten Discords, geschlossenen Foren oder nicht erreichbaren Seiten.
+A supplement to the [individual analysis of 18 alternatives](ALTERNATIVES_DEEP_DIVE.md), now checked against Fluxelier 0.37.
+This round goes deeper into 13 products/projects and adds HeavyM and NestDrop as references. Free, commercial
+and open-source tools are considered as sources of ideas. Public manufacturer documentation and
+original discussions were read, no third-party programs were tested completely in practice and no code was migrated.
+An open ticket does not prove that a function is missing today; answers and concrete release notes count.
+Manufacturers' performance statements are not adopted as our own measurements. No claim to cover all requests
+in private Discords, closed forums or pages that could not be reached.
 
-## Neue und vertiefte Befunde
+## New and deeper findings
 
-| Referenz | Belegter Ansatz | Bedeutung für Fluxelier / aktuelle Lücke |
+| Reference | Documented approach | Meaning for Fluxelier / current gap |
 |---|---|---|
-| Millumin / MilluNode | Lokale und entfernte Ausgänge erscheinen im gleichen Arbeitsablauf; Node-Ausgabe lässt sich mit wählbarer Monitoringqualität beobachten. Medien liegen lokal, autonome Wiedergabe ist vorgesehen. Die Seite bezeichnet das Produkt weiterhin als Beta. [Hersteller](https://www.millumin.com/millunode/) | Nach Deployment und gemeinsamer Medienzeit bringt eine echte Node-Bildvorschau mehr Nutzen als weitere reine Statusfelder. Kleine, begrenzte Vorschaubilder und getrennte Anzeige von Verbindung, Medienbereitschaft und Ausgabezustand priorisieren. |
-| TouchDesigner | Movie File In unterscheidet sequenzielle Wiedergabe von explizitem Index/Timecode. Diagnose umfasst aktuelle Bilder, Warteschlangen, Drops, CPU-Decoding und GPU-Upload. [Dokumentation](https://docs.derivative.ca/Movie_File_In_TOP) | 0.37 bindet kontinuierliche Medienzeit an vorhandene Decoder. Nächster Schritt: begrenzte Verlaufskurven für Clock-Fehler und Frame-Rückstand, später explizite Transport-/Timecode-Adapter. CPU-Zeit bleibt ausdrücklich von Display-Latenz getrennt. |
-| Resolume | Mehrrechnerbetrieb über externe Protokolle wird beschrieben, samt Unterschied zwischen Playhead-Synchronisation und synchronem Frame-Ausgang. [Ausgänge](https://resolume.com/support/en/lots-of-outputs) | Unterstützt die Trennung zwischen gemeinsamem Medienablauf und Genlock. Für Panorama sind zusätzlich Edge-Blend, Ausgangsfarbkorrektur und praktische Monitor-/GPU-Tests nötig; 0.37 verspricht keinen identischen Scanout. |
-| VDMX | OSCQuery kann Parameter mit Typen veröffentlichen, fremde Adressräume durchsuchen und passende Controls erzeugen; bidirektionales Verhalten hängt auch vom Gegenüber ab. [OSCQuery](https://docs.vidvox.net/vdmx/vdmx_oscquery) | Bestehende stabile ControlTarget-Adressen als Grundlage eines optionalen, dokumentierten OSC-/OSCQuery-Adapters verwenden. Lesen/Lernen/Feedback sichtbar machen, fremde OSC-Nachrichten niemals zu Deployment-/Dateirechten erweitern. |
-| MadMapper | Mesh-/Bézier-Geometrie, Soft-Edge, Cue-Übergänge, Kalendersteuerung und Bildordner-Wiedergabe sind dokumentiert. [Funktionen](https://madmapper.com/madmapper/features) | Gegenüber unseren Quad-Slices fehlen vor allem Blend-Ränder, Gamma/Farbkorrektur pro Ausgang und freie Masken. Zuerst die häufigen Zweiprojektor-Fälle sauber lösen; 3D-/Scanner-/DMX-Systeme später separat. |
-| Isadora | Blind Mode erlaubt das Bearbeiten inaktiver Szenen bei laufender Ausgabe; Background Scenes und getrennte Ein-/Ausblendzeiten ergänzen Cues. [Show Control](https://troikatronix.com/isadora/cueing-show-control/) | Clip-Audition existiert bereits. Ein kompletter Cue-Draft mit eigener Vorschau und explizitem Apply/Prepare wäre die passende Erweiterung. Dauerhaft laufende Hintergrundebenen brauchen eindeutige Ausnahmen bei Cue-Go. |
-| Synesthesia | Presets können Scene-/Meta-/Media-Anteile getrennt ändern; Favoriten und Playlists kombinieren Szene und Preset. Controls besitzen Lock/Default/Random und Gruppen; Master-Helligkeit bleibt außerhalb von Looks. [Presets](https://app.synesthesia.live/docs/manual/presets.html), [Controls](https://app.synesthesia.live/docs/manual/controls.html) | Selektive Looks sind vorhanden. Nützlich wären geschützte Parametergruppen, kontrolliertes Randomisieren mit Undo und direkte Favoritenplätze. Zufall darf nicht ungefragt Opazität/Blackout oder Netzbefehle beeinflussen. |
-| cables.gl | Standalone arbeitet offline mit lokalen Assets; Patch-Export enthält Ops und Assets, HTML-Export liefert eine verteilbare ZIP. [Standalone](https://cables.gl/docs/6_2_standalone/0_general/general), [Export](https://cables.gl/docs/6_2_standalone/4_exporting/exporting) | Reproduzierbare portable Shows und mitgespeicherte Versions-/Kompatibilitätsinformationen ausbauen. Einen kompletten Web-/Node-Editor einzubetten wäre ein eigenes Produktteil; vorerst deklarative Shader-Controls und sichere lokale Pakete. |
-| UltimateVJ | Aktuelle Alpha-Dokumentation beschreibt eine zielgebundene Source-Auswahl mit Shader-Suche, Kategorien und gerenderten Vorschauen. Die frühere Library-/Collection-Oberfläche ist ausdrücklich nicht Teil der aktuellen Konsole. [Aktuelle Library-Seite](https://ultimatevj.com/docs/using-ultimate-vj/library-and-collections/) | Korrektur unserer früheren Einordnung: gespeicherte Collections bedeuten keine derzeit sichtbare Library-Funktion. Für uns bleiben Suchfilter/Favoriten sinnvoll; Clip-Inspektion, Vorschau und Live-Start sollen weiterhin unterscheidbar bleiben. |
-| TiXL / Tooll3 | Ein konkreter offener Feature-Eintrag verlangt Letterbox mit Seitenverhältnis; siehe Ticket unten. | Kleine Fit/Fill/Stretch-/Seitenverhältnis-Presets mit sichtbarer Safe Area sind praxisnäher als ein sofortiger universeller Graph-Editor. |
-| vimix | Nutzer diskutieren finale Shaderketten, fernsteuerbare Ausgänge und mehrere Eingabegeräte; Antworten zeigen teils bereits veröffentlichte Verbesserungen. Details unten. | Unsere Clip-/Layer-/Master-Ketten decken einen Teil ab. Frei programmierbare Input-Effekte und separate Output-Ketten fehlen; Geräteidentität und einheitliche Actions bleiben zentral. |
-| HeavyM, neu | Sequenzen unterscheiden bearbeiteten und abgespielten Zustand. Autopilot kann nach Zeit/Beats oder Ende der ersten/letzten Quelle wechseln und Draft-Sequenzen überspringen. [Sequenzen](https://help.heavym.net/hc/en-us/articles/9172868530066-Module-1-the-Sequences) | Follow-Next/Jump existiert lokal. Sinnvoll: deaktivierte Entwurfs-Cues, EOF-basierte Folgeaktionen, Restzeit und ausdrücklich definierte Erstes-/Letztes-Medium-Regeln. Gemeinsame Node-Folgen erst mit koordiniertem Prepare und identitätsgebundener Deadline. |
-| NestDrop, neu | Preset-Thumbnails, Live-Preview, Namenssuche, farbige Favoriten und mehrere Queue-Fenster. Spout verbindet die Ausgabe mit anderen Apps; MIDI/OSC gehören unterschiedlichen Editionen an. [Hersteller](https://nestimmersion.ca/nestdrop.php) | Schnelle visuelle Favoriten und Cue-Warteschlangen sind unabhängig umsetzbare UX-Ideen. Spout wäre eine wertvolle Windows-Integration, braucht aber eine eigene native Lizenz-/Interop-Prüfung. Keine Übernahme der Milkdrop-Presets oder Annahme, jede Funktion sei kostenlos. |
+| Millumin / MilluNode | Local and remote outputs appear in the same workflow; the node output can be observed with a selectable monitoring quality. Media are local, autonomous playback is intended. The page still calls the product a beta. [Manufacturer](https://www.millumin.com/millunode/) | After deployment and shared media time, a real node image preview brings more benefit than further pure status fields. Prioritize small, limited preview images and a separate display of connection, media readiness and output state. |
+| TouchDesigner | Movie File In distinguishes sequential playback from an explicit index/timecode. Diagnostics cover current images, queues, drops, CPU decoding and GPU upload. [Documentation](https://docs.derivative.ca/Movie_File_In_TOP) | 0.37 binds continuous media time to existing decoders. Next step: limited history curves for clock errors and frame lag, later explicit transport/timecode adapters. CPU time stays explicitly separate from display latency. |
+| Resolume | Multi-computer operation through external protocols is described, including the difference between playhead synchronization and synchronous frame output. [Outputs](https://resolume.com/support/en/lots-of-outputs) | Supports the separation between shared media timing and genlock. Panorama additionally needs edge blending, output color correction and practical monitor/GPU tests; 0.37 promises no identical scanout. |
+| VDMX | OSCQuery can publish parameters with types, browse external address spaces and create matching controls; bidirectional behavior also depends on the other side. [OSCQuery](https://docs.vidvox.net/vdmx/vdmx_oscquery) | Use existing stable ControlTarget addresses as the basis of an optional, documented OSC/OSCQuery adapter. Make reading/learning/feedback visible, never extend external OSC messages to deployment/file rights. |
+| MadMapper | Mesh/Bezier geometry, soft edges, cue transitions, calendar control and image folder playback are documented. [Functions](https://madmapper.com/madmapper/features) | Compared with our quad slices, mainly blend edges, gamma/color correction per output and free masks are missing. First solve the frequent two-projector cases properly; 3D/scanner/DMX systems later and separately. |
+| Isadora | Blind Mode allows editing inactive scenes while the output is running; Background Scenes and separate fade-in/out times supplement cues. [Show Control](https://troikatronix.com/isadora/cueing-show-control/) | Clip audition already exists. A complete cue draft with its own preview and explicit Apply/Prepare would be the fitting extension. Permanently running background layers need clear exceptions for cue Go. |
+| Synesthesia | Presets can change scene/meta/media parts separately; favorites and playlists combine a scene and preset. Controls have Lock/Default/Random and groups; the master brightness stays outside looks. [Presets](https://app.synesthesia.live/docs/manual/presets.html), [Controls](https://app.synesthesia.live/docs/manual/controls.html) | Selective looks exist. Protected parameter groups, controlled randomizing with undo and direct favorite slots would be useful. Randomness must not affect opacity/blackout or network commands without being asked. |
+| cables.gl | Standalone works offline with local assets; the patch export contains ops and assets, the HTML export provides a ZIP that can be distributed. [Standalone](https://cables.gl/docs/6_2_standalone/0_general/general), [Export](https://cables.gl/docs/6_2_standalone/4_exporting/exporting) | Extend reproducible portable shows and stored version/compatibility information. Embedding a complete web/node editor would be a separate part of the product; for now declarative shader controls and safe local packages. |
+| UltimateVJ | The current alpha documentation describes a target-bound source selection with shader search, categories and rendered previews. The earlier library/collection interface is explicitly not part of the current console. [Current library page](https://ultimatevj.com/docs/using-ultimate-vj/library-and-collections/) | Correction of our earlier classification: stored collections do not mean a currently visible library function. For us, search filters/favorites remain sensible; clip inspection, preview and live launch should stay distinguishable. |
+| TiXL / Tooll3 | A concrete open feature entry asks for a letterbox with an aspect ratio; see the ticket below. | Small fit/fill/stretch/aspect ratio presets with a visible safe area are more practical than an immediate universal graph editor. |
+| vimix | Users discuss final shader chains, remotely controlled outputs and several input devices; answers partly show improvements that have already been published. Details below. | Our clip/layer/master chains cover part of it. Freely programmable input effects and separate output chains are missing; device identity and uniform actions stay central. |
+| HeavyM, new | Sequences distinguish the edited from the played state. The autopilot can change after a time/beats or the end of the first/last source and skip draft sequences. [Sequences](https://help.heavym.net/hc/en-us/articles/9172868530066-Module-1-the-Sequences) | Follow Next/Jump exists locally. Sensible: disabled draft cues, EOF-based follow actions, remaining time and explicitly defined first/last medium rules. Shared node sequences only with coordinated Prepare and an identity-bound deadline. |
+| NestDrop, new | Preset thumbnails, live preview, name search, colored favorites and several queue windows. Spout connects the output with other apps; MIDI/OSC belong to different editions. [Manufacturer](https://nestimmersion.ca/nestdrop.php) | Quick visual favorites and cue queues are UX ideas that can be implemented independently. Spout would be a valuable Windows integration but needs its own native license/interop check. No adoption of the Milkdrop presets and no assumption that every function is free. |
 
-## Konkrete öffentliche Wünsche und ihr tatsächlicher Stand
+## Concrete public requests and their actual state
 
-1. **Finale Shader-/Output-Effektketten:** vimix #169, eröffnet 7. Mai 2025, am Abruf offen. Gewünscht werden
-   mehrere finale Shader pro Display und adressierbare Uniforms, unter anderem für spezielle Panorama-Ausgaben.
-   [Originalticket](https://github.com/brunoherbelin/vimix/issues/169). Für Fluxelier: zuerst Output-Farbkorrektur,
-   danach begrenzte Output-FX; endgültiger Master/Blackout muss zuletzt bleiben. Ein Source-Shader ist noch kein
-   Effekt mit Bild-Input. Diese Lücke nicht mit unserem bestehenden Shader-Import verwechseln.
+1. **Final shader/output effect chains:** vimix #169, opened on May 7, 2025, open when accessed. Requested are
+   several final shaders per display and addressable uniforms, among other things for special panorama outputs.
+   [Original ticket](https://github.com/brunoherbelin/vimix/issues/169). For Fluxelier: first output color correction,
+   then limited output FX; the final master/blackout must stay last. A source shader is not yet an
+   effect with an image input. Do not confuse this gap with our existing shader import.
 
-2. **Letterbox mit direktem Seitenverhältnis:** TiXL #1161, 7. September 2026; offen, Projektstatus In progress,
-   Milestone v4.4 am Abruf. Der Tickettext enthält darüber hinaus keine Spezifikation.
-   [Originalticket](https://github.com/tixl3d/tixl/issues/1161). Für uns: 16:9/4:3/1:1/9:16 plus benutzerdefiniert,
-   Fit/Fill/Stretch, Vorschau des Beschnitts und einheitliche Regeln für Bild, Video und Shader.
+2. **Letterbox with a direct aspect ratio:** TiXL #1161, September 7, 2026; open, project status In progress,
+   milestone v4.4 when accessed. The ticket text contains no further specification.
+   [Original ticket](https://github.com/tixl3d/tixl/issues/1161). For us: 16:9/4:3/1:1/9:16 plus custom,
+   fit/fill/stretch, a preview of the crop and uniform rules for image, video and shader.
 
-3. **Start/Stop von Streams per OSC/CLI:** vimix #170, 17. Mai 2025; formal offen. Der Maintainer beschreibt
-   aber am 9. November 2025 eine Beta-Implementierung von OSC- und Kommandozeilenstart und sicherem Ressourcenbesitz.
-   [Originaldiskussion](https://github.com/brunoherbelin/vimix/issues/170). Daher kein belegtes heutiges Fehlen!
-   Die übertragbare Idee: explizite Zustände und gemeinsame Actions für UI, Controller und CLI; Fehler/Stop dürfen
-   keine veralteten Handles wiederverwenden. Ein unbeaufsichtigter Installationsmodus wäre bei uns getrennt opt-in.
+3. **Start/stop streams by OSC/CLI:** vimix #170, May 17, 2025; formally open. On November 9, 2025, however, the
+   maintainer describes a beta implementation of OSC and command line start and safe resource ownership.
+   [Original discussion](https://github.com/brunoherbelin/vimix/issues/170). So there is no evidence that it is missing today!
+   The transferable idea: explicit states and shared actions for UI, controller and CLI; errors/stop must
+   not reuse outdated handles. For us, an unattended installation mode would be a separate opt-in.
 
-4. **Mehrere Controller und stabile Zuordnung:** vimix #219, 20. September 2026. Gemeldeter Mapping-Absturz,
-   anschließend Zwei-Gamepad-Unterstützung; laut Maintainer am 4. Oktober in 0.9.2 behoben und geschlossen.
-   [Originaldiskussion](https://github.com/brunoherbelin/vimix/issues/219). Kein offenes Defizit. Für Fluxelier:
-   Geräteprofile/Port-Identität, sichtbare Konflikte und Reconnect-Pickup weiter ausbauen; zwei physische AKAI-Geräte
-   anschließend real prüfen. Keine Aussage, synthetische Tests ersetzten Hardwaretests.
+4. **Several controllers and stable assignment:** vimix #219, September 20, 2026. A reported mapping crash,
+   then support for two gamepads; according to the maintainer, fixed in 0.9.2 and closed on October 4.
+   [Original discussion](https://github.com/brunoherbelin/vimix/issues/219). Not an open deficit. For Fluxelier:
+   further extend device profiles/port identity, visible conflicts and reconnect pickup; then really test
+   two physical AKAI devices. No claim that synthetic tests replace hardware tests.
 
-5. **Marker aus Schnittprogrammen übernehmen:** Isadora-Diskussion zu Timecode/Markern, erneut 19. August 2024
-   aufgegriffen; eine Python-basierte Lösung wird als in Arbeit beschrieben. Das belegt Bedarf und einen
-   Lösungsansatz, keine verifizierte aktuelle Release-Lücke.
-   [Originaldiskussion](https://community.troikatronix.com/topic/2770/logged-timecode-markers/19?lang=en-US).
-   Für unseren Demoscene-/Screensaver-Workflow sehr passend: zuerst einfache CSV-Marker in den bestehenden
-   Ausschnitt-Draft laden, Bereiche prüfen, dann alle Clips atomar nach rechts einsetzen. XMP später separat.
+5. **Adopting markers from editing programs:** an Isadora discussion on timecode/markers, taken up again on August 19,
+   2024; a Python-based solution is described as work in progress. This proves demand and an
+   approach, not a verified gap in the current release.
+   [Original discussion](https://community.troikatronix.com/topic/2770/logged-timecode-markers/19?lang=en-US).
+   Very suitable for our demoscene/screensaver workflow: first load simple CSV markers into the existing
+   excerpt draft, check the ranges, then insert all clips atomically to the right. XMP later and separately.
 
-6. **Resume ab letzter Position:** Ein aktueller VDMX-Forenindex enthält erneut dieses Thema, Detailzugriff war
-   nicht zuverlässig erreichbar. Ein offizielles Tutorial dokumentiert die Funktion bereits seit 15. April 2014.
-   [Offizielle Anleitung](https://vdmx.vidvox.net/tutorials/setting-a-movie-to-resume-last-playback-position).
-   Deshalb ausdrücklich kein Beleg für ein fehlendes VDMX-Feature. Für Fluxelier wäre eine Platzierungsoption
-   Restart/Resume sinnvoll; Bookmark und Decoderbesitz müssen getrennt bleiben, Laden darf niemals autoplay auslösen.
+6. **Resume from the last position:** a current VDMX forum index contains this topic again, detailed access was
+   not reliably possible. An official tutorial has documented the function since April 15, 2014.
+   [Official guide](https://vdmx.vidvox.net/tutorials/setting-a-movie-to-resume-last-playback-position).
+   This is therefore explicitly no evidence of a missing VDMX feature. For Fluxelier, a placement option
+   Restart/Resume would make sense; bookmark and decoder ownership must stay separate, loading must never trigger autoplay.
 
-Der Resolume-Forenzugriff lieferte 403; daraus wird keine Liste vermeintlich fehlender Funktionen abgeleitet.
-VDMX-Forenüberschriften zu Presets oder OSC reichen allein ebenfalls nicht zur Beurteilung einer Lücke.
+Access to the Resolume forum returned 403; no list of supposedly missing functions is derived from this.
+VDMX forum headings on presets or OSC alone are not sufficient to judge a gap either.
 
-## Empfohlene nächste Arbeitspakete
+## Recommended next work packages
 
-Die Reihenfolge ist unsere Bewertung nach Nutzen, vorhandenen Anschlussstellen und begrenzbarem Risiko, keine
-Herstellerempfehlung. Nur gemeinsame Medienzeit/Driftkorrektur und zugehörige Diagnose sind in **0.37 umgesetzt**.
-Fortschreibung 0.38: Das erste Paket ist als [begrenztes Node-Monitoring](NODE_MONITORING.md) umgesetzt (zwei kleine Bildqualitäten, Host-Freigabe, eigener TLS-Kanal, Status/Decoderdiagnose und 60 Messproben). Physischer LAN-/Mehrschirm-Lasttest bleibt offen. Die übrigen folgenden Pakete sind untersuchte Vorschläge, noch keine implementierten Fähigkeiten.
+The order is our assessment based on benefit, existing connection points and limitable risk, not a
+manufacturer's recommendation. Only shared media time/drift correction and the related diagnostics are **implemented in 0.37**.
+Update 0.38: the first package has been implemented as [limited node monitoring](NODE_MONITORING.md) (two small image qualities, host permission, a separate TLS channel, status/decoder diagnostics and 60 samples). A physical LAN/multi-screen load test remains open. The other packages below are examined proposals, not yet implemented capabilities.
 
-| Priorität | Paket | Konkrete Abnahme / Anschluss |
+| Priority | Package | Concrete acceptance / connection |
 |---|---|---|
-| 1 | Node-Monitoring und Health | Opt-in Vorschaubild mit Pixel-/FPS-/Bytebudget, neuestes Bild gewinnt, Timeout sichtbar. GL-Capture nur im Callback; Übertragung blockiert Live-Control nicht. Clock- und Decoderprobleme separat anzeigen. |
-| 1 | Panorama fertigstellen | Soft-Edge, Gamma/Farbkorrektur je Profil, Safe Area/Fit-Presets; OutputMapping-Draft, Undo und finale Blackout-Reihenfolge erhalten. Zwei synthetische überlappende Ausgaben plus Vor-Ort-Kalibrierung. |
-| 1 | Clip-Marker und Batch-Ausschnitte | CSV-Import mit Zeitformat-/Range-Validierung, benannte Marker, Preview; bestehender Excerpt-Draft, maximal 64 Plätze, ein atomarer Insert ohne Spill/Live-Seek. |
-| 1 | Library schneller bedienen | Bestehende Namens-/Datei-/Herkunftssuche und Typfilter um Medien-Tags, Favoriten und zuletzt benutzt ergänzen; Auswahl, Vorschau und Launch getrennt halten. Ressourcen nicht duplizieren und gespeicherte Mehrfachplatzierungen nicht entfernen. |
-| 2 | Gemeinsame Node-Folgeaktionen | Gemeinsame Medienzeit als Deadline; nächstes Prepare mit All-Ready-Barriere, eine Startentscheidung. Fehlende Bereitschaft cancelt statt nachzustarten; gleicher begrenzter Decoderpool. |
-| 2 | Loop-Crossfade unter gemeinsamer Zeit | Eingehender Kopf und Loop-Phase auf dieselbe Uhr, Übergabe ohne Decoder-Neustart. Keine dritte Decoderinstanz; Tests an Loopgrenzen und bei Cue-Prepare-Konkurrenz. |
-| 2 | OSC/OSCQuery und Operator-Panel | Stabile typisierte Adressen, beobachtbare Werte, Feedback ohne Schleifen, explizites Hosting; vorhandener Execute-/Pickup-/Takeover-Pfad. Kein offenes Remote-Dateisystem. |
-| 2 | Cue-Drafts, EOF-Follow, Resume | Eigene Vorschau, deaktivierte Entwürfe, klare Restzeit, Quelle-Ende-Modi. Runtime-Bookmarks ohne Wiederbelebung durch Undo/load. Gemeinsame Zeit unterstützt erst explizit festgelegte Semantik. |
-| 2 | Deklarative Shader-Controls / begrenztes ISF | Numeric/Choice/Color-Metadaten, Vorschau und atomare GL-Validierung. Nur dokumentierte Teilmenge; Multipass/Feedback separat budgetieren. Keine automatische Lizenzübernahme fremder Shader. |
-| 3 | Live-Eingänge / Spout / Aufnahme | Separate Ressourcen-/Interop-/Lizenzprüfung, Disconnect-/Formatwechseltests, bounded Capture und Backpressure. NDI nicht als automatisch Open-Source-kompatible mitlieferbare Dependency voraussetzen. |
-| 3 | Installationsmodus | Explizite Startkonfiguration, feste Show-/Output-IDs, Kalender und Watchdog; keine stille Änderung des normalen gestoppten Projektstarts oder automatische Wiederholung unbestätigter Netzwerkbefehle. |
+| 1 | Node monitoring and health | Opt-in preview image with a pixel/FPS/byte budget, the latest image wins, timeout visible. GL capture only in the callback; the transfer does not block live control. Display clock and decoder problems separately. |
+| 1 | Completing panorama | Soft edge, gamma/color correction per profile, safe area/fit presets; keep the OutputMapping draft, undo and the final blackout order. Two synthetic overlapping outputs plus on-site calibration. |
+| 1 | Clip markers and batch excerpts | CSV import with time format/range validation, named markers, preview; the existing excerpt draft, at most 64 slots, one atomic insert without spill/live seek. |
+| 1 | Faster library operation | Add media tags, favorites and recently used to the existing name/file/origin search and type filters; keep selection, preview and launch separate. Do not duplicate resources and do not remove stored multiple placements. |
+| 2 | Shared node follow actions | Shared media time as the deadline; the next Prepare with an all-ready barrier, one start decision. Missing readiness cancels instead of starting late; the same limited decoder pool. |
+| 2 | Loop crossfade under shared time | Incoming head and loop phase on the same clock, handover without a decoder restart. No third decoder instance; tests at loop boundaries and with competing cue Prepare. |
+| 2 | OSC/OSCQuery and operator panel | Stable typed addresses, observable values, feedback without loops, explicit hosting; the existing Execute/pickup/takeover path. No open remote file system. |
+| 2 | Cue drafts, EOF follow, resume | Own preview, disabled drafts, clear remaining time, source end modes. Runtime bookmarks without revival through undo/load. Shared time only supports explicitly defined semantics. |
+| 2 | Declarative shader controls / limited ISF | Numeric/choice/color metadata, preview and atomic GL validation. Only a documented subset; budget multipass/feedback separately. No automatic license adoption of third-party shaders. |
+| 3 | Live inputs / Spout / recording | Separate resource/interop/license check, disconnect/format change tests, bounded capture and backpressure. Do not assume NDI to be a dependency that can automatically be shipped with open source. |
+| 3 | Installation mode | Explicit start configuration, fixed show/output IDs, calendar and watchdog; no silent change of the normal stopped project start and no automatic repetition of unconfirmed network commands. |
 
-Audioanalyse könnte später als reine Steuerquelle passen, bedeutet aber keine Audioausgabe und gehört nicht zu
-diesem Auftragsteil. Vollständige 3D-/Node-Editoren, universelle Plugin-Hosts und komplexes DMX/PJLink würden Umfang
-und Abhängigkeiten stark erweitern; sie bleiben getrennte Entscheidungen. Wir übernehmen Arbeitsabläufe und Ideen,
-keine fremden Assets, Preset-Sammlungen oder Implementierungen.
+Audio analysis could later fit as a pure control source but means no audio output and is not part of
+this assignment. Complete 3D/node editors, universal plugin hosts and complex DMX/PJLink would greatly
+extend the scope and dependencies; they remain separate decisions. We adopt workflows and ideas,
+not third-party assets, preset collections or implementations.

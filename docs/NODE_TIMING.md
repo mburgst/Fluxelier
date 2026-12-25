@@ -1,50 +1,50 @@
-# Uhrabgleich und koordinierte Node-Starts · 0.36
+# Clock alignment and coordinated node starts · 0.36
 
-**Timed Go** erweitert die [vorbereiteten Node-Cues](NODE_CUES.md) um einen gemeinsamen zukünftigen Startzeitpunkt. Es gleicht monotone Uhren zwischen Controller und Nodes ab. Die Windows-Systemzeit wird weder gelesen noch verändert. Alle Ziele bleiben die bereits vorbereiteten stabilen Cue-/Clip-Instanzen; es werden keine zusätzlichen Decoder oder Render-Engines erzeugt.
+**Timed Go** extends the [prepared node cues](NODE_CUES.md) with a common future start time. It aligns monotonic clocks between the controller and the nodes. The Windows system time is neither read nor changed. All targets remain the stable cue/clip instances that are already prepared; no additional decoders or render engines are created.
 
-## Bedienung
+## Usage
 
-1. Auf Desktop und allen beteiligten Nodes **0.36 oder neuer** starten, koppeln und je Node den gewünschten Cue auswählen. Medien und Ausgabefenster wie bisher vorbereiten.
-2. **Prepare selected cues** wählen und warten, bis alle Nodes Ready melden.
-3. Unter **Timed start lead** 2, 3 oder 5 Sekunden Vorlauf wählen; Standard sind 3 Sekunden. **Measure clocks** zeigt optional vorab Zeitversatz, RTT, geschätzte Unsicherheit und Alter der Messung auf den Node-Karten. Eine fehlgeschlagene Messung wird nicht als brauchbarer Zeitabgleich angezeigt.
-4. **Timed Go** nimmt immer fünf frische Messungen je Node, prüft den vorbereiteten Plan und reserviert auf jedem Node denselben zukünftigen Zeitpunkt in dessen eigener Uhr. Erst wenn alle Reservierungen bestätigt sind, sendet der Controller einmalig Commit. Der gewählte Vorlauf beginnt nach den Messungen. Es wird kein lokales Beat-/Bar-Raster zusätzlich angewendet.
-5. **Armed** bedeutet reserviert, **Scheduled** bedeutet freigegeben und noch nicht gestartet. Die Gruppe zeigt die verbleibende Zeit. Erst der spätere Status **Started** bestätigt die tatsächliche Ausführung auf dem Control-Owner. Die Node-Karte zeigt die Abweichung dieses Aufrufs vom lokalen Solltermin in Millisekunden.
-6. **Cancel preparation**, **Cancel queued**, lokales Show-Cancel/Stop, geänderte Teilnehmer oder ein erkannter Disconnect verwerfen noch ausstehende Starts. Bereits gestartete Clips werden dadurch nicht gestoppt. Ein neuer Versuch erfordert ein neues Prepare.
+1. Start **0.36 or later** on the desktop and all participating nodes, pair them and choose the desired cue per node. Prepare media and output windows as before.
+2. Choose **Prepare selected cues** and wait until all nodes report Ready.
+3. Under **Timed start lead**, choose a lead time of 2, 3 or 5 seconds; the default is 3 seconds. **Measure clocks** optionally shows the time offset, RTT, estimated uncertainty and age of the measurement on the node cards in advance. A failed measurement is not displayed as a usable alignment.
+4. **Timed Go** always takes five fresh measurements per node, checks the prepared plan and reserves the same future time on every node in that node's own clock. Only when all reservations are confirmed does the controller send a single commit. The chosen lead time begins after the measurements. No local beat/bar grid is applied in addition.
+5. **Armed** means reserved, **Scheduled** means released and not started yet. The group shows the remaining time. Only the later status **Started** confirms the actual execution on the control owner. The node card shows by how many milliseconds this call deviated from the local target time.
+6. **Cancel preparation**, **Cancel queued**, a local show cancel/stop, changed participants or a detected disconnect discard starts that are still pending. Clips that have already started are not stopped. A new attempt requires a new Prepare.
 
-**Go prepared cues** bleibt für den bisherigen unmittelbaren Start verfügbar. Ältere Nodes können damit weiter bedient werden. Ein fehlgeschlagener oder nicht unterstützter Timed Go fällt niemals stillschweigend auf sofortigen Start zurück.
+**Go prepared cues** remains available for the previous immediate start, so older nodes can still be operated. A failed or unsupported Timed Go never silently falls back to an immediate start.
 
-## Messung und feste Grenzen
+## Measurement and fixed limits
 
-Die optionale **Timing-Erweiterung 1** verwendet vier Zeitstempel pro TLS-Anfrage: Controller vor dem Senden, Node bei Eintritt auf seinen Control-Owner, Node nach Erzeugung des Status und Controller nach Lesen der Antwort. Das Warten in der clientseitigen seriellen Anfragewarteschlange gehört nicht zur RTT; Wartezeit bis zum Node-Owner und Antwortlesen sind konservativ in der Messung enthalten.
+The optional **timing extension 1** uses four timestamps per TLS request: the controller before sending, the node on entry to its control owner, the node after creating the status and the controller after reading the response. Waiting in the client's serial request queue does not count towards the RTT; the waiting time until the node owner and reading the response are conservatively included in the measurement.
 
-Mit `t1, t2, t3, t4` wird der Versatz Node minus Controller als `((t2-t1)+(t3-t4))/2` und die verbleibende Umlaufzeit als `(t4-t1)-(t3-t2)` geschätzt. Die gemessene Bearbeitungsdauer auf dem Node wird herausgerechnet. Von fünf Proben müssen mindestens drei höchstens 100 ms RTT besitzen; langsamere Ausreißer werden verworfen. Ungültige Zeitfolgen/NaN und widersprüchliche Offset-Intervalle verwerfen die Messung. Die gültige Probe mit der kleinsten RTT liefert den Offset. Ihre halbe RTT plus 1 ms bildet den Unsicherheitsansatz; zum Alter kommen 100 ppm als konservativer Zuschlag hinzu. Das ist keine gemessene Oszillatordrift und keine zugesicherte physische Genauigkeit.
+With `t1, t2, t3, t4`, the offset node minus controller is estimated as `((t2-t1)+(t3-t4))/2` and the remaining round trip as `(t4-t1)-(t3-t2)`. The measured processing time on the node is subtracted. At least three of five probes must have an RTT of at most 100 ms; slower outliers are discarded. Invalid time sequences/NaN and contradictory offset intervals discard the measurement. The valid probe with the smallest RTT provides the offset. Half of its RTT plus 1 ms forms the uncertainty estimate; 100 ppm of the age are added as a conservative margin. This is not a measured oscillator drift and not a promised physical accuracy.
 
-| Grenze | Verhalten |
+| Limit | Behavior |
 | --- | --- |
-| Messalter bis zum Zieltermin höchstens 15 s | Alte Messungen werden nicht für neue Starts verwendet. |
-| Geschätzte Unsicherheit höchstens 25 ms | Größere Unsicherheit verhindert Timed Go. |
-| Arm mindestens 750 ms, maximal 10 s vor dem Node-Termin | Zu frühe/zu späte oder ungültige Reservierungen werden abgelehnt. |
-| Commit mindestens 250 ms vor dem Node-Termin | Ohne rechtzeitiges Commit läuft Arm aus, ohne zu starten. |
-| Controller benötigt nach Arm noch mindestens 500 ms Abstand zum Termin | Antwortbudget wird auf höchstens 1 s und den verbleibenden Spielraum bis 500 ms vor dem Termin begrenzt; auch Warten hinter anderen Anfragen zählt. |
-| Owner-Takt nominell 16 ms, höchstens 100 ms Verspätung | Ein später bearbeiteter Termin endet als Missed. Kein Aufholen oder erneutes Triggern. |
-| Maximal 16 Clock-Proben pro Verbindung | Neue Verbindungen übernehmen keine alten Mess-IDs oder Pläne. |
+| Measurement age up to the target time at most 15 s | Old measurements are not used for new starts. |
+| Estimated uncertainty at most 25 ms | Greater uncertainty prevents Timed Go. |
+| Arm at least 750 ms, at most 10 s before the node time | Reservations that are too early, too late or invalid are rejected. |
+| Commit at least 250 ms before the node time | Without a timely commit, Arm expires without starting. |
+| After Arm, the controller still needs at least 500 ms before the time | The response budget is limited to at most 1 s and to the remaining margin until 500 ms before the time; waiting behind other requests counts as well. |
+| Owner tick nominally 16 ms, at most 100 ms late | A time that is processed later ends as Missed. No catching up and no second trigger. |
+| At most 16 clock probes per connection | New connections do not take over old measurement IDs or plans. |
 
-Der Controller friert Teilnehmer, Layouts, Cue-Versionen, Mess-ID, Unsicherheit und lokalen Zieltermin ein. Der Node prüft die Mess-ID aus seiner eigenen Verbindung; Arm und Commit müssen exakt dieselbe Schedule verwenden. Kein nachträgliches Verschieben des Termins durch erneute Messung. Status-/Befehlsprüfungen und der tatsächliche Start prüfen Plan, Medien, Ausgabe und Aufnahmezustand. Der wartende 16-ms-Takt prüft nur Zeit und vorgemerkte Owner-Änderungen; er liest nicht in jedem Tick erneut die Metadaten aller vorbereiteten Dateien. Verlust der Bereitschaft oder rückwärts laufende monotone Zeit während Arm/Scheduled verwirft den Termin dauerhaft; Undo belebt ihn nicht wieder.
+The controller freezes participants, layouts, cue versions, measurement ID, uncertainty and the local target time. The node checks the measurement ID from its own connection; Arm and Commit must use exactly the same schedule. The time cannot be shifted later by another measurement. Status and command checks and the actual start check the plan, media, output and recording state. The waiting 16 ms tick only checks the time and flagged owner changes; it does not read the metadata of all prepared files again in every tick. Losing readiness or a monotonic time that runs backwards during Arm/Scheduled discards the time permanently; undo does not revive it.
 
-## Verhalten bei Ausfällen
+## Behavior in case of failures
 
-Vor Commit startet kein Node. Wird Arm abgelehnt, werden die anderen Reservierungen freigegeben. Bei fehlender Commit-Bestätigung oder späterem Teilnehmerausfall versucht der Controller ausstehende Termine zu canceln. Das bleibt **best effort**: Ein bereits erreichter Termin, eine getrennte Verbindung oder ein blockierter Owner kann eine rechtzeitige Rücknahme verhindern. Eine erfolgreiche Stornierung wird bestätigt; unbestätigte Befehle/Stornierungen bleiben **Unconfirmed**. Bereits gestartete Nodes melden weiterhin Started und werden nicht zurückgerollt.
+No node starts before the commit. If Arm is rejected, the other reservations are released. If the commit confirmation is missing or a participant fails later, the controller tries to cancel pending times. This remains **best effort**: a time that has already been reached, a lost connection or a blocked owner can prevent a timely cancellation. A successful cancellation is confirmed; unconfirmed commands and cancellations stay **Unconfirmed**. Nodes that have already started still report Started and are not rolled back.
 
-Der Node verwirft seine Verbindungsvorbereitung, sobald er den Disconnect verarbeitet. Er kann einen Netzwerkausfall nicht erkennen, bevor dieser sichtbar wird. Daher garantiert auch Arm/Commit keine verteilte atomare Transaktion. Es gibt keine automatische Wiederverbindung, Wiederholung eines unsicheren Commit oder einen stillen Nachstart. Nach einem Teilstart den tatsächlichen Zustand aller Nodes prüfen.
+The node discards the preparation of its connection as soon as it processes the disconnect. It cannot detect a network failure before it becomes visible. Arm/Commit therefore does not guarantee a distributed atomic transaction either. There is no automatic reconnection, no repetition of an uncertain commit and no silent late start. After a partial start, check the actual state of all nodes.
 
-**Koordinierte Startbefehle sind keine synchronisierten Videoframes.** Timing 1 allein synchronisiert den Start, keine kontinuierliche Medienzeit. Seit 0.37 ergänzt die separat aktivierbare [Media-Time-Erweiterung](NODE_MEDIA_TIME.md) gemeinsame Shader-/Generator-/Videozeit und laufende Driftkorrektur für einen klar begrenzten Cue-Modus. GPU-Callbacks und Display-Scanout bleiben unabhängig, ohne Genlock oder Frame-Lock. Die angezeigte Terminabweichung misst den Startaufruf auf dem Owner, nicht den ersten sichtbaren Frame. Gemischte Rechner/Grafikkarten/Monitore und echte Netzlast müssen vor Ort geprüft werden.
+**Coordinated start commands are not synchronized video frames.** Timing 1 alone synchronizes the start, not continuous media time. Since 0.37, the separately enabled [media time extension](NODE_MEDIA_TIME.md) adds shared shader/generator/video time and continuous drift correction for a clearly limited cue mode. GPU callbacks and display scanout stay independent, without genlock or frame lock. The displayed deviation measures the start call on the owner, not the first visible frame. Mixed computers/graphics cards/monitors and real network load must be tested on site.
 
-## Besitz und Kompatibilität
+## Ownership and compatibility
 
-Control-Protokoll 1, Cue-Erweiterung 1, Schema 14 und Preset 2 bleiben bestehen. Timing wird erst nach authentifiziertem, gepinntem Pairing angeboten; Discovery transportiert keine Clock-Proben oder Tickets. Es gibt keine Betriebssystem-Zeitänderung und keine neue Dependency. Zeitmessungen, Deadlines, Arm/Commit und Messergebnisse sind Laufzeitzustand und werden weder in Session/Recovery noch in History gespeichert. Fader/Blackout bleiben live. Local Follow nach erfolgreichem Start gehört nicht mehr der Verbindung und überlebt deren Ende.
+Control protocol 1, cue extension 1, schema 14 and preset 2 remain. Timing is only offered after authenticated, pinned pairing; discovery carries no clock probes or tickets. The operating system time is not changed and there is no new dependency. Time measurements, deadlines, Arm/Commit and measurement results are runtime state and are stored neither in the session/recovery nor in the history. Faders/blackout stay live. A local Follow after a successful start no longer belongs to the connection and survives its end.
 
-## Prüfung
+## Testing
 
-Tests kombinieren deterministische Uhren mit unterschiedlichen Ursprüngen und echte TLS-Loopback-Verbindungen. Sie prüfen Offset-/RTT-Rechnung, asymmetrische Laufzeiten, Ausreißer, Alter/Unsicherheit, falsche Proben/Versionen, getrennte Arm-/Commit-Phasen, Stale-/Undo-/Cancel-Zustände, verpasste Deadlines und verlorene Antworten vor und nach tatsächlichem Start. Alte Nodes starten nicht ersatzweise sofort.
+Tests combine deterministic clocks with different origins and real TLS loopback connections. They cover the offset/RTT calculation, asymmetric transit times, outliers, age/uncertainty, wrong probes/versions, separate Arm/Commit phases, stale/undo/cancel states, missed deadlines and lost responses before and after the actual start. Old nodes do not start immediately as a substitute.
 
-Der GPU-/UI-Lauf benutzt reale Controls, Uhrmessungen und den Owner-Timer mit generiertem Video: vorheriges rotes Bild bleibt während Scheduled pausiert, am Termin wird derselbe vorbereitete Decoder übernommen und die grüne Zielquelle auf Preview und Output geprüft. Cancel queued und Disconnect vor dem Termin verhindern Nachstarts. Aufnahmen dokumentieren Standard-/kompakte Ansicht und Zeitdiagnose. Diese Prüfungen belegen keine physische LAN- oder Mehrschirm-Synchronität.
+The GPU/UI run uses real controls, clock measurements and the owner timer with a generated video: the previous red image stays paused during Scheduled; at the target time the same prepared decoder is taken over and the green target source is checked on preview and output. Cancel queued and a disconnect before the time prevent late starts. Captures document the standard/compact view and the timing diagnostics. These tests do not prove physical LAN or multi-screen synchronization.

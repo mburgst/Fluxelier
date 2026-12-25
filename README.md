@@ -1,37 +1,35 @@
 # Fluxelier
 
 [![Build](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml/badge.svg)](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml)
-[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Live-Bildmischer für Windows.** Clips in einer Matrix starten, bis zu acht Ebenen mischen, mit Effekten bearbeiten und auf mehrere Ausgaben oder Rechner verteilen. Geschrieben in C# mit .NET 10, Avalonia und OpenGL, ohne Game-Engine.
+**A live visual mixer for Windows.** Launch clips from a matrix, mix up to eight layers, process them with effects and send the result to several outputs or computers. Written in C# with .NET 10, Avalonia and OpenGL, without a game engine.
 
-*Fluxelier is an open-source VJ tool for Windows: clip matrix, layer mixing, 81 GPU effects, MIDI/OSC control, output mapping and networked render nodes. The documentation is in German.*
+![Clip matrix with the bundled demo set](docs/images/matrix.png)
 
-![Clip-Matrix mit dem mitgelieferten Demo-Set](docs/images/matrix.png)
+## Features
 
-## Was es kann
-
-| Bereich | Funktionen |
+| Area | What you get |
 | --- | --- |
-| **Matrix und Ebenen** | 8 Ebenen mit je bis zu 64 Clips, Blendmodi pro Clip, A/B-Gruppen, Starts im Takt des Set-Tempos · [Matrix](docs/CLIP_MATRIX.md) |
-| **Quellen** | Video, GIF, Bilder, Generatoren, Live-Kameras, Spout, GLSL-, ISF- und Shadertoy-Shader, YouTube-Import · [Live-Eingänge](docs/LIVE_INPUTS.md) |
-| **Effekte** | 81 GPU-Effekte pro Clip, Ebene, Gruppe und Master, dazu lokale Freistellung und Tiefenschätzung per ONNX · [Effekte](docs/EFFECTS.md) |
-| **Node-Patches** | Quellen, Effekte und Mischer frei verkabeln und als Clip starten · [Node-Patches](docs/NODE_PATCHES.md) |
-| **Show** | Cues mit Prepare/Go und Follow, Show Check, Wiederherstellung, Präsentationsmodus · [Show](docs/SHOW_PLAYBACK.md) |
-| **Steuerung** | MIDI-Learn mit Pickup, Profil für Akai APC mini mk2, OSC/OSCQuery, Makros und Audioanalyse · [MIDI](docs/MIDI_CONTROL.md) · [Perform](docs/PERFORMANCE_CONTROLS.md) |
-| **Ausgabe** | Mehrere Fenster, Slices, Warping, Soft Edge, Farbabgleich, Spout, virtuelle Kamera · [Output-Mapping](docs/OUTPUT_MAPPING.md) |
-| **Netzwerk** | Render-Nodes mit gepinntem TLS, Set-Verteilung und gemeinsamer Medienzeit · [Nodes](docs/NETWORK_NODES.md) |
+| **Matrix and layers** | 8 layers with up to 64 clips each, a blend mode per clip, A/B groups, launches in time with the set tempo · [Matrix](docs/CLIP_MATRIX.md) |
+| **Sources** | Video, GIF, images, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import · [Live inputs](docs/LIVE_INPUTS.md) |
+| **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX · [Effects](docs/EFFECTS.md) |
+| **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip · [Node patches](docs/NODE_PATCHES.md) |
+| **Show** | Cues with Prepare/Go and Follow, show check, recovery, presentation mode · [Show](docs/SHOW_PLAYBACK.md) |
+| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, macros and audio analysis · [MIDI](docs/MIDI_CONTROL.md) · [Perform](docs/PERFORMANCE_CONTROLS.md) |
+| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera · [Output mapping](docs/OUTPUT_MAPPING.md) |
+| **Network** | Render nodes with pinned TLS, set deployment and shared media time · [Nodes](docs/NETWORK_NODES.md) |
 
-Alle Funktionen, die Bedienung und die bekannten Grenzen stehen in der [ausführlichen Beschreibung](docs/FEATURES.md).
+The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits.
 
-## Voraussetzungen
+## Requirements
 
-- Windows 10 oder 11, x64, mit aktuellem Grafiktreiber. Die virtuelle Kamera braucht Windows 11.
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) zum Bauen, sonst die .NET 10 Runtime
-- [Visual C++ Redistributable x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) für MIDI, Handerkennung und Tiefeneffekte
-- FFmpeg für Video, GIF und Kameras. Das Skript unten richtet es lokal ein.
+- Windows 10 or 11, x64, with a current graphics driver. The virtual camera needs Windows 11.
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build, otherwise the .NET 10 Runtime
+- [Visual C++ Redistributable x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) for MIDI, hand detection and depth effects
+- FFmpeg for video, GIF and cameras. The script below installs it locally.
 
-## Loslegen
+## Getting started
 
 ```powershell
 git clone https://github.com/mburgst/Fluxelier.git
@@ -41,36 +39,36 @@ dotnet restore --locked-mode
 dotnet run --project src/Fluxelier.Desktop
 ```
 
-Oder `Fluxelier.slnx` in Visual Studio öffnen und `Fluxelier.Desktop` als Startprojekt wählen.
+Or open `Fluxelier.slnx` in Visual Studio and choose `Fluxelier.Desktop` as the startup project.
 
-Der FFmpeg-Installer lädt einen LGPL-Build und prüft Prüfsumme und Lizenz. Beim Start der Anwendung wird nie etwas heruntergeladen. Für den YouTube-Import zusätzlich `./scripts/Install-YoutubeTools.ps1` ausführen ([Details](docs/YOUTUBE_IMPORT.md)).
+The FFmpeg installer downloads an LGPL build and verifies its checksum and license. The application itself never downloads anything at startup. For the YouTube import, also run `./scripts/Install-YoutubeTools.ps1` ([details](docs/YOUTUBE_IMPORT.md)).
 
-## Aufbau
+## Project layout
 
-| Projekt | Aufgabe |
+| Project | Purpose |
 | --- | --- |
-| `src/Fluxelier.Core` | Mischlogik, Sets, Cues und Undo, ohne UI-, MIDI- oder FFmpeg-Abhängigkeit |
-| `src/Fluxelier.Media` | Decoder, Live-Eingänge, Import, Spout und ONNX-Modelle |
-| `src/Fluxelier.Midi` | MIDI-Geräte und Controllerprofil |
-| `src/Fluxelier.Network` | Node-Protokoll, OSC, Discovery und Zeitabgleich |
-| `src/Fluxelier.Desktop` | Avalonia-Oberfläche und OpenGL-Renderer, nach Funktionen in Ordner gegliedert |
-| `src/Fluxelier.Node` | Schlanker Starter für einen Render-Node |
-| `src/Fluxelier.DemoAssets` | Erzeugt die mitgelieferten Demo-Medien |
-| `native/` | C++-Quellen der Spout-Bridge und der virtuellen Kamera |
+| `src/Fluxelier.Core` | Mixing logic, sets, cues and undo, independent of UI, MIDI and FFmpeg |
+| `src/Fluxelier.Media` | Decoders, live inputs, import, Spout and ONNX models |
+| `src/Fluxelier.Midi` | MIDI devices and the controller profile |
+| `src/Fluxelier.Network` | Node protocol, OSC, discovery and clock alignment |
+| `src/Fluxelier.Desktop` | Avalonia interface and OpenGL renderer, grouped into folders by feature |
+| `src/Fluxelier.Node` | Lightweight launcher for a render node |
+| `src/Fluxelier.DemoAssets` | Generates the bundled demo media |
+| `native/` | C++ sources of the Spout bridge and the virtual camera |
 
-Das Projekt hieß früher **VideoMixer**. Datenordner (`%LOCALAPPDATA%\VideoMixer`), Umgebungsvariablen (`VIDEOMIXER_*`) und Protokollkennungen tragen den alten Namen weiter, damit vorhandene Sets, Medien und Nodes funktionieren.
+The project used to be called **VideoMixer**. The data folder (`%LOCALAPPDATA%\VideoMixer`), environment variables (`VIDEOMIXER_*`) and protocol identifiers keep the old name so that existing sets, media and nodes continue to work.
 
-## Prüfen
+## Testing
 
 ```powershell
-./scripts/Verify.ps1        # Build, Unit- und Medientests
-./scripts/Verify.ps1 -Gpu   # zusätzlich GPU- und UI-Tests, öffnet kurz Testfenster
+./scripts/Verify.ps1        # build, unit tests and media tests
+./scripts/Verify.ps1 -Gpu   # also runs the GPU and UI suite and briefly opens test windows
 ```
 
-GitHub Actions baut bei jedem Push auf `main` unter Windows und führt die Unit- und Medientests aus. Die GPU-Suite startest du lokal. Sie braucht eine interaktive Windows-Sitzung und genug Bildschirmfläche, geprüft ist sie mit 1920 × 1080 Pixeln. Versionspakete erstellt `scripts/Publish-Release.ps1` ([Ablauf](docs/RELEASES.md)).
+GitHub Actions builds every push to `main` on Windows and runs the unit tests, the media tests and the GPU and UI suite with software rendering. On your own computer, the GPU suite needs an interactive Windows session and enough screen space. It is tested at 1920 × 1080 pixels. `scripts/Publish-Release.ps1` creates versioned packages ([process](docs/RELEASES.md)).
 
-Weitere Unterlagen: [Implementierungsplan](docs/IMPLEMENTATION_PLAN.md) · [Prüfstand](docs/VALIDATION.md) · [Leistungsmessungen](docs/PERFORMANCE_BENCHMARK.md)
+Further reading: [implementation plan](docs/IMPLEMENTATION_PLAN.md) · [validation log](docs/VALIDATION.md) · [performance measurements](docs/PERFORMANCE_BENCHMARK.md)
 
-## Lizenz
+## License
 
-Eigener Code, Generatoren und Demo-Medien stehen unter der [MIT-Lizenz](LICENSE). Bibliotheken, Modelle und native Komponenten behalten ihre eigenen Lizenzen, siehe [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md). Importierte Medien und Shader ebenso.
+The project's own code, generators and demo media are available under the [MIT License](LICENSE). Libraries, models and native components keep their own licenses, see the [third-party notices](THIRD_PARTY_NOTICES.md). The same applies to imported media and shaders.

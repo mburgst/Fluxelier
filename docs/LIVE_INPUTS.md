@@ -1,104 +1,104 @@
-# Live-Videoeingänge · ab Fluxelier 0.42
+# Live video inputs · from Fluxelier 0.42
 
-**Live inputs…** oben im Hauptfenster öffnet die Windows-Geräteliste. Unterstützt werden Videoquellen, die das lokal eingerichtete FFmpeg über DirectShow auflistet. Das umfasst geeignete USB-Webcams und HDMI-Capture-Geräte. Für OBS zuerst **Start Virtual Camera** in OBS wählen und anschließend die Geräteliste in Fluxelier aktualisieren. [FFmpeg DirectShow](https://ffmpeg.org/ffmpeg-devices.html#dshow) · [OBS Virtual Camera](https://obsproject.com/kb/virtual-camera-guide)
+**Live inputs…** at the top of the main window opens the Windows device list. Video sources that the locally installed FFmpeg lists through DirectShow are supported. This covers suitable USB webcams and HDMI capture devices. For OBS, first choose **Start Virtual Camera** in OBS and then refresh the device list in Fluxelier. [FFmpeg DirectShow](https://ffmpeg.org/ffmpeg-devices.html#dshow) · [OBS Virtual Camera](https://obsproject.com/kb/virtual-camera-guide)
 
-1. Die Zielebene und Kachel wählen und **Live inputs…** öffnen.
-2. Ein Gerät auswählen. Bei mehreren Geräten mit demselben Namen unterscheidet die Liste sie durch Nummern. **Start preview** öffnet das Gerät und zeigt das Quellbild im Dialog.
-3. **Place clip** fügt eine Kachel an der ausgewählten Position ein. Belegte Slots rücken wie bei anderen Quellen in derselben Ebene nach rechts. Platzierung und Rückgängig verwenden den gemeinsamen Bearbeitungsverlauf.
-4. Die Kachel starten, um das Livebild zu mischen. Clip-Effekte, Blend-Modus, Layer-Deckkraft, Effektketten, Master und Blackout nutzen die vorhandene GPU-Signalkette. **Clip → Preview…** und die Vorschau in der Medienbibliothek können ein bereits laufendes Gerät mitbenutzen.
+1. Choose the target layer and tile and open **Live inputs…**.
+2. Select a device. If several devices have the same name, the list distinguishes them by number. **Start preview** opens the device and shows the source image in the dialog.
+3. **Place clip** inserts a tile at the selected position. Occupied slots move to the right in the same layer, as with other sources. Placement and undo use the shared editing history.
+4. Launch the tile to mix the live image. Clip effects, blend mode, layer opacity, effect chains, master and blackout use the existing GPU signal chain. **Clip → Preview…** and the preview in the media library can share a device that is already running.
 
-Ein Ordner- oder Datei-Relink gilt nur für dateibasierte Quellen. Bei einem anderen Gerät einen neuen Live-Clip mit der passenden Quelle anlegen. Die Quellvorschau dient zur Prüfung von Bild und Signal. Bei einem Gerätefehler Vorschau stoppen und neu starten oder den Clip erneut auslösen.
+Relinking a folder or file only applies to file-based sources. For another device, create a new live clip with the matching source. The source preview is for checking the image and signal. After a device error, stop and restart the preview or launch the clip again.
 
-## Kameraabgleich pro Eingang
+## Camera matching per input
 
-Ab 0.60.0 öffnest du den Abgleich über **Live inputs…** oder über **Clip → Preview…** an einem Live-Clip. Wähle den Eingang und starte **Start preview**, um die Korrektur im Quellbild zu beurteilen. Unter **Camera matching** stehen diese Regler bereit.
+From 0.60.0, open the matching controls through **Live inputs…** or through **Clip → Preview…** on a live clip. Choose the input and use **Start preview** to judge the correction in the source image. These controls are available under **Camera matching**.
 
-| Regler | Wirkung |
+| Control | Effect |
 | --- | --- |
-| **Temperature** | Wärmer oder kühler, −100 bis +100 %. |
-| **Tint** | Grün bis Magenta, −100 bis +100 %. |
-| **Exposure** | Digitale Aufhellung oder Abdunklung von −3 bis +3 EV. |
-| **Black point** | Negative Werte heben Schwarz an, positive Werte vertiefen es. Der Bereich reicht von −20 bis +20 %. |
+| **Temperature** | Warmer or cooler, −100 to +100 %. |
+| **Tint** | Green to magenta, −100 to +100 %. |
+| **Exposure** | Digital brightening or darkening from −3 to +3 EV. |
+| **Black point** | Negative values raise black, positive values deepen it. The range is −20 to +20 %. |
 
-Die Regler bearbeiten zunächst die Quellvorschau. **Apply** übernimmt alle vier Werte für das ausgewählte Gerät ins Set und in den laufenden Mix. **Reset** stellt den Entwurf auf null. Ein Gerätewechsel oder Schließen verwirft den aktuellen Entwurf. Pro **Apply** gibt es einen Undo-Schritt. Alle Platzierungen derselben exakten Gerätekennung teilen die Einstellung. Gleichnamige Geräte besitzen eigene Werte.
+The controls first edit the source preview. **Apply** transfers all four values for the selected device into the set and the running mix. **Reset** sets the draft to zero. Changing the device or closing discards the current draft. Each **Apply** creates one undo step. All placements of the same exact device ID share the setting. Devices with the same name have their own values.
 
-Der Abgleich bearbeitet das dekodierte SDR-Signal. Temperatur und Tint skalieren die Farbkanäle im linearen Licht, ebenso die Belichtung. Der Schwarzpunkt greift anschließend auf die SDR-Tonwerte zu. Program und Ausgabe übernehmen den Abgleich auch bei pausiertem Livebild. Der Renderer verwendet bei aktiver Korrektur einen Pass auf vorhandenen Zwischenzielen und erhält Alpha. Hand cutout und die kombinierte Freistellung verwenden die ursprünglichen Kamerabilder zur Erkennung. Die Farbkorrektur greift vor den weiteren Clip- und Ebeneneffekten. Änderungen des Abgleichs erneuern betroffene Effekt-Historien im Renderkontext.
+The matching processes the decoded SDR signal. Temperature and tint scale the color channels in linear light, and so does the exposure. The black point then acts on the SDR tone values. Program and output adopt the matching even when the live image is paused. With an active correction, the renderer uses one pass on existing intermediate targets and preserves alpha. Hand cutout and the combined cutout use the original camera images for detection. The color correction is applied before the other clip and layer effects. Changes to the matching renew affected effect histories in the render context.
 
-Set-Schema 20 speichert den Abgleich unter der exakten DirectShow-Gerätekennung. Sessions 1–19 laden mit neutralen Werten. Portable Pakete der Schemas 6–20 sind lesbar. Sets und Pakete, die mit Schema 20 gespeichert wurden, benötigen Fluxelier 0.60.0 oder neuer. [Release-Startvoraussetzungen](RELEASES.md)
+Set schema 20 stores the matching under the exact DirectShow device ID. Sessions 1–19 load with neutral values. Portable packages of schemas 6–20 can be read. Sets and packages saved with schema 20 need Fluxelier 0.60.0 or later. [Release requirements](RELEASES.md)
 
-## Automatischer Kameraabgleich
+## Automatic camera matching
 
-Ab 0.61.0 öffnest du **Auto match…** in **Live inputs…** oder in der Quellvorschau eines Live-Clips. Richte die Kameras auf dieselbe Szene im gleichen Licht. Neutrale Flächen mit sichtbaren Schatten und Mitteltönen eignen sich gut für den Vergleich.
+From 0.61.0, open **Auto match…** in **Live inputs…** or in the source preview of a live clip. Point the cameras at the same scene in the same light. Neutral surfaces with visible shadows and midtones are well suited for the comparison.
 
-1. Wähle die **Reference camera**. Die übrigen Geräte sind vorausgewählt und lassen sich einzeln abwählen.
-2. Klicke **Measure**. Die Messung liest pro Gerät drei aktuelle Bilder. Sie teilt bereits laufende Captures und öffnet gestoppte Geräte nacheinander für die Bildprobe. **Cancel measurement** bricht ab und gibt den für die Messung geöffneten Eingang wieder frei.
-3. Wähle unter **Review target** eine Kamera. **Reference** zeigt das Bild der Referenz mit ihren gespeicherten Werten. **Current** zeigt die Zielkamera mit ihrer bisherigen Korrektur, **Matched** mit dem Vorschlag. Die vier vorgeschlagenen Reglerwerte stehen unter den Bildern.
-4. **Apply** speichert alle Zielkorrekturen gemeinsam als einen Undo-Schritt. Die manuelle Korrektur der Referenz dient als Vorlage. Pro Zielkamera kannst du das Ergebnis anschließend unter **Camera matching** weiter anpassen.
+1. Choose the **Reference camera**. The other devices are preselected and can be deselected individually.
+2. Click **Measure**. The measurement reads three current images per device. It shares captures that are already running and opens stopped devices one after another for the sample. **Cancel measurement** cancels and releases the input that was opened for the measurement.
+3. Choose a camera under **Review target**. **Reference** shows the image of the reference with its stored values. **Current** shows the target camera with its previous correction, **Matched** with the suggestion. The four suggested control values are below the images.
+4. **Apply** stores all target corrections together as one undo step. The manual correction of the reference serves as the model. You can then adjust the result per target camera under **Camera matching**.
 
-Der Abgleich vergleicht Helligkeits- und Farbverteilungen im dekodierten SDR-Bild. Für stark unterschiedliche Ansichten, flächig ausgefressene Bilder oder fehlende Durchzeichnung sind die Vorschläge nur begrenzt brauchbar. Bei unzureichenden Bilddaten meldet der Dialog das betroffene Gerät und wartet auf eine neue Messung. **Measure** ist eine einmalige Schätzung pro Aufruf. Es werden nur die übernommenen Reglerwerte im bestehenden Set-Schema 20 gespeichert. Die Live-Ausgabe übernimmt die Werte auch am pausierten Bild.
+The matching compares brightness and color distributions in the decoded SDR image. For very different views, large blown-out areas or missing detail, the suggestions are only of limited use. If the image data are insufficient, the dialog names the affected device and waits for another measurement. **Measure** is a one-time estimate per call. Only the applied control values are stored in the existing set schema 20. The live output adopts the values even on a paused image.
 
-## Wiederverwendbare Kameraprofile
+## Reusable camera profiles
 
-Ab 0.62.0 steht **Profiles…** in **Live inputs…** und in der Quellvorschau eines Live-Clips bereit. Wähle den Eingang und stelle Temperatur, Tint, Belichtung und Schwarzpunkt ein. Öffne **Profiles…**, gib einen Namen ein und klicke **Save profile**. Der Dialog verwendet die vier Werte, die beim Öffnen in den Reglern stehen, einschließlich eines Vorschauentwurfs.
+From 0.62.0, **Profiles…** is available in **Live inputs…** and in the source preview of a live clip. Choose the input and set temperature, tint, exposure and black point. Open **Profiles…**, enter a name and click **Save profile**. The dialog uses the four values that the controls had when it was opened, including a preview draft.
 
-Beim automatischen Abgleich wählst du nach **Measure** unter **Review target** die gewünschte Zielkamera. **Save profile…** öffnet die Bibliothek mit ihrem aktuellen Vorschlag. So kannst du den Vorschlag direkt speichern und die Messung anschließend weiter prüfen.
+With automatic matching, choose the desired target camera under **Review target** after **Measure**. **Save profile…** opens the library with its current suggestion. You can therefore save the suggestion directly and continue reviewing the measurement.
 
-In einem anderen Set wählst du den Zieleingang und öffnest **Profiles…**. Die Liste zeigt zunächst Profile für dieselbe exakte Gerätekennung. **All cameras** zeigt auch Profile anderer Eingänge, etwa wenn du die Werte an einem Ersatzgerät ausprobieren willst. **Load into preview** lädt das gewählte Profil in die vier Regler. Starte die Vorschau, um es zu beurteilen, und klicke **Apply**, um die Werte als einen Undo-Schritt zu übernehmen. Für das Öffnen und Durchsehen der Bibliothek genügt die Geräteauswahl.
+In another set, choose the target input and open **Profiles…**. The list first shows profiles for the same exact device ID. **All cameras** also shows profiles of other inputs, for example if you want to try the values on a replacement device. **Load into preview** loads the chosen profile into the four controls. Start the preview to judge it and click **Apply** to adopt the values as one undo step. Selecting a device is enough to open and browse the library.
 
-Die lokale Bibliothek liegt unter `%LOCALAPPDATA%\VideoMixer\camera-profiles\library.json` und fasst bis zu 256 Profile. Pro Gerätekennung ist jeder Name einmal verfügbar. **Reload** liest den aktuellen Stand, auch nach einem Schreibkonflikt zwischen zwei Instanzen. Sets und Mixpacks speichern die übernommenen Reglerwerte in Schema 20. Dadurch bleiben sie auch auf Rechnern mit eigener Profilbibliothek verfügbar.
+The local library is stored in `%LOCALAPPDATA%\VideoMixer\camera-profiles\library.json` and holds up to 256 profiles. Every name is available once per device ID. **Reload** reads the current state, also after a write conflict between two instances. Sets and mixpacks store the applied control values in schema 20. They therefore stay available on computers with a different profile library.
 
-### Kameraprofile als Datei übertragen
+### Transferring camera profiles as a file
 
-Ab 0.63.0 kannst du in **Profiles…** ein gespeichertes Profil auswählen und mit **Export…** als `.camera.json` sichern. Die Datei enthält die Formatversion, den Namen und die vier Korrekturwerte für Temperatur, Tint, Belichtung und Schwarzpunkt.
+From 0.63.0, you can select a saved profile in **Profiles…** and save it as `.camera.json` with **Export…**. The file contains the format version, the name and the four correction values for temperature, tint, exposure and black point.
 
-1. Übertrage die Datei auf den anderen Rechner und wähle dort den gewünschten Live-Eingang.
-2. Öffne **Profiles…**, klicke **Import…** und wähle die Datei. Fluxelier speichert eine eigene Profilkopie für den gerade gewählten Eingang und markiert sie in der Bibliothek. Ist der Name für diesen Eingang schon vergeben, erhält die Kopie einen Zusatz wie `(2)`.
-3. **Load into preview** lädt das importierte Profil in die Vorschau. **Apply** übernimmt die Werte in das Set.
+1. Transfer the file to the other computer and choose the desired live input there.
+2. Open **Profiles…**, click **Import…** and choose the file. Fluxelier stores its own copy of the profile for the currently selected input and marks it in the library. If the name is already taken for this input, the copy gets a suffix such as `(2)`.
+3. **Load into preview** loads the imported profile into the preview. **Apply** adopts the values into the set.
 
-Beim Import prüft Fluxelier Dateigröße, Formatversion und Reglergrenzen. Die Bibliothek verwendet für den Import dieselbe atomare Ablage und Konfliktprüfung wie beim Speichern eines Profils. Eine Profildatei ist bis zu 16 KiB groß.
+During import, Fluxelier checks the file size, format version and control limits. The library uses the same atomic storage and conflict check for the import as for saving a profile. A profile file is at most 16 KiB.
 
-### Mehrere Kameraprofile als Paket übertragen
+### Transferring several camera profiles as a package
 
-Ab 0.64.0 öffnest du **Profiles… → Packages → Export package…** und markierst die gewünschten Profile. **Select all** wählt die gesamte lokale Bibliothek. Der Export speichert eine `.camerapack.json`-Datei mit den ausgewählten Profilen in Gruppen je Quellkamera. Die Datei enthält die Anzeigenamen der Quellkameras und die Korrekturwerte.
+From 0.64.0, open **Profiles… → Packages → Export package…** and mark the desired profiles. **Select all** chooses the entire local library. The export saves a `.camerapack.json` file with the selected profiles in groups per source camera. The file contains the display names of the source cameras and the correction values.
 
-1. Öffne auf dem Zielrechner **Profiles… → Packages → Import package…** und wähle die Datei.
-2. Ordne jeder Quellgruppe unter **Local input** einen Eingang zu oder wähle **Skip this group**. Bei mehreren Profilen kannst du die Liste der Profilnamen aufklappen. Mehrere Quellgruppen können demselben lokalen Eingang zugeordnet werden.
-3. **Import profiles** übernimmt alle zugeordneten Profile in die lokale Bibliothek. Ist ein Profilname für den Zieleingang bereits vergeben, erhält die neue Kopie einen Zusatz wie `(2)`. Zum Prüfen und Anwenden wählst du ein Profil und nutzt **Load into preview** und **Apply**.
+1. On the target computer, open **Profiles… → Packages → Import package…** and choose the file.
+2. Assign an input to every source group under **Local input** or choose **Skip this group**. With several profiles, you can expand the list of profile names. Several source groups can be assigned to the same local input.
+3. **Import profiles** adds all assigned profiles to the local library. If a profile name is already taken for the target input, the new copy gets a suffix such as `(2)`. To check and apply, choose a profile and use **Load into preview** and **Apply**.
 
-Die Eingangszuordnung verwendet die Geräteauswahl des Zielrechners. Gleichnamige Quellen bleiben als eigene Gruppen sichtbar. Ein Paket umfasst bis zu 256 Profile und 1 MiB. Der Dialog prüft die verfügbaren Plätze in der Bibliothek. Fluxelier speichert die importierte Auswahl in einem Schritt und meldet Schreibkonflikte mit anderen Instanzen.
+The input assignment uses the device selection of the target computer. Sources with the same name stay visible as separate groups. A package covers up to 256 profiles and 1 MiB. The dialog checks the available places in the library. Fluxelier stores the imported selection in one step and reports write conflicts with other instances.
 
-### Zuordnungen für den Paketimport merken
+### Remembering assignments for the package import
 
-Ab 0.65.0 aktivierst du im Importdialog **Remember assignments** und bestätigst mit **Import profiles**. Fluxelier speichert die Zuordnungen zusammen mit den importierten Profilen in der lokalen Bibliothek. Mit **Skip this group** kannst du beim Merken eine frühere Zuordnung für diese Gruppe entfernen.
+From 0.65.0, enable **Remember assignments** in the import dialog and confirm with **Import profiles**. Fluxelier stores the assignments together with the imported profiles in the local library. With **Skip this group**, remembering removes an earlier assignment for this group.
 
-Beim nächsten Import sind verfügbare gespeicherte Ziele vorausgewählt. Prüfe sie im Dialog und ändere bei Bedarf den Eingang. Fehlt ein gespeicherter Eingang, bleibt die Auswahl für diese Gruppe offen. Aktiviere **Remember assignments** erneut, wenn die neue Wahl auch für spätere Importe gelten soll.
+On the next import, available stored targets are preselected. Check them in the dialog and change the input if needed. If a stored input is missing, the selection for this group stays open. Enable **Remember assignments** again if the new choice should also apply to later imports.
 
-Neue Pakete verwenden Format 2. Eine Quellkennung pro Kamera erlaubt die Wiederverwendung auch bei einer anderen Profilauswahl oder Reihenfolge aus derselben Quellbibliothek. Bei Paketen im Format 1 gilt die gemerkte Zuordnung für denselben Paketinhalt. Fluxelier 0.65.0 liest die Profilbibliothek im Format 1 und speichert Bearbeitungen im Format 2. Für Paket- und Bibliotheksformat 2 ist Fluxelier 0.65.0 oder neuer erforderlich.
+New packages use format 2. A source ID per camera allows reuse even with a different profile selection or order from the same source library. For packages in format 1, the remembered assignment applies to the same package content. Fluxelier 0.65.0 reads the profile library in format 1 and saves edits in format 2. Package and library format 2 need Fluxelier 0.65.0 or later.
 
-### Kamera-Zuordnungen verwalten
+### Managing camera assignments
 
-Ab 0.66.0 öffnest du **Live inputs… → Assignments…**, um Zuordnungen unabhängig von einem Paket anzusehen. Die Liste zeigt Quelle und gespeicherten lokalen Eingang. Für ältere Einträge ohne Quellname zeigt sie einen Kurzausschnitt der Quellkennung. **Source name** vergibt dafür einen eigenen Anzeigenamen. **Local input** wählt das Ziel für zukünftige Importe, **Save** speichert die Änderung.
+From 0.66.0, open **Live inputs… → Assignments…** to view assignments independently of a package. The list shows the source and the stored local input. For older entries without a source name, it shows a short excerpt of the source ID. **Source name** gives such an entry its own display name. **Local input** chooses the target for future imports, **Save** stores the change.
 
-**Delete…** öffnet die Bestätigung für die ausgewählte Zuordnung. Danach braucht diese Quellgruppe beim nächsten Import wieder eine Zielwahl. Ein gespeicherter Eingang ohne aktuelles Gerät ist als **unavailable** gekennzeichnet. Die Zuordnung lässt sich trotzdem benennen oder löschen. **Reload** liest die Bibliothek und die lokale Geräteliste erneut ein.
+**Delete…** opens the confirmation for the selected assignment. This source group then needs a target choice again on the next import. A stored input without a current device is marked as **unavailable**. The assignment can still be named or deleted. **Reload** reads the library and the local device list again.
 
-Die Verwaltung verwendet die stabile Quellkennung und genau die gewählte Gerätekennung. Anzeigenamen sind lokale Beschriftungen. Beim Merken im Paketimport ergänzt Fluxelier Namen für neue Zuordnungen und übernimmt vorhandene Quellbeschriftungen. Die Profilbibliothek speichert die Änderungen atomar im Format 2 mit optionalen Anzeigenamen.
+The management uses the stable source ID and exactly the chosen device ID. Display names are local labels. When remembering during a package import, Fluxelier adds names for new assignments and keeps existing source labels. The profile library stores the changes atomically in format 2 with optional display names.
 
-## Betrieb und Fehler
+## Operation and errors
 
-Geräteliste und Platzierung alleine starten keinen Capture-Vorgang. Die explizite Vorschau und lokale Clipstarts öffnen das Gerät. Mehrere Platzierungen und die Vorschau teilen je Geräte-ID einen laufenden Capture-Vorgang. Die Anzahl gleichzeitig aktiver oder auslaufender Geräte ist pro Medienpool auf acht begrenzt. Bei Pause hält die Platzierung ein Bild, solange das Gerät ein Signal liefert. Nach dem Ende des letzten Verbrauchers wird der Capture-Prozess beendet. Für den Capture-Pfad gilt Bild-only.
+The device list and placement alone do not start a capture. The explicit preview and local clip launches open the device. Several placements and the preview share one running capture per device ID. The number of devices that are active or being released at the same time is limited to eight per media pool. When paused, the placement holds an image as long as the device delivers a signal. Once the last consumer has ended, the capture process is terminated. The capture path is image only.
 
-DirectShow handelt den Eingangsmodus mit dem Gerät aus. Fluxelier übernimmt ein festes Raster von 640 × 360 RGBA mit bis zu 30 Bildern pro Sekunde unter Beibehaltung des Bildseitenverhältnisses. Der Frame-Puffer hält die aktuellen Bilder und wächst bei langsameren Konsumenten nicht. Nach acht Sekunden ohne erstes Bild oder nach zwei Sekunden Bildstillstand wird der Vorgang beendet. Bei Ausfall blendet der Mixer das betroffene Bild aus und zeigt den Gerätestatus. Ein neuer Start versucht es erneut. Gerätetreiber, Signal und Hardware bestimmen die tatsächliche Kompatibilität und Latenz.
+DirectShow negotiates the input mode with the device. Fluxelier uses a fixed raster of 640 × 360 RGBA with up to 30 frames per second and preserves the image aspect ratio. The frame buffer holds the current images and does not grow with slower consumers. The capture ends after eight seconds without a first image or after two seconds of a frozen image. On a failure, the mixer hides the affected image and shows the device status. Launching again makes another attempt. Device drivers, signal and hardware determine the actual compatibility and latency.
 
-## Sessions, Pakete und Nodes
+## Sessions, packages and nodes
 
-Schema 16 speichert die genaue DirectShow-Gerätekennung und den Clip. Beim Öffnen bleibt die Live-Quelle gestoppt. Das Paket übernimmt die Definition ohne aufgezeichnete Frames. Sie kann auf einem anderen Rechner als nicht verfügbar erscheinen. Für andere Hardware einen passenden lokalen Clip anlegen. Lokale Matrix-, Spalten- und MIDI-Starts funktionieren. Remote-Starts über Node-Control lehnen Clips und Spalten mit Live-Eingängen ab. Ein bereits lokal geöffnetes Livebild bleibt Teil der normalen Ausgabe und einer ausdrücklich freigegebenen Ausgabeüberwachung.
+Schema 16 stores the exact DirectShow device ID and the clip. The live source stays stopped when the set is opened. The package takes over the definition without recorded frames. It can appear as unavailable on another computer. For other hardware, create a matching local clip. Local matrix, column and MIDI launches work. Remote launches through node control reject clips and columns with live inputs. A live image that has already been opened locally remains part of the normal output and of an output monitor that was explicitly permitted.
 
-Wechsel zu oder von Live-Eingängen sind direkte Schnitte. Die Live-Quelle hat eine eigene Geräteuhr. Datei-In/Out, Loop, Cue Prepare und gemeinsame Node-Medienzeit gelten für die jeweils unterstützten anderen Quellen.
+Changes to or from live inputs are direct cuts. The live source has its own device clock. File In/Out, loop, cue Prepare and shared node media time apply to the respective other sources that support them.
 
-Die Offline-Tests verwenden synthetische Frames und eine Testgeräteliste. Im lokalen Release-Build 0.42.0 lieferte die **Integrated Camera** ein Kamerabild in der Geräte-Vorschau, nach Matrixstart im Program-Monitor und im separaten Ausgabefenster. F12 schaltete die Vollbildausgabe schwarz. Nach Stop endete der Capture-Prozess. DirectShow listete auf dem Testrechner nur die integrierte Farbkamera auf. Ein HDMI-Grabber und OBS Virtual Camera standen für die Bildabnahme nicht zur Verfügung. [Prüfprotokoll](VALIDATION.md)
+The offline tests use synthetic frames and a test device list. In the local release build 0.42.0, the **Integrated Camera** delivered a camera image in the device preview, in the program monitor after a matrix launch and in the separate output window. F12 switched the full-screen output to black. The capture process ended after Stop. DirectShow only listed the integrated color camera on the test computer. An HDMI grabber and the OBS Virtual Camera were not available for the image check. [Validation log](VALIDATION.md)
 
-Mit 0.50.1 wurden Frame difference und Motion cutout erneut mit der physischen **Integrated Camera** in Program und Ausgabe geprüft. Bei Clip- und Ebeneneffekten bleibt die Bewegungsmaske über wiederholte Renderdurchläufe desselben Kamerabilds hinweg stabil. [Prüfprotokoll](VALIDATION.md)
+With 0.50.1, Frame difference and Motion cutout were tested again with the physical **Integrated Camera** in Program and output. With clip and layer effects, the motion mask stays stable across repeated render passes of the same camera image. [Validation log](VALIDATION.md)
 
-Ab 0.50.2 speichert Motion cutout beim Einschalten eine kurze Referenz der Kameraansicht. Für einen Hintergrundwechsel in der Kamera rund fünf Sekunden Ruhe halten oder den Effekt kurz aus- und einschalten. Beim neuen Einlernen die Hand zunächst aus dem Kamerabild lassen. [Kamera-Cutout](EFFECTS.md#gradient-map-und-frame-difference)
+From 0.50.2, Motion cutout stores a short reference of the camera view when it is enabled. To change the background in the camera, keep still for about five seconds or switch the effect off and on briefly. Keep your hand out of the camera image at first while it learns again. [Camera cutout](EFFECTS.md#gradient-map-und-frame-difference)
 
-Für eine Webcam über einem Hintergrundclip bietet 0.51 das Preset **Hand cutout**. In der Clip- oder Ebenenkette angewendet zeigt es die erkannte Hand mit gefüllter Handfläche. Die Erkennung läuft lokal und die Kamera wird beim Stop wie gewohnt freigegeben. [Hand-Freistellung](EFFECTS.md#hand-cutout)
+For a webcam above a background clip, 0.51 offers the preset **Hand cutout**. Used in the clip or layer chain, it shows the detected hand with a filled palm. The detection runs locally, and the camera is released on stop as usual. [Hand cutout](EFFECTS.md#hand-cutout)
