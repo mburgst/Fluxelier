@@ -1,5 +1,24 @@
 # Performance tests of Fluxelier
 
+## Trimmed loops with a prepared pass
+
+A trimmed, reversed or ping-pong loop needs a new FFmpeg process for every pass. This process previously started at the boundary, and the last image stood still until the first new one arrived. It now starts up to one second earlier and waits with its first image.
+
+A test program played one MPEG-4 clip for 12 seconds at a decode quality of 360p and recorded the interval between two new images. At 30 FPS, an even sequence has 33 ms. The computer was a Linux virtual machine with two processor cores and no graphics card.
+
+| Clip | Playback | Intervals over 60 ms before | now | Longest before | now |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 720p | Trimmed loop, 2 s | 5 | 0 | 99 ms | 41 ms |
+| 720p | Trimmed loop, 0.3 s | 36 | 0 | 102 ms | 40 ms |
+| 720p | Reverse, 4 s | 7 | 0 | 198 ms | 40 ms |
+| 720p | Ping-pong, 2 s | 7 | 0 | 210 ms | 39 ms |
+| 1080p | Trimmed loop, 2 s | 5 | 0 | 139 ms | 51 ms |
+| 1080p | Trimmed loop, 0.3 s | 35 | 0 | 118 ms | 39 ms |
+| 1080p | Reverse, 4 s | 7 | 0 | 322 ms | 39 ms |
+| 1080p | Ping-pong, 2 s | 7 | 0 | 282 ms | 40 ms |
+
+A loop that starts later in the file but has no Out point still pauses once for about 100 ms, because its length is only known after the first complete pass. The second process runs for at most one second per pass and only decodes until its output pipe is full.
+
 ## Eight videos: decoder threads and scaling
 
 On Windows, both FFmpeg pipes block the thread that reads them. In VJ mode, clips at 360p and 720p used the shared thread pool for this. With eight clips and their prepared successors, the pool had to grow by up to 30 threads before other work continued. Every video and GIF decoder now reads on its own thread. In addition, FFmpeg scales a video before the conversion to RGBA. For a 10-second 1080p clip at 720p, this reduces the CPU time of FFmpeg from 6.8 to 1.6 s. For a 720p clip at 360p, it falls from 2.2 to 0.6 s (measured separately on Linux).
@@ -20,7 +39,7 @@ A test program launched columns with eight different MPEG-4 videos at 30 FPS and
 | 720p at 360p | 502 / 1,303 ms | 20 / 31 ms |
 | 1080p at 720p | 676 / 3,595 ms | 505 / 1,415 ms |
 
-Eight beat loops with 1080p sources need up to sixteen decoders and still overload four cores. Trimmed loops without a crossfade start a new FFmpeg process for every pass, which explains their remaining long intervals. Values on a computer with more cores and a graphics card will differ.
+Eight beat loops with 1080p sources need up to sixteen decoders and still overload four cores. Trimmed loops without a crossfade started a new FFmpeg process at every boundary at the time of this measurement, which explains their long intervals. They now [prepare the next pass](#trimmed-loops-with-a-prepared-pass). Values on a computer with more cores and a graphics card will differ.
 
 ## Adaptive Program preview
 

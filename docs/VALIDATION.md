@@ -1,3 +1,19 @@
+# Test status of December 26, 2026
+
+## Recording, MIDI clock, prepared loops and interface
+
+The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. 949 .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with 3,792 checks. No release package was built.
+
+**Recording.** The suite records the real Program picture through the **Rec** button with 720p and 30 frames per second, saves a still image during the recording and decodes both files. Size, frame rate, length, orientation and the BT.709 color description are checked. The runner has no graphics card, so the H.264 encoder of Windows was used. Encoders of NVIDIA, AMD and Intel, long recordings and the additional load on a real graphics card were not tested. Further tests cover a picture that stands still, a folder that cannot be written and existing file names.
+
+**MIDI clock.** Tests with synthetic pulses cover 60 to 299 BPM with up to 2 ms of jitter, the beat position over five minutes, tempo jumps, Start, Stop, Continue, song position, signal loss and queued launches. The suite sends a clock of 132 BPM through the handler of the MIDI driver and checks tempo, beat and the locked controls. No real MIDI device was tested.
+
+**Trimmed loops.** New tests check that forward, reverse and ping-pong loops prepare their next pass, that a loop without an Out point does so once its length is known, and that all processes end with the source. [Measurements](PERFORMANCE_BENCHMARK.md#trimmed-loops-with-a-prepared-pass)
+
+**Interface.** The main window, 28 tool windows and the menus were checked visually in screen captures at 1920 × 1080, the main window also at 1100 × 720. Input fields, lists, menus and expandable areas now use the colors of the interface, and disabled fields no longer stand out from editable ones. The scale of the Program scopes is spread over the plot again. The right border of the eighth matrix column is visible at every window width. Program fills the width of its column when the window is tall enough.
+
+**Compact layout.** The scope `compact-layout` now also passes when it is started individually. Its check of the tile menu had expected the simulated scaling of 125 % without applying it to the menu first. The scope now also covers the **Open** menu, the Program menu and the shortcut overview.
+
 # Test status of December 25, 2026
 
 ## Decoder threads, video scaling and file access beside the frames

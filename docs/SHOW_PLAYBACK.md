@@ -40,7 +40,7 @@ For video/image/GIF, the fade waits for the first new image. Until then, the old
 
 Another launch during a fade replaces the outgoing branch with the clip that was launched last. It does **not** take over the intermediate image that has already been mixed; with very fast repetitions, this can jump visibly. No chains of ever more outgoing decoders are created. Stop, removing or moving an involved placement to another layer, source/range changes, quality changes and project changes discard affected transitions. Undo does not start them again. A fade keeps the current layer/master values and blackout.
 
-The existing Loop/OnceHold/OnceClear playback is preserved. Without loop crossfading, trimmed loops can briefly hold the last image during the native re-seek. The media speed is not adapted to the BPM.
+The existing Loop/OnceHold/OnceClear playback is preserved. Without loop crossfading, the next pass of a trimmed loop starts in its own FFmpeg process up to one second before the current pass ends, so the boundary usually passes without a visible pause. The media speed is not adapted to the BPM.
 
 ## Loop crossfade per clip
 
@@ -50,7 +50,7 @@ During playback, the next pass is prepared at In in its own decoder and paused. 
 
 Pause holds both passes and the mix progress, which is determined by decoded frames. The repetition does not reset the layer's playback revision, effect clock or history. The overlap shortens the repetition period by the fade duration: a 10-second range with a 1-second fade gives about 9 seconds per repetition after the first pass. The existing 30 FPS decoding determines the temporal resolution.
 
-The additional decoder slot stays bounded: **cue Prepare has priority over a loop head that is still paused.** While a cue preparation or clip fade occupies the slot, the clip continues normally without a loop crossfade; the old re-seek pause is possible then. Prepare does not interrupt a loop fade that is already running but reports that the slot is taken. Automatic follow actions wait for this slot until their deadline. Once it is free, a loop head is prepared again. **Show check & diagnostics** shows the current loop status.
+The additional decoder slot stays bounded: **cue Prepare has priority over a loop head that is still paused.** While a cue preparation or clip fade occupies the slot, the clip continues normally without a loop crossfade, and its next pass is prepared as for any trimmed loop. Prepare does not interrupt a loop fade that is already running but reports that the slot is taken. Automatic follow actions wait for this slot until their deadline. Once it is free, a loop head is prepared again. **Show check & diagnostics** shows the current loop status.
 
 Stop and project/source/range/quality changes remove the head. File version changes require launching the clip again. If a head decoder fails, the normal loop path stays active, the error is displayed, and only another launch or range change allows a new attempt. Decoding that is too slow can hold the last valid image; no real-time, 4K or scanout promise. A truncated or damaged file can end earlier despite a known Out; existing images are held or faded.
 

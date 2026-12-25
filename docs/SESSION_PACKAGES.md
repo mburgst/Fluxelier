@@ -7,7 +7,7 @@ A `.mixpack` transfers a complete session including local media to another compu
 1. Choose **Save ▾ → Export portable package…** and specify the target file. **Save session…** or **Ctrl+S** saves a normal session as before.
 2. The export copies the files with a progress display. The existing **Cancel operation** button also cancels package operations. Live control and playback remain possible during the preparation. Relink missing sources in the media library beforehand or remove unused entries.
 3. Copy the finished `.mixpack` file to the target computer. Set up Fluxelier there and, for videos/images/GIFs, FFmpeg separately; the package contains no programs.
-4. Open it with **Open** or **Ctrl+O**. Fluxelier checks the package and copies the media into a separate local folder. Only then, if there are unsaved changes, the familiar **Save / Discard / Cancel** choice appears. With **Cancel**, the current session including playback is kept.
+4. Open it with **Open ▾ → Open set or package…** or **Ctrl+O**. Fluxelier checks the package and copies the media into a separate local folder. Only then, if there are unsaved changes, the familiar **Save / Discard / Cancel** choice appears. With **Cancel**, the current session including playback is kept.
 5. After the switch, all clips are stopped. Launch clips deliberately and choose the output locally. With the next **Save** or **Save session as…**, choose a session path. Since 0.51.6, Fluxelier copies the package media in use, including unplaced library entries, into the companion folder `<set name>.media` next to the `.mix.json`. Take both along when moving the set.
 
 ## Preserved data

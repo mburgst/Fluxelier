@@ -19,7 +19,7 @@ The node only writes below `%LOCALAPPDATA%/VideoMixer/NodeDeployments`; the path
 
 - `Incoming/.transfer-<random ID>/set.mixpack`: its own temporary transfer file. Cancel, errors, a disconnect and the end of hosting only remove this job.
 - `Packages/set-<random ID>/`: the fully validated, atomically published set including local media. Completed folders are kept even after Discard/disconnect; existing sets or backups may use these sources.
-- `Backups/before-<time>-<random ID>.mix.json`: the previous settings including unsaved changes, with stopped clips. Open it again with **Open**. The backup contains source references, not a second copy of all original media. These must be kept.
+- `Backups/before-<time>-<random ID>.mix.json`: the previous settings including unsaved changes, with stopped clips. Open it again with **Open ▾ → Open set or package…**. The backup contains source references, not a second copy of all original media. These must be kept.
 
 A stale or cancelled activation can leave behind a backup that was already written completely. Finished packages and backups are not deleted automatically. Cache management, quotas and delta/hash reuse across several deployments will follow later. Receiving and unpacking needs additional free storage. The sender cleans up its own temporary package folder after the distribution.
 

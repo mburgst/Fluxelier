@@ -19,8 +19,8 @@
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
 | **Presentation** | One playlist per row with timing and transitions, playable on separate computers |
-| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, macros, LFOs and audio analysis |
-| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera |
+| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, tempo from a MIDI clock, macros, LFOs and audio analysis |
+| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera, recording as MP4 |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
 The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits. All documents are listed in the [documentation index](docs/README.md).
@@ -51,19 +51,19 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 1. Click tiles in different rows. Each row plays one clip, and all rows are mixed into **Program** at the top right.
 2. Drag your own videos, images, GIFs or shader files onto a tile, or use **Import media**.
 3. Select a clip and change its **Blend** mode in the inspector, or open **Effects** and add one.
-4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture.
-5. Save with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer.
+4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture. **● Rec** above the preview records the mix as a video.
+5. Start your own set with **Open ▾ → New empty set** and save it with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer.
 
 ## Main window
 
 | Part | What it is for |
 | --- | --- |
-| **Toolbar** (top) | Undo, open and save, import, **Media library**, **Live inputs…** for cameras, Spout and the virtual camera, **Booth view** to dim the previews, **Open output** |
-| **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
+| **Toolbar** (top) | Undo, **Open ▾** with recent and new sets, **Save ▾**, import, **Media library**, **Live inputs…** for cameras, Spout and the virtual camera, **Booth view** to dim the previews, **Open output** |
+| **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
 | **Layer controls** | On the left **M** mutes, **■** stops and **FX** opens the layer effects. The fader on the right sets the opacity. |
-| **Program** (top right) | The live mix as it goes to the output, with frame rate and **Scopes** for the levels |
+| **Program** (top right) | The live mix as it goes to the output, with its frame rate. **● Rec** records it, **•••** saves a still image and opens the scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
-| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices and mappings. **Set**: mode, quality, outputs, layer settings. |
+| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices, mappings and tempo from a MIDI clock. **Set**: mode, quality, outputs, layer settings. |
 | **Bottom bar** | Tempo with **Tap**, the launch grid (immediate, next beat or next bar), selection and clipboard, clip speed and beat length |
 
 **Lock edits** protects the set during a show: launches, faders and cues keep working, changes to the content do not. The **Media library** holds all sources of a set, including those that are not placed in the matrix. It also finds and relinks missing files.
@@ -91,7 +91,7 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
                                                                 ├→ A/B groups → Master effects → Master fader → Blackout → Outputs
 ```
 
-- **Launching.** Click a tile, press a MIDI pad or launch a column. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock.
+- **Launching.** Click a tile, press a MIDI pad or launch a column. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field or the MIDI clock of a DJ program.
 - **Mixing.** Set the opacity per layer and one of 24 blend modes per clip. Two groups, A and B, can be crossfaded as a whole.
 - **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
 - **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO.
@@ -159,9 +159,9 @@ Without further setup, **Open output** shows the whole mix in one window. For se
 - A **profile** describes one screen or projector: its resolution, the layers it shows and its color correction.
 - A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface. Soft edges blend overlapping projectors.
 
-Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams.
+Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, or be recorded as an MP4 file with up to 1080p and 60 frames per second.
 
-[Output mapping](docs/OUTPUT_MAPPING.md) · [Spout](docs/SPOUT_DEPTH.md) · [Virtual camera](docs/VIRTUAL_CAMERA.md)
+[Output mapping](docs/OUTPUT_MAPPING.md) · [Spout](docs/SPOUT_DEPTH.md) · [Virtual camera](docs/VIRTUAL_CAMERA.md) · [Recording](docs/RECORDING.md)
 
 ## Render nodes
 
@@ -184,13 +184,16 @@ If the connection drops, the nodes keep playing and nothing is repeated automati
 
 ## Keyboard
 
+The most important keys. **F1** shows all of them in the application.
+
 | Key | Action |
 | --- | --- |
 | **F12** | Blackout, also from output windows and most tool windows. **Esc** does the same in the main window. |
 | **F11** / **Esc** | Enter or leave full screen in an output window |
 | **Arrow keys**, **Enter** or **Space** | Move between tiles and launch the focused tile |
 | **Ctrl+F** | Find clips in the matrix |
-| **Ctrl+S** / **Ctrl+O** | Save or open a set |
+| **F9** / **F8** | Start or stop a recording, save a still image |
+| **Ctrl+S** / **Ctrl+O** / **Ctrl+N** | Save, open or start a new set |
 | **Ctrl+Z** / **Ctrl+Y** | Undo or redo. Running clips keep playing. |
 | **Alt+1** … **Alt+8** | Launch a node patch with this shortcut |
 
