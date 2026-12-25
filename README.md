@@ -61,7 +61,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 | **Toolbar** (top) | Undo, open and save, import, **Media library**, **Live inputs…** for cameras, Spout and the virtual camera, **Booth view** to dim the previews, **Open output** |
 | **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
 | **Layer controls** | On the left **M** mutes, **■** stops and **FX** opens the layer effects. The fader on the right sets the opacity. |
-| **Program** (top right) | The live mix exactly as it goes to the output, with frame rate and **Scopes** for the levels |
+| **Program** (top right) | The live mix as it goes to the output, with frame rate and **Scopes** for the levels |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
 | **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices and mappings. **Set**: mode, quality, outputs, layer settings. |
 | **Bottom bar** | Tempo with **Tap**, the launch grid (immediate, next beat or next bar), selection and clipboard, clip speed and beat length |

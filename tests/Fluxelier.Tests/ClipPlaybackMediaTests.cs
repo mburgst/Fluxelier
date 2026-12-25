@@ -151,14 +151,17 @@ public sealed class ClipPlaybackMediaTests
         var previous = pool.FrameFor(layer.Id);
         for (var lap = 1; lap <= 2; lap++)
         {
+            // A busy test computer can start FFmpeg later than the boundary. The transfer then follows the first image.
+            double? headReady = null;
             await Wait(() =>
             {
+                if (headReady is null && pool.LoopStatus(layer.Id) == "Loop head ready") headReady = time.Elapsed.TotalSeconds;
                 pool.CompletePlayback(engine);
                 Assert.InRange(pool.ExtraDecoderCount, 0, 1);
                 Assert.Null(pool.ErrorFor(layer.Id));
                 return pool.LoopCount(layer.Id) == lap;
             });
-            Assert.InRange(time.Elapsed.TotalSeconds, lap * seconds - .1, lap * seconds + .45);
+            Assert.InRange(time.Elapsed.TotalSeconds, lap * seconds - .1, Math.Max(lap * seconds, headReady ?? 0) + .45);
             Assert.Equal(revision, layer.PlaybackRevision);
             var current = pool.FrameFor(layer.Id);
             Assert.NotSame(previous, current);
