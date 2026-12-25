@@ -30,6 +30,29 @@ public sealed class LocalOscTests
     }
 
     [Fact]
+    public async Task ConnectionsResetWhileWaitingDoNotStopTheQueryServer()
+    {
+        await using var host = new LocalOscHost(0);
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            // Queries are answered one at a time, so the second connection is still queued when it is reset.
+            using var busy = new TcpClient();
+            await busy.ConnectAsync(IPAddress.Loopback, host.Port, cancellation.Token);
+            for (var reset = 0; reset < 3; reset++) await Reset(host.Port, cancellation.Token);
+        }
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
+        using var info = JsonDocument.Parse(await http.GetStringAsync($"http://127.0.0.1:{host.Port}/?HOST_INFO", cancellation.Token));
+        Assert.Equal(host.Port, info.RootElement.GetProperty("OSC_PORT").GetInt32());
+    }
+
+    internal static async Task Reset(int port, CancellationToken cancellation)
+    {
+        using var client = new TcpClient { LingerState = new(true, 0) };
+        await client.ConnectAsync(IPAddress.Loopback, port, cancellation);
+    }
+
+    [Fact]
     public void ParserRejectsUnknownRoutesAndInvalidValues()
     {
         Assert.True(LocalOscHost.TryParse(Packet("/fluxelier/master",'f',BitConverter.SingleToInt32Bits(.25f)), out var command));

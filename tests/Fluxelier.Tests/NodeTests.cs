@@ -52,6 +52,20 @@ public sealed class NodeTests
         Assert.Empty(engine.QueuedLaunches); Assert.Null(layer.ActiveClip);
     }
     [Fact]
+    public async Task ConnectionsResetByAPeerDoNotCloseTheNodeForItsController()
+    {
+        var engine = new MixerEngine(); engine.SeedDemo(); using var session = Session(engine,"Left");
+        await using var server = Server(session); using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        for (var round = 0; round < 25; round++)
+            await Task.WhenAll(Enumerable.Range(0,8).Select(_ => LocalOscTests.Reset(server.Port,stop.Token)));
+        NodeClient? client = null;
+        // Reset clients can hold the few handshake slots for a moment.
+        while (client is null)
+            try { client = await NodeClient.ConnectAsync(server.Invitation("127.0.0.1")); }
+            catch (Exception error) when (error is IOException or SocketException or AuthenticationException) { await Task.Delay(100,stop.Token); }
+        client.Dispose();
+    }
+    [Fact]
     public async Task TwoTlsNodesCanBeControlledIndependentlyAndAsAGroupWithoutReplayingAfterDisconnect()
     {
         var left = new MixerEngine(); left.SeedDemo(); var right = new MixerEngine(); right.SeedDemo();

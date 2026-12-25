@@ -98,18 +98,22 @@ public sealed class LocalOscHost : IAsyncDisposable
 
     private async Task Serve(CancellationToken cancellation)
     {
-        try
+        while (!cancellation.IsCancellationRequested)
         {
-            while (!cancellation.IsCancellationRequested)
+            try
             {
                 using var client = await _query.AcceptTcpClientAsync(cancellation).ConfigureAwait(false);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 deadline.CancelAfter(TimeSpan.FromSeconds(2));
-                try { await Reply(client.GetStream(), deadline.Token).ConfigureAwait(false); }
-                catch (Exception error) when (error is IOException or OperationCanceledException or SocketException) { }
+                await Reply(client.GetStream(), deadline.Token).ConfigureAwait(false);
+            }
+            catch (Exception) when (cancellation.IsCancellationRequested) { return; }
+            // Companion software may disconnect at any point. The next request is independent of it.
+            catch (Exception error) when (error is IOException or OperationCanceledException or SocketException or InvalidOperationException)
+            {
+                await Task.Delay(20, cancellation).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
-        catch (Exception error) when (cancellation.IsCancellationRequested && error is (OperationCanceledException or SocketException or ObjectDisposedException)) { }
     }
 
     private async Task Reply(NetworkStream stream, CancellationToken cancellation)
