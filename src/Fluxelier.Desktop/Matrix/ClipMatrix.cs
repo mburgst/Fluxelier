@@ -194,8 +194,11 @@ public sealed partial class MainWindow
         protected override Size ArrangeOverride(Size finalSize)
         {
             var width = MatrixColumnWidth(finalSize.Width);
+            // Tiles round to whole pixels. Rounding up would push the border of the last column out of view.
+            var scale = LayoutHelper.GetLayoutScale(this);
+            var tileWidth = Math.Floor(width * scale) / scale;
             for (var i = 0; i < Children.Count; i++)
-                if (Children[i].IsVisible) Children[i].Arrange(new Rect((i - _fraction) * (width + MatrixColumnGap), 0, width, finalSize.Height));
+                if (Children[i].IsVisible) Children[i].Arrange(new Rect((i - _fraction) * (width + MatrixColumnGap), 0, tileWidth, finalSize.Height));
             return finalSize;
         }
     }

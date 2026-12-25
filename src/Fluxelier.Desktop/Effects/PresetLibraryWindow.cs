@@ -152,7 +152,7 @@ internal sealed class PresetLibraryWindow : Window
         var rows=_store.Query(Search.Text,(PresetLibraryFilter)Math.Max(0,Filter.SelectedIndex)).Select(p =>
         {
             var caption=Ui.Stack(Ui.Text((p.Favorite ? "★ " : "")+p.Preset.Name,14,bold:true),
-                Ui.Text((p.BuiltIn ? "Included" : "Personal")+" · "+p.Preset.Effects.Count+" stages",11,StudioColors.Muted));
+                Ui.Text((p.BuiltIn ? "Included" : "Personal")+" · "+(p.Preset.Effects.Count == 1 ? "1 stage" : p.Preset.Effects.Count+" stages"),11,StudioColors.Muted));
             caption.Spacing=3;
             var row=new ListBoxItem { Tag=p,MinHeight=54,Padding=new Thickness(10,6),Content=caption,
                 HorizontalContentAlignment=HorizontalAlignment.Stretch,Classes={ "studioSelection" } };

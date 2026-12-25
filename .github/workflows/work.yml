@@ -46,5 +46,15 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with: { global-json-file: global.json }
       - run: ./scripts/Install-Ffmpeg.ps1
-      - run: dotnet build tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release
+      - run: dotnet build Fluxelier.slnx -c Release
+      - name: Recording and clock
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $env:VIDEOMIXER_FFMPEG = "$(Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)"
+          New-Item -ItemType Directory artifacts/rec -Force | Out-Null
+          $report = Join-Path $PWD 'artifacts/rec/report.json'
+          $p = Start-Process "$(Resolve-Path src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe)" -ArgumentList '--smoke-test', "`"$report`"", 'recording' -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); '@@ TIMEOUT' }
+          '@@REPORT'
+          Get-Content $report -ErrorAction SilentlyContinue
       - run: dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build -- xUnit.ParallelizeTestCollections=false

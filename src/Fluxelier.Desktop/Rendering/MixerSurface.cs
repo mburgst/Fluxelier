@@ -131,8 +131,11 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             var height = StillScene is null ? viewHeight : Math.Min(360, viewHeight);
             var spout = ProgramSpoutOutput is { Completion.IsCompleted: false } activeSpout ? activeSpout : null;
             var camera = ProgramVirtualCamera is { Completion.IsCompleted: false, HasRecentRequest: true } activeCamera ? activeCamera : null;
-            var exportWidth = spout?.Width ?? (camera is null ? 0 : VirtualCameraOutput.Width);
-            var exportHeight = spout?.Height ?? (camera is null ? 0 : VirtualCameraOutput.Height);
+            var recorder = ProgramRecorder is { IsRunning: true } activeRecorder ? activeRecorder : null;
+            var still = Volatile.Read(ref _stillRequest);
+            var exportHeight = Math.Max(Math.Max(spout?.Height ?? 0, camera is null ? 0 : VirtualCameraOutput.Height),
+                Math.Max(recorder?.Height ?? 0, still is null ? 0 : StillHeight));
+            var exportWidth = exportHeight * 16 / 9;
             if(_outputConfig.Enabled) {
                 var pixelLimit = Math.Max(RenderPixelLimit, exportWidth * exportHeight);
                 var factor=Math.Min(1,Math.Sqrt(pixelLimit/(double)(_outputConfig.CanvasWidth*_outputConfig.CanvasHeight)));
@@ -157,7 +160,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             timeline?.Mark(BenchmarkFramePhase.GlResourcePrepEnd, benchmarkFence);
             var canvas = RenderOutputCanvas(width, height, timeline, benchmarkFence);
             _gl.Disable(EnableCap.Blend);
-            RenderProgramExports(spout, camera, canvas);
+            RenderProgramExports(spout, camera, recorder, still, canvas, exportWidth, exportHeight);
             FailPendingCapture("This effect has no live input. Launch its clip and unmute its layer, or enter a color manually.");
             BenchmarkSamples?.RecordComposition(compositionStarted);
             var presentationStarted = BenchmarkSamples is null ? 0 : Stopwatch.GetTimestamp();
@@ -671,6 +674,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         ReleasePatchTargets();
         RetireDepthStages(all: true);
         ReleaseProgramExportTarget();
+        ReleaseRecordingReadbacks();
         foreach (var target in _targets) DeleteTarget(target);
         if (_posterFbo != 0) { _gl.DeleteFramebuffer(_posterFbo); _gl.DeleteTexture(_posterTexture); }
         _gl.DeleteVertexArray(_vao); ResetContext();
@@ -693,6 +697,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         RetireDepthStages(all: true);
         ProgramVirtualCamera?.Invalidate();
         ReleaseProgramExportTarget();
+        ReleaseRecordingReadbacks();
         _programs.Clear(); _textures.Clear(); _shaderFiles.Clear(); _failed.Clear(); _loggedErrors.Clear(); RenderError = null;
         ModelDepthError = null;
         _maskTextures.Clear(); _usedMaskTextures.Clear();

@@ -46,6 +46,8 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _masterReadout = Ui.Text("100%", 14, StudioColors.Text, true);
     private readonly EffectRack _effectRack;
     private readonly TabControl _inspector = new();
+    // Header, padding and a 16:9 image over the full width of the 336-pixel side column.
+    private const double ProgramCardHeight = 224;
     private readonly ToggleButton _collapseInspector = new()
     {
         Content = "Hide inspector", Classes = { "booth" }, MinHeight = 28, Padding = new Thickness(7, 2), FontSize = 11, FontWeight = FontWeight.Normal
@@ -145,6 +147,7 @@ public sealed partial class MainWindow : Window
         _engine.CueCanPrepare=plan=>_media.CanPrepare(_engine.Project,plan.Clips);
         _engine.SelectedClipBeatLengthRequested = TryApplyMidiClipBeatLength;
         _midi.MessageReceived += message => Dispatcher.UIThread.Post(() => HandleMidi(message));
+        _midi.ClockReceived += ReceiveMidiClock;
         _media.Synchronize(_engine.Project);
         RebuildRows();
         Refresh();
@@ -159,7 +162,7 @@ public sealed partial class MainWindow : Window
             else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); _ = InitializeRecovery(); }
         };
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
-        Closed += (_, _) => { _closing = true; CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
+        Closed += (_, _) => { _closing = true; CloseRecording(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
         Closed += (_,_) => _performanceWindow?.Close();
         Closed += (_,_) => _showWindow?.Close();
@@ -177,7 +180,7 @@ public sealed partial class MainWindow : Window
     private Control BuildLayout()
     {
         var root = new Grid { RowDefinitions = new RowDefinitions("64,*,44") };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 16, Margin = new Thickness(20, 0) };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 12, Margin = new Thickness(20, 0) };
         var wordmark = Ui.Row(
             new Border { Width = 4, Height = 25, Background = Ui.Brush(StudioColors.Accent), CornerRadius = new CornerRadius(1) },
             Ui.Text(Program.ProductName, 24, bold: true));
@@ -186,7 +189,7 @@ public sealed partial class MainWindow : Window
         _redoButton = Ui.Button("Redo", () => RestoreEdit(true), "small");
         _undoButton.MinHeight = _redoButton.MinHeight = 36;
         _undoButton.FontSize = _redoButton.FontSize = 13;
-        Ui.Place(header, Ui.Row(_undoButton, _redoButton, EditOnly(Ui.Button("Open", () => _ = LoadProject())), SaveMenuButton()), 1);
+        Ui.Place(header, Ui.Row(_undoButton, _redoButton, EditOnly(OpenMenuButton()), SaveMenuButton()), 1);
         Ui.Place(header, Ui.Row(EditOnly(Ui.Button("Import media", () => _ = ImportMedia())), EditOnly(LinkImportButton()), Ui.Button("Media library", OpenLibrary),
             LiveInputsMenu()), 2);
         Ui.Place(header, Ui.Row(_boothButton, Ui.Button("Open output", OpenOutput, "primary")), 3);
@@ -229,17 +232,14 @@ public sealed partial class MainWindow : Window
         Ui.Place(workspace, matrix, 0, 1);
 
         // Keep the live controls above the inspector and share the remaining height with Program.
-        var side = new Grid { RowDefinitions = new RowDefinitions("28*,Auto,72*"), RowSpacing = 4 };
-        side.RowDefinitions[0].MaxHeight = 197;
+        var side = new Grid { RowDefinitions = new RowDefinitions("32*,Auto,68*"), RowSpacing = 4 };
+        side.RowDefinitions[0].MaxHeight = ProgramCardHeight;
         var previewFrame = new Panel { Background = Brushes.Black, Children = { _preview, _programDimmer } };
         var program = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 4 };
         _fps.HorizontalAlignment = HorizontalAlignment.Right;
         AutomationProperties.SetName(_collapseInspector, "Collapse or expand the inspector");
-        var scopes = Ui.Button("Scopes", OpenProgramScopes, "small");
-        scopes.MinHeight = 28;
-        scopes.Padding = new Thickness(7, 2);
-        var programHeader = Ui.Columns("Auto,*,Auto,Auto", _programHeading, _fps, scopes, _collapseInspector);
-        programHeader.ColumnSpacing = 8;
+        var programHeader = Ui.Columns("Auto,*,Auto,Auto", _programHeading, _fps, BuildProgramActions(), _collapseInspector);
+        programHeader.ColumnSpacing = 6;
         Ui.Place(program, programHeader, 0);
         Ui.Place(program, previewFrame, 0, 1);
         var programCard = Ui.Card(program, 10);
@@ -287,8 +287,8 @@ public sealed partial class MainWindow : Window
             Grid.SetColumn(side, collapsed ? 0 : 1);
             Grid.SetColumnSpan(side, collapsed ? 2 : 1);
             // Moving these layout cells keeps the Program surface in the same visual tree and GL context.
-            side.RowDefinitions = new RowDefinitions(collapsed ? "168" : "28*,Auto,72*");
-            side.RowDefinitions[0].MaxHeight = 197;
+            side.RowDefinitions = new RowDefinitions(collapsed ? "168" : "32*,Auto,68*");
+            side.RowDefinitions[0].MaxHeight = ProgramCardHeight;
             side.ColumnDefinitions = new ColumnDefinitions(collapsed ? "*,336" : "*");
             side.ColumnSpacing = collapsed ? workspaceGap : 0;
             Grid.SetColumn(liveCard, collapsed ? 1 : 0);
@@ -298,7 +298,7 @@ public sealed partial class MainWindow : Window
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = workspaceGap, Margin = new Thickness(20, 0, 20, 2) };
         var status = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8, Margin = new Thickness(2, 0) };
         _cancelImport = Ui.Button("Cancel operation", () => _importCancellation?.Cancel(), "small"); _cancelImport.IsVisible = false;
-        Ui.Place(status, _status, 0); Ui.Place(status, _cancelImport, 1); Ui.Place(status, Ui.Text("F12  Blackout", 12, StudioColors.Muted), 2);
+        Ui.Place(status, _status, 0); Ui.Place(status, _cancelImport, 1); Ui.Place(status, Ui.Text("F1  Shortcuts   F12  Blackout", 12, StudioColors.Muted), 2);
         Ui.Place(footer, status, 0);
         Ui.Place(footer, BuildLiveClipTiming(), 1);
         Ui.Place(root, footer, 0, 2);
@@ -532,7 +532,7 @@ public sealed partial class MainWindow : Window
         RefreshMidiFeedback();
     }
 
-    private void RefreshMidi() { _midi.Connect(); _engine.ResetMidiInput(); _midi.UpdateLeds(_engine.Project,_engine.QueuedLaunches); _midiStatus.Text = _midi.Status; RefreshMidiFeedback(); }
+    private void RefreshMidi() { _midi.Connect(); _engine.ResetMidiInput(); _midi.UpdateLeds(_engine.Project,_engine.QueuedLaunches); _midiStatus.Text = _midi.Status; RefreshMidiClockSources(); RefreshMidiFeedback(); }
 
     private async Task<bool> SaveProject(bool saveAs = false)
     {
@@ -553,6 +553,7 @@ public sealed partial class MainWindow : Window
             var revision = _revision;
             if (!await SaveSessionWithPackageMedia(path)) return false;
             _projectPath = path; _dirty = _revision != revision; Refresh();
+            RememberSet(path);
             if(!_dirty) await ClearRecovery();
             SetStatus("Saved " + Path.GetFileName(path) + (_dirty ? " · newer live changes are not yet saved" : "")); return !_dirty;
         }
@@ -625,6 +626,8 @@ public sealed partial class MainWindow : Window
         var previewPacing = _preview.IsPreviewPaced ? "\nPreview target 30 FPS while output is under load" : "";
         ToolTip.SetTip(_fps, $"{_fps.Text} · {_preview.LastEffectPasses} FX passes\n{_preview.DeviceDescription}{previewPacing}");
         _midiStatus.Text = _midi.Status;
+        RefreshMidiClockStatus();
+        RecordingHeartbeat();
         foreach (var layer in _engine.Project.Layers.Where(layer => layer.ActiveClip?.Kind.IsLiveInput() == true || layer.ActiveClip?.Kind == SourceKind.Patch))
             if (_rowViews.TryGetValue(layer.Id, out var view)) view.Refresh();
         if ((SelectedClip?.Kind.IsLiveInput() == true || SelectedClip?.Kind == SourceKind.Patch) && _engine.Find(_selectedLayer) is { } selectedLayer)
@@ -653,6 +656,11 @@ public sealed partial class MainWindow : Window
         if (args.Key == Key.Escape) { _engine.Execute(new(ControlAction.Blackout)); args.Handled = true; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.S) { _ = SaveProject(); args.Handled = true; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.O) { _ = LoadProject(); args.Handled = true; }
+        if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.N) { _ = OpenNewSet(demo: false); args.Handled = true; }
+        if (args.KeyModifiers != KeyModifiers.None) return;
+        if (args.Key == Key.F1) { OpenShortcuts(); args.Handled = true; }
+        if (args.Key == Key.F8) { _ = SaveStill(); args.Handled = true; }
+        if (args.Key == Key.F9) { _ = ToggleRecording(); args.Handled = true; }
     }
 
     private void SetStatus(string text) { _status.Text = text; ToolTip.SetTip(_status, text); }

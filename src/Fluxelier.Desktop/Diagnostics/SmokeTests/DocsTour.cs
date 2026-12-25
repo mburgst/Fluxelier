@@ -292,13 +292,39 @@ public sealed partial class MainWindow
         Select(layers[1].Id, 1, false);
         _inspector.SelectedIndex = 0;
         await Task.Delay(1500);
-        for (var tab = 0; tab < 4; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 700)); }
+        for (var tab = 0; tab < 4; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
         _inspector.SelectedIndex = 0;
         await step("r-clip-scrolled", async () =>
         {
             var scroll = _inspector.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.Extent.Height > s.Viewport.Height);
             scroll.Offset = new Vector(0, 500);
             await shot(this, "r-clip-scrolled", 600);
+        });
+        await step("r-menu-program", async () =>
+        {
+            var button = this.GetVisualDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Program actions");
+            button.Flyout!.ShowAt(button);
+            await shot(this, "r-menu-program", 700);
+            button.Flyout.Hide();
+        });
+        RememberSet(Path.Combine(Path.GetTempPath(), "Friday_club night.mix.json"));
+        RememberSet(Path.Combine(Path.GetTempPath(), "Festival main stage 2026.mix.json"));
+        await step("r-menu-open", async () =>
+        {
+            var button = this.GetVisualDescendants().OfType<Button>().First(b => b.Content is "Open ▾");
+            button.Flyout!.ShowAt(button);
+            await shot(this, "r-menu-open", 700);
+            button.Flyout.Hide();
+        });
+        await Pop("shortcuts", OpenShortcuts);
+        await step("r-recording", async () =>
+        {
+            _settings.RecordingFolder = Path.GetTempPath();
+            await StartRecording();
+            await Task.Delay(3000);
+            RefreshRecording();
+            await shot(this, "r-recording", 200);
+            await StopRecording();
         });
         foreach (var label in new[] { "Save ▾", "Import link…", "Live inputs…" })
             await step("r-menu-" + label, async () =>

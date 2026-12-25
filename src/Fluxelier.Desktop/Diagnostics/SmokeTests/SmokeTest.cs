@@ -46,6 +46,13 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
+            if (Program.SmokeScope == "recording")
+            {
+                await VerifyRecording(checks, reportDirectory);
+                await VerifySetMenuAndClock(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope is "virtual-camera" or "virtual-camera-windows")
             {
                 if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
@@ -391,6 +398,8 @@ public sealed partial class MainWindow
             await VerifyNodeMonitoring(checks, reportDirectory);
             await VerifyPresentation(checks, reportDirectory);
             await VerifySystemInfo(checks, reportDirectory);
+            await VerifyRecording(checks, reportDirectory);
+            await VerifySetMenuAndClock(checks, reportDirectory);
             await VerifyGeneratedRetroPalettes(checks);
             if (OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
                 System.Runtime.InteropServices.Architecture.X64)

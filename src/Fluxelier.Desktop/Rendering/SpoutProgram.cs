@@ -11,15 +11,15 @@ public sealed partial class MixerSurface
     private (int Width, int Height) _programExportTargetSize;
     private (int Width, int Height) _programExportDrawSize;
 
-    private void RenderProgramExports(SpoutOutput? spout, VirtualCameraOutput? camera, uint canvas)
+    private void RenderProgramExports(SpoutOutput? spout, VirtualCameraOutput? camera, ProgramRecorder? recorder, StillRequest? still,
+        uint canvas, int exportWidth, int exportHeight)
     {
-        if (spout is null && camera is null)
+        if (recorder is null) ReleaseRecordingReadbacks();
+        if (exportHeight == 0)
         {
             ReleaseProgramExportTarget();
             return;
         }
-        var exportWidth = spout?.Width ?? VirtualCameraOutput.Width;
-        var exportHeight = spout?.Height ?? VirtualCameraOutput.Height;
         _programExportDrawSize = default;
         if (spout is not null)
         {
@@ -31,13 +31,23 @@ public sealed partial class MixerSurface
                 spout.Fail("Spout Program export failed · " + error.Message);
             }
         }
-        if (camera is null) return;
-        camera.SetBlackout(engine.Project.Blackout);
-        camera.Sample(pixels => ReadProgramFrame(canvas, VirtualCameraOutput.Width, VirtualCameraOutput.Height,
-            exportWidth, exportHeight, pixels));
+        if (camera is not null)
+        {
+            camera.SetBlackout(engine.Project.Blackout);
+            camera.Sample(pixels => ReadProgramFrame(canvas, VirtualCameraOutput.Width, VirtualCameraOutput.Height,
+                exportWidth, exportHeight, pixels));
+        }
+        if (recorder is not null) RecordProgram(recorder, canvas, exportWidth, exportHeight);
+        if (still is not null) CompleteStill(still, canvas, exportWidth, exportHeight);
     }
 
     private unsafe void ReadProgramFrame(uint canvas, int width, int height, int targetWidth, int targetHeight, byte[] rgba)
+    {
+        DrawProgramExport(canvas, width, height, targetWidth, targetHeight);
+        fixed (byte* pixels = rgba) _gl!.ReadPixels(0, 0, (uint)width, (uint)height, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);
+    }
+
+    private void DrawProgramExport(uint canvas, int width, int height, int targetWidth, int targetHeight)
     {
         if (_programExportTargetSize != (targetWidth, targetHeight) || _programExportTarget.Fbo == 0)
         {
@@ -57,7 +67,6 @@ public sealed partial class MixerSurface
             PresentUnwarped(canvas, (width - visibleWidth) / 2, (height - visibleHeight) / 2, visibleWidth, visibleHeight, OutputMaster);
             _programExportDrawSize = (width, height);
         }
-        fixed (byte* pixels = rgba) gl.ReadPixels(0, 0, (uint)width, (uint)height, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);
     }
 
     private void ReleaseProgramExportTarget()
