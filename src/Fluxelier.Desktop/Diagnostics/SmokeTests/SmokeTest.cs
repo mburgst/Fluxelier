@@ -30,6 +30,12 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
+            if (Program.SmokeScope == "docs-tour")
+            {
+                await RunDocsTour(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "compact-layout")
             {
                 await VerifyCompactPopups(checks, reportDirectory);
