@@ -35,8 +35,6 @@ jobs:
       - name: Build
         run: dotnet build Fluxelier.slnx -c Release --no-restore
       - name: Install FFmpeg
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: ./scripts/Install-Ffmpeg.ps1
       # Media tests run real FFmpeg processes against wall-clock limits. Running the
       # collections one after another keeps them reliable on small runners.
@@ -65,8 +63,6 @@ jobs:
           dotnet restore Fluxelier.slnx --locked-mode
           dotnet build Fluxelier.slnx -c Release --no-restore
       - name: Install FFmpeg
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: ./scripts/Install-Ffmpeg.ps1
       - name: GPU and UI suite
         run: |

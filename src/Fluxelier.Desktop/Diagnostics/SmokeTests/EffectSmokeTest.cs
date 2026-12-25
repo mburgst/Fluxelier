@@ -91,27 +91,37 @@ public sealed partial class MainWindow
         }
 
         // Live shader replacement and transparent effect inputs must recover without stale pixels.
-        await File.WriteAllTextAsync(shaderFile,"void mainImage(out vec4 c, in vec2 p) { c = vec4(0.2, 0.8, 0.5, 0.0); }");
+        // The tile preview reads the same file in the background.
+        static async Task Unlocked(Action change)
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                try { change(); return; }
+                catch (IOException) when (attempt < 50) { await Task.Delay(20); }
+            }
+        }
+        Task Shader(string body) => Unlocked(() => File.WriteAllText(shaderFile, "void mainImage(out vec4 c, in vec2 p) { " + body + " }"));
+        await Shader("c = vec4(0.2, 0.8, 0.5, 0.0);");
         await Task.Delay(650);
         _engine.AddEffect(masterAddress, EffectKind.Invert);
         _engine.SetChainEnabled(clipAddress, true); _engine.SetChainEnabled(masterAddress, false);
         await Expect(0,0,0,"Clip invert preserves transparent alpha");
-        await File.WriteAllTextAsync(shaderFile,"void mainImage(out vec4 c, in vec2 p) { c = invalidIdentifier; }");
+        await Shader("c = invalidIdentifier;");
         await Task.Delay(650);
         await _preview.ProbeAsync();
         Check(_preview.RenderError is not null, "Invalid shader hot reload reports compiler error");
-        await File.WriteAllTextAsync(shaderFile,"void mainImage(out vec4 c, in vec2 p) { c = vec4(0.2, 0.8, 0.5, 1.0); }");
+        await Shader("c = vec4(0.2, 0.8, 0.5, 1.0);");
         await Task.Delay(650); _engine.SetChainEnabled(clipAddress, false);
         await Expect(.2,.8,.5,"Shader file hot reload restores pixels");
         Check(_preview.RenderError is null, "Corrected shader recovers without restart");
-        File.Delete(shaderFile);
+        await Unlocked(() => File.Delete(shaderFile));
         await Task.Delay(1000);
         await Expect(.2,.8,.5,"Running shader keeps its picture while its file is unavailable");
         Check(_preview.RenderError is null, "Unavailable shader file does not interrupt a compiled shader");
-        await File.WriteAllTextAsync(shaderFile,"void mainImage(out vec4 c, in vec2 p) { c = vec4(0.6, 0.3, 0.1, 1.0); }");
+        await Shader("c = vec4(0.6, 0.3, 0.1, 1.0);");
         await Task.Delay(1000);
         await Expect(.6,.3,.1,"Returned shader file reloads on both outputs");
-        await File.WriteAllTextAsync(shaderFile,"void mainImage(out vec4 c, in vec2 p) { c = vec4(0.2, 0.8, 0.5, 1.0); }");
+        await Shader("c = vec4(0.2, 0.8, 0.5, 1.0);");
         await Task.Delay(1000);
         await Expect(.2,.8,.5,"Shader file returns to its original pixels");
 

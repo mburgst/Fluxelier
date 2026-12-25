@@ -169,7 +169,7 @@ public sealed partial class MainWindow
             OpenOutputMapping();
             await Task.Delay(800);
             _outputEditor!.GetVisualDescendants().OfType<ListBox>().First().SelectedIndex = 1;
-            _outputEditor.GetVisualDescendants().OfType<ComboBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Editor preview pattern").SelectedIndex = 2;
+            _outputEditor!.GetVisualDescendants().OfType<ComboBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Editor preview pattern").SelectedIndex = 2;
             await Shot(_outputEditor!, "mapping", 3500);
             _outputEditor!.Close();
         });

@@ -16,7 +16,6 @@ jobs:
         with: { global-json-file: global.json }
       - run: dotnet build src/Fluxelier.Desktop/Fluxelier.Desktop.csproj -c Release
       - run: ./scripts/Install-Ffmpeg.ps1
-        env: { GH_TOKEN: '${{ github.token }}' }
       - name: Tour
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
@@ -48,7 +47,6 @@ jobs:
         with: { global-json-file: global.json }
       - run: dotnet build Fluxelier.slnx -c Release
       - run: ./scripts/Install-Ffmpeg.ps1
-        env: { GH_TOKEN: '${{ github.token }}' }
       - run: dotnet test Fluxelier.slnx -c Release --no-build -- xUnit.ParallelizeTestCollections=false
         if: ${{ !cancelled() }}
       - name: Smoke
