@@ -80,6 +80,32 @@ public sealed class ProgramRecorderTests
     }
 
     [Fact]
+    public async Task ALongStandstillIsFilledWithoutABacklog()
+    {
+        var ffmpeg = FfmpegLocator.Find()!;
+        Assert.NotNull(ffmpeg);
+        var folder = Directory.CreateTempSubdirectory("Fluxelier-standstill-").FullName;
+        try
+        {
+            var encoder = new RecordingEncoder("mpeg4", "MPEG-4", "+faststart");
+            var recorder = new ProgramRecorder(ffmpeg, encoder, Path.Combine(folder, "still.mp4"), 720, 30);
+            Assert.True(recorder.IsDue(Stopwatch.GetTimestamp()));
+            Assert.True(recorder.TryRent(out var pixels));
+            Array.Clear(pixels);
+            var started = Stopwatch.GetTimestamp();
+            recorder.Submit(pixels, started);
+            await Task.Delay(3500);
+            // The repeats keep up by themselves. Nothing waits for the next image or for the end.
+            Assert.InRange(recorder.Duration.TotalSeconds, 2.2, 3.8);
+            await recorder.StopAsync();
+            Assert.Null(recorder.Error);
+            Assert.Equal((0, TimeSpan.Zero), (recorder.MissedFrames, recorder.SkippedTime));
+            Assert.InRange(recorder.Duration.TotalSeconds, 3.3, Stopwatch.GetElapsedTime(started).TotalSeconds + .1);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void RecordingNamesNeverReplaceAnExistingFile()
     {
         var folder = Directory.CreateTempSubdirectory("Fluxelier-names-").FullName;

@@ -129,7 +129,8 @@ public sealed partial class MainWindow
             _recordingEncoder = null;
             SetStatus($"Recording stopped early · {name} · {error}");
         }
-        else SetStatus($"Saved {name} · {RecordingTime(recorder.Duration)}" + (recorder.MissedFrames > 0
+        else SetStatus($"Saved {name} · {RecordingTime(recorder.Duration)}" + (recorder.SkippedTime > TimeSpan.Zero
+            ? $" · encoder too slow, {recorder.SkippedTime.TotalSeconds:0} s are missing · choose 720p or 30 fps" : recorder.MissedFrames > 0
             ? $" · {recorder.MissedFrames} missed frames repeat the previous image" : ""));
     }
 

@@ -19,7 +19,7 @@ The file names contain the start time, for example `Fluxelier 2026-12-25 23-31-0
 - The picture includes effects, master fader and blackout, like the main output. Output profiles, slices and test patterns are not applied. A canvas with another aspect ratio gets black borders.
 - In Presentation mode, the recording shows the feed that is displayed in Program, which is the feed of the selected row.
 - The file has no sound. Fluxelier mixes no audio.
-- The recording runs in real time. If Program stands still, the last image is repeated until something changes.
+- The recording runs in real time as long as the encoder keeps up. If Program stands still, the last image is repeated until something changes.
 - The recording uses the preview of the main window. While that window is minimized, no new images are drawn and the recording repeats the last one. Move the window behind others instead.
 
 ## Encoder and load
@@ -28,7 +28,7 @@ On the first recording, Fluxelier checks which H.264 encoder works on this compu
 
 The target rate is 18 Mbit/s for 1080p and 10 Mbit/s for 720p at 30 frames per second, and half as much again at 60. One hour of 1080p at 30 frames per second takes about 8 GB.
 
-Images are copied in the background so that the output does not wait for them. If the graphics card or the encoder cannot keep up, the previous image fills the gap. The status line then shows the number of missed frames after the recording, and the tooltip shows it while recording. Choose 720p or 30 frames per second in that case.
+Images are copied in the background so that the output does not wait for them. If the graphics card or the encoder cannot keep up, the previous image fills the gap. The tooltip shows the number of missed frames during the recording, the status line shows it afterwards. If the encoder falls more than two seconds behind, this time is left out and the recording becomes shorter than the show. The status line says so as well. Choose 720p or 30 frames per second in both cases.
 
 A recording also raises the resolution of the Program preview to the recording size, which costs additional graphics time.
 

@@ -21,7 +21,7 @@ internal sealed class ProgramRecorder
     private readonly Process _process;
     private readonly Task<string> _errors;
     private readonly long _origin = Stopwatch.GetTimestamp();
-    private long _lastSlot = -1, _written, _missed;
+    private long _lastSlot = -1, _written, _missed, _skipped;
     private string? _error;
 
     internal ProgramRecorder(string executable, RecordingEncoder encoder, string path, int height, int framesPerSecond)
@@ -52,6 +52,8 @@ internal sealed class ProgramRecorder
     internal TimeSpan Duration => TimeSpan.FromSeconds(Interlocked.Read(ref _written) / (double)FramesPerSecond);
     /// <summary>Frames that the readback or the encoder could not take in time. The previous image fills their place.</summary>
     internal long MissedFrames => Interlocked.Read(ref _missed);
+    /// <summary>Time left out of the file because the encoder was too far behind.</summary>
+    internal TimeSpan SkippedTime => TimeSpan.FromSeconds(Interlocked.Read(ref _skipped) / (double)FramesPerSecond);
     internal bool IsRunning => !Completion.IsCompleted && !_filled.IsAddingCompleted;
 
     /// <summary>True once per output frame. The single caller then captures an image for that time.</summary>
@@ -121,7 +123,7 @@ internal sealed class ProgramRecorder
                     // An encoder that is slower than real time must not collect an ever longer backlog of repeats.
                     var behind = Slot(Stopwatch.GetTimestamp(), origin) - written;
                     if (image is null || behind <= 2 * FramesPerSecond) continue;
-                    Interlocked.Add(ref _missed, behind);
+                    Interlocked.Add(ref _skipped, behind);
                     origin += (long)(behind * (double)Stopwatch.Frequency / FramesPerSecond);
                 }
                 if (image is not null) Repeat(Slot(Stopwatch.GetTimestamp(), origin));
