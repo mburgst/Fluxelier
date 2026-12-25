@@ -35,7 +35,6 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     private readonly Dictionary<string, string> _generatorKeys = [];
     private readonly Dictionary<Guid, TextureState> _textures = [];
     internal int ResidentMediaTextures => _textures.Count + (_sparePresentationTexture is null ? 0 : 1);
-    private readonly Dictionary<Guid, ShaderFile> _shaderFiles = [];
     private readonly Dictionary<string, string> _failed = [];
     private readonly HashSet<string> _loggedErrors = [];
     private readonly Stopwatch _fpsClock = Stopwatch.StartNew();
@@ -544,27 +543,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         if (clip.Framing is not null) { key = "media:native"; body = ShaderLibrary.NativeMedia; }
         if (clip.Kind == SourceKind.Shader)
         {
-            if (!_shaderFiles.TryGetValue(clip.Id, out var entry)) _shaderFiles[clip.Id] = entry = new();
-            if (DateTime.UtcNow >= entry.NextCheck)
-            {
-                entry.NextCheck = DateTime.UtcNow.AddMilliseconds(500);
-                var info = new FileInfo(clip.Source);
-                var fingerprint = clip.Source + ":" + (info.Exists ? info.LastWriteTimeUtc.Ticks + ":" + info.Length : "missing");
-                if (fingerprint != entry.Fingerprint)
-                {
-                    if (entry.Key is { } oldKey) { if (_programs.Remove(oldKey, out var old)) _gl!.DeleteProgram(old.Handle); _failed.Remove(oldKey); }
-                    entry.Fingerprint = fingerprint; entry.Key = "shader:" + clip.Id + ":" + fingerprint;
-                    ReleaseChannels(entry);
-                    entry.Body = null; entry.Error = null;
-                    try
-                    {
-                        if (!info.Exists) throw new FileNotFoundException("Shader file is missing.");
-                        var asset = ShaderAsset.Load(clip.Source);
-                        entry.Body = asset.Source; entry.Bundle = ShaderAsset.IsBundle(clip.Source); entry.Asset = entry.Bundle ? asset : null;
-                    }
-                    catch (Exception error) { entry.Error = clip.Name + ": " + error.Message; }
-                }
-            }
+            var entry = ShaderFileFor(clip);
             if (entry.Error is not null) { Report(new InvalidOperationException(entry.Error)); return null; }
             if (entry.Bundle && entry.Asset is null)
             {
@@ -742,11 +721,6 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         public bool PackedRgb;
         public bool PackingPermitted;
         public D3d11Texture? Native;
-    }
-    private sealed class ShaderFile
-    {
-        public DateTime NextCheck; public string? Fingerprint, Key, Body, Error;
-        public bool Bundle; public ShaderAsset? Asset; public uint[] ChannelTextures = new uint[4];
     }
 }
 

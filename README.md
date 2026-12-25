@@ -3,24 +3,27 @@
 [![Build](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml/badge.svg)](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**A live visual mixer for Windows.** Launch clips from a matrix, mix up to eight layers, process them with effects and send the result to several outputs or computers. Written in C# with .NET 10, Avalonia and OpenGL, without a game engine.
+**A live visual mixer for Windows.** Launch clips from a matrix, mix up to eight layers, process them with effects and send the result to several outputs or computers. The same application also plays independent slide and video playlists for screens at a bar or in a foyer. Written in C# with .NET 10, Avalonia and OpenGL, without a game engine.
 
-![Clip matrix with the bundled demo set](docs/images/matrix.png)
+![Main window with the clip matrix, the live program and the inspector](docs/images/vj-mode.webp)
+
+**Contents:** [Getting started](#getting-started) · [Main window](#main-window) · [VJ mode](#vj-mode) · [Presentation mode](#presentation-mode) · [Node patches](#node-patches) · [Show and cues](#show-and-cues) · [Perform](#perform) · [Outputs](#outputs-and-mapping) · [Render nodes](#render-nodes) · [Development](#development)
 
 ## Features
 
 | Area | What you get |
 | --- | --- |
-| **Matrix and layers** | 8 layers with up to 64 clips each, a blend mode per clip, A/B groups, launches in time with the set tempo · [Matrix](docs/CLIP_MATRIX.md) |
-| **Sources** | Video, GIF, images, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import · [Live inputs](docs/LIVE_INPUTS.md) |
-| **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX · [Effects](docs/EFFECTS.md) |
-| **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip · [Node patches](docs/NODE_PATCHES.md) |
-| **Show** | Cues with Prepare/Go and Follow, show check, recovery, presentation mode · [Show](docs/SHOW_PLAYBACK.md) |
-| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, macros and audio analysis · [MIDI](docs/MIDI_CONTROL.md) · [Perform](docs/PERFORMANCE_CONTROLS.md) |
-| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera · [Output mapping](docs/OUTPUT_MAPPING.md) |
-| **Network** | Render nodes with pinned TLS, set deployment and shared media time · [Nodes](docs/NETWORK_NODES.md) |
+| **Matrix and layers** | 8 layers with up to 64 clips each, a blend mode per clip, A/B groups, launches in time with the set tempo |
+| **Sources** | Video, GIF, images, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
+| **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX |
+| **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
+| **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
+| **Presentation** | One playlist per row with timing and transitions, playable on separate computers |
+| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, macros, LFOs and audio analysis |
+| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera |
+| **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
-The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits.
+The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits. All documents are listed in the [documentation index](docs/README.md).
 
 ## Requirements
 
@@ -43,7 +46,155 @@ Or open `Fluxelier.slnx` in Visual Studio and choose `Fluxelier.Desktop` as the 
 
 The FFmpeg installer downloads an LGPL build and verifies its checksum and license. The application itself never downloads anything at startup. For the YouTube import, also run `./scripts/Install-YoutubeTools.ps1` ([details](docs/YOUTUBE_IMPORT.md)).
 
-## Project layout
+**First steps.** Fluxelier starts with a demo set.
+
+1. Click tiles in different rows. Each row plays one clip, and all rows are mixed into **Program** at the top right.
+2. Drag your own videos, images, GIFs or shader files onto a tile, or use **Import media**.
+3. Select a clip and change its **Blend** mode in the inspector, or open **Effects** and add one.
+4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture.
+5. Save with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer.
+
+## Main window
+
+| Part | What it is for |
+| --- | --- |
+| **Toolbar** (top) | Undo, open and save, import, **Media library**, **Live inputs…** for cameras, Spout and the virtual camera, **Booth view** to dim the previews, **Open output** |
+| **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
+| **Layer controls** | On the left **M** mutes, **■** stops and **FX** opens the layer effects. The fader on the right sets the opacity. |
+| **Program** (top right) | The live mix exactly as it goes to the output, with frame rate and **Scopes** for the levels |
+| **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
+| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices and mappings. **Set**: mode, quality, outputs, layer settings. |
+| **Bottom bar** | Tempo with **Tap**, the launch grid (immediate, next beat or next bar), selection and clipboard, clip speed and beat length |
+
+**Lock edits** protects the set during a show: launches, faders and cues keep working, changes to the content do not. The **Media library** holds all sources of a set, including those that are not placed in the matrix. It also finds and relinks missing files.
+
+[Matrix](docs/CLIP_MATRIX.md) · [Tempo and launch grid](docs/TRANSPORT.md) · [Media library](docs/MEDIA_LIBRARY.md) · [Live inputs](docs/LIVE_INPUTS.md)
+
+## Two modes
+
+Every set is either a **VJ** or a **Presentation** set. Switch under **Set → Mode** in the inspector. Switching stops playback.
+
+| | VJ | Presentation |
+| --- | --- | --- |
+| **A row is** | a layer in a shared mix | an independent playlist, called a *feed* |
+| **You see** | all layers composited into one picture | exactly one feed per output |
+| **Clips start** | by hand, by MIDI, on the beat or through cues | one after another, by time or at the end of a video |
+| **Typical use** | concert, club, theater | drinks menu, schedule, advertising, foyer screens |
+
+### VJ mode
+
+VJ mode is the default. Each layer plays one clip at a time, and layer 1 is at the bottom of the picture.
+
+```text
+Source → Clip effects → Layer effects → Blend mode and opacity ─┐
+                                              other layers ─────┤
+                                                                ├→ A/B groups → Master effects → Master fader → Blackout → Outputs
+```
+
+- **Launching.** Click a tile, press a MIDI pad or launch a column. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock.
+- **Mixing.** Set the opacity per layer and one of 24 blend modes per clip. Two groups, A and B, can be crossfaded as a whole.
+- **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
+- **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO.
+
+![Effect chain of a clip in the inspector](docs/images/effects.webp)
+
+[Clip playback](docs/CLIP_PLAYBACK.md) · [Effects](docs/EFFECTS.md) · [Blend modes](docs/BLENDING.md) · [MIDI](docs/MIDI_CONTROL.md)
+
+### Presentation mode
+
+In Presentation mode every row is a feed that plays its images, videos and GIFs from left to right and then starts again. The feeds run independently, so one computer can show the drinks menu while another one shows the schedule.
+
+![Presentation set with three feeds](docs/images/presentation-mode.webp)
+
+1. Choose **Presentation** under **Set → Mode** and place the slides of one feed next to each other in a row.
+2. Open **Playlists**. **Feed defaults** set how long still images stay and how they change: cut, dissolve, wipe or push. **Selected slide** overrides this for single slides, for example to wait until a video has ended.
+3. **Play from start** starts a feed. **Open feed output** shows it on this computer.
+4. To run feeds on other computers, send the set to [render nodes](#render-nodes) and choose one feed per node. They keep playing when the control laptop is disconnected.
+
+![Playlist settings of a feed](docs/images/playlists.webp)
+
+[Presentation mode](docs/PRESENTATION.md)
+
+## Node patches
+
+A node patch is a small effect graph on a single tile. Use it when a linear effect chain is not enough, for example to key one video, recolor a second one, mix both and let the result glow.
+
+![Node patch with two sources, three effects and a mixer](docs/images/node-patch.webp)
+
+- Right-click an empty tile and choose **New node patch…**.
+- **Input** nodes provide a file or a generator, **Effect** nodes process the picture, **Mix** nodes combine up to eight inputs with their own level and blend mode. **Layer Output** hands the result to the layer.
+- Click an output and then an input to connect them. The preview on the right runs separately from the show and can also display the signal of a single node.
+- **Apply patch** puts it into the matrix. From then on it launches like any other clip, including by keyboard shortcut and MIDI.
+
+[Node patches](docs/NODE_PATCHES.md)
+
+## Show and cues
+
+A cue stores which clip starts on which layer, optionally with a look for the faders and effect values.
+
+![Show window with A/B groups and the cue list](docs/images/show.webp)
+
+- **Prepare** loads the first frame of every clip in the background. **Go** then starts all of them together.
+- **Rehearse…** plays the transition in a separate preview. **Follow** starts the next cue automatically after seconds or beats.
+- The left side assigns layers to group A or B for the crossfader and sets a fade time per layer.
+- **Save ▾ → Show check & diagnostics…** finds missing files and problematic media before the show. If the application closes unexpectedly, it offers to restore the set on the next start.
+
+[Show](docs/SHOW_PLAYBACK.md) · [Show preparation](docs/SHOW_PREPARATION.md)
+
+## Perform
+
+**Perform** moves many values with one control. Each of the eight macros can move up to 16 targets, and an XY pad plays two macros at once. LFOs run in beats or seconds, **Looks** recall stored values and **Morph** blends between two looks. **Audio analysis…** maps bass, mids and highs of an audio input to macros.
+
+![Perform window with macros and the XY pad](docs/images/perform.webp)
+
+[Perform](docs/PERFORMANCE_CONTROLS.md) · [Beat effects](docs/BEAT_EFFECTS.md)
+
+## Outputs and mapping
+
+Without further setup, **Open output** shows the whole mix in one window. For several screens or a projection surface, use **Save ▾ → Output profiles & mapping…**.
+
+![Output mapping with three profiles on one canvas](docs/images/output-mapping.webp)
+
+- The **canvas** is the shared picture, for example 5760 × 1080 for three screens.
+- A **profile** describes one screen or projector: its resolution, the layers it shows and its color correction.
+- A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface. Soft edges blend overlapping projectors.
+
+Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams.
+
+[Output mapping](docs/OUTPUT_MAPPING.md) · [Spout](docs/SPOUT_DEPTH.md) · [Virtual camera](docs/VIRTUAL_CAMERA.md)
+
+## Render nodes
+
+A render node is another computer that runs Fluxelier and plays its own output. A control laptop launches clips and cues on up to eight nodes over the network. Only commands and status are transmitted, no video: every node decodes and renders the media itself.
+
+> *Node patches* and *render nodes* are unrelated. A node patch is an effect graph on a tile. A render node is a computer.
+
+![Control view with a connected render node](docs/images/render-nodes.webp)
+
+1. **On each render computer**, start `Fluxelier.Node.exe`, or open **Nodes → Host & output** in the normal application and choose **Start hosting**. Give it a name and copy its pairing code. To receive sets from the laptop, also allow session deployment.
+2. **On the control laptop**, open **Nodes → Control nodes**, select the node that was found or enter its address, paste the pairing code and choose **Connect**.
+3. **Send the set.** **Stage current set on selected nodes** transfers the set with all media and verifies it while the current picture keeps running. **Activate staged set** switches over, stopped, with the output profile or feed you chose for that node.
+4. **Play.** Launch columns on the selected nodes, or prepare cues on all of them. **Go prepared cues** starts immediately. **Timed Go** measures the clocks first and agrees on a common start time. **Shared media time** then keeps the videos aligned.
+
+If the connection drops, the nodes keep playing and nothing is repeated automatically. Fluxelier does not provide frame lock between computers.
+
+![Host view of a render node](docs/images/render-node-host.webp)
+
+[Render nodes](docs/NETWORK_NODES.md) · [Deployment](docs/NODE_DEPLOYMENT.md) · [Cues on nodes](docs/NODE_CUES.md) · [Timed starts](docs/NODE_TIMING.md) · [Media time](docs/NODE_MEDIA_TIME.md) · [Monitoring](docs/NODE_MONITORING.md)
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| **F12** | Blackout, also from output windows and most tool windows. **Esc** does the same in the main window. |
+| **F11** / **Esc** | Enter or leave full screen in an output window |
+| **Arrow keys**, **Enter** or **Space** | Move between tiles and launch the focused tile |
+| **Ctrl+F** | Find clips in the matrix |
+| **Ctrl+S** / **Ctrl+O** | Save or open a set |
+| **Ctrl+Z** / **Ctrl+Y** | Undo or redo. Running clips keep playing. |
+| **Alt+1** … **Alt+8** | Launch a node patch with this shortcut |
+
+## Development
 
 | Project | Purpose |
 | --- | --- |
@@ -56,16 +207,14 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 | `src/Fluxelier.DemoAssets` | Generates the bundled demo media |
 | `native/` | C++ sources of the Spout bridge and the virtual camera |
 
-The project used to be called **VideoMixer**. The data folder (`%LOCALAPPDATA%\VideoMixer`), environment variables (`VIDEOMIXER_*`) and protocol identifiers keep the old name so that existing sets, media and nodes continue to work.
-
-## Testing
-
 ```powershell
 ./scripts/Verify.ps1        # build, unit tests and media tests
 ./scripts/Verify.ps1 -Gpu   # also runs the GPU and UI suite and briefly opens test windows
 ```
 
 GitHub Actions builds every push to `main` on Windows and runs the unit tests, the media tests and the GPU and UI suite with software rendering. On your own computer, the GPU suite needs an interactive Windows session and enough screen space. It is tested at 1920 × 1080 pixels. `scripts/Publish-Release.ps1` creates versioned packages ([process](docs/RELEASES.md)).
+
+The project used to be called **VideoMixer**. The data folder (`%LOCALAPPDATA%\VideoMixer`), environment variables (`VIDEOMIXER_*`) and protocol identifiers keep the old name so that existing sets, media and nodes continue to work.
 
 Further reading: [implementation plan](docs/IMPLEMENTATION_PLAN.md) · [validation log](docs/VALIDATION.md) · [performance measurements](docs/PERFORMANCE_BENCHMARK.md)
 

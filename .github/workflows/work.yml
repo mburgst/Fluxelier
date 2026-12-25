@@ -38,3 +38,21 @@ jobs:
             for ($i = 0; $i -lt $text.Length; $i += 6000) { '@@' + $text.Substring($i, [Math]::Min(6000, $text.Length - $i)) }
             '@@END'
           }
+  gpu:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: global.json }
+      - run: dotnet build Fluxelier.slnx -c Release
+      - run: ./scripts/Install-Ffmpeg.ps1
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: dotnet test Fluxelier.slnx -c Release --no-build -- xUnit.ParallelizeTestCollections=false
+        if: ${{ !cancelled() }}
+      - name: Smoke
+        if: ${{ !cancelled() }}
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          try { ./scripts/Verify.ps1 -GpuOnly } finally { $d = Get-Content artifacts/gpu-smoke.json -Raw | ConvertFrom-Json; "@@ passed=$($d.passed) checks=$(@($d.checks.PSObject.Properties).Count) error=$($d.error)" }

@@ -179,6 +179,10 @@ public sealed partial class MainWindow
             try
             {
                 _engine.ApplyOutputs(_engine.Project, _engine.Project.Outputs, new());
+                _engine.StopAll();
+                foreach (var effect in _engine.Project.MasterEffects.ToArray()) _engine.RemoveEffect(new(EffectScope.Master), effect.Id);
+                _engine.Execute(new(ControlAction.LaunchClip, motion.Id, 0));
+                Select(motion.Id, 0, false);
                 OpenOutput();
                 _outputWindow!.WindowState = WindowState.Normal;
                 StartNodeHost("Left screen", 0, IPAddress.Loopback, false);
@@ -215,7 +219,8 @@ public sealed partial class MainWindow
                 var images = nodes.GetVisualDescendants().OfType<CheckBox>().First(c => c.Name == "NodeMonitorImages");
                 images.IsChecked = true;
                 nodes.GetVisualDescendants().OfType<ComboBox>().First(c => c.Name == "NodeMonitorQuality").SelectedIndex = 1;
-                await Shot(nodes, "nodes-top", 3500);
+                nodes.GetVisualDescendants().OfType<ComboBox>().First(c => c.Name == "NodeCueChoice").SelectedIndex = 2;
+                await Shot(nodes, "nodes-top", 9000);
                 var disconnect = nodes.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, "Disconnect"));
                 disconnect.BringIntoView();
                 var scroll = disconnect.GetVisualAncestors().OfType<ScrollViewer>().First();

@@ -104,6 +104,16 @@ public sealed partial class MainWindow
         await Task.Delay(650); _engine.SetChainEnabled(clipAddress, false);
         await Expect(.2,.8,.5,"Shader file hot reload restores pixels");
         Check(_preview.RenderError is null, "Corrected shader recovers without restart");
+        File.Delete(shaderFile);
+        await Task.Delay(1000);
+        await Expect(.2,.8,.5,"Running shader keeps its picture while its file is unavailable");
+        Check(_preview.RenderError is null, "Unavailable shader file does not interrupt a compiled shader");
+        await File.WriteAllTextAsync(shaderFile,"void mainImage(out vec4 c, in vec2 p) { c = vec4(0.6, 0.3, 0.1, 1.0); }");
+        await Task.Delay(1000);
+        await Expect(.6,.3,.1,"Returned shader file reloads on both outputs");
+        await File.WriteAllTextAsync(shaderFile,"void mainImage(out vec4 c, in vec2 p) { c = vec4(0.2, 0.8, 0.5, 1.0); }");
+        await Task.Delay(1000);
+        await Expect(.2,.8,.5,"Shader file returns to its original pixels");
 
         // Spatial operations must run on the previous stage, rather than on the original source.
         var spatial = Path.Combine(Path.GetDirectoryName(shaderFile)!, "spatial.frag");

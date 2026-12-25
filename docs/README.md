@@ -1,0 +1,38 @@
+# Documentation
+
+New to Fluxelier? The [README](../README.md) explains the main window, the VJ and Presentation modes, node patches and render nodes with pictures. The documents here go into detail. Each one also states the limits of its feature.
+
+## Using Fluxelier
+
+| Topic | Document |
+| --- | --- |
+| Everything in one place | [Fluxelier in detail](FEATURES.md) |
+| Matrix, tiles and groups | [Clip matrix](CLIP_MATRIX.md) · [Editing and history](EDITING.md) |
+| Tempo, launch grid and queue | [Beat and launch control](TRANSPORT.md) |
+| Sources | [Media library](MEDIA_LIBRARY.md) · [Live inputs](LIVE_INPUTS.md) · [YouTube](YOUTUBE_IMPORT.md) · [Shadertoy](SHADERTOY_IMPORT.md) · [Shader textures](SHADER_TEXTURES.md) |
+| Playing clips | [Playback, loops and speed](CLIP_PLAYBACK.md) · [Timeline](CLIP_TIMELINE.md) · [Excerpts and scene detection](CLIP_EXCERPTS.md) · [Preview without going live](PERFORMANCE_PREVIEW.md) |
+| Effects | [Effect chains](EFFECTS.md) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
+| Effect graphs on a tile | [Node patches](NODE_PATCHES.md) |
+| Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Show preparation and recovery](SHOW_PREPARATION.md) |
+| Playlists for screens | [Presentation mode](PRESENTATION.md) |
+| Controllers and automation | [MIDI](MIDI_CONTROL.md) · [Macros, LFOs, looks, audio and OSC](PERFORMANCE_CONTROLS.md) |
+| Saving and moving sets | [Portable sessions](SESSION_PACKAGES.md) |
+
+## Outputs and several computers
+
+| Topic | Document |
+| --- | --- |
+| Projectors and screens | [Output profiles, mapping and screen matching](OUTPUT_MAPPING.md) |
+| Other applications | [Spout and depth effects](SPOUT_DEPTH.md) · [Virtual camera](VIRTUAL_CAMERA.md) |
+| Render nodes | [Setup and control](NETWORK_NODES.md) · [Deployment](NODE_DEPLOYMENT.md) · [Monitoring](NODE_MONITORING.md) |
+| Starting nodes together | [Prepared cues](NODE_CUES.md) · [Timed starts](NODE_TIMING.md) · [Shared media time](NODE_MEDIA_TIME.md) |
+
+## Development
+
+| Topic | Document |
+| --- | --- |
+| Plan and architecture | [Implementation plan](IMPLEMENTATION_PLAN.md) |
+| What was tested | [Validation log](VALIDATION.md) · [Performance measurements](PERFORMANCE_BENCHMARK.md) |
+| Releases | [Building and verifying releases](RELEASES.md) · [Text shipped with a release](RELEASE_README.txt) · [Package list](dependencies.csv) |
+| Name and icon | [Branding](BRANDING.md) · [Name ideas](NAME_IDEAS.md) |
+| Research on other tools | [Overview](ALTERNATIVES_REVIEW.md) · [Individual analysis](ALTERNATIVES_DEEP_DIVE.md) · [Workflows and requests](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md) · [November update](ALTERNATIVES_UPDATE_2026_11.md) · [Workflow review](WORKFLOW_REVIEW_2026_11_18.md) · [Resolume effects](EFFECT_RESEARCH.md) |
