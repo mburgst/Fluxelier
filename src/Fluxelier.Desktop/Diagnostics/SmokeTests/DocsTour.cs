@@ -26,6 +26,9 @@ public sealed partial class MainWindow
     [DllImport("gdi32.dll")] private static extern bool BitBlt(nint target, int x, int y, int width, int height, nint source, int sx, int sy, uint operation);
     [DllImport("gdi32.dll")] private static extern nint CreateDIBSection(nint dc, int[] header, uint usage, out nint bits, nint section, uint offset);
 
+    private PixelPoint? _tourPointer;
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra);
+
     private async Task RunDocsTour(Dictionary<string, object> checks, string directory)
     {
         async Task Step(string name, Func<Task> work)
@@ -35,7 +38,8 @@ public sealed partial class MainWindow
         }
         async Task Shot(Window window, string name, int settle)
         {
-            SetCursorPos(1919, 1079);
+            if (_tourPointer is { } pointer) SetCursorPos(pointer.X, pointer.Y);
+            else SetCursorPos(1919, 1079);
             window.Activate();
             SetForegroundWindow(window.TryGetPlatformHandle()!.Handle);
             await Task.Delay(settle);
@@ -269,10 +273,10 @@ public sealed partial class MainWindow
             await Shot(_playlistsWindow!, "playlists", 2000);
             _playlistsWindow!.Close();
         });
-        await Review(Step, Shot, Starter);
+        await Review(checks, Step, Shot, Starter);
     }
 
-    private async Task Review(Func<string, Func<Task>, Task> step, Func<Window, string, int, Task> shot, Func<MixerProject> starter)
+    private async Task Review(Dictionary<string, object> checks, Func<string, Func<Task>, Task> step, Func<Window, string, int, Task> shot, Func<MixerProject> starter)
     {
         var life = (Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
         async Task Pop(string name, Action open, int settle = 1500) => await step("r-" + name, async () =>
@@ -337,8 +341,15 @@ public sealed partial class MainWindow
         await step("r-tile-menu", async () =>
         {
             var tile = this.GetVisualDescendants().OfType<ClipTile>().First(t => t.IsEffectivelyVisible);
-            OpenTileMenu(tile, layers[0].Id, 0);
-            await shot(this, "r-tile-menu", 700);
+            _tourPointer = tile.PointToScreen(new Point(tile.Bounds.Width / 2, tile.Bounds.Height / 2));
+            await shot(this, "r-tile-hover", 700);
+            mouse_event(0x0008, 0, 0, 0, 0);
+            await Task.Delay(60);
+            mouse_event(0x0010, 0, 0, 0, 0);
+            await shot(this, "r-tile-menu", 900);
+            checks["r-tile-popups"] = OpenedPopups.Count + " · selected " + _selectedLayer + "/" + _selectedSlot + " · " + (layers[0].Id == _selectedLayer);
+            foreach (var popup in OpenedPopups.ToArray()) popup.IsOpen = false;
+            _tourPointer = null;
         });
         await Pop("looper", OpenBeatLooper);
         await Pop("playback", () => _ = EditClipPlayback(), 2500);

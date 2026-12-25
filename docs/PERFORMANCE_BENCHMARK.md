@@ -12,10 +12,10 @@ A test program played one MPEG-4 clip for 12 seconds at a decode quality of 360p
 | 720p | Trimmed loop, 0.3 s | 36 | 0 | 102 ms | 40 ms |
 | 720p | Reverse, 4 s | 7 | 0 | 198 ms | 40 ms |
 | 720p | Ping-pong, 2 s | 7 | 0 | 210 ms | 39 ms |
-| 1080p | Trimmed loop, 2 s | 5 | 0 | 139 ms | 44 ms |
-| 1080p | Trimmed loop, 0.3 s | 35 | 0 | 118 ms | 40 ms |
+| 1080p | Trimmed loop, 2 s | 5 | 0 | 139 ms | 51 ms |
+| 1080p | Trimmed loop, 0.3 s | 35 | 0 | 118 ms | 39 ms |
 | 1080p | Reverse, 4 s | 7 | 0 | 322 ms | 39 ms |
-| 1080p | Ping-pong, 2 s | 7 | 1 | 282 ms | 131 ms |
+| 1080p | Ping-pong, 2 s | 7 | 0 | 282 ms | 40 ms |
 
 A loop that starts later in the file but has no Out point still pauses once for about 100 ms, because its length is only known after the first complete pass. The second process runs for at most one second per pass and only decodes until its output pipe is full.
 

@@ -53,7 +53,7 @@ internal sealed class ShortcutsWindow : Window
     internal ShortcutsWindow()
     {
         Title = $"{Program.ProductName} · Keyboard shortcuts";
-        Width = 860; Height = 640; MinWidth = 520; MinHeight = 360;
+        Width = 860; Height = 668; MinWidth = 520; MinHeight = 360;
         Background = Ui.Brush(StudioColors.Background);
         var columns = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 12 };
         var left = Ui.Stack(Groups.Take(2).Select(Section).ToArray());
