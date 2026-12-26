@@ -37,7 +37,7 @@ public sealed partial class MainWindow
 
         var windowState = WindowState; var width = Width; var height = Height;
         WindowState = WindowState.Normal; Width = 1100; Height = 720;
-        _inspector.SelectedIndex = 3;
+        _inspector.SelectedIndex = SetTab;
         Select(_engine.Project.Layers[0].Id, 0, false);
         try
         {

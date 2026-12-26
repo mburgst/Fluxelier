@@ -43,6 +43,7 @@ public sealed partial class MainWindow
             if (Program.SmokeScope == "recording")
             {
                 await VerifyRecording(checks, reportDirectory);
+                await VerifyAudio(checks, reportDirectory);
                 await VerifySetMenuAndClock(checks, reportDirectory);
                 await WriteSuccess();
                 return;
@@ -393,6 +394,7 @@ public sealed partial class MainWindow
             await VerifyPresentation(checks, reportDirectory);
             await VerifySystemInfo(checks, reportDirectory);
             await VerifyRecording(checks, reportDirectory);
+            await VerifyAudio(checks, reportDirectory);
             await VerifySetMenuAndClock(checks, reportDirectory);
             await VerifyGeneratedRetroPalettes(checks);
             if (OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==

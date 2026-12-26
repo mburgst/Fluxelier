@@ -251,7 +251,6 @@ public sealed partial class MainWindow
             (OpenShortcuts, window => window is ShortcutsWindow, "Close"),
             (OpenSpoutIo, window => window is SpoutIoWindow, "Close"),
             (OpenVirtualCamera, window => ReferenceEquals(window,_virtualCameraWindow), "Close"),
-            (() => new AudioAnalysisWindow(_engine).ShowTool(this), window => window is AudioAnalysisWindow, "Close"),
             (() => new ClipCuePointsWindow(video, () => true, _ => false, _ => false, () => { }).ShowTool(this),
                 window => window is ClipCuePointsWindow, "Close"),
             (() => new ClipKeyframesWindow(video).ShowTool(this), window => window is ClipKeyframesWindow, "Cancel"),
@@ -309,7 +308,7 @@ public sealed partial class MainWindow
         var cases = new (Action Open, Func<Window?> Window, string[] Actions)[]
         {
             (OpenShow, () => _showWindow, ["Close", "Prepare", "Go", "Rehearse…"]),
-            (() => OpenPerformance(), () => _performanceWindow, ["Audio analysis…", "Close"]),
+            (() => OpenPerformance(), () => _performanceWindow, ["Audio input…", "Close"]),
             (OpenOutputMapping, () => _outputEditor, ["Close", "Apply outputs"]),
             (OpenLibrary, () => _libraryWindow, ["Add files…", "Insert selected"]),
             (OpenNodes, () => _nodesWindow, ["Connect"]),

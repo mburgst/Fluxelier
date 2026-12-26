@@ -20,16 +20,18 @@ public sealed partial class MixerEngine
 
     /// <summary>
     /// Called by the single control owner at its own rate. Small phase errors are corrected gradually so that visuals do not jump.
-    /// Without Start or Continue from the sender the current beat stays where the user has set it.
+    /// Without Start or Continue from a MIDI sender the current beat stays where the user has set it. Music shows the beats,
+    /// but the user decides which one is the first of the bar.
     /// </summary>
-    public void FollowClock(MidiClockReading reading)
+    public void FollowClock(ExternalClockReading reading)
     {
         if (reading is not { Receiving: true, Bpm: { } bpm })
         {
             ReleaseClock();
             return;
         }
-        if (!FollowsExternalClock || reading.Playing && !_clockPlaying) _clockPhase = reading.Playing ? 0 : null;
+        if (reading.BeatKnown || reading.Playing && (!FollowsExternalClock || !_clockPlaying)) _clockPhase = 0;
+        else if (!FollowsExternalClock) _clockPhase = null;
         var started = !FollowsExternalClock;
         FollowsExternalClock = true;
         _clockPlaying = reading.Playing;
@@ -43,7 +45,7 @@ public sealed partial class MixerEngine
         var position = Transport.Position;
         _clockPhase ??= position - reading.Beat;
         // Only the place inside the four-beat bar is shared. Queued starts keep their distance.
-        var error = Math.IEEERemainder(reading.Beat + _clockPhase.Value - position, 4);
+        var error = Math.IEEERemainder(reading.Beat + _clockPhase.Value - position, reading.BeatKnown ? 1 : 4);
         if (Math.Abs(error) > .2) MoveBeat(() => Transport.MovePhase(error));
         else if (Math.Abs(error) > .004) Transport.MovePhase(Math.Clamp(error * .1, -.008, .008));
     }
@@ -88,8 +90,11 @@ public sealed partial class MixerEngine
         }
         Changed?.Invoke(ChangeKind.Parameter);
     }
+    /// <summary>The user has named the current moment as beat 1.</summary>
+    public event Action? BeatSynchronized;
     public void SynchronizeBeat()
     {
+        BeatSynchronized?.Invoke();
         _clockPhase = null;
         MoveBeat(Transport.SynchronizeBar);
     }

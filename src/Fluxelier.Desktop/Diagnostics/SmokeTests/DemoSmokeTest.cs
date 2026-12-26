@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         using (var bitmap = new RenderTargetBitmap(new PixelSize((int)Bounds.Width,(int)Bounds.Height),new Vector(96,96)))
         { bitmap.Render(this); bitmap.Save(Path.Combine(directory,"demo-startup.png"),PngBitmapEncoderOptions.Default); }
         checks["Unique starter screenshot"] = "demo-startup.png";
-        _inspector.SelectedIndex = 3; await Task.Delay(40);
+        _inspector.SelectedIndex = SetTab; await Task.Delay(40);
         var button = this.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Add missing demo media here");
         var ids = clips.Select(c => c.Id).ToArray(); var selection = _selection.Ids.ToArray(); var history = _engine.UndoCount; var dirty = _dirty;
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

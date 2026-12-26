@@ -98,7 +98,7 @@ public sealed partial class MainWindow
     private void OpenPerformance(ControlTarget? target=null)
     {
         if(_performanceWindow is null) {
-            _performanceWindow=new(_engine,Learn); AttachBlackoutShortcut(_performanceWindow);
+            _performanceWindow=new(_engine,Learn,ShowAudioTab); AttachBlackoutShortcut(_performanceWindow);
             _performanceWindow.Closed+=(_,_)=>_performanceWindow=null; _performanceWindow.ShowTool(this);
         } else _performanceWindow.Activate();
         if(target is not null)_performanceWindow.SelectTarget(target);

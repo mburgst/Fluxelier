@@ -169,7 +169,7 @@ public sealed partial class MainWindow
 
         Width=width; Height=height; WindowState=windowState;
         Select(layer.Id, 0, false);
-        _inspector.SelectedIndex=3; await Task.Delay(60);
+        _inspector.SelectedIndex = SetTab; await Task.Delay(60);
         Check(this.GetVisualDescendants().OfType<Button>().Any(b=>b.Content as string=="Layer effects"),
             "Set tab contains layer and session controls");
         _inspector.SelectedIndex=0; _projectPath=null;

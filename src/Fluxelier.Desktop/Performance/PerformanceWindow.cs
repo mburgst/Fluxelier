@@ -45,7 +45,6 @@ internal sealed partial class PerformanceWindow : Window
     internal Button ResumeButton { get; }
     private MixerEngine.DriverDraft? _driverDraft;
     private Control? _lfoFields;
-    private AudioAnalysisWindow? _audio;
     internal Expander BindingExpander { get; }=new() { Header="Assigned targets",HorizontalAlignment=HorizontalAlignment.Stretch };
     private readonly StackPanel _bindingRows=new() { Spacing=6 };
     private static NumericUpDown Number(decimal minimum,decimal maximum,decimal value,decimal increment)=>new() { Minimum=minimum,Maximum=maximum,Value=value,Increment=increment,FormatString="0.###",MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch };
@@ -57,7 +56,7 @@ internal sealed partial class PerformanceWindow : Window
         _configurationControls.Add(button);
         return button;
     }
-    public PerformanceWindow(MixerEngine engine,Action<ControlTarget> learn)
+    public PerformanceWindow(MixerEngine engine,Action<ControlTarget> learn,Action openAudio)
     {
         _engine=engine; _learn=learn; _project=engine.Project;
         Title="Fluxelier · Perform"; Width=1140; Height=850; MinWidth=960; MinHeight=600; WindowStartupLocation=WindowStartupLocation.CenterOwner;
@@ -68,7 +67,7 @@ internal sealed partial class PerformanceWindow : Window
             new TabItem { Header="Morph",Content=Scroll(BuildLookMorph()) } };
         var root=new Grid { RowDefinitions=new("Auto,*,Auto"),RowSpacing=14,Margin=new Thickness(20) };
         Ui.Place(root,Ui.Columns("*,Auto,Auto",Ui.Stack(Ui.Text("Perform",26,bold:true),Ui.Help("Eight macros · fixed targets · one driver per parameter")),
-            Action("Audio analysis…",OpenAudio),Action("Close",()=>Close())),0);
+            Action("Audio input…",openAudio),Action("Close",()=>Close())),0);
         var body=new Grid { ColumnDefinitions=new("*,440"),ColumnSpacing=18 };
         Ui.Place(body,new ScrollViewer { Content=_macroGrid,Padding=new Thickness(0,0,8,0),AllowAutoHide=false,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,BringIntoViewOnFocusChange=true },0);
@@ -76,17 +75,9 @@ internal sealed partial class PerformanceWindow : Window
         BuildMacros(); RefreshOptions(); RefreshLooks(); _engine.Changed+=Changed;
         _engine.PerformanceLockChanged+=RefreshLock; RefreshLock();
         _timer.Tick+=(_,_)=>RefreshLive(); Opened+=(_,_)=> { _timer.Start(); RefreshLive(); };
-        Closed+=(_,_)=> { _audio?.Close(); FinishGestures(); _timer.Stop(); _engine.Changed-=Changed; _engine.PerformanceLockChanged-=RefreshLock; };
+        Closed+=(_,_)=> { FinishGestures(); _timer.Stop(); _engine.Changed-=Changed; _engine.PerformanceLockChanged-=RefreshLock; };
     }
 
-    private void OpenAudio()
-    {
-        if (_audio is { } current) { current.Activate(); return; }
-        var window = new AudioAnalysisWindow(_engine);
-        window.Closed += (_,_) => _audio = null;
-        _audio = window;
-        window.ShowTool(this);
-    }
     private void RefreshLock()
     {
         var editable=!_engine.PerformanceLocked;

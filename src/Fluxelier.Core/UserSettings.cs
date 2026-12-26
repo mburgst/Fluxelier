@@ -14,6 +14,7 @@ public sealed class UserSettings
     public int RecordingFramesPerSecond { get; set; } = 30;
     public string? RecordingFolder { get; set; }
     public string? MidiClockDevice { get; set; }
+    public AudioSettings Audio { get; set; } = new();
 
     /// <summary>Without a path the settings stay in memory.</summary>
     public static UserSettings Load(string? path)
@@ -29,6 +30,7 @@ public sealed class UserSettings
         settings._path = path;
         settings.RecentSets = (settings.RecentSets ?? []).Where(set => !string.IsNullOrWhiteSpace(set))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaximumRecentSets).ToList();
+        settings.Audio = (settings.Audio ?? new()).Checked();
         if (settings.RecordingHeight is not (720 or 1080)) settings.RecordingHeight = 1080;
         if (settings.RecordingFramesPerSecond is not (30 or 60)) settings.RecordingFramesPerSecond = 30;
         return settings;

@@ -45,6 +45,7 @@ public sealed partial class MainWindow : Window
     private readonly Slider _master = new() { Minimum = 0, Maximum = 1, Value = 1 };
     private readonly TextBlock _masterReadout = Ui.Text("100%", 14, StudioColors.Text, true);
     private readonly EffectRack _effectRack;
+    private const int AudioTab = 3, SetTab = 4;
     private readonly TabControl _inspector = new();
     // Header, padding and a 16:9 image over the full width of the 336-pixel side column.
     private const double ProgramCardHeight = 224;
@@ -149,6 +150,7 @@ public sealed partial class MainWindow : Window
         _engine.SelectedClipBeatLengthRequested = TryApplyMidiClipBeatLength;
         _midi.MessageReceived += message => Dispatcher.UIThread.Post(() => HandleMidi(message));
         _midi.ClockReceived += ReceiveMidiClock;
+        _engine.BeatSynchronized += PlaceAudioBeat;
         _media.Synchronize(_engine.Project);
         RebuildRows();
         Refresh();
@@ -160,10 +162,10 @@ public sealed partial class MainWindow : Window
         Opened += (_, _) =>
         {
             if (Program.SmokeReport is not null) _ = RunSmokeTest(Program.SmokeReport);
-            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); _ = InitializeRecovery(); }
+            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); else StartAudio(); _ = InitializeRecovery(); }
         };
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
-        Closed += (_, _) => { _closing = true; CloseRecording(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
+        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
         Closed += (_,_) => _performanceWindow?.Close();
         Closed += (_,_) => _showWindow?.Close();
@@ -267,11 +269,17 @@ public sealed partial class MainWindow : Window
             new TabItem { Header = "Clip", Content = BuildClipInspector() },
             new TabItem { Header = "Effects", Content = _effectRack },
             new TabItem { Header = "MIDI", Content = BuildMidiPanel() },
+            new TabItem { Header = "Audio", Content = BuildAudioPanel() },
             new TabItem { Header = "Set", Content = BuildSetInspector() }
         };
         _inspector.SelectedIndex = 0;
         void UpdateMatrixClipContextVisibility() => _matrixClipContext.IsVisible = !_inspector.IsVisible || _inspector.SelectedIndex != 0;
-        _inspector.SelectionChanged += (_, e) => { if (e.Source == _inspector) UpdateMatrixClipContextVisibility(); };
+        _inspector.SelectionChanged += (_, e) =>
+        {
+            if (e.Source != _inspector) return;
+            UpdateMatrixClipContextVisibility();
+            if (_inspector.SelectedIndex == AudioTab) _ = ListAudioSources();
+        };
         UpdateMatrixClipContextVisibility();
         Ui.Place(side, _inspector, 0, 2);
         // The inspector needs its share first. Height beyond that enlarges Program until the image fills the column.
@@ -426,6 +434,7 @@ public sealed partial class MainWindow : Window
             RefreshMatrixToolbar();
             RefreshTransportPanel();
             RefreshMidiFeedback();
+            RefreshAudioChoices();
             RefreshLibraryDestination();
             foreach (var row in _rowViews.Values) row.Refresh();
             var layer = _engine.Find(_selectedLayer)!;
@@ -637,6 +646,7 @@ public sealed partial class MainWindow : Window
         ToolTip.SetTip(_fps, $"{_fps.Text} · {_preview.LastEffectPasses} FX passes\n{_preview.DeviceDescription}{previewPacing}");
         _midiStatus.Text = _midi.Status;
         RefreshMidiClockStatus();
+        RefreshAudioStatus();
         RecordingHeartbeat();
         foreach (var layer in _engine.Project.Layers.Where(layer => layer.ActiveClip?.Kind.IsLiveInput() == true || layer.ActiveClip?.Kind == SourceKind.Patch))
             if (_rowViews.TryGetValue(layer.Id, out var view)) view.Refresh();

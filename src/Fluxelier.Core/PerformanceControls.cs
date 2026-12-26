@@ -22,7 +22,8 @@ public sealed partial class MixerEngine
     public bool IsDriven(ControlTarget target)
     {
         target=ResolveMidiTarget(target); if(IsManual(target))return false;
-        return target.Action==ControlAction.MacroValue ? _gesturePlaying && Project.Performance.Gesture?.MacroId==target.MacroId :
+        return target.Action==ControlAction.MacroValue ? target.MacroId is { } macro && _macroInputs.ContainsKey(macro) ||
+            _gesturePlaying && Project.Performance.Gesture?.MacroId==target.MacroId :
             Project.Performance.Macros.Any(m=>m.Enabled && m.Bindings.Any(b=>b.Target==target)) || Project.Performance.Drivers.Any(d=>d.Enabled && d.Target==target);
     }
     private bool HasDriver(ControlTarget target)=>Project.Performance.Drivers.Any(d=>d.Target==target) || Project.Performance.Macros.Any(m=>m.Bindings.Any(b=>b.Target==target));
@@ -55,7 +56,8 @@ public sealed partial class MixerEngine
     {
         target=PerformanceTargets.Canonical(target);
         if(!PerformanceTargets.Available(Project,target,true))return "Missing target";
-        if(target.Action==ControlAction.MacroValue)return _gesturePlaying && Project.Performance.Gesture?.MacroId==target.MacroId ? "Gesture loop" : "Manual";
+        if(target.Action==ControlAction.MacroValue)return _gesturePlaying && Project.Performance.Gesture?.MacroId==target.MacroId ? "Gesture loop" :
+            target.MacroId is { } input && _macroInputs.ContainsKey(input) ? "Audio input" : "Manual";
         var macro=Project.Performance.Macros.FirstOrDefault(m=>m.Bindings.Any(b=>b.Target==target));
         var lfo=Project.Performance.Drivers.FirstOrDefault(d=>d.Target==target);
         var owner=macro?.Name ?? (lfo is not null ? "LFO · "+lfo.Wave : null);
@@ -152,14 +154,22 @@ public sealed partial class MixerEngine
             for(var i=0;i<l.Clips.Count;i++)if(l.Clips[i] is { } c)foreach(var item in Effects(c.Effects,$"{l.Name} / {i+1:00} {c.Name}"))yield return item;
         }
     }
+    private volatile IReadOnlyDictionary<Guid,double> _macroInputs=ImmutableDictionary<Guid,double>.Empty;
+    /// <summary>
+    /// Values from outside the set, for example the levels of a sound input. They replace the values of their macros while they
+    /// are present, without changing the set, its history or the stored macro values. A playing gesture has priority.
+    /// </summary>
+    public void SetMacroInputs(IReadOnlyDictionary<Guid,double>? values)=>_macroInputs=values ?? ImmutableDictionary<Guid,double>.Empty;
     public PerformanceFrame SamplePerformance()
     {
         var (beat,seconds)=Transport.ReadTime();
-        if (!_gesturePlaying && _availablePerformanceTargets.IsEmpty)
+        if (!_gesturePlaying && _macroInputs.Count==0 && _availablePerformanceTargets.IsEmpty)
             return new(beat, ImmutableDictionary<ControlTarget, double>.Empty);
         var p=Project.Performance; var values=new Dictionary<ControlTarget,double>();
         foreach(var macro in p.Macros) {
             var value=macro.Value;
+            if(_macroInputs.TryGetValue(macro.Id,out var input) && !(_gesturePlaying && p.Gesture?.MacroId==macro.Id))
+                values[new(ControlAction.MacroValue,MacroId:macro.Id)]=value=Math.Clamp(input,0,1);
             if(_gesturePlaying && p.Gesture is { } g && g.MacroId==macro.Id && beat>=_gestureStart) {
                 var phase=(beat-_gestureStart)/g.Beats; phase-=Math.Floor(phase); var index=phase*g.Values.Length;
                 var left=(int)Math.Floor(index); var right=(left+1)%g.Values.Length; value=g.Values[left]+(g.Values[right]-g.Values[left])*(index-left);

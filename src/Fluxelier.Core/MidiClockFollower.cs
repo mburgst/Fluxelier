@@ -2,13 +2,6 @@ namespace Fluxelier.Core;
 
 public enum MidiClockSignal { Pulse, Start, Continue, Stop, SongPosition }
 
-/// <summary>Tempo and position of an external MIDI clock at one point in time.</summary>
-/// <param name="Receiving">Pulses are arriving. False after a short gap in the signal.</param>
-/// <param name="Playing">The sender has announced a position with Start or Continue and has not stopped since.</param>
-/// <param name="Bpm">Measured tempo, or null until enough pulses have arrived.</param>
-/// <param name="Beat">Song position in beats. Only meaningful while playing.</param>
-public readonly record struct MidiClockReading(bool Receiving, bool Playing, double? Bpm, double Beat);
-
 /// <summary>
 /// Measures the 24 pulses per beat of a MIDI clock. Pulses arrive on the MIDI driver's thread;
 /// the control owner reads the result at its own rate.
@@ -55,7 +48,7 @@ public sealed class MidiClockFollower(TimeProvider? time = null)
         }
     }
 
-    public MidiClockReading Read()
+    public ExternalClockReading Read()
     {
         var now = _time.GetElapsedTime(_origin).TotalSeconds;
         lock (_sync)

@@ -21,6 +21,9 @@ public sealed partial class MainWindow
     private string RecordingFolder => string.IsNullOrWhiteSpace(_settings.RecordingFolder)
         ? RecordingFiles.DefaultFolder : _settings.RecordingFolder;
 
+    /// <summary>The input whose sound goes into the next recording.</summary>
+    private AudioSource? RecordedSource => _settings.Audio.Record && _audioCapture is not null ? ChosenAudioSource : null;
+
     private Control BuildProgramActions()
     {
         _recordButton = Ui.Button("● Rec", () => _ = ToggleRecording(), "small");
@@ -44,16 +47,24 @@ public sealed partial class MainWindow
         }
         var format = new MenuItem { Header = "Recording format" };
         foreach (var (item, _, _) in formats) format.Items.Add(item);
+        var sound = Ui.MenuAction("Record sound", () =>
+        {
+            SetRecordSound(!(_settings.Audio.Record && _audioCapture is not null));
+            if (_audioCapture is null) ShowAudioTab();
+        });
+        sound.ToggleType = MenuItemToggleType.CheckBox;
         var folder = Ui.MenuAction("Recording folder…", () => _ = ChooseRecordingFolder());
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, Items = {
-            record, still, new Separator(), format, folder, Ui.MenuAction("Open recording folder", () => _ = OpenRecordingFolder()),
+            record, still, new Separator(), format, sound, folder, Ui.MenuAction("Open recording folder", () => _ = OpenRecordingFolder()),
             new Separator(), Ui.MenuAction("Program scopes…", OpenProgramScopes) } };
         flyout.Opening += (_, _) =>
         {
             var recording = _preview.ProgramRecorder is not null;
             record.Header = recording ? "Stop recording" : "Record Program";
             record.IsEnabled = _recordButton.IsEnabled;
-            format.IsEnabled = !recording;
+            format.IsEnabled = sound.IsEnabled = !recording;
+            sound.IsChecked = RecordedSource is not null;
+            ToolTip.SetTip(sound, RecordedSource is { } source ? source.ToString() : "Choose the input in the Audio tab");
             ToolTip.SetTip(folder, RecordingFolder);
             foreach (var (item, height, rate) in formats)
                 item.IsChecked = (height, rate) == (_settings.RecordingHeight, _settings.RecordingFramesPerSecond);
@@ -61,7 +72,7 @@ public sealed partial class MainWindow
         _programActions = new Button { Content = "•••", Flyout = flyout };
         _programActions.Classes.Add("small");
         AutomationProperties.SetName(_programActions, "Program actions");
-        ToolTip.SetTip(_programActions, "Still image, recording format and folder, Program scopes");
+        ToolTip.SetTip(_programActions, "Still image, recording format, sound and folder, Program scopes");
         foreach (var button in new[] { _recordButton, _programActions })
         {
             button.MinHeight = 28;
@@ -97,7 +108,7 @@ public sealed partial class MainWindow
             if (_closing) return;
             Directory.CreateDirectory(RecordingFolder);
             var path = RecordingFiles.Next(RecordingFolder, DateTime.Now, ".mp4");
-            _preview.ProgramRecorder = new(ffmpeg, _recordingEncoder, path, format.Height, format.Rate);
+            _preview.ProgramRecorder = new(ffmpeg, _recordingEncoder, path, format.Height, format.Rate, RecordedSource is null ? null : _recordingSound);
             _preview.RequestLiveFrame();
             SetStatus($"Recording Program · {path}");
         }
@@ -142,13 +153,14 @@ public sealed partial class MainWindow
             _recordButton.Classes.Set("active", true);
             _recordButton.IsEnabled = true;
             ToolTip.SetTip(_recordButton, $"Stop recording (F9)\n{recorder.FilePath}\n{recorder.Height}p · {recorder.FramesPerSecond} fps · " +
-                recorder.EncoderName + (recorder.MissedFrames > 0 ? $" · {recorder.MissedFrames} missed frames" : ""));
+                recorder.EncoderName + (recorder.HasSound ? " · with sound" : " · without sound") + (recorder.MissedFrames > 0 ? $" · {recorder.MissedFrames} missed frames" : ""));
             return;
         }
         _recordButton.Classes.Set("active", false);
         _recordButton.IsEnabled = !_startingRecording && _finishingRecording is null;
         _recordButton.Content = _finishingRecording is null ? "● Rec" : "Saving…";
-        ToolTip.SetTip(_recordButton, $"Record Program as a silent {_settings.RecordingHeight}p · {_settings.RecordingFramesPerSecond} fps video (F9)");
+        ToolTip.SetTip(_recordButton, $"Record Program as a {_settings.RecordingHeight}p · {_settings.RecordingFramesPerSecond} fps video (F9)\n" +
+            (RecordedSource is { } source ? $"With the sound of {source}" : "Without sound · choose an input in the Audio tab"));
     }
 
     private void RecordingHeartbeat()

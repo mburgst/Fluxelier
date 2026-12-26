@@ -14,6 +14,9 @@ public sealed partial class MainWindow
     private readonly ProgressBar _beatPhase = new() { Minimum = 0, Maximum = 1, MinWidth = 0, Width = 64, Height = 4 };
     private Button _cancelQueued = null!, _tap = null!;
     private Control _transportPanel = null!;
+    private const string TempoTip = "30–300 BPM · tempo changes preserve the current beat phase";
+    private string TempoTab => _midiClockDevice is null ? "Audio" : "MIDI";
+    private string TempoSource => _midiClockDevice is { } device ? $"the MIDI clock of {device}" : "the music";
     private DispatcherTimer? _transportTimer;
 
     private Control BuildTransportPanel()
@@ -25,7 +28,7 @@ public sealed partial class MainWindow
         ToolTip.SetTip(sync,"Set this moment to beat 1 of the four-beat bar · queued clips move to the next grid boundary · playing clips keep running");
         ToolTip.SetTip(_tap,"Tap on the beat · 2–8 taps estimate BPM · MIDI Learn is in the MIDI tab");
         ToolTip.SetTip(_launchGrid,"Clip and column starts follow this grid. Immediate releases queued starts now.");
-        ToolTip.SetTip(_tempo,"30–300 BPM · tempo changes preserve the current beat phase");
+        ToolTip.SetShowOnDisabled(_tempo, true);
         _cancelQueued = Ui.Button("Cancel queued",() => _engine.CancelQueuedLaunches(),"small"); _cancelQueued.MinHeight = 36;
         var phase = Ui.Stack(_beatLabel,_beatPhase); phase.Spacing = 3;
         // Reserve room for the status so queue changes keep the action and matrix in place.
@@ -45,7 +48,7 @@ public sealed partial class MainWindow
     private void StartTransportTimer()
     {
         _transportTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        _transportTimer.Tick += (_,_) => { AdvanceMidiClock(); _nodeSession?.AdvanceScheduledCues(); _nodeSession?.AdvanceMediaTime(); _engine.AdvanceTransport(); _engine.AdvancePerformance(); _media.CompletePlayback(_engine); _engine.AdvanceShow(); RefreshCompletedClip(); RefreshBeatPhase(); };
+        _transportTimer.Tick += (_,_) => { AdvanceMidiClock(); AdvanceAudio(); _nodeSession?.AdvanceScheduledCues(); _nodeSession?.AdvanceMediaTime(); _engine.AdvanceTransport(); _engine.AdvancePerformance(); _media.CompletePlayback(_engine); _engine.AdvanceShow(); RefreshCompletedClip(); RefreshBeatPhase(); };
         _transportTimer.Tick += (_, _) =>
         {
             if (!IsPresentationSet && _clock.ElapsedMilliseconds >= _nextLiveCueRefresh)
@@ -59,6 +62,7 @@ public sealed partial class MainWindow
         if (IsPresentationSet) return;
         _tempo.Value = (decimal)_engine.Project.TempoBpm;
         _tempo.IsEnabled = _tap.IsEnabled = !_engine.FollowsExternalClock;
+        ToolTip.SetTip(_tempo, _engine.FollowsExternalClock ? $"The tempo follows {TempoSource} · change this in the {TempoTab} tab" : TempoTip);
         _launchGrid.SelectedIndex = (int)_engine.Project.LaunchQuantization;
         var queued = _engine.QueuedLaunches;
         _cancelQueued.IsEnabled = queued.Count > 0 || _engine.CueQueued || _engine.FollowActive;
@@ -70,7 +74,7 @@ public sealed partial class MainWindow
     {
         if (IsPresentationSet) return;
         var beat = _engine.Transport.Position;
-        var label = $"{(_engine.FollowsExternalClock ? "MIDI" : "Beat")} {(int)Math.Floor(beat)%4+1} / 4";
+        var label = $"{(_engine.FollowsExternalClock ? TempoTab : "Beat")} {(int)Math.Floor(beat)%4+1} / 4";
         if (_beatLabel.Text != label) _beatLabel.Text = label;
         _beatPhase.Value = beat-Math.Floor(beat);
     }

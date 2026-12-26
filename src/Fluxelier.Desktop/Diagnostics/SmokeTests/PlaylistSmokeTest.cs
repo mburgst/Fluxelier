@@ -282,7 +282,7 @@ public sealed partial class MainWindow
         fixture.SetClip(schedule.Id, 0, blue with { Id = Guid.NewGuid(), Slide = null });
         fixture.SetClip(schedule.Id, 2, green with { Id = Guid.NewGuid() });
         _engine.Load(fixture.Project);
-        _inspector.SelectedIndex = 3;
+        _inspector.SelectedIndex = SetTab;
         _setMode.SelectedIndex = 1;
         Check(IsPresentationSet && Equals(_showOrPlaylists.Content,"Playlists"), "Set inspector switches the matrix to Presentation");
         Select(menu.Id, 0, false);

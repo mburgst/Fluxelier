@@ -35,7 +35,10 @@ public sealed partial class MainWindow
     private void SetMidiClockDevice(string? device)
     {
         _midiClockDevice = _settings.MidiClockDevice = device;
+        if (device is not null) _settings.Audio.Tempo = false;
         SaveSettings();
+        RefreshAudioChoices();
+        RefreshAudioStatus();
         _midiClock.Reset();
         _midiClockSeen = false;
         _engine.ReleaseClock();
