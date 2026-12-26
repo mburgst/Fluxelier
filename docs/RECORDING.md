@@ -8,17 +8,18 @@ The **•••** button next to it holds the rest:
 | --- | --- |
 | **Save still image** (**F8**) | Saves Program as a PNG file with 1920 × 1080 pixels |
 | **Recording format** | 720p or 1080p, with 30 or 60 frames per second |
+| **Record sound** | Adds the sound of the input chosen in the [Audio tab](AUDIO.md) |
 | **Recording folder…** | Chooses another folder. The default is `Fluxelier` in your Videos folder. |
 | **Open recording folder** | Shows the files in Explorer |
 | **Program scopes…** | Opens waveform and RGB parade |
 
-The file names contain the start time, for example `Fluxelier 2026-12-25 23-31-05.mp4`. An existing file is never replaced. Format and folder belong to the computer and are not part of the set.
+The file names contain the start time, for example `Fluxelier 2026-12-25 23-31-05.mp4`. An existing file is never replaced. Format, sound and folder belong to the computer and are not part of the set.
 
 ## What is recorded
 
 - The picture includes effects, master fader and blackout, like the main output. Output profiles, slices and test patterns are not applied. A canvas with another aspect ratio gets black borders.
 - In Presentation mode, the recording shows the feed that is displayed in Program, which is the feed of the selected row.
-- The file has no sound. Fluxelier mixes no audio.
+- The file has no sound at first. With **Record sound**, it contains the sound of the input chosen in the [Audio tab](AUDIO.md) in stereo (AAC, 192 kbit/s). If the input is changed or lost during a recording, the gap stays silent and picture and sound remain in step.
 - The recording runs in real time as long as the encoder keeps up. If Program stands still, the last image is repeated until something changes.
 - The recording uses the preview of the main window. While that window is minimized, no new images are drawn and the recording repeats the last one. Move the window behind others instead.
 
@@ -38,6 +39,6 @@ The file stays playable up to the last seconds if Fluxelier or the computer stop
 
 ## Implementation
 
-`Rendering/ProgramReadback.cs` draws Program at the recording size, copies it into one of three pixel buffers on the graphics card and collects it in a later GL callback once its fence has been reached. `Media/ProgramRecorder.cs` owns five image buffers, one writer thread and one FFmpeg process. It assigns each image to an output frame by its capture time and fills gaps with the previous image. After two seconds of backlog it skips the missing time instead of collecting ever more repeats. The MP4 file is written in fragments and turned into a normal MP4 at the end, provided that the installed FFmpeg supports it.
+`Rendering/ProgramReadback.cs` draws Program at the recording size, copies it into one of three pixel buffers on the graphics card and collects it in a later GL callback once its fence has been reached. `Media/ProgramRecorder.cs` owns five image buffers, one writer thread and one FFmpeg process. It assigns each image to an output frame by its capture time and fills gaps with the previous image. With sound, `Media/RawAvi.cs` sends images and samples through one pipe, because FFmpeg waits for both when it reads two. The sound follows half a second behind the images, so late blocks of the device still arrive in time. `Media/RecordingSound.cs` holds the samples on the same time axis as the images. After two seconds of backlog it skips the missing time instead of collecting ever more repeats. The MP4 file is written in fragments and turned into a normal MP4 at the end, provided that the installed FFmpeg supports it.
 
-Tests encode synthetic images, decode the file and check its orientation, frame rate, length and the error path. The GPU/UI suite records the real Program picture and saves a still image. It runs with software rendering and without a hardware encoder.
+Tests encode synthetic images, decode the file and check its orientation, frame rate, length and the error path. Further tests check the position of recorded sound, gaps, and devices whose clock runs fast or slow. The GPU/UI suite records the real Program picture, saves a still image, and records a moment in which picture and sound change together. It runs with software rendering and without a hardware encoder.

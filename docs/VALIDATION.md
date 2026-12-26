@@ -1,5 +1,19 @@
 # Test status of December 26, 2026
 
+## Sound input, tempo from music and recorded sound
+
+The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. 970 .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed, including the new checks for sound. The scope `compact-layout` passed as well. No release package was built.
+
+**Windows devices.** The runner has no sound card. For one additional run, a virtual sound card (VB-CABLE) was installed, and a file with a rhythm of 128 BPM was played. System sound, both outputs and the input were opened one after the other. All four delivered the sound with the same peak level, about 25 ms after it was played in the median and 45 ms at most. The tempo of 128 BPM was found within 4.8 to 5.1 seconds. A recording with system sound contained the rhythm and continued after the input had been switched off and on again. Real sound cards, microphones, mixers and unplugging a device were not tested. The virtual sound card is not part of the regular tests.
+
+**Tempo and beat.** The suite feeds computed music of 128 BPM through the entry point of the device thread. The tempo was exact and the beat was off by less than 0.01 beats. The detection was also compared with 49 computed rhythms between 80 and 178 BPM, seven of each style. House, techno and breaks were always counted correctly. Drum and bass was always counted half as fast. Dembow was counted twice as fast in two cases and hip-hop in four. **½ ×** and **2 ×** correct this. The tempo of trap was always right, but in four cases the beat was half a beat off, which **Sync 1** corrects.
+
+Of five pieces of recorded music, four were followed from 5 to 9 seconds after the start until the end. In a Hungarian dance with a changing tempo, the detection followed for about 20 seconds and then returned manual control. Speech, noise, silence and a steady tone were not followed. The comparison took less than 1 % of the playing time as computing time. The sounds are not part of the repository.
+
+**Recorded sound.** The suite switches to blackout and plays a click at the same moment. In the file, the picture changed 30 to 80 ms after the click, with software rendering and 30 frames per second. Tests with devices that run up to 0.05 % too fast or too slow and with gaps show that the sound stays in place.
+
+**Interface.** The Audio tab was checked visually in screen captures at 1920 × 1080 and 1100 × 720 while it was listening to the virtual sound card.
+
 ## Recording, MIDI clock, prepared loops and interface
 
 The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. 949 .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with 3,792 checks. No release package was built.

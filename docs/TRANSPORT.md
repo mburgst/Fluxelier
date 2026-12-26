@@ -19,12 +19,16 @@ Fluxelier can follow the tempo of a DJ program, a drum machine or a sequencer. C
 
 Programs on the same computer need a virtual MIDI cable, for example loopMIDI. Windows usually lets only one program open a MIDI input at a time.
 
-The tempo is averaged over about two seconds and shown in steps of 0.1 BPM. A jump in tempo is recognized within about one beat. Clips with **Set tempo**, beat effects and the launch grid follow the same clock. Fluxelier does not send a MIDI clock and does not detect beats in audio.
+The tempo is averaged over about two seconds and shown in steps of 0.1 BPM. A jump in tempo is recognized within about one beat. Clips with **Set tempo**, beat effects and the launch grid follow the same clock. Fluxelier does not send a MIDI clock.
+
+## Tempo from the music
+
+Without a MIDI clock, Fluxelier can detect tempo and beat in a sound input. Choose the input in the **Audio** tab and switch on **Tempo from this sound**. The controls are locked in the same way as with a MIDI clock, and **Sync 1** sets the first beat of the bar. Only one of the two sources can be active. [Sound input](AUDIO.md#tempo-from-the-music)
 
 ## State contract
 
 - `Core/MidiClockFollower.cs` receives pulses on the driver's thread and fits a line through the last 48 to 240 of them. Three pulses in a row outside the expected range start a new measurement. A gap of more than 0.35 seconds, or six pulses at slow tempos, counts as signal loss.
-- `MixerEngine.FollowClock` runs with the 16 ms timer of the control owner. It corrects a phase error of up to 0.2 beats in small steps, so beats do not run backwards. A larger error moves the beat at once and reschedules queued launches like **Sync 1**. Only the position within the bar of four is adopted.
+- `MixerEngine.FollowClock` runs with the 16 ms timer of the control owner. It corrects a phase error of up to 0.2 beats in small steps, so beats do not run backwards. A larger error moves the beat at once and reschedules queued launches like **Sync 1**. Only the position within the bar of four is adopted. A source that knows the beat but not the bar, such as detected music, is only compared with the nearest beat.
 
 - `Core/BeatClock.cs` measures monotonic time through an injectable `TimeProvider`. Tempo changes set a new anchor at the same phase; no wall clock time is used. Next beat/bar always means the next boundary, even for a request exactly on a boundary.
 - `Core/PerformanceTransport.cs` holds at most one `QueuedLaunch` per layer: stable layer ID, clip ID and target beat. A later clip request only replaces this layer. A column launch replaces the entire previous launch plan.

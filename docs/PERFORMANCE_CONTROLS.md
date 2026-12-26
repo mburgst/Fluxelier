@@ -63,9 +63,12 @@ Schema **11** stores eight macro IDs/names/base values/bindings, the XY assignme
 Driver configurations, look values and curves use immutable collections. Target availability is prepared on the control owner after structure, effect or configuration changes and read by the renderer as an immutable lookup. Only effects that need it get resolved copies; nothing is written back into project values. GL passes, premultiplied alpha and the final master/blackout stay unchanged. Automation phases and a running recording/playback are runtime state.
 
 Desktop and node contain the same Perform and render path. In 0.30, there are no new remote commands for macros, looks or gestures, no common bar start between computers and no frame sync. The existing remote faders can take over like local manual faders. From 0.31, [Show](SHOW_PLAYBACK.md) adds media preparation, clip fades, A/B and manual cues. Extended node deployment and synchronization remain separate work.
-## Local audio input and OSC
 
-After **Start input**, **Perform → Audio analysis…** reads an explicitly selected Windows audio input. Bass, mids and highs can each be assigned to a macro. **Attack**, **Release** and **Input gain** adjust the response. The assignments apply to the open analysis window. **Stop input** or closing releases the input. Fluxelier does not output audio.
+## Sound levels
+
+Bass, mids and highs of a sound input can each move a macro. **Audio input…** opens the tab with the settings. While the input runs, the macro shows **Audio input** as its driver. Its stored value stays unchanged. [Sound input](AUDIO.md#levels-on-macros)
+
+## OSC
 
 **MIDI → OSC…** offers an optional listener on `127.0.0.1`. The default port is 9000. OSC uses UDP. OSCQuery provides the readable address tree and `/?HOST_INFO` over HTTP on the same port. Displaying current values, WebSocket and automatic discovery are not part of this scope.
 

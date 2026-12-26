@@ -19,7 +19,7 @@
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
 | **Presentation** | One playlist per row with timing and transitions, playable on separate computers |
-| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, tempo from a MIDI clock, macros, LFOs and audio analysis |
+| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
 | **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera, recording as MP4 |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
@@ -63,7 +63,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 | **Layer controls** | On the left **M** mutes, **■** stops and **FX** opens the layer effects. The fader on the right sets the opacity. |
 | **Program** (top right) | The live mix as it goes to the output, with its frame rate. **● Rec** records it, **•••** saves a still image and opens the scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
-| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices, mappings and tempo from a MIDI clock. **Set**: mode, quality, outputs, layer settings. |
+| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices, mappings and tempo from a MIDI clock. **Audio**: sound input for macros, tempo and recordings. **Set**: mode, quality, outputs, layer settings. |
 | **Bottom bar** | Tempo with **Tap**, the launch grid (immediate, next beat or next bar), selection and clipboard, clip speed and beat length |
 
 **Lock edits** protects the set during a show: launches, faders and cues keep working, changes to the content do not. The **Media library** holds all sources of a set, including those that are not placed in the matrix. It also finds and relinks missing files.
@@ -91,7 +91,7 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
                                                                 ├→ A/B groups → Master effects → Master fader → Blackout → Outputs
 ```
 
-- **Launching.** Click a tile, press a MIDI pad or launch a column. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field or the MIDI clock of a DJ program.
+- **Launching.** Click a tile, press a MIDI pad or launch a column. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field, the MIDI clock of a DJ program or the [music itself](docs/AUDIO.md#tempo-from-the-music).
 - **Mixing.** Set the opacity per layer and one of 24 blend modes per clip. Two groups, A and B, can be crossfaded as a whole.
 - **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
 - **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO.
@@ -143,7 +143,7 @@ A cue stores which clip starts on which layer, optionally with a look for the fa
 
 ## Perform
 
-**Perform** moves many values with one control. Each of the eight macros can move up to 16 targets, and an XY pad plays two macros at once. LFOs run in beats or seconds, **Looks** recall stored values and **Morph** blends between two looks. **Audio analysis…** maps bass, mids and highs of an audio input to macros.
+**Perform** moves many values with one control. Each of the eight macros can move up to 16 targets, and an XY pad plays two macros at once. LFOs run in beats or seconds, **Looks** recall stored values and **Morph** blends between two looks. The **Audio** tab lets bass, mids and highs of a sound input move macros.
 
 ![Perform window with macros and the XY pad](docs/images/perform.webp)
 

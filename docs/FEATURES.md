@@ -12,7 +12,7 @@ An independent open source VJ project for the Innovation Day on **6 November 202
 
 **Running a show.** A compact matrix, Program with cue controls and scopes, a moving cue rehearsal, Go after the current loop and four cue points per video or GIF clip. Text, countdowns and lower thirds can be placed under **Set → Add content** and edited in the clip menu. The effect chain adds alpha contours, directional and radial blur, freeze and beat stutter, directional particles, RGB/luma curves, masked 3D LUTs and your own ISF filters. Slices support free polygon masks. [Show](SHOW_PLAYBACK.md) · [Effects](EFFECTS.md) · [Output mapping](OUTPUT_MAPPING.md)
 
-**Perform → Audio analysis…** can map the bass, mids and highs of a local input to macros. **MIDI → OSC…** offers OSC and OSCQuery for companion software on the same Windows computer. [Audio and local control](PERFORMANCE_CONTROLS.md#local-audio-input-and-osc)
+The **Audio** tab listens to a sound input or to everything the computer plays. Bass, mids and highs can move macros, and the tempo can follow the music. [Sound input](AUDIO.md) **MIDI → OSC…** offers OSC and OSCQuery for companion software on the same Windows computer. [Local control](PERFORMANCE_CONTROLS.md#osc)
 
 The clip transport adds reverse, ping-pong and a temporary beat looper. Clip keyframes control effects and manual speed ramps. Local video proxies can be explicitly assigned to an original source. [Clip playback](CLIP_PLAYBACK.md)
 
@@ -164,8 +164,9 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 - An original light ribbon icon for the executable, taskbar and windows. The main window shows the Fluxelier wordmark next to a narrow amber bar. [Icon, origin and prompt](BRANDING.md). [Naming decision](NAME_IDEAS.md).
 - Versioned Windows x64 releases with a runnable `Fluxelier.exe`, ZIP, SHA256 checksum and file manifest. A native runtime check before the app starts; no bundled .NET runtime and no SDK. **Save ▾ → System info…** shows the version, runtime, graphics device, media tools and hints when FFmpeg is missing.
 
-- **Recording and still images.** **● Rec** or **F9** records Program as a silent MP4 file with 720p or 1080p at 30 or 60 frames per second. **F8** saves a PNG file. A hardware encoder is used if one works. [Recording](RECORDING.md)
+- **Recording and still images.** **● Rec** or **F9** records Program as an MP4 file with 720p or 1080p at 30 or 60 frames per second, if you like with the sound of an input. **F8** saves a PNG file. A hardware encoder is used if one works. [Recording](RECORDING.md)
 - **Tempo from a MIDI clock.** The tempo can follow a DJ program, drum machine or sequencer, including Start, Stop and song position. [MIDI clock](TRANSPORT.md#tempo-from-a-midi-clock)
+- **Sound input.** Microphones, line inputs and the sound of the computer run in the background and drive macros, tempo and recordings. [Sound input](AUDIO.md)
 - **Open ▾** lists the last eight sets and starts an empty set or the demo set. The list belongs to the computer and not to the set. **F1** shows all keyboard shortcuts.
 
 - **Portable session packages.** **Save ▾ → Export portable package…** copies the whole media library into a `.mixpack` file, including unplaced sources, effects, MIDI mappings and shader textures. **Open** opens the set stopped. When saving as a normal session, Fluxelier puts the package media into the companion folder `<Setname>.media`. [Guide and limits](SESSION_PACKAGES.md).
@@ -394,8 +395,8 @@ The MIDI extension tests synthetic input through the actual app handlers, pickup
 
 - File videos are decoded on the CPU at 30 FPS, with a selectable set resolution up to 3840 × 2160 or the original resolution per clip. The GPU composition uses the window or canvas resolution. The 4K check covers synthetic image detail. Proof of performance for several simultaneous 4K videos is still outstanding.
 - By default, images are fitted into the chosen media resolution with transparent borders. In original mode, limits of 16,384 pixels per edge, 35.4 MP per source and the GPU's texture limit apply. In **4K · source detail**, up to 3840 × 2160 pixels of a UHD image file stay available for the first active clip effect **Transform**.
-- Preview and output render separately. Identical mapped output windows can draw one GPU image together. A recording contains Program without output mapping and without sound. Offline export of a set and frame lock between monitors are open.
-- Live scrubbing, automatic beat detection, sending a MIDI clock and frame-accurate starts remain open. The timeline in the trim editor controls the source preview. VJ loops with **Set tempo** follow the set BPM. Reverse and ping-pong playback are available for media with a known range. [Clip playback](CLIP_PLAYBACK.md)
+- Preview and output render separately. Identical mapped output windows can draw one GPU image together. A recording contains Program without output mapping. Offline export of a set and frame lock between monitors are open.
+- Live scrubbing, detecting the first beat of a bar in music, sending a MIDI clock and frame-accurate starts remain open. The timeline in the trim editor controls the source preview. VJ loops with **Set tempo** follow the set BPM. Reverse and ping-pong playback are available for media with a known range. [Clip playback](CLIP_PLAYBACK.md)
 - Single YouTube videos and limited single-pass Shadertoy imports are available; Shadertoy buffers/feedback and API/JSON channel imports, playlists, a queue for multiple links and resumable downloads are still open. Audio is not output.
 - Portable project packages, relative paths and relinking are available. Opt-in package deployment distributes the set and media to nodes; incremental transfers and automatic resumption are missing.
 - Effect chains cost additional GPU passes. The editor shows their number. Fine pixel-dependent details can differ between preview and output. Numeric macros/modulators, selective looks, named multi-parameters and a searchable preset library with a demo preview are available.
