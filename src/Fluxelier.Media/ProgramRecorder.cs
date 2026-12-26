@@ -2,29 +2,34 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Fluxelier.Media;
 
 /// <summary>
-/// Encodes the Program image into one silent video file. The GL callback only hands over finished frames;
-/// a dedicated thread owns the FFmpeg pipe, keeps the constant frame rate and closes the file.
+/// Encodes the Program image and an optional sound input into one video file. The GL callback only hands over finished
+/// frames; a dedicated thread owns the FFmpeg pipe, keeps the constant frame rate and closes the file.
 /// </summary>
 internal sealed class ProgramRecorder
 {
     internal const int FrameBuffers = 5;
     private static readonly TimeSpan IdleRepeat = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan FinishTimeout = TimeSpan.FromSeconds(20);
+    // Sound blocks reach the application later than the image of the same moment.
+    private const int SoundDelay = RecordingSound.SampleRate / 2, SoundBlock = RecordingSound.SampleRate / 50;
     private readonly ConcurrentQueue<byte[]> _free = [];
     private readonly BlockingCollection<(byte[] Pixels, long Timestamp)> _filled = [];
     private readonly RecordingEncoder _encoder;
+    private readonly RecordingSound? _sound;
     private readonly Process _process;
     private readonly Task<string> _errors;
     private readonly long _origin = Stopwatch.GetTimestamp();
     private long _lastSlot = -1, _written, _missed, _skipped;
     private string? _error;
 
-    internal ProgramRecorder(string executable, RecordingEncoder encoder, string path, int height, int framesPerSecond)
+    internal ProgramRecorder(string executable, RecordingEncoder encoder, string path, int height, int framesPerSecond,
+        RecordingSound? sound = null)
     {
         if (height is not (720 or 1080)) throw new ArgumentOutOfRangeException(nameof(height));
         if (framesPerSecond is not (30 or 60)) throw new ArgumentOutOfRangeException(nameof(framesPerSecond));
@@ -33,6 +38,7 @@ internal sealed class ProgramRecorder
         Width = height * 16 / 9;
         FramesPerSecond = framesPerSecond;
         _encoder = encoder;
+        _sound = sound;
         for (var i = 0; i < FrameBuffers; i++) _free.Enqueue(GC.AllocateUninitializedArray<byte>(Width * Height * 4));
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8 };
@@ -47,6 +53,7 @@ internal sealed class ProgramRecorder
     internal int Height { get; }
     internal int FramesPerSecond { get; }
     internal string EncoderName => _encoder.Label;
+    internal bool HasSound => _sound is not null;
     internal Task Completion { get; }
     internal string? Error => Volatile.Read(ref _error);
     internal TimeSpan Duration => TimeSpan.FromSeconds(Interlocked.Read(ref _written) / (double)FramesPerSecond);
@@ -96,11 +103,13 @@ internal sealed class ProgramRecorder
     private void Run()
     {
         byte[]? image = null;
-        long origin = 0, written = 0;
+        long origin = 0, written = 0, soundWritten = 0;
+        var soundBlock = new byte[SoundDelay * 2 * RawAvi.SoundFrameBytes];
         try
         {
             using (var pipe = _process.StandardInput.BaseStream)
             {
+                pipe.Write(RawAvi.Header(Width, Height, FramesPerSecond, _sound is not null));
                 while (!_filled.IsCompleted)
                 {
                     if (_filled.TryTake(out var frame, IdleRepeat))
@@ -126,7 +135,11 @@ internal sealed class ProgramRecorder
                     Interlocked.Add(ref _skipped, behind);
                     origin += (long)(behind * (double)Stopwatch.Frequency / FramesPerSecond);
                 }
-                if (image is not null) Repeat(Slot(Stopwatch.GetTimestamp(), origin));
+                if (image is not null)
+                {
+                    Repeat(Slot(Stopwatch.GetTimestamp(), origin));
+                    WriteSound(delay: 0);
+                }
 
                 void Repeat(long until)
                 {
@@ -135,8 +148,27 @@ internal sealed class ProgramRecorder
                 }
                 void Write(byte[] pixels)
                 {
+                    pipe.Write(RawAvi.ImageChunk(pixels.Length));
                     pipe.Write(pixels);
                     Interlocked.Exchange(ref _written, ++written);
+                    WriteSound(SoundDelay);
+                }
+                // Sound never runs ahead of the image, so both end together and skipped time disappears from both.
+                void WriteSound(int delay)
+                {
+                    if (_sound is null) return;
+                    var start = _sound.Position(origin);
+                    var until = Math.Min(written * RecordingSound.SampleRate / FramesPerSecond,
+                        _sound.Position(Stopwatch.GetTimestamp()) - start - delay);
+                    if (delay == 0) until = written * RecordingSound.SampleRate / FramesPerSecond;
+                    while (until - soundWritten >= (delay == 0 ? 1 : SoundBlock))
+                    {
+                        var bytes = soundBlock.AsSpan(0, (int)Math.Min(soundBlock.Length, (until - soundWritten) * RawAvi.SoundFrameBytes));
+                        _sound.Read(start + soundWritten, MemoryMarshal.Cast<byte, short>(bytes));
+                        pipe.Write(RawAvi.SoundChunk(bytes.Length));
+                        pipe.Write(bytes);
+                        soundWritten += bytes.Length / RawAvi.SoundFrameBytes;
+                    }
                 }
             }
             if (!_process.WaitForExit(FinishTimeout)) throw new IOException("The video encoder did not finish the file.");
@@ -182,9 +214,8 @@ internal sealed class ProgramRecorder
 
     private IEnumerable<string> Arguments() =>
     [
-        "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb0",
-        "-s:v", $"{Width}x{Height}", "-r", FramesPerSecond.ToString(CultureInfo.InvariantCulture), "-i", "pipe:0",
-        "-an", "-sn", "-dn", "-vf", $"vflip,scale=out_color_matrix=bt709:out_range=tv,format={_encoder.PixelFormat}," +
+        "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "avi", "-i", "pipe:0",
+        .. _sound is null ? Array.Empty<string>() : ["-c:a", "aac", "-b:a", "192k"], "-vf", $"vflip,scale=out_color_matrix=bt709:out_range=tv,format={_encoder.PixelFormat}," +
             "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709",
         .. _encoder.Arguments(Height, FramesPerSecond),
         "-movflags", _encoder.ContainerFlags, "-f", "mp4", "-y", FilePath
