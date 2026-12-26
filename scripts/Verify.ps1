@@ -22,13 +22,13 @@ try {
         & ./tools/ffmpeg/bin/ffmpeg.exe -hide_banner -loglevel error -f lavfi -i 'testsrc=size=160x90:rate=10' -t 1 -y artifacts/demo-animation.gif
         if ($LASTEXITCODE -ne 0) { throw 'GIF fixture failed.' }
         $report = Join-Path $taskRoot 'artifacts/gpu-smoke.json'
+        Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
         $exe = Join-Path $taskRoot 'src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe'
         $smokeProcess = Start-Process -FilePath $exe -ArgumentList "--smoke-test `"$report`"" -WindowStyle Hidden -PassThru
         # Keep the same bounded budget as the published-runtime suite. Software rendering needs more than six minutes.
         if (-not $smokeProcess.WaitForExit(900000)) { $smokeProcess.Kill($true); throw 'GPU smoke test timed out.' }
-        if ($smokeProcess.ExitCode -ne 0) { throw "GPU smoke test failed. See $report" }
-        $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-        if (-not $result.passed) { throw "GPU smoke test failed. See $report" }
+        $result = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw | ConvertFrom-Json }
+        if ($smokeProcess.ExitCode -ne 0 -or -not $result.passed) { throw "GPU smoke test failed. $($result.error) See $report" }
         Write-Output "GPU smoke test passed. Report: $report"
     }
 } finally { Pop-Location }

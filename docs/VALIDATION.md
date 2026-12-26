@@ -12,6 +12,8 @@ Of five pieces of recorded music, four were followed from 5 to 9 seconds after t
 
 **Recorded sound.** The suite switches to blackout and plays a click at the same moment. In the file, the picture changed 30 to 80 ms after the click, with software rendering and 30 frames per second. Tests with devices that run up to 0.05 % too fast or too slow and with gaps show that the sound stays in place.
 
+**An unstable check.** The suite sometimes failed at Motion Particles, once on `main` and once in six repetitions. The effect compares two images at least 1/30 s apart, and the check could hit a frame in between, for which nothing is drawn yet. The check now waits for the second image and requires that particles are drawn. The renderer was not changed. `Verify.ps1` now prints the reason when the suite fails.
+
 **Interface.** The Audio tab was checked visually in screen captures at 1920 × 1080 and 1100 × 720 while it was listening to the virtual sound card.
 
 ## Recording, MIDI clock, prepared loops and interface
