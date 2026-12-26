@@ -200,6 +200,6 @@ public sealed class SceneDetectionTests
             }
         }
 
-        public void Dispose() => File.Delete(Path);
+        public void Dispose() => TestFiles.Delete(Path);
     }
 }

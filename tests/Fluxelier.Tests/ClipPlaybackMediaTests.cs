@@ -474,14 +474,7 @@ public sealed class ClipPlaybackMediaTests
             using var process = Process.Start(start)!; var errors = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync(); Assert.True(process.ExitCode == 0,await errors);
         }
-        public void Dispose()
-        {
-            // A disposed source ends its FFmpeg processes in the background. Windows keeps their input locked until then.
-            for (var attempt = 0; ; attempt++)
-            {
-                try { File.Delete(Path); return; }
-                catch (IOException) when (attempt < 100) { Thread.Sleep(50); }
-            }
-        }
+        // A disposed source ends its FFmpeg processes in the background.
+        public void Dispose() => TestFiles.Delete(Path);
     }
 }
