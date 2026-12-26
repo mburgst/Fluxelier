@@ -66,6 +66,9 @@ public sealed partial class MainWindow
             if (effect.Kind == EffectKind.BeatStutter)
                 _engine.Execute(new(ControlAction.EffectParameter, EffectId: effect.Id, ParameterKey: "hold"), 1);
             await _preview.ProbeAsync();
+            // Particles compare two images at least 1/30 s apart. A frame in between draws none yet.
+            for (var attempt = 0; effect.Kind == EffectKind.MotionParticles && _preview.LastEffectPasses < 2 && attempt < 30; attempt++)
+                await _preview.ProbeAsync();
             var passes = _preview.LastEffectPasses;
             var expectedPasses = descriptor.Kind switch
             {
@@ -76,7 +79,7 @@ public sealed partial class MainWindow
                 EffectKind.AnamorphicStreaks => passes == 5,
                 EffectKind.LightRays => passes == 3,
                 EffectKind.ImageParticles or EffectKind.LumaMesh => passes == 2,
-                EffectKind.MotionParticles => passes is >= 1 and <= 3,
+                EffectKind.MotionParticles => passes is 2 or 3,
                 _ when TemporalEffects.Supports(descriptor.Kind) => passes is 1 or 2,
                 // The solid-color fixture can still be waiting for a usable depth map.
                 // The Spout/depth scenario verifies completed inference and actual pixels.
