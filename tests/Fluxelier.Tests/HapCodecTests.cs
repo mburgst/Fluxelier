@@ -56,6 +56,29 @@ public sealed class HapCodecTests
             Assert.Throws<InvalidDataException>(() => HapCodec.Decode(damaged, FrameFormat.Dxt1, new byte[16]));
     }
 
+    [Fact]
+    public void AStillCopyFitsATextureIntoItsCanvas()
+    {
+        var frame = new VideoFrame(320, 180);
+        Assert.Null(frame.Freeze(160, 160));
+        // One red block, 8 by 8 pixels: the canvas is wider, so both sides stay free.
+        byte[] red = [0x00, 0xF8, 0x00, 0xF8, 0, 0, 0, 0];
+        frame.PublishFileFrame([.. red, .. red, .. red, .. red], 8, 8, FrameFormat.Dxt1, default);
+        var copy = frame.Freeze(160, 160)!;
+        Assert.Equal((160, 90, FrameFormat.Rgba, (320, 180)), (copy.Width, copy.Height, copy.Format, copy.OriginalSize!.Value));
+        byte[] At(int x, int y) => copy.Pixels[((y * 160 + x) * 4)..((y * 160 + x) * 4 + 4)];
+        Assert.Equal([255, 0, 0, 255], At(80, 45));
+        Assert.Equal([255, 0, 0, 255], At(36, 89));
+        Assert.Equal([0, 0, 0, 0], At(34, 45));
+        Assert.Equal([0, 0, 0, 0], At(126, 0));
+
+        // Ordinary pixels of the same size stay as they are.
+        byte[] pixels = [.. Enumerable.Range(0, 32).Select(value => (byte)value)];
+        var plain = new VideoFrame(4, 2);
+        plain.Publish([.. pixels]);
+        Assert.Equal(pixels, plain.Freeze(640, 360)!.Pixels);
+    }
+
     [Theory]
     [InlineData("hap", FrameFormat.Dxt1, 1, "")] [InlineData("hap_alpha", FrameFormat.Dxt5, 1, "+faststart")] [InlineData("hap_q", FrameFormat.YCoCg, 4, "")]
     public async Task ARealMovieGivesThePicturesOfTheOrdinaryDecoder(string format, FrameFormat expected, int chunks, string flags)
@@ -124,7 +147,7 @@ public sealed class HapCodecTests
             await Run(FfmpegLocator.Find()!, "-f", "lavfi", "-i", "nullsrc=size=64x32:rate=30:duration=1,format=rgba,geq=r='N*8+4':g='255-N*8':b=0:a=255", "-c:v", "hap", "-y", movie.Path);
             var clip = MediaImport.FromFile(movie.Path) with { Playback = playback };
             movie.Source = new(clip, FfmpegLocator.Find()!, new(320, 180) { TakesTextures = textures }, true, null, false);
-            movie.Source.Frame.FileFramePublished += () =>
+            void Look()
             {
                 var frame = movie.Source.Frame;
                 lock (frame.SyncRoot)
@@ -133,8 +156,11 @@ public sealed class HapCodecTests
                     frame.CopyRgba(pixels);
                     lock (movie._seen) movie._seen.Add((pixels[(frame.Height / 2 * frame.Width + frame.Width / 2) * 4] / 8, frame.Format, frame.Width));
                 }
-            };
+            }
+            // A paused clip waits with its first picture, which can be there before anyone listens.
             await movie.Until(() => movie.Source.Frame.Version > 0);
+            Look();
+            movie.Source.Frame.FileFramePublished += Look;
             movie.Source.SetPaused(false);
             return movie;
         }
@@ -193,7 +219,7 @@ public sealed class HapCodecTests
         await movie.Until(() => movie.Seen.Any(frame => frame.Number >= 15));
         Assert.Equal(15, movie.Seen.First(frame => frame.Number >= 15).Number);
         movie.Source.GivePixels();
-        await movie.Until(() => movie.Source.Frame.Format == FrameFormat.Rgba);
+        await movie.Until(() => movie.Seen.Any(frame => frame.Format == FrameFormat.Rgba));
         var (number, _, width) = movie.Seen.First(frame => frame.Format == FrameFormat.Rgba);
         Assert.Equal(320, width);
         Assert.InRange(number, 14, 20);

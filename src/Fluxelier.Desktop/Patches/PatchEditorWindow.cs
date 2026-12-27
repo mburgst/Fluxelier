@@ -1187,7 +1187,6 @@ internal sealed partial class PatchEditorWindow : Window
 
         protected override void Draw(DrawingContext context)
         {
-            base.Render(context);
             var view = editor._scroll;
             var scale = editor._zoom;
             var step = 22 * scale * Math.Max(1, Math.Ceiling(.65 / scale));
@@ -1231,7 +1230,6 @@ internal sealed partial class PatchEditorWindow : Window
 
         protected override void Draw(DrawingContext context)
         {
-            base.Render(context);
             Wire? inspected = null;
             CablePort? highlighted = editor._followedCable?.Inlet;
             if (editor._inspectedMixInput is { } slotToInspect) highlighted = new(editor._selected, slotToInspect);

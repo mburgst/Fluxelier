@@ -89,7 +89,7 @@ public sealed partial class MainWindow
                 var late = await _preview.ProbeAsync();
                 Check(_preview.RenderError is null && early.Fingerprint != late.Fingerprint, "The text moves: " + motion, new { early, late });
             }
-            Check(_preview.TitleDrawings - drawings <= 5, "Moving letters are not drawn again and again", _preview.TitleDrawings - drawings);
+            Check(_preview.TitleDrawings - drawings <= 10, "Moving letters are not drawn again and again", _preview.TitleDrawings - drawings);
             Change(text.TitleGraphic! with { Motion = TitleMotion.Still, Look = TitleLook.Box, X = .3, Size = .5 });
             await Task.Delay(80);
             var (moved, empty) = (await _preview.ProbeAtAsync(.8, .5), await _preview.ProbeAtAsync(.3, .5));

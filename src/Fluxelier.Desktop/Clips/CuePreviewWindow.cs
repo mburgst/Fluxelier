@@ -47,7 +47,7 @@ internal sealed class CuePreviewWindow : Window
             var previewLayer = engine.Find(layer.Id)!;
             previewLayer.ActiveSlot = previewLayer.Clips.FindIndex(value => value?.Id == clip.Id);
             var source = target is not null ? media.PreparedFrame(layer.Id) : media.FrameFor(layer.Id);
-            var frame = Freeze(source);
+            var frame = source?.Freeze(640, 360);
             if (clip.Kind is not (SourceKind.Generator or SourceKind.Shader) && frame is null) missing.Add(layer.Name);
             stills.Add(layer.Id, new(frame, target is not null ? 0 : layer.TimeSeconds));
         }
@@ -81,34 +81,5 @@ internal sealed class CuePreviewWindow : Window
     {
         _renderStatus.Text = Surface.RenderError;
         _renderStatus.IsVisible = _renderStatus.Text is not null;
-    }
-
-    private static VideoFrame? Freeze(VideoFrame? source)
-    {
-        if (source is null || source.Version == 0) return null;
-        var scale = Math.Min(1, Math.Min(640d / source.Width, 360d / source.Height));
-        var width = Math.Max(1, (int)Math.Floor(source.Width * scale));
-        var height = Math.Max(1, (int)Math.Floor(source.Height * scale));
-        var frozen = new VideoFrame(width, height) { OriginalSize = source.OriginalSize ?? (source.Width, source.Height) };
-        lock (source.SyncRoot)
-        {
-            var pixels = source.Pixels;
-            var dest = frozen.Pixels;
-            if (width == source.Width && height == source.Height) pixels.CopyTo(dest, 0);
-            else
-            {
-                for (var y = 0; y < height; y++)
-                {
-                    var sourceRow = y * source.Height / height * source.Width;
-                    for (var x = 0; x < width; x++)
-                    {
-                        var offset = 4 * (sourceRow + x * source.Width / width);
-                        pixels.AsSpan(offset, 4).CopyTo(dest.AsSpan(4 * (y * width + x), 4));
-                    }
-                }
-            }
-        }
-        frozen.Publish(frozen.Pixels);
-        return frozen;
     }
 }

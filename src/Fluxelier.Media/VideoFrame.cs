@@ -85,6 +85,40 @@ public sealed class VideoFrame(int width, int height)
     /// <summary>Call under SyncRoot. Copies the frame as ordinary pixels, whatever its format is.</summary>
     public void CopyRgba(Span<byte> rgba) => HapCodec.ToRgba(Format, Pixels, Width, Height, rgba);
 
+    /// <summary>A copy for still previews, not larger than given. Null before the first publication.</summary>
+    public VideoFrame? Freeze(int maximumWidth, int maximumHeight)
+    {
+        lock (SyncRoot)
+        {
+            if (Version == 0) return null;
+            var picture = Pixels;
+            var (canvas, acrossScale, downScale) = ((Width, Height), 1d, 1d);
+            if (Format != FrameFormat.Rgba)
+            {
+                picture = new byte[Width * Height * 4];
+                CopyRgba(picture);
+                // The copy holds the whole canvas, like every other frame of ordinary pixels.
+                var aspect = (double)Width / Height * Canvas.Height / Canvas.Width;
+                (canvas, acrossScale, downScale) = (Canvas, Math.Max(1, 1 / aspect), Math.Max(1, aspect));
+            }
+            var scale = Math.Min(1, Math.Min((double)maximumWidth / canvas.Width, (double)maximumHeight / canvas.Height));
+            var (width, height) = (Math.Max(1, (int)(canvas.Width * scale)), Math.Max(1, (int)(canvas.Height * scale)));
+            var copy = new VideoFrame(width, height) { OriginalSize = OriginalSize ?? canvas };
+            for (var y = 0; y < height; y++)
+            {
+                var row = (int)Math.Floor((((y + .5) / height - .5) * downScale + .5) * Height);
+                if (row < 0 || row >= Height) continue;
+                for (var x = 0; x < width; x++)
+                {
+                    var column = (int)Math.Floor((((x + .5) / width - .5) * acrossScale + .5) * Width);
+                    if (column >= 0 && column < Width) picture.AsSpan((row * Width + column) * 4, 4).CopyTo(copy.Pixels.AsSpan((y * width + x) * 4, 4));
+                }
+            }
+            copy.Publish(copy.Pixels);
+            return copy;
+        }
+    }
+
     /// <summary>The serial file decoder owns completeFrame and the spare until publication.</summary>
     internal byte[] PublishFileFrame(byte[] completeFrame, CancellationToken cancellation = default) =>
         PublishFileFrame(completeFrame, Width, Height, FrameFormat.Rgba, cancellation);

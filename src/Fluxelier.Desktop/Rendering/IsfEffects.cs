@@ -70,7 +70,11 @@ public sealed partial class MixerSurface
                 case IsfInputType.Choice: gl.Uniform1(location, input.Choices[(int)Math.Round(effect.Parameter(input.Name) * (input.Choices.Length - 1))]); break;
                 case IsfInputType.Float: gl.Uniform1(location, Real(0)); break;
                 case IsfInputType.Point: gl.Uniform2(location, Real(0), Real(1)); break;
-                case IsfInputType.Color: gl.Uniform4(location, Real(0), Real(1), Real(2), Real(3)); break;
+                case IsfInputType.Color:
+                    // The range of a channel is only there for its display in percent.
+                    float Channel(int index) => (float)effect.Parameter(input.Parameters[index].Key);
+                    gl.Uniform4(location, Channel(0), Channel(1), Channel(2), Channel(3));
+                    break;
             }
         }
     }
