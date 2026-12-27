@@ -183,7 +183,7 @@ internal sealed class PlaylistWindow : Window
     private void ApplyFeed()
     {
         if (Feed is not { } feed || _stillSeconds.Value is not { } duration || _fadeSeconds.Value is not { } length ||
-            !_engine.SetPlaylistDefaults(feed.Id, new((double)duration, (PlaylistTransition)_fade.SelectedIndex, (double)length)))
+            !_engine.SetPlaylistDefaults(feed.Id, new((double)duration, (TransitionStyle)_fade.SelectedIndex, (double)length)))
             _notice.Text = "Enter valid feed defaults.";
         else _notice.Text = "Feed defaults applied.";
     }
@@ -199,7 +199,7 @@ internal sealed class PlaylistWindow : Window
             _notice.Text = "Enter a duration.";
             return;
         }
-        var transition = _slideFade.SelectedIndex > 0 ? (PlaylistTransition?)(_slideFade.SelectedIndex - 1) : null;
+        var transition = _slideFade.SelectedIndex > 0 ? (TransitionStyle?)(_slideFade.SelectedIndex - 1) : null;
         var edit = new PlaylistItemSettings(advance, timing, transition, length);
         _notice.Text = _engine.SetPlaylistItem(feed.Id, clip.Id, edit == new PlaylistItemSettings() ? null : edit)
             ? "Slide settings applied." : "The selected slide is unavailable.";

@@ -2,10 +2,9 @@ namespace Fluxelier.Core;
 
 public enum SetMode { Vj, Presentation }
 public enum PlaylistAdvance { Default, Timed, ClipEnd }
-public enum PlaylistTransition { Cut, Dissolve, Wipe, Push }
 public enum PlaylistPhase { Stopped, Preparing, Playing, Paused, Waiting, Blocked }
 
-public sealed record PlaylistSettings(double StillSeconds = 8, PlaylistTransition Transition = PlaylistTransition.Dissolve,
+public sealed record PlaylistSettings(double StillSeconds = 8, TransitionStyle Transition = TransitionStyle.Dissolve,
     double TransitionSeconds = .75)
 {
     public const double MinimumSeconds = .1;
@@ -27,7 +26,7 @@ public sealed record PlaylistSettings(double StillSeconds = 8, PlaylistTransitio
 
 // The transition override describes the incoming slide.
 public sealed record PlaylistItemSettings(PlaylistAdvance Advance = PlaylistAdvance.Default, double? Seconds = null,
-    PlaylistTransition? Transition = null, double? TransitionSeconds = null)
+    TransitionStyle? Transition = null, double? TransitionSeconds = null)
 {
     internal bool IsValid(SourceKind kind) => PlaylistSettings.Supports(kind) && Enum.IsDefined(Advance) &&
         (Advance != PlaylistAdvance.ClipEnd || ClipPlayback.Supports(kind)) &&

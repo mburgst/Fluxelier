@@ -40,8 +40,8 @@ public sealed class PlaylistTests
         engine.SetClip(byEnd.Id, 0, firstVideo);
         engine.SetClip(byEnd.Id, 4, finalStill);
         engine.SetProjectMode(SetMode.Presentation);
-        engine.SetPlaylistDefaults(timed.Id, new(2, PlaylistTransition.Cut));
-        engine.SetPlaylistDefaults(byEnd.Id, new(5, PlaylistTransition.Cut));
+        engine.SetPlaylistDefaults(timed.Id, new(2, TransitionStyle.Cut));
+        engine.SetPlaylistDefaults(byEnd.Id, new(5, TransitionStyle.Cut));
         engine.SetPlaylistItem(timed.Id, video.Id, new(PlaylistAdvance.Timed, 3));
         engine.SetLaunchQuantization(LaunchQuantization.Bar);
         engine.ClearHistory();
@@ -86,7 +86,7 @@ public sealed class PlaylistTests
         engine.SetClip(row.Id, 0, first);
         engine.SetClip(row.Id, 1, next);
         engine.SetProjectMode(SetMode.Presentation);
-        engine.SetPlaylistDefaults(row.Id, new(1, PlaylistTransition.Cut));
+        engine.SetPlaylistDefaults(row.Id, new(1, TransitionStyle.Cut));
         engine.StartPlaylist(row.Id);
         Tick(engine);
         var revision = row.PlaybackRevision;
@@ -127,7 +127,7 @@ public sealed class PlaylistTests
         engine.SetClip(row.Id, 2, second);
         engine.SetClip(row.Id, 4, third);
         engine.SetProjectMode(SetMode.Presentation);
-        engine.SetPlaylistDefaults(row.Id, new(1, PlaylistTransition.Cut));
+        engine.SetPlaylistDefaults(row.Id, new(1, TransitionStyle.Cut));
         engine.StartPlaylist(row.Id);
         Tick(engine);
         Assert.Same(second, Assert.Single(engine.PlaylistPreparations()).Clip);
@@ -158,8 +158,8 @@ public sealed class PlaylistTests
         engine.Execute(new(ControlAction.LaunchClip, row.Id));
         Assert.True(engine.SetProjectMode(SetMode.Presentation));
         Assert.Null(row.ActiveClip);
-        Assert.True(engine.SetPlaylistDefaults(row.Id, new(4, PlaylistTransition.Wipe, .5)));
-        var settings = new PlaylistItemSettings(PlaylistAdvance.Timed, 2, PlaylistTransition.Push, 1);
+        Assert.True(engine.SetPlaylistDefaults(row.Id, new(4, TransitionStyle.Wipe, .5)));
+        var settings = new PlaylistItemSettings(PlaylistAdvance.Timed, 2, TransitionStyle.Push, 1);
         Assert.True(engine.SetPlaylistItem(row.Id, video.Id, settings));
         engine.StartPlaylist(row.Id);
         Tick(engine);

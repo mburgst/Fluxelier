@@ -40,7 +40,8 @@ public sealed partial class MixerEngine
     private readonly List<AutopilotRun> _autopilot = [];
     private long _columnRevision;
     public bool AutopilotRunning { get; private set; }
-    public Random AutopilotRandom { get; init; } = Random.Shared;
+    /// <summary>Chooses clips and transitions. Tests replace it with a fixed sequence.</summary>
+    public Random RandomSource { get; init; } = Random.Shared;
     /// <summary>The column that was launched last, by hand or by the autopilot.</summary>
     public int? CurrentColumn { get; private set; }
 
@@ -337,7 +338,7 @@ public sealed partial class MixerEngine
         if (others.Length == 0) return null;
         switch (run.Plan.Order)
         {
-            case AutopilotOrder.Random: return others[AutopilotRandom.Next(others.Length)];
+            case AutopilotOrder.Random: return others[RandomSource.Next(others.Length)];
             case AutopilotOrder.Forward: return others.Cast<int?>().FirstOrDefault(slot => slot > current) ?? others[0];
             case AutopilotOrder.Backward: return others.Cast<int?>().LastOrDefault(slot => slot < current) ?? others[^1];
             default:
@@ -345,7 +346,7 @@ public sealed partial class MixerEngine
                 run.Bag.RemoveAll(slot => !others.Contains(slot));
                 if (run.Bag.Count == 0)
                 {
-                    AutopilotRandom.Shuffle(candidates);
+                    RandomSource.Shuffle(candidates);
                     run.Bag.AddRange(candidates);
                 }
                 var choice = run.Bag.Find(slot => slot != current);

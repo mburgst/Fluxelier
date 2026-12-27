@@ -45,7 +45,7 @@ public sealed partial class MixerSurface
             var style = prepared.Clip.Slide?.Transition ?? layer.Playlist.Transition;
             var seconds = prepared.Clip.Slide?.TransitionSeconds ?? layer.Playlist.TransitionSeconds;
             var fadeProgramKey = simpleFade ? PresentationMediaFadeKey : PlaylistMixKey;
-            if (style != PlaylistTransition.Cut && seconds > 0 && !_programs.ContainsKey(fadeProgramKey))
+            if (style != TransitionStyle.Cut && seconds > 0 && !_programs.ContainsKey(fadeProgramKey))
             {
                 if (simpleFade) PresentationMediaFadeProgram();
                 else PlaylistMixProgram();
@@ -94,32 +94,5 @@ public sealed partial class MixerSurface
         _preparedPresentation = null;
     }
 
-    private GpuProgram PlaylistMixProgram()
-    {
-        if (!_programs.TryGetValue(PlaylistMixKey, out var program))
-            _programs[PlaylistMixKey] = program = Compile(ShaderLibrary.Header(_es) + $$"""
-                in vec2 vUv;
-                out vec4 outputColor;
-                uniform sampler2D uTexture;
-                uniform sampler2D uSecond;
-                uniform float uAmount;
-                uniform int uStyle;
-                void main() {
-                    if (uStyle == {{(int)PlaylistTransition.Push}}) {
-                        float x = vUv.x + uAmount;
-                        outputColor = x < 1.0 ? texture(uTexture, vec2(x, vUv.y))
-                            : texture(uSecond, vec2(x - 1.0, vUv.y));
-                        return;
-                    }
-                    float incoming = uAmount;
-                    if (uStyle == {{(int)PlaylistTransition.Wipe}}) {
-                        const float feather = 0.035;
-                        float edge = mix(-feather, 1.0 + feather, uAmount);
-                        incoming = 1.0 - smoothstep(edge - feather, edge + feather, vUv.x);
-                    }
-                    outputColor = mix(texture(uTexture, vUv), texture(uSecond, vUv), incoming);
-                }
-                """);
-        return program;
-    }
+    private GpuProgram PlaylistMixProgram() => CachedProgram(PlaylistMixKey, TransitionShaders.Mix);
 }

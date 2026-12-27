@@ -75,10 +75,10 @@ public sealed partial class MainWindow
         engine.SetCrossfadeEnabled(true); // Stored VJ routing has no role in selecting a presentation feed.
         engine.SetProjectMode(SetMode.Presentation);
         engine.ApplyOutputs(engine.Project, engine.Project.Outputs, new() { Enabled = true, CanvasWidth = 640, CanvasHeight = 360 });
-        engine.SetPlaylistDefaults(first.Id, new(1, PlaylistTransition.Wipe, 2));
-        engine.SetPlaylistItem(first.Id, red.Id, new(Transition:PlaylistTransition.Dissolve, TransitionSeconds:1));
+        engine.SetPlaylistDefaults(first.Id, new(1, TransitionStyle.Wipe, 2));
+        engine.SetPlaylistItem(first.Id, red.Id, new(Transition:TransitionStyle.Dissolve, TransitionSeconds:1));
         engine.SetPlaylistItem(first.Id, blue.Id, new(PlaylistAdvance.Timed, 8));
-        engine.SetPlaylistItem(first.Id, video.Id, new(PlaylistAdvance.ClipEnd, Transition:PlaylistTransition.Push));
+        engine.SetPlaylistItem(first.Id, video.Id, new(PlaylistAdvance.ClipEnd, Transition:TransitionStyle.Push));
 
         await using (var pool = new MediaPool())
         {
@@ -167,7 +167,7 @@ public sealed partial class MainWindow
                     "Push slides the incoming image in from the right using the existing render targets");
                 clock.Seconds = 5;
                 await Wait(() => first.ActiveClip == red, "trimmed video EOF wraps to first slide", Tick);
-                Check(first.Transition?.Style == PlaylistTransition.Dissolve && pool.OutgoingFrameFor(first.Id)?.Version > 0,
+                Check(first.Transition?.Style == TransitionStyle.Dissolve && pool.OutgoingFrameFor(first.Id)?.Version > 0,
                     "Natural end of the trimmed video wraps and retains its final frame for the dissolve");
                 clock.Seconds = 5.5;
                 var dissolve = await a.ProbeAsync();
@@ -190,7 +190,7 @@ public sealed partial class MainWindow
                 engine.SetClip(first.Id, 6, opaque);
                 engine.SetClip(first.Id, 7, transparent);
                 engine.SetPlaylistItem(first.Id, opaque.Id, new(PlaylistAdvance.Timed, 8));
-                engine.SetPlaylistItem(first.Id, transparent.Id, new(PlaylistAdvance.Timed, 8, PlaylistTransition.Push, 2));
+                engine.SetPlaylistItem(first.Id, transparent.Id, new(PlaylistAdvance.Timed, 8, TransitionStyle.Push, 2));
                 engine.StartPlaylist(first.Id, opaque.Id);
                 await Wait(() => first.ActiveClip == opaque && pool.PreparedFrame(first.Id)?.Version > 0, "opaque and alpha videos ready", Tick);
                 engine.Execute(new(ControlAction.PauseLayer, first.Id));
@@ -289,14 +289,14 @@ public sealed partial class MainWindow
         Click(_showOrPlaylists);
         var playlists = _playlistsWindow!;
         Named<NumericUpDown>(playlists,"FeedStillSeconds").Value = 2.5m;
-        Named<ComboBox>(playlists,"FeedTransition").SelectedIndex = (int)PlaylistTransition.Push;
+        Named<ComboBox>(playlists,"FeedTransition").SelectedIndex = (int)TransitionStyle.Push;
         Click(FindButton(playlists,"Apply feed defaults"));
-        Named<ComboBox>(playlists,"SlideTransition").SelectedIndex = (int)PlaylistTransition.Wipe + 1;
+        Named<ComboBox>(playlists,"SlideTransition").SelectedIndex = (int)TransitionStyle.Wipe + 1;
         Named<ComboBox>(playlists,"SlideAdvance").SelectedIndex = (int)PlaylistAdvance.Timed;
         Named<NumericUpDown>(playlists,"SlideSeconds").Value = 4m;
         Click(FindButton(playlists,"Apply slide settings"));
-        Check(menu.Playlist.StillSeconds == 2.5 && menu.Playlist.Transition == PlaylistTransition.Push &&
-            menu.Clips[0]!.Slide == new PlaylistItemSettings(PlaylistAdvance.Timed, 4, PlaylistTransition.Wipe),
+        Check(menu.Playlist.StillSeconds == 2.5 && menu.Playlist.Transition == TransitionStyle.Push &&
+            menu.Clips[0]!.Slide == new PlaylistItemSettings(PlaylistAdvance.Timed, 4, TransitionStyle.Wipe),
             "Playlist editor applies feed defaults and overrides to the selected slide");
         Click(FindButton(playlists,"Play from start"));
         await Wait(() => menu.ActiveClip is not null, "local playlist start");
@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         checks[screen] = screen;
         playlists.Close();
 
-        _engine.SetPlaylistDefaults(schedule.Id, new(1.5, PlaylistTransition.Cut));
+        _engine.SetPlaylistDefaults(schedule.Id, new(1.5, TransitionStyle.Cut));
         var oldCache = NodeDeploymentCache;
         NodeDeploymentCache = Path.Combine(directory,"presentation-deployment");
         StartNodeHost("Presentation loopback",0,IPAddress.Loopback,false);

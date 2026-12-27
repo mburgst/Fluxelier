@@ -23,6 +23,16 @@ public sealed partial class MixerEngine
         void Apply(double value) { layer.TransitionSeconds=value; Changed?.Invoke(ChangeKind.ShowConfiguration); }
         Apply(seconds); RecordEdit("Layer transition",()=>Apply(before),()=>Apply(seconds)); return true;
     }
+    public bool SetLayerTransitionStyle(Guid id, TransitionStyle style)
+    {
+        if (PerformanceLocked || !Enum.IsDefined(style) || Find(id) is not { } layer) return false;
+        var before = layer.TransitionStyle;
+        if (before == style) return true;
+        void Apply(TransitionStyle value) { layer.TransitionStyle = value; Changed?.Invoke(ChangeKind.ShowConfiguration); }
+        Apply(style);
+        RecordEdit("Layer transition", () => Apply(before), () => Apply(style));
+        return true;
+    }
     public bool SetLayerGroup(Guid id,Guid? group)
     {
         if (PerformanceLocked) return false;
@@ -152,13 +162,15 @@ public sealed partial class MixerEngine
         return true;
     }
     private void StartLayer(LayerState layer,ClipDefinition clip,long instant,
-        double? fade = null, PlaylistTransition style = PlaylistTransition.Dissolve)
+        double? fade = null, TransitionStyle? style = null)
     {
+        var look = style ?? layer.TransitionStyle;
+        if (look == TransitionStyle.Random) look = TransitionCatalog.Varied[RandomSource.Next(TransitionCatalog.Varied.Count)];
         var seconds=Transport.ReadTime().Seconds;
         var duration = fade ?? layer.TransitionSeconds;
-        layer.Transition=duration>0 && style!=PlaylistTransition.Cut && !clip.Kind.IsLiveInput() && clip.Kind != SourceKind.Patch &&
+        layer.Transition=duration>0 && look!=TransitionStyle.Cut && !clip.Kind.IsLiveInput() && clip.Kind != SourceKind.Patch &&
             layer.ActiveClip is { } old && !old.Kind.IsLiveInput() && old.Kind != SourceKind.Patch
-            ? new(old,layer.PlaybackRevision,layer.TimeSeconds,layer.HoldsFrame,seconds,duration,clip,style) : null;
+            ? new(old,layer.PlaybackRevision,layer.TimeSeconds,layer.HoldsFrame,seconds,duration,clip,look) : null;
         layer.ActiveSlot=layer.Clips.FindIndex(c=>ReferenceEquals(c,clip)); layer.RestartPlayback(instant);
         // Playlist starts transfer an already prepared first frame.
         if((fade is not null || clip.Kind is SourceKind.Generator or SourceKind.Shader) && layer.Transition is { } transition)transition.Started=seconds;

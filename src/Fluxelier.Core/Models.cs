@@ -64,6 +64,7 @@ public sealed class LayerState
     public bool IgnoreColumnLaunch { get; set; }
     public Guid? GroupId { get; set; }
     public double TransitionSeconds { get; set; }
+    public TransitionStyle TransitionStyle { get; set; } = TransitionStyle.Dissolve;
     public PlaylistSettings Playlist { get; set; } = new();
     /// <summary>Without a plan of its own the layer follows the autopilot of the set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

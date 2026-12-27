@@ -161,7 +161,7 @@ internal static class EffectShaders
         uniform int uStyle;
         uniform float uAmount;
         uniform float uOpacity;
-        """ + "\n" + MediaSampling + "\n" + $$"""
+        """ + "\n" + MediaSampling + "\n" + TransitionShaders.Share + "\n" + TransitionShaders.Placement + "\n" + $$"""
         vec3 compositePixel(sampler2D image, int packedRgb, vec2 point) {
             vec4 color = sampleMedia(image, packedRgb, point);
             vec4 source = rgba8(vec4(color.rgb * color.a, color.a));
@@ -180,19 +180,23 @@ internal static class EffectShaders
             return mix(a, b, fract(at));
         }
         void main() {
-            if (uStyle == {{(int)PlaylistTransition.Push}}) {
+            if (uStyle == {{(int)TransitionStyle.Push}}) {
                 float x = vUv.x + uAmount;
                 vec3 color = x < 1.0 ? shiftedPixel(uTexture, uFirstPacked, x)
                     : shiftedPixel(uSecond, uSecondPacked, x - 1.0);
                 outputColor = vec4(color, 1.0);
                 return;
             }
-            float incoming = uAmount;
-            if (uStyle == {{(int)PlaylistTransition.Wipe}}) {
-                const float feather = 0.035;
-                float edge = mix(-feather, 1.0 + feather, uAmount);
-                incoming = 1.0 - smoothstep(edge - feather, edge + feather, vUv.x);
+            if ({{TransitionShaders.UsesPlacement}}) {
+                vec2 first = placed(uOldPlace);
+                vec2 second = placed(uNewPlace);
+                vec3 moved = inside(first) ? compositePixel(uTexture, uFirstPacked, first) * uOldPlace.w : vec3(0.0);
+                if (inside(second)) moved = mix(moved, compositePixel(uSecond, uSecondPacked, second), uNewPlace.w);
+                outputColor = vec4(moved, 1.0);
+                return;
             }
+            float incoming = incomingShare(uStyle == {{(int)TransitionStyle.Luma}}
+                ? dot(compositePixel(uSecond, uSecondPacked, vUv), vec3(0.2126, 0.7152, 0.0722)) : 0.0);
             vec3 color;
             if (incoming <= 0.0) color = compositePixel(uTexture, uFirstPacked, vUv);
             else if (incoming >= 1.0) color = compositePixel(uSecond, uSecondPacked, vUv);

@@ -21,7 +21,7 @@ public sealed class AutopilotTests
         public Func<Guid, bool> Ended { get; set; } = _ => false;
         public Func<LayerState, ClipPassTime?> PassTime { get; set; } = _ => null;
         public LayerState Layer => Engine.Project.Layers[0];
-        public Show(int seed = 1) => Engine = new(timeProvider: Time) { AutopilotRandom = new(seed) };
+        public Show(int seed = 1) => Engine = new(timeProvider: Time) { RandomSource = new(seed) };
         public double Beat => Time.Seconds * 2;
 
         public void Tick()

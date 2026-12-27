@@ -144,8 +144,7 @@ public sealed partial class MixerSurface
         _gl.Uniform1(program.Uniform("uSecond"), 1);
         _gl.Uniform1(program.Uniform("uFirstPacked"), first.Packed ? 1 : 0);
         _gl.Uniform1(program.Uniform("uSecondPacked"), second.Packed ? 1 : 0);
-        _gl.Uniform1(program.Uniform("uStyle"), (int)transition.Style);
-        _gl.Uniform1(program.Uniform("uAmount"), (float)progress);
+        SetTransition(program, transition.Style, progress);
         _gl.Uniform1(program.Uniform("uOpacity"), (float)opacity);
         Draw();
         if (kind == SourceKind.Video) BenchmarkSamples?.SampleSource(layerId, incoming, second.Version);

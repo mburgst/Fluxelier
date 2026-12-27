@@ -57,9 +57,9 @@ internal sealed class PresentationBenchmarkWindow : Window
         double FirstNewReadMilliseconds, int FirstNewReadCalls, double FirstNewWaitBeforePublishMilliseconds, double FirstNewPublishMilliseconds,
         double FirstNewPublishedFromPreviousRenderMilliseconds, double SampledFrameAgeMilliseconds);
 
-    private sealed class Cycle(PlaylistTransition transition, long requested, int initialAllocations, int feeds)
+    private sealed class Cycle(TransitionStyle transition, long requested, int initialAllocations, int feeds)
     {
-        public PlaylistTransition Transition { get; } = transition;
+        public TransitionStyle Transition { get; } = transition;
         public long Requested { get; } = requested;
         public int InitialAllocations { get; } = initialAllocations;
         public long Started { get; set; }
@@ -146,7 +146,7 @@ internal sealed class PresentationBenchmarkWindow : Window
         {
             engine.SetClip(feed.Id, 0, new() { Name = "First", Source = _options.Fixture, Kind = SourceKind.Video });
             engine.SetClip(feed.Id, 1, new() { Name = "Second", Source = _options.Fixture, Kind = SourceKind.Video, Playback = new(2) });
-            engine.SetPlaylistDefaults(feed.Id, new(90, PlaylistTransition.Dissolve, FadeSeconds));
+            engine.SetPlaylistDefaults(feed.Id, new(90, TransitionStyle.Dissolve, FadeSeconds));
             foreach (var clip in feed.Clips.OfType<ClipDefinition>()) engine.SetPlaylistItem(feed.Id, clip.Id, new(PlaylistAdvance.Timed, 90));
         }
         await using var media = new MediaPool { MeasureFileFrames = true };
@@ -195,7 +195,7 @@ internal sealed class PresentationBenchmarkWindow : Window
             await Task.Delay(3000, cancellation);
             var steadyEnd = Stopwatch.GetTimestamp();
 
-            foreach (var transition in new[] { PlaylistTransition.Dissolve, PlaylistTransition.Wipe, PlaylistTransition.Push })
+            foreach (var transition in new[] { TransitionStyle.Dissolve, TransitionStyle.Wipe, TransitionStyle.Push })
             {
                 foreach (var feed in feeds) engine.SetPlaylistDefaults(feed.Id, feed.Playlist with { Transition = transition });
                 var cycle = new Cycle(transition, Stopwatch.GetTimestamp(), surfaces.Sum(s => s.ShowTargetAllocationCount), count);

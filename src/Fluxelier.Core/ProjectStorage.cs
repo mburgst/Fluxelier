@@ -117,8 +117,9 @@ public static class ProjectStorage
         {
             if (project.Version < 19) layer.Playlist = new();
             if (layer.Playlist is null || !layer.Playlist.IsValid) throw new InvalidDataException("Invalid playlist defaults.");
-            if (project.Version < 46) (layer.Autopilot, layer.SkipAutopilot, layer.Solo) = (null, false, false);
-            else if (layer.Autopilot is { IsValid: false }) throw new InvalidDataException("Invalid layer autopilot.");
+            if (project.Version < 46) (layer.Autopilot, layer.SkipAutopilot, layer.Solo, layer.TransitionStyle) = (null, false, false, TransitionStyle.Dissolve);
+            else if (layer.Autopilot is { IsValid: false } || !Enum.IsDefined(layer.TransitionStyle))
+                throw new InvalidDataException("Invalid layer autopilot or transition.");
             if(project.Version<10) layer.IgnoreColumnLaunch=false;
             if (layer.Clips is null || layer.Clips.Count < limits.SlotsPerLayer) throw new InvalidDataException("Invalid clip count.");
             if (layer.Clips.Count > limits.MaxSlotsPerLayer)

@@ -46,7 +46,7 @@ public sealed class ShowState
 
 /// <summary>One outgoing source per layer. Runtime only; never restored by undo or a saved session.</summary>
 public sealed class ClipTransition(ClipDefinition clip,long revision,double time,bool paused,double requested,double duration,ClipDefinition incoming,
-    PlaylistTransition style = PlaylistTransition.Dissolve)
+    TransitionStyle style = TransitionStyle.Dissolve)
 {
     public Guid Id { get; }=Guid.NewGuid();
     public ClipDefinition Clip { get; }=clip;
@@ -57,7 +57,7 @@ public sealed class ClipTransition(ClipDefinition clip,long revision,double time
     public ClipPlayback IncomingRange { get; }=incoming.Playback;
     public long Revision { get; }=revision;
     public double Duration { get; }=duration;
-    public PlaylistTransition Style { get; }=style;
+    public TransitionStyle Style { get; }=style;
     public double? Started { get; internal set; }
     public double Time(double now)=>time+(paused ? 0 : Math.Max(0,now-requested));
     public double Progress(double now)=>Started is { } start ? Math.Clamp((now-start)/Duration,0,1) : 0;

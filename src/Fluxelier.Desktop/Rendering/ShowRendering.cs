@@ -102,7 +102,10 @@ public sealed partial class MixerSurface
             BindTarget(backdrop, true, 1);
             needsBlackBackdrop = false;
         }
-        if (fading && canComposite && TryCompositeMediaFade(layer, clip, frame, transition!, progress, backdrop, opacity, out var blended))
+        // A moving picture leaves the layers below it in place. Only the layer itself is drawn at another position.
+        var moving = fading && !presentation && TransitionCatalog.Moves(transition!.Style);
+        var (oldPlace, newPlace) = moving ? TransitionCatalog.Place(transition!.Style, progress) : (PicturePlacement.Full, PicturePlacement.Full);
+        if (fading && canComposite && !moving && TryCompositeMediaFade(layer, clip, frame, transition!, progress, backdrop, opacity, out var blended))
             return blended;
         var alternate = backdrop == 2 ? 3 : 2;
         var outgoingTarget = presentation ? alternate : 4;
@@ -112,7 +115,7 @@ public sealed partial class MixerSurface
             _suppressCapture=true;
             try {
                 if(RenderSource(transition!.Clip,media?.OutgoingFrameFor(layer.Id),transition.Id,transition.Time(now),layer) is { } old) {
-                    BlendLayer(old,backdrop,outgoingTarget,transition.Clip.Blend,opacity); oldRendered=true;
+                    BlendLayer(old,backdrop,outgoingTarget,transition.Clip.Blend,opacity,oldPlace); oldRendered=true;
                 }
             } finally { _suppressCapture=false; }
         }
@@ -126,8 +129,8 @@ public sealed partial class MixerSurface
         // An independent feed can keep the outgoing image in the alternate composition target.
         // The incoming source and its FX use 0/1, so the unused one can hold the incoming blend.
         var destination = presentation && oldRendered ? (incoming == 0 ? 1 : 0) : alternate;
-        BlendLayer(incoming,backdrop,destination,clip.Blend,opacity);
-        if(!oldRendered)return destination;
+        BlendLayer(incoming,moving && oldRendered ? outgoingTarget : backdrop,destination,clip.Blend,opacity,newPlace);
+        if(!oldRendered || moving)return destination;
         MixTargets(outgoingTarget,destination,backdrop,progress,transition!.Style); return backdrop;
     }
     private System.Numerics.Vector4 SourceView(ClipFraming? framing, VideoFrame? frame, double seconds)
@@ -275,24 +278,39 @@ public sealed partial class MixerSurface
         var result=ApplyChain(source,clip.Effects,seconds,clip.EffectsEnabled,input,clip.Automation,sourceSeconds,sourceDetail);
         return ApplyChain(result,layer.Effects,seconds,layer.EffectsEnabled,input);
     }
-    private void BlendLayer(int source,int backdrop,int destination,BlendMode mode,double opacity)
+    private void BlendLayer(int source,int backdrop,int destination,BlendMode mode,double opacity,PicturePlacement placement)
     {
-        var key=BlendProgramKeys[mode];
-        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode));
+        opacity *= placement.Opacity;
+        var moved = placement.IsMoved;
+        var key=moved ? "placed:"+BlendProgramKeys[mode] : BlendProgramKeys[mode];
+        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode,placed:moved));
         BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(blend,0); BindInput(Target(source).Texture);
         _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(backdrop).Texture);
-        _gl.Uniform1(blend.Uniform("uBackdrop"),1); _gl.Uniform1(blend.Uniform("uOpacity"),(float)opacity); Draw();
+        _gl.Uniform1(blend.Uniform("uBackdrop"),1); _gl.Uniform1(blend.Uniform("uOpacity"),(float)opacity);
+        if (moved) SetPlacement(blend, "uPlace", placement);
+        Draw();
     }
-    private void MixTargets(int a,int b,int destination,double amount,PlaylistTransition style = PlaylistTransition.Dissolve)
+    private void MixTargets(int a,int b,int destination,double amount,TransitionStyle style = TransitionStyle.Dissolve)
     {
-        var presentation = engine.Project.Mode == SetMode.Presentation;
-        var mix = presentation ? PlaylistMixProgram() : ShowDissolveProgram();
+        var styled = engine.Project.Mode == SetMode.Presentation || style != TransitionStyle.Dissolve;
+        var mix = styled ? PlaylistMixProgram() : ShowDissolveProgram();
         BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(mix,0); BindInput(Target(a).Texture);
         _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(b).Texture);
         _gl.Uniform1(mix.Uniform("uSecond"),1); _gl.Uniform1(mix.Uniform("uAmount"),(float)amount);
-        if (presentation) _gl.Uniform1(mix.Uniform("uStyle"), (int)style);
+        if (styled) SetTransition(mix, style, amount);
         Draw();
     }
+    private void SetTransition(GpuProgram program, TransitionStyle style, double progress)
+    {
+        _gl!.Uniform1(program.Uniform("uStyle"), (int)style);
+        _gl.Uniform1(program.Uniform("uAmount"), (float)(style == TransitionStyle.Push ? TransitionCatalog.Ease(progress) : progress));
+        if (!TransitionCatalog.Moves(style)) return;
+        var (old, incoming) = TransitionCatalog.Place(style, progress);
+        SetPlacement(program, "uOldPlace", old);
+        SetPlacement(program, "uNewPlace", incoming);
+    }
+    private void SetPlacement(GpuProgram program, string uniform, PicturePlacement place) =>
+        _gl!.Uniform4(program.Uniform(uniform), (float)place.Scale, (float)place.X, (float)place.Y, (float)place.Opacity);
     private GpuProgram ShowDissolveProgram()
     {
         const string key = "show:dissolve";
