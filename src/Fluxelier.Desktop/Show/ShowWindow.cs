@@ -222,9 +222,9 @@ internal sealed partial class ShowWindow : Window
                 draft.Follow != _draft.Follow || !draft.Clips.SequenceEqual(_draft.Clips);
     }
 
-    internal void OpenFirstCueEditor()
+    internal void OpenCueEditor()
     {
-        if (_engine.PerformanceLocked || !_project.Show.Cues.IsEmpty) return;
+        if (_engine.PerformanceLocked) return;
         if (!HasPendingCueEdits) LoadDraft(null);
         CueTabs.SelectedIndex = 1;
         Dispatcher.UIThread.Post(() =>

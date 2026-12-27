@@ -20,6 +20,8 @@ public sealed partial class MixerEngine
     public MidiInputFeedback? LastMidiFeedback { get; private set; }
     /// <summary>The control owner resolves the current UI selection when a preset is requested.</summary>
     public Func<int, bool>? SelectedClipBeatLengthRequested { get; set; }
+    /// <summary>The control owner jumps to a cue point of the clip that is selected in the interface.</summary>
+    public Func<int, bool>? SelectedClipCuePointRequested { get; set; }
 
     public static bool IsValidMidiMessage(MidiMessage message) => !string.IsNullOrWhiteSpace(message.Device) &&
         Enum.IsDefined(message.Kind) && message.Channel is >= 0 and <= 15 && message.Number is >= 0 and <= 127 && message.Value is >= 0 and <= 127;
@@ -45,6 +47,7 @@ public sealed partial class MixerEngine
             ControlAction.EffectAmount => Find(target.LayerId ?? Guid.Empty) is not null,
         ControlAction.EffectParameter or ControlAction.EffectMix or ControlAction.EffectEnabled => target.EffectId is { } id && FindEffect(id) is { } effect && EffectParameters.ValidTarget(effect,target),
         ControlAction.SelectedClipFourBeats or ControlAction.SelectedClipEightBeats => IsSelectedClipBeatTarget(target),
+        ControlAction.SelectedClipCuePoint => target is { LayerId: null, EffectId: null, MacroId: null, Slot: >= 0 and < ClipCuePoints.Count },
         ControlAction.LookMorph or ControlAction.StartLookMorph => IsGlobalMidiTarget(target),
         _ => Enum.IsDefined(target.Action)
     });
@@ -187,11 +190,14 @@ public sealed partial class MixerEngine
             ControlAction.StopLayer => $"{layer?.Name} · stop", ControlAction.PauseLayer => $"{layer?.Name} · pause",
             ControlAction.Tempo => "Tempo · 30–300 BPM", ControlAction.TapTempo => "Tap tempo", ControlAction.SyncBeat => "Sync beat 1",
             ControlAction.NextBank => "Next clip bank", ControlAction.PreviousBank => "Previous clip bank",
+            ControlAction.SelectedClipCuePoint => $"Selected clip · cue point {target.Slot + 1}",
             ControlAction.SelectedClipFourBeats => "Selected loop · 4 beats",
             ControlAction.SelectedClipEightBeats => "Selected loop · 8 beats",
             ControlAction.MuteLayer => $"{layer?.Name} · mute", ControlAction.SoloLayer => $"{layer?.Name} · solo",
             ControlAction.Autopilot => "Autopilot on/off", ControlAction.AutopilotNext => "Autopilot · next now",
-            ControlAction.CancelQueued => "Cancel queued starts", _ => target.Action.ToString()
+            ControlAction.CancelQueued => "Cancel queued starts", ControlAction.CrossfadeAuto => "Show · A/B fade by itself", ControlAction.StopAll => "Stop all",
+            ControlAction.CueGo => "Show · Go", ControlAction.CueNext => "Show · next cue", ControlAction.CuePrevious => "Show · previous cue",
+            _ => target.Action.ToString()
         };
     }
 }

@@ -144,7 +144,7 @@ public sealed partial class MainWindow
             Math.Abs(_pause.TranslatePoint(default,this)!.Value.Y-_launchClip.TranslatePoint(default,this)!.Value.Y)<1,
             "Compact clip inspector keeps identity and touch-sized playback actions visible");
         var viewport = InspectorViewport(_clipInspectorScroll);
-        var videoActions = _clipPlaybackCard.GetVisualDescendants().OfType<Button>().ToArray();
+        var videoActions = _clipPlaybackCard.GetVisualDescendants().OfType<Button>().Where(button => !button.Classes.Contains("cuePad")).ToArray();
         Check(FitsIn(_blend, _inspector) && FitsIn(_clipFx, _inspector) && _clipFx.Bounds.Height >= 40 &&
             videoActions.Length == 3 && videoActions.All(button => button.Bounds is { Width: >= 74, Height: >= 40 } && FitsIn(button, viewport)),
             "Compact video inspector shows blend, effects, trim, poster and excerpts at the top");

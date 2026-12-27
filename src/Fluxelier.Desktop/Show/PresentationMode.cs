@@ -7,7 +7,6 @@ public sealed partial class MainWindow
 {
     private readonly ComboBox _setMode = new() { Name = "SetMode", ItemsSource = new[] { "VJ", "Presentation" }, MinHeight = 40 };
     private Button _showOrPlaylists = null!;
-    private Button _removeLayer = null!;
     private Button _layerEffects = null!;
     private Button _renameLayer = null!;
     private TextBlock _matrixRowsHeading = null!;
@@ -66,8 +65,9 @@ public sealed partial class MainWindow
     {
         _setMode.SelectedIndex = (int)_engine.Project.Mode;
         _showOrPlaylists.Content = IsPresentationSet ? "Playlists" : "Show";
-        _addLayer.Content = IsPresentationSet ? "+ Feed" : "+ Layer";
-        _removeLayer.Content = IsPresentationSet ? "Remove feed" : "Remove layer";
+        _addLayer.Header = IsPresentationSet ? "Add feed" : "Add layer";
+        _removeLayer.Header = IsPresentationSet ? "Remove feed" : "Remove layer";
+        _removeLayer.IsEnabled = !_engine.PerformanceLocked && _engine.Project.Layers.Count > 1 && layer.Clips.All(clip => clip is null);
         _layerEffects.Content = IsPresentationSet ? "Feed effects" : "Layer effects";
         _renameLayer.Content = IsPresentationSet ? "Rename feed" : "Rename layer";
         ToolTip.SetTip(_matrixRowsHeading, IsPresentationSet ? "Independent playlists follow the matrix from left to right." : "Layer order from bottom to top in the mix.");
@@ -76,7 +76,7 @@ public sealed partial class MainWindow
         {
             _showWindow?.Close();
             var preview = _engine.AssignedPlaylistFeed ?? layer.Id;
-            _programHeading.Text = (_engine.Find(preview)?.Name ?? "Feed missing") + (_engine.Project.Blackout ? " · Blackout" : "");
+            _programHeading.Text = (_engine.Find(preview) is { } feed ? _engine.Project.NameOf(feed) : "Feed missing") + (_engine.Project.Blackout ? " · Blackout" : "");
         }
     }
 }

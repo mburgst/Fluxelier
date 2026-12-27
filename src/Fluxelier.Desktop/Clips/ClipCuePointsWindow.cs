@@ -20,14 +20,14 @@ internal sealed class ClipCuePointsWindow : Window
         Title = "Cue points · " + clip.Name;
         Width = 480; SizeToContent = SizeToContent.Height; CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var fields = Ui.Stack(Ui.Help("Enter four optional source times within the clip range. Jump uses the saved point in the running clip."),
+        var fields = Ui.Stack(Ui.Help("Up to eight times inside the range of the clip. Empty fields stay unused. Jump uses the saved point in the running clip."),
             Ui.Text(clip.Playback.RangeLabel, 12, StudioColors.Muted, bold: true));
         for (var index = 0; index < _fields.Length; index++)
         {
             var point = index;
             _fields[index] = new TextBox
             {
-                MinHeight = 40, MaxLength = 16, PlaceholderText = "hh:mm:ss.fff",
+                MinHeight = 36, MaxLength = 16, PlaceholderText = "hh:mm:ss.fff",
                 Text = clip.CuePoints?.At(index) is { } time ? ClipTime.Format(time) : ""
             };
             AutomationProperties.SetName(_fields[index], $"Clip cue point {index+1}");
@@ -35,14 +35,13 @@ internal sealed class ClipCuePointsWindow : Window
             {
                 _status.Text = jump(point) ? $"Jumped to cue point {point+1}." : "Cue point or running clip is unavailable.";
             });
-            _jump[index].MinHeight = 40;
             fields.Children.Add(Ui.Columns("54,*,Auto", Ui.Text($"{index+1}"), _fields[index], _jump[index]));
         }
         var apply = Ui.Button("Save cue points", () =>
         {
             if (!canEdit()) return;
-            var points = new double?[ClipCuePoints.Count];
-            for (var index = 0; index < points.Length; index++)
+            var points = new ClipCuePoints();
+            for (var index = 0; index < ClipCuePoints.Count; index++)
             {
                 if (string.IsNullOrWhiteSpace(_fields[index].Text)) continue;
                 if (!ClipTime.TryParse(_fields[index].Text, out var time) || !ClipCuePoints.Valid(clip.Playback, time))
@@ -50,9 +49,9 @@ internal sealed class ClipCuePointsWindow : Window
                     _status.Text = $"Cue point {index+1} must be between In and Out.";
                     return;
                 }
-                points[index] = time;
+                points = points.With(index, time);
             }
-            Close(new ClipCuePoints(points[0], points[1], points[2], points[3]));
+            Close(points);
         }, "primary");
         apply.IsDefault = true;
         var cancel = Ui.Button("Close", Close);
@@ -97,7 +96,7 @@ public sealed partial class MainWindow
         var range = clip.Playback;
         bool IsCurrent() => ReferenceEquals(project, _engine.Project) && ReferenceEquals(layer, _engine.Find(layer.Id)) &&
             layer.Clips.Any(candidate => ReferenceEquals(candidate, clip)) && clip.Source == source && range.HasSameDecodeRange(clip.Playback);
-        bool CanJump(int index) => IsCurrent() && clip.CuePoints?.At(index) is not null && _media.CanJumpToCuePoint(layer, clip);
+        bool CanJump(int index) => IsCurrent() && clip.CuePoints?.At(index) is not null && _media.AppearsReadyToJump(layer, clip);
         bool Jump(int index)
         {
             if (!CanJump(index) || clip.CuePoints?.At(index) is not { } time || !_media.JumpToCuePoint(layer, clip, time)) return false;

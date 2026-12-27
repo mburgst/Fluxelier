@@ -59,17 +59,16 @@ public sealed partial class MainWindow
             Capture("set-tab-compact.png");
 
             var pinnedPositions = pinned.Select(control => control.TranslatePoint(default, tab)).ToArray();
-            Check(_generator.Focus(NavigationMethod.Tab), "Set generator selector accepts keyboard focus below the fold");
+            _layerAutopilot.SelectedIndex = 1;
             await Task.Delay(60);
-            Check(scroll.Offset.Y > 0 && FitsIn(_generator, viewport) && FitsIn(ButtonNamed("Add generator"), viewport),
-                "Set scrolls the focused generator selector and its Add action fully into view");
-            var demos = ButtonNamed("Add missing demo media here");
-            Check(demos.Focus(NavigationMethod.Tab), "Set demo insertion accepts keyboard focus");
+            var order = _layerPlan.GetVisualDescendants().OfType<ComboBox>().Last();
+            Check(order.Focus(NavigationMethod.Tab), "The last field of a layer plan accepts keyboard focus below the fold");
             await Task.Delay(60);
-            Check(FitsIn(demos, viewport) && pinnedPositions.SequenceEqual(pinned.Select(control => control.TranslatePoint(default, tab))),
-                "Demo insertion scrolls into view while set mode, quality and output mapping stay in place");
+            Check(scroll.Offset.Y > 0 && FitsIn(order, viewport) && pinnedPositions.SequenceEqual(pinned.Select(control => control.TranslatePoint(default, tab))),
+                "Set scrolls the focused field into view while set mode, quality and output mapping stay in place");
             Capture("set-tab-content-compact.png");
 
+            _layerAutopilot.SelectedIndex = 0;
             _setMode.SelectedIndex = (int)SetMode.Presentation;
             await Task.Delay(70);
             Check(IsPresentationSet && !ColumnProtection.IsVisible && _setLayerName.Text!.StartsWith("Feed · ") &&
@@ -120,7 +119,7 @@ public sealed partial class MainWindow
             var mix = SliderNamed("Bloom Wet / dry");
             var toolbarPosition = catalogButton.TranslatePoint(default, _effectRack);
             Capture("effect-inspector-compact.png");
-            Check(_inspector.SelectedIndex == 1 && FitsIn(catalogButton, _effectRack) && FitsIn(_effectRack.ChainActionsButton, _effectRack) &&
+            Check(_inspector.SelectedIndex == EffectsTab && FitsIn(catalogButton, _effectRack) && FitsIn(_effectRack.ChainActionsButton, _effectRack) &&
                 FitsIn(firstAmount, viewport) && FitsIn(mix, viewport) && bar is { IsVisible: true, Bounds.Width: 16 },
                 "Compact effect tab shows the toolbar and the first effect’s two main sliders with a visible scrollbar",
                 $"Viewport {viewport.Bounds}, scroll {scroll.Offset}, amount {firstAmount.TranslatePoint(default, viewport)} {firstAmount.Bounds.Size}, " +

@@ -369,6 +369,26 @@ public sealed partial class MainWindow
             menu = this.GetVisualDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Output menu");
             menu.Flyout!.ShowAt(menu); await shot(this, "r-output-menu", 700); menu.Flyout.Hide(); await Task.Delay(200);
         });
+        await step("r-menus", async () =>
+        {
+            foreach (var (label, name) in new[] { ("Add ▾", "r-add-menu"), ("Matrix ▾", "r-matrix-menu") })
+            {
+                var menu = this.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, label));
+                menu.Flyout!.ShowAt(menu); await shot(this, name, 700); menu.Flyout.Hide(); await Task.Delay(200);
+            }
+            OpenLayerMenu(_rowViews[layers[1].Id].Container, layers[1].Id, keyboard: true); await shot(this, "r-layer-menu", 700);
+            Focus(); await Task.Delay(300);
+            _engine.SetClipCuePoints(layers[1].Id, layers[1].Clips[1]!, null, new(.4, 1.5, null, 3));
+            _engine.SetLayerGroup(layers[0].Id, _engine.Project.Show.A.Id); _engine.SetLayerGroup(layers[1].Id, _engine.Project.Show.B.Id);
+            _engine.SetCrossfadeEnabled(true); _engine.Project.Show.Crossfade = .6;
+            _engine.ToggleMute(layers[2].Id); _engine.ToggleSolo(layers[1].Id);
+            _engine.SetTempo(40); _engine.SetLaunchQuantization(LaunchQuantization.Bar); _engine.SynchronizeBeat();
+            _engine.Execute(new(ControlAction.LaunchClip, layers[3].Id, 2));
+            await shot(this, "r-crossfader", 900);
+            _engine.SetLaunchQuantization(LaunchQuantization.Immediate); _engine.SetTempo(120);
+            _engine.ToggleMute(layers[2].Id); _engine.ToggleSolo(layers[1].Id);
+            _engine.SetCrossfadeEnabled(false);
+        });
         await step("r-autopilot", async () =>
         {
             _engine.SetTempo(124);
@@ -413,7 +433,7 @@ public sealed partial class MainWindow
         }, 1500);
         Leds.Enabled = false; ApplyLeds(save: false); Leds.Fixtures.Clear();
         await Pop("shortcuts", OpenShortcuts);
-        for (var tab = 0; tab < 5; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
+        for (var tab = 0; tab < 6; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
         _inspector.SelectedIndex = 0;
     }
 }

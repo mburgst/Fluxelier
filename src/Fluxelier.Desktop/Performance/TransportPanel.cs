@@ -32,19 +32,28 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_launchGrid,"Clip and column starts follow this grid. Immediate releases queued starts now.");
         ToolTip.SetShowOnDisabled(_tempo, true);
         AutomationProperties.SetName(_launchGrid, "Launch grid");
-        _cancelQueued = Ui.Button("Cancel queued",() => _engine.CancelQueuedLaunches(),"small"); _cancelQueued.MinHeight = 36;
-        // The number of waiting starts does not move the controls beside it.
-        _cancelQueued.Width = 104;
+        _cancelQueued = Ui.WithIcon(Ui.Button("Cancel queued",() => _engine.CancelQueuedLaunches(),"small"),IconKind.Close,IconRoom.DropsLabel,11); _cancelQueued.MinHeight = 36;
+        AutomationProperties.SetName(_cancelQueued, "Cancel queued starts");
         var phase = Ui.Stack(_beatLabel,_beatPhase); phase.Spacing = 3;
         _transportGroups = [Ui.Row(Ui.Text("BPM", 11), _tempo, _tap, sync), Ui.Row(_launchGrid, phase, _cancelQueued), BuildAutopilotControls()];
         _transportPanel = new() { ItemSpacing = 8, LineSpacing = 6 };
         _transportPanel.Children.AddRange(_transportGroups);
+        // In a small window the controls share one line, so that the matrix keeps its height.
+        _transportPanel.SizeChanged += (_, args) =>
+        {
+            var narrow = args.NewSize.Width < 860;
+            _transportPanel.SetValue(IconLabel.NarrowProperty, narrow);
+            _tempo.Width = narrow ? 116 : 128;
+            _launchGrid.Width = narrow ? 126 : 136;
+            // The number of waiting starts does not move the controls beside it.
+            _cancelQueued.Width = narrow ? 36 : 124;
+        };
         return _transportPanel;
     }
     private void StartTransportTimer()
     {
         _transportTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        _transportTimer.Tick += (_,_) => { AdvanceMidiClock(); AdvanceAudio(); AdvanceRemote(); _nodeSession?.AdvanceScheduledCues(); _nodeSession?.AdvanceMediaTime(); _engine.AdvanceTransport(); _engine.AdvancePerformance(); _media.CompletePlayback(_engine); _engine.AdvanceShow(); RefreshCompletedClip(); RefreshBeatPhase(); RefreshAutopilotRows(); };
+        _transportTimer.Tick += (_,_) => { AdvanceMidiClock(); AdvanceAudio(); AdvanceRemote(); _nodeSession?.AdvanceScheduledCues(); _nodeSession?.AdvanceMediaTime(); _engine.AdvanceTransport(); _engine.AdvancePerformance(); _media.CompletePlayback(_engine); _engine.AdvanceShow(); RefreshCompletedClip(); RefreshBeatPhase(); RefreshAutopilotRows(); RefreshPlayback(); };
         _transportTimer.Tick += (_, _) =>
         {
             if (!IsPresentationSet && _clock.ElapsedMilliseconds >= _nextLiveCueRefresh)
@@ -52,6 +61,18 @@ public sealed partial class MainWindow
         };
         _transportTimer.Start();
     }
+    private long _nextPlaybackRefresh;
+
+    /// <summary>What moves while clips run: the lines on the tiles, the position of the selected clip and the crossfader.</summary>
+    private void RefreshPlayback()
+    {
+        if (_clock.ElapsedMilliseconds < _nextPlaybackRefresh) return;
+        _nextPlaybackRefresh = _clock.ElapsedMilliseconds + 66;
+        foreach (var row in _rowViews.Values) row.RefreshTime();
+        RefreshClipTransport();
+        if (_engine.IsCrossfading || _engine.IsDriven(CrossfadeTarget)) RefreshCrossfader();
+    }
+
     private void RefreshTransportPanel()
     {
         foreach (var group in _transportGroups) group.IsVisible = !IsPresentationSet;

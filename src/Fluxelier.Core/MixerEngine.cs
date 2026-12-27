@@ -36,6 +36,23 @@ public sealed partial class MixerEngine
         return layer;
     }
 
+    /// <summary>Moves a layer up or down in the mix. Its clips, effects, mappings and playback go with it.</summary>
+    public bool MoveLayer(Guid id, int target)
+    {
+        var index = Project.Layers.FindIndex(l => l.Id == id);
+        if (PerformanceLocked || index < 0 || target < 0 || target >= Project.Layers.Count || target == index) return false;
+        using var edit = ArrangementEdit("Move layer");
+        var layer = Project.Layers[index];
+        Project.Layers.RemoveAt(index);
+        Project.Layers.Insert(target, layer);
+        Changed?.Invoke(ChangeKind.Structure);
+        return true;
+    }
+
+    /// <summary>Removes the clips of a layer from the matrix in one step.</summary>
+    public bool ClearLayer(Guid id) => Find(id) is { } layer && layer.Clips.OfType<ClipDefinition>().Select(clip => clip.Id).ToArray() is { Length: > 0 } clips &&
+        DeleteClips(id, clips);
+
     public bool RemoveLayer(Guid id)
     {
         if (PerformanceLocked || Project.Layers.Count <= 1) return false;
@@ -100,7 +117,10 @@ public sealed partial class MixerEngine
             case ControlAction.StopLayer when layer is not null && value > 0:
                 if (Project.Mode == SetMode.Presentation) { StopPlaylist(layer); return; }
                 CancelCue(); _queued.Remove(layer.Id); layer.ActiveSlot = null; layer.Transition=null; SuspendAutopilot(layer); break;
-            case ControlAction.Crossfade: TakeManual(target); Project.Show.Crossfade=value; break;
+            case ControlAction.Crossfade: _crossfade = null; TakeManual(target); Project.Show.Crossfade=value; break;
+            case ControlAction.CrossfadeAuto when value > 0: FadeCrossfader(); return;
+            case ControlAction.StopAll when value > 0: StopAll(); return;
+            case ControlAction.SelectedClipCuePoint when value > 0: JumpToSelectedCuePoint(target.Slot); return;
             case ControlAction.LookMorph when target == LookMorphMidiTarget: SetLookMorphPosition(value); return;
             case ControlAction.StartLookMorph when value > 0 && IsGlobalMidiTarget(target): StartLookMorph(); return;
             case ControlAction.CueGo when value>0: GoCue(); return;
@@ -255,9 +275,7 @@ public sealed partial class MixerEngine
         if (binding.Inverted) normalized = 1 - normalized;
         var value = binding.Minimum + normalized * (binding.Maximum - binding.Minimum);
         var beatPreset = IsSelectedClipBeatPreset(binding.Target.Action);
-        if (startMorph || message.Kind == MidiMessageKind.ControlChange && (beatPreset || binding.Target.Action is
-            ControlAction.LaunchClip or ControlAction.StopLayer or ControlAction.Blackout or ControlAction.PauseLayer or ControlAction.EffectEnabled or ControlAction.TapTempo or ControlAction.LaunchColumn or ControlAction.CancelQueued or ControlAction.SyncBeat or ControlAction.PreviousBank or ControlAction.NextBank or ControlAction.CueGo or ControlAction.CueNext or ControlAction.CuePrevious or
-            ControlAction.Autopilot or ControlAction.AutopilotNext or ControlAction.MuteLayer or ControlAction.SoloLayer))
+        if (startMorph || message.Kind == MidiMessageKind.ControlChange && !IsContinuousMidiAction(binding.Target.Action))
         {
             // Button mappings fire once per press. Note velocity is independent of the CC threshold.
             var key = (message.Device, message.Kind, message.Channel, message.Number);
@@ -270,9 +288,9 @@ public sealed partial class MixerEngine
         }
         if (Project.MidiPickupEnabled && message.Kind == MidiMessageKind.ControlChange && IsContinuousMidiAction(binding.Target.Action) &&
             !TryPickup(message,binding,value)) return true;
-        if (beatPreset || startMorph)
+        if (beatPreset || startMorph || binding.Target.Action == ControlAction.SelectedClipCuePoint)
         {
-            var applied = startMorph ? StartLookMorph() : TryRequestSelectedClipBeatLength(binding.Target, value);
+            var applied = startMorph ? StartLookMorph() : beatPreset ? TryRequestSelectedClipBeatLength(binding.Target, value) : JumpToSelectedCuePoint(binding.Target.Slot);
             LastMidiFeedback = new(message, binding.Target, applied ? MidiInputState.Applied : MidiInputState.Unavailable);
             return true;
         }

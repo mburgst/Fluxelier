@@ -19,24 +19,18 @@ public sealed partial class MainWindow
     private readonly HashSet<Guid> _matrixGroupPicks = [];
     private MatrixAreaGroup? _matrixAreaDraft;
     private MenuItem _drawMatrixAreaItem = null!, _pickMatrixClipsItem = null!;
-    private Button _newMatrixGroupButton = null!, _finishMatrixGroupButton = null!, _cancelMatrixGroupButton = null!;
+    private Button _finishMatrixGroupButton = null!, _cancelMatrixGroupButton = null!;
     private readonly TextBlock _matrixGroupPrompt = Ui.Text("", 12, StudioColors.Text);
     private Grid _matrixGroupTools = null!;
 
     private void BuildMatrixGroupTools(Grid captions)
     {
-        _drawMatrixAreaItem = new MenuItem { Header = "Draw area" };
-        _pickMatrixClipsItem = new MenuItem { Header = "Pick clips" };
-        _drawMatrixAreaItem.Click += (_, _) => BeginMatrixGrouping(MatrixGroupKind.Area);
-        _pickMatrixClipsItem.Click += (_, _) => BeginMatrixGrouping(MatrixGroupKind.Clips);
-        _newMatrixGroupButton = EditOnly(new Button { Content = "New group…", HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center, Classes = { "small" } });
-        _newMatrixGroupButton.Flyout = new MenuFlyout { Items = { _drawMatrixAreaItem, _pickMatrixClipsItem } };
         _cancelMatrixGroupButton = Ui.Button("Cancel", CancelMatrixGrouping, "small");
         _cancelMatrixGroupButton.HorizontalAlignment = HorizontalAlignment.Left;
         _cancelMatrixGroupButton.IsVisible = false;
         ToolTip.SetTip(_cancelMatrixGroupButton, "Discard the group selection (Esc)");
-        Ui.Place(captions, new Grid { Children = { _newMatrixGroupButton, _cancelMatrixGroupButton } }, 2);
+        _cancelMatrixGroupButton.Margin = new Thickness(0, 2);
+        Ui.Place(captions, _cancelMatrixGroupButton, 2);
 
         _finishMatrixGroupButton = Ui.Button("Name group…", FinishMatrixClipSelection, "small");
         _matrixGroupTools = Ui.Columns("*,Auto", _matrixGroupPrompt, _finishMatrixGroupButton);
@@ -71,8 +65,7 @@ public sealed partial class MainWindow
         _findMatrixClipButton.IsEnabled = !active;
         _drawMatrixAreaItem.IsEnabled = _pickMatrixClipsItem.IsEnabled = !active && !_engine.PerformanceLocked;
         _matrixGroupsButton.IsEnabled = !active && !_engine.PerformanceLocked;
-        _matrixGroupsBand.IsVisible = !active;
-        _newMatrixGroupButton.IsVisible = !active;
+        _matrixGroupsBand.IsVisible = !active && !_displayedColumnGroups.IsDefaultOrEmpty;
         _cancelMatrixGroupButton.IsVisible = active;
         _matrixGroupTools.IsVisible = active;
         _finishMatrixGroupButton.IsVisible = _directGroupKind == MatrixGroupKind.Clips;

@@ -1,5 +1,3 @@
-using Avalonia.Controls;
-using Avalonia.Layout;
 using Fluxelier.Core;
 using Fluxelier.Media;
 
@@ -7,13 +5,6 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private Button LinkImportButton()
-    {
-        var flyout = new MenuFlyout { Items = {
-            Ui.MenuAction("YouTube…", () => _ = OpenYoutubeImport()),
-            Ui.MenuAction("Shadertoy…", () => _ = OpenShadertoyImport()) } };
-        return new Button { Content = "Import link ▾", Flyout = flyout, VerticalAlignment = VerticalAlignment.Center };
-    }
     private static bool IsShadertoyLink(string? text)
     { if (text is null) return false; try { ShadertoyLink.Parse(text); return true; } catch (FormatException) { return false; } }
     private ClipDefinition ShadertoyPlaceholder(string url) => new() { Name = "Shadertoy shader",Kind = SourceKind.Shader,OriginUrl = url,

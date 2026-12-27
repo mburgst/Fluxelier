@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -50,6 +51,37 @@ internal static class Ui
         button.Click += (_, _) => click();
         return button;
     }
+    /// <summary>Adds an icon to a button. Its content stays the plain text, so the text can still be read and replaced.</summary>
+    public static T WithIcon<T>(T button, IconKind icon, IconRoom room = IconRoom.KeepsBoth, double size = 16) where T : ContentControl
+    {
+        button.ContentTemplate = new FuncDataTemplate<string>((text, _) => new IconLabel(icon, text, room, size));
+        if (room is IconRoom.IconOnly or IconRoom.DropsLabel && string.IsNullOrEmpty(AutomationProperties.GetName(button)) && button.Content is string name)
+            AutomationProperties.SetName(button, name.TrimEnd('▾', ' '));
+        return button;
+    }
+    /// <summary>A button for a bar: no outline until the pointer or the focus is on it.</summary>
+    public static Button BarButton(string label, IconKind icon, Action click, IconRoom room = IconRoom.KeepsBoth, string? tip = null)
+    {
+        var button = WithIcon(Button(label, click, "quiet"), icon, room);
+        if (tip is not null) ToolTip.SetTip(button, tip);
+        return button;
+    }
+    public static Button BarMenu(string label, IconKind icon, FlyoutBase flyout, IconRoom room = IconRoom.KeepsBoth, string? tip = null)
+    {
+        var button = WithIcon(new Button { Content = label, Flyout = flyout, VerticalAlignment = VerticalAlignment.Center, Classes = { "quiet" } }, icon, room);
+        if (tip is not null) ToolTip.SetTip(button, tip);
+        return button;
+    }
+    public static ToggleButton BarToggle(ToggleButton toggle, IconKind icon, IconRoom room = IconRoom.KeepsBoth)
+    {
+        toggle.Classes.Add("quiet");
+        toggle.VerticalAlignment = VerticalAlignment.Center;
+        return WithIcon(toggle, icon, room);
+    }
+    public static Border Separator() => new()
+    {
+        Width = 1, Height = 22, Background = Brush(StudioColors.Border), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0)
+    };
     public static MenuItem MenuAction(string label, Action click)
     {
         var item = new MenuItem { Header = label };
@@ -90,11 +122,15 @@ internal static class Ui
     {
         var scroll = new ScrollViewer
         {
-            Content = content, Padding = new Thickness(0, 0, 6, 0), AllowAutoHide = false,
+            Content = content, AllowAutoHide = false,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, BringIntoViewOnFocusChange = true
         };
         scroll.Classes.Add("inspectorScroll");
+        // The cards keep the width of the pinned ones above them as long as nothing has to scroll.
+        void Fit() => scroll.Padding = new Thickness(0, 0, scroll.Extent.Height > scroll.Viewport.Height + .5 ? 6 : 0, 0);
+        scroll.ScrollChanged += (_, _) => Fit();
+        scroll.SizeChanged += (_, _) => Fit();
         return scroll;
     }
     public static Border DialogFooter(params Button[] actions)

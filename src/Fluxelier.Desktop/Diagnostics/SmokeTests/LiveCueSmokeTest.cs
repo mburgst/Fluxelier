@@ -83,14 +83,14 @@ public sealed partial class MainWindow
                 "Main window lays out at 1100 by 720");
             await Task.Delay(80);
 
-            Check(_liveCueSetup is { IsVisible: true, Content: "New cue…", Bounds.Height: 40 } && FitsIn(_liveCueSetup, this) &&
-                !_liveCueNext.IsVisible && !_liveCueGo.IsEnabled, "An empty show offers a usable New cue action at 1100 by 720");
+            Check(!_liveCueSummary.IsVisible && !_liveCueActions.IsVisible && FitsIn(_blackout, this) && FitsIn(_master, this),
+                "A set without cues leaves their room to Program and the inspector");
             using (var emptyCues = new RenderTargetBitmap(new PixelSize(1100,720),new Vector(96,96)))
             {
                 emptyCues.Render(this);
                 emptyCues.Save(Path.Combine(directory,"first-cue-1100.png"),PngBitmapEncoderOptions.Default);
             }
-            Click(_liveCueSetup);
+            NewCue();
             await Wait(() => _showWindow is { CueTabs.SelectedIndex: 1, CueName.IsFocused: true },
                 "New cue opens the editor with keyboard focus on the cue name");
             var cueEditor = _showWindow!;
@@ -98,23 +98,22 @@ public sealed partial class MainWindow
             note.Text = "Operator-only draft";
             Check(cueEditor.HasPendingCueEdits, "A note by itself marks a new cue as an unsaved draft");
             cueEditor.CueTabs.SelectedIndex = 0;
-            Click(_liveCueSetup);
+            NewCue();
             Check(cueEditor.CueTabs.SelectedIndex == 1 && note.Text == "Operator-only draft" && _engine.Project.Show.Cues.IsEmpty,
                 "Returning through the New cue action preserves the unsaved note");
             cueEditor.Close();
 
             _engine.SetPerformanceLocked(true);
-            Check(Equals(_liveCueSetup.Content, "Open Show…"), "Lock edits changes the empty cue action to Open Show");
-            Click(_liveCueSetup);
+            NewCue();
             Check(_showWindow is { CueTabs.SelectedIndex: 0 } && _engine.Project.Show.Cues.IsEmpty,
-                "The empty cue action opens Play under Lock edits");
+                "The New cue action opens Play under Lock edits");
             _showWindow!.Close();
             _engine.SetPerformanceLocked(false);
 
             fixture.SaveCue(first);
             fixture.SaveCue(second);
             _engine.Load(fixture.Project);
-            Check(_liveCueNext.IsVisible && !_liveCueSetup.IsVisible && !_matrixClipContext.IsVisible,
+            Check(_liveCueSummary.IsVisible && _liveCueNext.IsVisible && !_matrixClipContext.IsVisible,
                 "Saved cues show the selector and the Clip tab displays the selection details");
 
             await Wait(() => FindTile(layer.Id, 6)?.GetVisualDescendants().OfType<TextBlock>()
@@ -156,11 +155,10 @@ public sealed partial class MainWindow
             Select(layer.Id, 0, false);
             await Task.Delay(80);
             var clipViewport = InspectorViewport(_clipInspectorScroll);
-            var videoActions = _clipPlaybackCard.GetVisualDescendants().OfType<Button>().ToArray();
-            Check(videoActions.Length == 3 && videoActions.All(button => FitsIn(button, clipViewport)),
-                "The clip trim, poster and excerpt buttons remain visible below the live controls",
-                $"Viewport {clipViewport.Bounds}, actions: " +
-                string.Join(", ", videoActions.Select(button => $"{button.Content} {button.TranslatePoint(default, clipViewport)} {button.Bounds.Size}")));
+            Check(_cuePads.Append<Control>(_clipPosition).All(control => FitsIn(control, clipViewport)),
+                "The position and the cue points of the clip remain visible below the live controls",
+                $"Viewport {clipViewport.Bounds}, position {_clipPosition.TranslatePoint(default, clipViewport)}, " +
+                $"pads {_cuePads[0].TranslatePoint(default, clipViewport)} {_cuePads[0].Bounds.Size}");
             Check(_clipActions.Flyout is MenuFlyout clipMenu && clipMenu.Items.Contains(_sizeAndPositionAction) &&
                 _sizeAndPositionAction.IsVisible && FitsIn(_clipActions, this),
                 "Compact video framing is reachable through the visible clip actions menu");

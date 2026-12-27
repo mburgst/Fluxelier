@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Fluxelier.Core;
 
 namespace Fluxelier.Desktop;
@@ -8,7 +7,8 @@ namespace Fluxelier.Desktop;
 public sealed partial class MainWindow
 {
     /// <summary>The actions of one matrix slot. Opened with the right mouse button, Shift+F10 or the menu key.</summary>
-    private bool OpenTileMenu(Control tile, Guid layerId, int slot, bool keyboard = false)
+    /// <param name="add">Opened by the plus of an empty slot, right below it.</param>
+    private bool OpenTileMenu(Control tile, Guid layerId, int slot, bool keyboard = false, bool add = false)
     {
         if (_engine.PerformanceLocked || _directGroupKind is not null || _engine.Find(layerId) is not { } layer) return false;
         var clip = layer.Clips.ElementAtOrDefault(slot);
@@ -42,23 +42,15 @@ public sealed partial class MainWindow
         }
         else
         {
-            Add("Import media…", () => _ = ImportMedia());
-            Add("Media library", OpenLibrary);
-            if (!IsPresentationSet)
-            {
-                Add("New node patch…", () => _ = OpenPatchEditor(layerId, slot));
-                Add("New adjustment clip", () => AddAdjustmentClip(layerId, slot));
-                ToolTip.SetTip((MenuItem)menu.Items[^1]!, "Its effects change everything below this layer.");
-            }
+            AddSources(menu.Items);
             menu.Items.Add(new Separator());
         }
         Add(_cutClips is null ? "Paste" : "Move here", PasteSelection, Key.V, KeyModifiers.Control, _cutClips is not null || _copiedClips is not null);
         if (clip is not null) Add("Delete", DeleteSelection, Key.Delete);
 
-        // The presenter needs one layout pass before an item can take the keyboard focus.
-        if (keyboard) menu.Opened += (_, _) => Dispatcher.UIThread.Post(() => menu.Items.OfType<MenuItem>().First().Focus(NavigationMethod.Tab),
-            DispatcherPriority.Loaded);
-        menu.ShowAt(tile, showAtPointer: !keyboard);
+        FocusFirstItem(menu, keyboard);
+        if (add) menu.Placement = PlacementMode.Bottom;
+        menu.ShowAt(tile, showAtPointer: !keyboard && !add);
         return true;
     }
 
@@ -82,11 +74,12 @@ public sealed partial class MainWindow
         menu.Items.Add(autopilot);
     }
 
-    private void AddAdjustmentClip(Guid layerId, int slot)
+    private void AddGenerator(string name) =>
+        AddClip(new() { Name = name, Source = name, Kind = SourceKind.Generator, PadColor = 49 });
+
+    private void AddAdjustmentClip()
     {
-        if (!CanEdit() || _engine.Find(layerId)?.Clips.ElementAtOrDefault(slot) is not null) return;
-        _engine.SetClip(layerId, slot, new() { Name = "Adjustment", Source = GeneratorCatalog.LayersBelow, Kind = SourceKind.Generator, PadColor = 49 });
-        Select(layerId, slot, false);
+        if (!AddClip(new() { Name = "Adjustment", Source = GeneratorCatalog.LayersBelow, Kind = SourceKind.Generator, PadColor = 49 })) return;
         OpenEffectInspector(EffectScope.Clip);
         SetStatus("Adjustment clip added · its effects change all layers below while it plays");
     }

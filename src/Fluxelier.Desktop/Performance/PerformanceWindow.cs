@@ -115,7 +115,7 @@ internal sealed partial class PerformanceWindow : Window
             var learn=Action("Learn",()=> { if(_engine.PerformanceLocked)return; _learn(target); _status.Text="MIDI learn · "+macro.Name+" · move a physical control."; });
             name.IsEnabled=enabled.IsEnabled=learn.IsEnabled=editable;
             _macroConfigurationControls.AddRange([name,enabled,learn]);
-            var targets=Action("Targets",()=> { Tabs.SelectedIndex=1; DriverPicker.SelectedIndex=project.Performance.Macros.IndexOf(macro)+1; BindingExpander.IsExpanded=true; RefreshBindingRows(); });
+            var targets=Action("Targets",()=>SelectMacro(macro.Id));
             learn.HorizontalAlignment=targets.HorizontalAlignment=HorizontalAlignment.Stretch;
             var content=Ui.Stack(Ui.Columns("Auto,*,Auto",Ui.Text($"{i+1:00}",11,StudioColors.Accent,true),name,enabled),
                 Ui.Columns("*,Auto",slider,value),Ui.Columns("*,*",learn,targets)); content.Spacing=3;
@@ -129,19 +129,10 @@ internal sealed partial class PerformanceWindow : Window
             });
         }
     }
-    private Action WireGestureSlider(Slider slider,Func<ControlTarget?> target)
+    private Action WireGestureSlider(Slider slider,Func<ControlTarget?> target)=>GestureSlider.Connect(_engine,slider,target,()=>_refreshing);
+    internal void SelectMacro(Guid id)
     {
-        MixerEngine.ControlGesture? edit=null;
-        void Start() { if(edit is null && target() is { } t)edit=_engine.BeginControlGesture([t]); }
-        void Finish() { edit?.Commit(); edit=null; }
-        slider.AddHandler(InputElement.PointerPressedEvent,(_,_)=>Start(),RoutingStrategies.Tunnel,handledEventsToo:true);
-        slider.AddHandler(InputElement.PointerReleasedEvent,(_,_)=>Finish(),RoutingStrategies.Bubble,handledEventsToo:true);
-        slider.PointerCaptureLost+=(_,_)=>Finish();
-        slider.AddHandler(InputElement.KeyDownEvent,(_,_)=>Start(),RoutingStrategies.Tunnel,handledEventsToo:true);
-        slider.AddHandler(InputElement.KeyUpEvent,(_,_)=>Finish(),RoutingStrategies.Bubble,handledEventsToo:true);
-        slider.PropertyChanged+=(_,e)=> { if(_refreshing || e.Property!=Slider.ValueProperty || target() is not { } t)return;
-            if(edit is not null)edit.Update(new LookValue(t,slider.Value)); else _engine.EditPerformanceValue(t,slider.Value); };
-        return Finish;
+        Tabs.SelectedIndex=1; DriverPicker.SelectedIndex=_project.Performance.Macros.FindIndex(macro=>macro.Id==id)+1; BindingExpander.IsExpanded=true; RefreshBindingRows();
     }
     private void FinishGestures() { foreach(var finish in _finishGestures.Concat(_macroFinishGestures).ToArray())finish(); _xyGesture?.Commit("XY gesture"); _xyGesture=null; }
     private Control BuildXy()

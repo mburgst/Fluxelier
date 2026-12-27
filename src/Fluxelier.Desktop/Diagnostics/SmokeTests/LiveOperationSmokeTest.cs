@@ -117,12 +117,13 @@ public sealed partial class MainWindow
         SmokeClick(solo);
 
         // An adjustment clip changes what is below it.
-        AddAdjustmentClip(layers[2].Id, 0);
+        Select(layers[2].Id, 0, false);
+        AddAdjustmentClip();
         var adjustment = layers[2].Clips[0]!;
         _engine.AddEffect(new(EffectScope.Clip, layers[2].Id, adjustment.Id), EffectKind.Invert)!.Mix = 1;
         _engine.Execute(new(ControlAction.LaunchClip, layers[2].Id, 0));
         await Task.Delay(300);
-        Check(Is(await ProbeProgramPicture(_preview, .5), 255, 0, 255) && _inspector.SelectedIndex == 1, "An adjustment clip applies its effects to all layers below");
+        Check(Is(await ProbeProgramPicture(_preview, .5), 255, 0, 255) && _inspector.SelectedIndex == EffectsTab, "An adjustment clip applies its effects to all layers below");
         _engine.Execute(new(ControlAction.StopLayer, layers[2].Id));
         await Task.Delay(200);
         Check(Is(await ProbeProgramPicture(_preview, .5), 0, 255, 0), "The picture returns when the adjustment clip stops");

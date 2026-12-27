@@ -13,17 +13,6 @@ public sealed partial class MainWindow
     private SpoutIoWindow? _spoutWindow;
     private Task? _stoppingSpoutOutput;
 
-    private Button LiveInputsMenu()
-    {
-        var camera = new MenuItem { Header = "Windows video input…" };
-        camera.Click += async (_, _) => await AddLiveInput();
-        var spout = new MenuItem { Header = "Spout I/O…" };
-        spout.Click += (_, _) => OpenSpoutIo();
-        var menu = new MenuFlyout { Items = { camera, spout } };
-        menu.Opening += (_, _) => camera.IsEnabled = !_engine.PerformanceLocked;
-        return new Button { Content = "Inputs ▾", Flyout = menu };
-    }
-
     private void OpenSpoutIo()
     {
         if (_spoutWindow is not null) { _spoutWindow.Activate(); return; }

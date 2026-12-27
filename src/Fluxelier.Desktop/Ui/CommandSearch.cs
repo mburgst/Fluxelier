@@ -177,6 +177,8 @@ public sealed partial class MainWindow
         Add("Live", _preview.ProgramRecorder is null ? "Record Program" : "Stop recording", () => _ = ToggleRecording(), "F9", "video capture", _recordButton.IsEnabled);
         Add("Live", "Save still image", () => _ = SaveStill(), "F8", "screenshot picture");
 
+        Add("Live", "Fade to the other group", () => _engine.FadeCrossfader(), words: "crossfader a/b auto take", when: vj && _engine.Project.Show.CrossfadeEnabled);
+
         Add("Output", "Open output", OpenOutput, words: "screen beamer projector fullscreen window");
         if (!vj) foreach (var feed in _engine.Project.Layers.Where(layer => _engine.CanPlayPlaylist(layer.Id)))
             Add("Output", "Open output · " + feed.Name, () => ShowPlaylistOutput(feed.Id), words: "screen feed");
@@ -196,11 +198,18 @@ public sealed partial class MainWindow
         Add("Set", "Recovery…", () => _ = OpenRecovery(), words: "backup crash snapshot", when: edit);
         Add("Set", vj ? "Switch to Presentation mode" : "Switch to VJ mode", () => _setMode.SelectedIndex = vj ? 1 : 0, words: "signage feeds playlists", when: edit);
 
-        Add("Media", "Import media…", () => _ = ImportMedia(), words: "video image gif shader file", when: edit);
-        Add("Media", "Import from YouTube…", () => _ = OpenYoutubeImport(), words: "link download", when: edit);
-        Add("Media", "Import from Shadertoy…", () => _ = OpenShadertoyImport(), words: "link glsl", when: edit);
+        Add("Add", "Media files…", () => _ = ImportMedia(), "Ctrl+I", "import video image gif shader", edit);
+        Add("Add", "From YouTube…", () => _ = OpenYoutubeImport(), words: "import link download", when: edit);
+        Add("Add", "From Shadertoy…", () => _ = OpenShadertoyImport(), words: "import link glsl", when: edit);
+        if (edit && vj)
+        {
+            foreach (var name in GeneratorCatalog.Names.Where(name => name != GeneratorCatalog.LayersBelow))
+                Add("Add", (GeneratorCatalog.IsTitle(name) ? "Text · " : "Generator · ") + name, () => AddGenerator(name), words: "new clip title");
+            Add("Add", "Adjustment clip", AddAdjustmentClip, words: "new effects below layers");
+        }
+        Add("Add", "Missing demo media", () => _ = ImportDemoMedia(), words: "examples", when: edit);
         Add("Media", "Media library", OpenLibrary, words: "files sources");
-        Add("Media", "Windows video input…", () => _ = AddLiveInput(), words: "camera webcam capture grabber", when: edit);
+        Add("Add", "Camera or video input…", () => _ = AddLiveInput(), words: "windows webcam capture grabber hdmi", when: edit);
         Add("Media", "Find clips…", () => _ = FindMatrixClip(), "Ctrl+F", "search");
 
         Add("Clip", "Launch · " + clip?.Name, LaunchSelected, "Enter", when: clip is not null);
@@ -211,6 +220,7 @@ public sealed partial class MainWindow
         Add("Clip", "Node patch…", () => _ = OpenPatchEditor(_selectedLayer, _selectedSlot), words: "graph", when: edit && vj);
 
         Add("Window", vj ? "Show · cues & crossfader" : "Playlists", OpenShowOrPlaylists, words: "schedule slides order");
+        Add("Show", _engine.Project.Show.CrossfadeEnabled ? "Turn A/B mixing off" : "Turn A/B mixing on", () => _engine.SetCrossfadeEnabled(!_engine.Project.Show.CrossfadeEnabled), words: "crossfader groups", when: edit && vj);
         Add("Window", "Perform · macros & modulation", () => OpenPerformance(), words: "lfo look morph gesture");
         Add("Window", "Nodes", OpenNodes, words: "network remote computers cluster");
         Add("Window", "Phone remote control…", OpenRemoteControl, words: "tablet mobile qr browser");
@@ -220,10 +230,19 @@ public sealed partial class MainWindow
         Add("Window", "Show check & diagnostics…", OpenShowCheck, words: "performance fps test");
         Add("Window", "System info…", () => _ = OpenSystemInfo(), words: "gpu version driver");
         Add("Window", "Keyboard shortcuts…", OpenShortcuts, "F1", "help keys");
-        foreach (var (name, tab) in new[] { ("Clip", 0), ("Effects", 1), ("MIDI", 2), ("Audio", AudioTab), ("Set", SetTab) })
-            Add("Inspector", "Show " + name + " tab", () => { _collapseInspector.IsChecked = false; _inspector.SelectedIndex = tab; }, words: "panel");
-        Add("Inspector", _compactMatrix.IsChecked == true ? "Normal tiles" : "Compact tiles", () => _compactMatrix.IsChecked = _compactMatrix.IsChecked != true, words: "matrix size layers");
+        foreach (var (name, tab) in new[] { ("Clip", ClipTab), ("Effects", EffectsTab), ("Macros", MacrosTab), ("Audio", AudioTab), ("MIDI", MidiTab), ("Set", SetTab) })
+            Add("Inspector", "Show " + name + " tab", () => ShowInspector(tab), words: "panel");
+        Add("Inspector", _collapseInspector.IsChecked == true ? "Show inspector" : "Hide inspector", () => _collapseInspector.IsChecked = _collapseInspector.IsChecked != true, words: "panel room");
 
+        Add("Matrix", _compactMatrix.IsChecked ? "Normal tiles" : "Compact tiles", () => _compactMatrix.IsChecked = !_compactMatrix.IsChecked, words: "size layers");
+        Add("Matrix", "Add eight columns", AddClipColumns, words: "slots bank", when: _addBank.IsEnabled);
+        Add("Matrix", vj ? "Add layer" : "Add feed", () => _engine.AddLayer(), words: "row", when: _addLayer.IsEnabled);
+        Add("Matrix", vj ? "Remove layer" : "Remove feed", RemoveLayer, words: "row", when: _removeLayer.IsEnabled);
+        Add("Matrix", "Color groups…", () => _ = OpenMatrixGroups(), words: "name columns areas", when: edit);
+        Add("Matrix", "Draw a group over tiles", () => BeginMatrixGrouping(MatrixGroupKind.Area), words: "color area", when: edit);
+        Add("Matrix", "Pick clips for a group", () => BeginMatrixGrouping(MatrixGroupKind.Clips), words: "color", when: edit);
+
+        Add("Cue", "New cue…", NewCue, words: "scene show", when: edit && vj);
         if (vj) foreach (var cue in _engine.Project.Show.Cues) Add("Cue", "Prepare · " + cue.Name, () => { _engine.SelectCue(cue.Id); PrepareLiveCue(); }, words: "scene");
         if (edit) foreach (var path in _settings.RecentSets) Add("Recent", "Open · " + SetName(path), () => _ = OpenRecentSet(path));
         return list;

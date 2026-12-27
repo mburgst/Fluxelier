@@ -197,13 +197,17 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
             source.Source.Playback.HasSameDecodeRange(source.Clip.Playback) ? source.Source.LoopPass : null;
     }
 
-    public bool CanJumpToCuePoint(LayerState layer, ClipDefinition clip) =>
+    public bool CanJumpToCuePoint(LayerState layer, ClipDefinition clip) => JumpSource(layer, clip) is { } source &&
+        source.File == FileRevision.For(clip) && source.InputFile == FileRevision.ForPath(source.Source.InputPath);
+    /// <summary>For displays that refresh continuously. File changes follow with a short delay, the file system never blocks the caller.</summary>
+    public bool AppearsReadyToJump(LayerState layer, ClipDefinition clip) => JumpSource(layer, clip) is { } source && !source.Files.HaveChanged();
+
+    private PlaybackSource? JumpSource(LayerState layer, ClipDefinition clip) =>
         _project?.Mode == SetMode.Vj && ReferenceEquals(layer.ActiveClip, clip) && ClipPlayback.Supports(clip.Kind) &&
         clip.Playback.Direction == ClipDirection.Forward &&
         layer is { Transition: null, SharedMediaTime: null } && LoopFor(layer.Id) is null &&
         _sources.TryGetValue(layer.Id, out var source) && ReferenceEquals(source.Layer, layer) && source.Revision == layer.PlaybackRevision &&
-        source.Source.Playback == clip.Playback && source.Source.SharedMediaTime is null &&
-        source.File == FileRevision.For(clip) && source.InputFile == FileRevision.ForPath(source.Source.InputPath);
+        source.Source.Playback == clip.Playback && source.Source.SharedMediaTime is null ? source : null;
 
     public bool JumpToCuePoint(LayerState layer, ClipDefinition clip, double seconds)
     {

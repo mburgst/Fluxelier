@@ -24,6 +24,7 @@ public sealed class ShowState
     public MixGroup B { get; set; }=new(Guid.NewGuid(),"B");
     public bool CrossfadeEnabled { get; set; }
     public double Crossfade { get; set; }
+    public CrossfadeSettings Mix { get; set; }=CrossfadeSettings.Default;
     public ImmutableArray<ShowCue> Cues { get; set; }=[];
     internal MixGroup? FindGroup(Guid? id) => id == A.Id ? A : id == B.Id ? B : null;
     public static bool ValidName(string? name)=>!string.IsNullOrWhiteSpace(name) && name.Length<=64;
@@ -34,7 +35,7 @@ public sealed class ShowState
     {
         var s=project.Show;
         if(s is null || s.A is null || s.B is null || s.A.Id==Guid.Empty || s.B.Id==Guid.Empty || s.A.Id==s.B.Id ||
-            !ValidName(s.A.Name) || !ValidName(s.B.Name) || !PerformanceTargets.Unit(s.Crossfade) ||
+            !ValidName(s.A.Name) || !ValidName(s.B.Name) || !PerformanceTargets.Unit(s.Crossfade) || s.Mix is not { IsValid: true } ||
             s.Cues.IsDefault || s.Cues.Length>MaxCues || s.Cues.Any(c=>!ValidCue(c)) || s.Cues.Select(c=>c.Id).Distinct().Count()!=s.Cues.Length)
             throw new InvalidDataException("Invalid show groups or cues.");
         foreach(var layer in project.Layers)

@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         var flyout = new MenuFlyout { Items = {
             save, Ui.MenuAction("Save session as…", () => _ = SaveProject(saveAs: true)), export,
             new Separator(), EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())) } };
-        return new Button { Content = "Save ▾", Flyout = flyout, VerticalAlignment = VerticalAlignment.Center };
+        return Ui.BarMenu("Save ▾", IconKind.Save, flyout, tip: "Save this set or take it along as a package");
     }
 
     private IProgress<PackageProgress> PackageProgress(string label)

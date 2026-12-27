@@ -8,7 +8,7 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private readonly ToggleButton _performanceLock = new() { Content = "Lock edits", MinHeight = 36, Width = 108 };
+    private readonly ToggleButton _performanceLock = new() { Content = "Lock edits" };
     private readonly List<Control> _editOnlyControls = [];
     private bool _editingMediaJob;
 

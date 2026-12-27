@@ -69,7 +69,7 @@ public sealed partial class MainWindow
                 return session.Apply(command);
             },DispatcherPriority.Normal,token),()=>CreateNodeDeployment(session),async ()=>await Dispatcher.UIThread.InvokeAsync(session.ReleaseControllerCues),
                 (request,token)=>CaptureNodeMonitor(session,request,token));
-            _nodeSession = session; if (_nodesButton is not null) _nodesButton.Content = "Nodes · hosting";
+            _nodeSession = session; if (_nodesButton is not null) _nodesButton.Content = "Nodes •";
             RenameNode(name);
             // Tests bind loopback explicitly and never announce themselves on the LAN.
             if (discoverable && listenAddress is null) _ = SetNodeDiscovery(true);

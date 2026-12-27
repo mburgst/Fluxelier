@@ -21,9 +21,7 @@ public sealed partial class MainWindow
     private Button OpenMenuButton()
     {
         RefreshOpenMenu();
-        var button = new Button { Content = "Open ▾", Flyout = _openMenu, VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(button, "Open a set or package, continue with a recent one or start a new set");
-        return button;
+        return Ui.BarMenu("Open ▾", IconKind.Folder, _openMenu, tip: "Open a set or package, continue with a recent one or start a new set");
     }
 
     private void RefreshOpenMenu()

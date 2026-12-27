@@ -2,11 +2,11 @@
 
 ## Autopilot, unattended screens, remote control, LED lamps and curved mapping
 
-The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. @TESTS@ .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with @CHECKS@ checks. It now includes the scopes `live-operation`, `unattended` and `curved-mapping`, which can also be started individually. No release package was built.
+The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. 1,075 .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with 3,913 checks. It now includes the scopes `live-operation`, `unattended` and `curved-mapping`, which can also be started individually. No release package was built.
 
 **Autopilot.** Tests with a controlled clock cover changes after beats, after a time and at the end of clips, the three orders, whole columns, launches by hand, cues, pauses, queued launches and files that cannot be opened. The suite lets it run with real decoders and checks the order, the left-out clip and the countdown in the rows.
 
-**Transitions and adjustment clips.** The suite reads pixels in the middle and at the end of six transitions between two layers of color. All 20 transitions were compared between the renderer of the layers and that of the playlists in a software OpenGL context. They start with the old picture and end with the new one, and both renderers draw the same steps, with a difference of at most 1 of 255 in the dissolves.
+**Transitions and adjustment clips.** The suite reads pixels in the middle and at the end of six transitions between two layers of color. All styles except Cut and Random were compared between the renderer of the layers and that of the playlists in a software OpenGL context. They start with the old picture and end with the new one, and both renderers draw the same steps, with a difference of at most 1 of 255 in the dissolves.
 
 **Starts and keys.** A clip that runs while it is held, a clip that stops with the second press, solo, the digit keys, the keys for the clips and a learned key are operated through the real tiles and key handlers.
 
@@ -25,6 +25,8 @@ The development state 0.73.0 was tested in GitHub Actions on Windows with softwa
 **Matrix.** Tiles are only updated when something about them has changed. Refreshing all eight rows takes 0.01 ms instead of 0.06 ms on the runner. This was not a bottleneck before. The transport and editing bars became one, so 1920 × 1080 shows almost six layers instead of five.
 
 **Interface.** The main window, the new windows and menus were checked visually in screen captures at 1920 × 1080, the main window also at 1100 × 720.
+
+**An unstable check.** One complete run stopped at the preview of a render node. The check chose the reopened output before the status report of the node had listed it. It now waits for the report. The application was not changed.
 
 # Test status of December 26, 2026
 

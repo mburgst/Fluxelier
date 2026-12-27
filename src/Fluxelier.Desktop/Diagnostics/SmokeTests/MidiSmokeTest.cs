@@ -20,7 +20,7 @@ public sealed partial class MainWindow
             using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width,(int)window.Bounds.Height),new Vector(96,96));
             bitmap.Render(window); bitmap.Save(Path.Combine(directory,filename),PngBitmapEncoderOptions.Default);
         }
-        var demo = new MixerEngine(); demo.SeedDemo(); _engine.Load(demo.Project); _inspector.SelectedIndex = 2;
+        var demo = new MixerEngine(); demo.SeedDemo(); _engine.Load(demo.Project); _inspector.SelectedIndex = MidiTab;
         var layer = _engine.Project.Layers[0]; _engine.Execute(new(ControlAction.PauseLayer,layer.Id)); _engine.Execute(new(ControlAction.MasterOpacity),.6);
         _midiPickupEnabled.IsChecked = true;
         Check(_engine.Project.MidiPickupEnabled,"Pickup checkbox enables shared MIDI mode");

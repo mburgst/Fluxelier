@@ -182,6 +182,7 @@ public sealed partial class MixerEngine
     }
     public void AdvanceShow()
     {
+        AdvanceCrossfade();
         if(_pendingCue is { } pending && Transport.Position+1e-9>=pending.Beat)CommitCue(pending.Plan);
         AdvanceLoopExit();
         var seconds=Transport.ReadTime().Seconds; var ended=false;
@@ -204,7 +205,7 @@ public sealed partial class MixerEngine
     }
     private void ResetShow()
     {
-        _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; SelectedCueId=null; CurrentCueId=null; CueStatus=CueHint;
+        _crossfade=null; _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; SelectedCueId=null; CurrentCueId=null; CueStatus=CueHint;
         foreach(var layer in Project.Layers)layer.Transition=null;
     }
 }

@@ -186,7 +186,7 @@ public sealed partial class MixerEngine
         switch(t.Action) {
             case ControlAction.MacroValue: ((PerformanceMacro?)identity ?? FindMacro(t.MacroId!.Value)!).Value=value; break;
             case ControlAction.MasterOpacity: Project.MasterOpacity=value; break;
-            case ControlAction.Crossfade: Project.Show.Crossfade=value; break;
+            case ControlAction.Crossfade: _crossfade=null; Project.Show.Crossfade=value; break;
             case ControlAction.LayerOpacity: ((LayerState?)identity ?? Find(t.LayerId!.Value)!).Opacity=value; break;
             case ControlAction.EffectMix: ((EffectDefinition?)identity ?? FindEffect(t.EffectId!.Value)!).Mix=value; break;
             default: EffectParameters.Set((EffectDefinition?)identity ?? FindEffect(t.EffectId!.Value)!,t.ParameterKey,value); break;

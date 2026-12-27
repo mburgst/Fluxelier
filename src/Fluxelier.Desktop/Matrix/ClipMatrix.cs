@@ -31,12 +31,14 @@ public sealed partial class MainWindow
     private readonly TextBlock _bankLabel = Ui.Text("", 11, StudioColors.Text, true);
     private Grid _matrixScrollRow = null!;
     private StackPanel _bankControls = null!;
-    private Button _previousBank = null!, _nextBank = null!, _addBank = null!, _cutButton = null!, _pasteButton = null!;
+    private Button _previousBank = null!, _nextBank = null!, _cutButton = null!, _pasteButton = null!, _matrixMenuButton = null!;
+    private MenuItem _addBank = null!, _addLayer = null!, _removeLayer = null!;
+    private Border _matrixToolbar = null!;
     private Button _previousColumns = null!, _nextColumns = null!;
     private ClipDrag? _cutClips;
     private bool _dragInProgress, _importing;
     private bool _selectionMode;
-    private Button _selectModeButton = null!;
+    private ToggleButton _selectModeButton = null!;
     private Button _findMatrixClipButton = null!;
     private Guid? _dropLayer;
     private int _dropSlot = -1;
@@ -211,50 +213,87 @@ public sealed partial class MainWindow
         }
     }
 
+    private const double WideMatrix = 1180;
+
+    /// <summary>The name of the set and the tools for its clips.</summary>
+    private Control BuildMatrixHeader()
+    {
+        _selectModeButton = Ui.BarToggle(new ToggleButton { Content = "Select" }, IconKind.Select, IconRoom.DropsLabel);
+        _selectModeButton.Click += (_, _) => { _selectionMode = !_selectionMode; Refresh(); };
+        ToolTip.SetTip(_selectModeButton, "Mark clips by tapping them, without launching. Ctrl- and Shift-click do the same with a mouse.");
+        _copyButton = Ui.BarButton("Copy", IconKind.Copy, CopySelection, IconRoom.DropsLabel, "Copy the selected clips · Ctrl+C");
+        _cutButton = Ui.BarButton("Cut", IconKind.Cut, CutSelection, IconRoom.DropsLabel, "Move the selected clips · Ctrl+X, choose a slot, Ctrl+V");
+        _pasteButton = Ui.BarButton("Paste", IconKind.Paste, PasteSelection, IconRoom.DropsLabel, "Insert at the selected slot · Ctrl+V");
+        _deleteButton = Ui.BarButton("Delete", IconKind.Trash, DeleteSelection, IconRoom.DropsLabel,
+            "Remove the selected clips from the matrix · Del · files stay, Undo restores the clips");
+        _findMatrixClipButton = Ui.BarButton("Find", IconKind.Search, () => _ = FindMatrixClip(), IconRoom.DropsLabel, "Find a clip in the matrix · Ctrl+F");
+        AutomationProperties.SetName(_findMatrixClipButton, "Find clips");
+        _matrixMenuButton = Ui.BarMenu("Matrix ▾", IconKind.Tiles, BuildMatrixMenu(), IconRoom.DropsLabel, "Tile size, columns, layers and color groups");
+        AutomationProperties.SetName(_matrixMenuButton, "Matrix menu");
+        var tools = Bar(_selectModeButton, _copyButton, _cutButton, _pasteButton, _deleteButton, Ui.Separator(), _findMatrixClipButton, _matrixMenuButton);
+
+        _sessionName.VerticalAlignment = _matrixClipContext.VerticalAlignment = VerticalAlignment.Center;
+        _matrixClipContext.Margin = new Thickness(4, 5, 0, 0);
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10, MinHeight = 44 };
+        Ui.Place(header, _sessionName, 0);
+        Ui.Place(header, _matrixClipContext, 1);
+        Ui.Place(header, tools, 2);
+        header.SizeChanged += (_, args) =>
+        {
+            header.SetValue(IconLabel.NarrowProperty, args.NewSize.Width < WideMatrix);
+            _sessionName.MaxWidth = Math.Max(120, args.NewSize.Width - tools.DesiredSize.Width - 30);
+        };
+        return header;
+    }
+
+    private MenuFlyout BuildMatrixMenu()
+    {
+        _compactMatrix.ToggleType = MenuItemToggleType.CheckBox;
+        ToolTip.SetTip(_compactMatrix, "Shows more layers with lower tiles.");
+        _compactMatrix.PropertyChanged += (_, args) =>
+        {
+            if (args.Property != MenuItem.IsCheckedProperty) return;
+            foreach (var row in _rowViews.Values) row.SetTileDensity(_compactMatrix.IsChecked);
+        };
+        _addBank = Ui.MenuAction("Add eight columns", AddClipColumns);
+        ToolTip.SetTip(_addBank, $"Up to {_engine.Limits.MaxSlotsPerLayer} clips per layer. New columns also appear when clips need them.");
+        _matrixGroupsButton = EditOnly(Ui.MenuAction("Color groups…", () => _ = OpenMatrixGroups()));
+        ToolTip.SetTip(_matrixGroupsButton, "Name and color columns, rectangular areas or single clips");
+        _drawMatrixAreaItem = Ui.MenuAction("Draw a group over tiles", () => BeginMatrixGrouping(MatrixGroupKind.Area));
+        _pickMatrixClipsItem = Ui.MenuAction("Pick clips for a group", () => BeginMatrixGrouping(MatrixGroupKind.Clips));
+        _addLayer = Ui.MenuAction("Add layer", () => _engine.AddLayer());
+        _removeLayer = EditOnly(Ui.MenuAction("Remove layer", RemoveLayer));
+        return new MenuFlyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Items = { _compactMatrix, new Separator(), _addBank, _addLayer, _removeLayer, new Separator(), _drawMatrixAreaItem, _pickMatrixClipsItem, _matrixGroupsButton }
+        };
+    }
+
+    private void AddClipColumns()
+    {
+        if (_engine.AddClipBank(selectNewBank: false)) ScrollMatrixTo(_engine.SlotCount - MatrixColumns);
+    }
+
     private Border BuildMatrixToolbar()
     {
         _previousBank = Ui.Button("‹", () => _engine.SetSlotBank(_engine.Project.SlotBank-1), "small");
         _nextBank = Ui.Button("›", () => _engine.SetSlotBank(_engine.Project.SlotBank+1), "small");
-        _addBank = Ui.Button("+ 8 slots", () =>
-        {
-            if (_engine.AddClipBank(selectNewBank: false)) ScrollMatrixTo(_engine.SlotCount - MatrixColumns);
-        }, "small");
-        ToolTip.SetTip(_addBank, $"Add eight columns across the matrix · up to {_engine.Limits.MaxSlotsPerLayer} clips per layer");
-        ToolTip.SetTip(_bankLabel, "Current APC pad bank. Scrolling the matrix keeps this bank selected.");
-        ToolTip.SetTip(_previousBank, "Previous APC pad bank · hover here during a drag");
-        ToolTip.SetTip(_nextBank, "Next APC pad bank · hover here during a drag");
+        ToolTip.SetTip(_bankLabel, "Bank of the controller pads. Scrolling the matrix keeps it.");
+        ToolTip.SetTip(_previousBank, "Previous pad bank · hover here during a drag");
+        ToolTip.SetTip(_nextBank, "Next pad bank · hover here during a drag");
         AutomationProperties.SetName(_previousBank, "Previous APC clip bank");
         AutomationProperties.SetName(_nextBank, "Next APC clip bank");
         WireBankHover(_previousBank, -1); WireBankHover(_nextBank, 1);
-        _cutButton = Ui.Button("Cut", CutSelection, "small");
-        _pasteButton = Ui.Button("Move here", PasteSelection, "small");
-        _copyButton = Ui.Button("Copy", CopySelection, "small");
-        _deleteButton = Ui.Button("Delete", DeleteSelection, "small");
-        ToolTip.SetTip(_deleteButton, "Remove selected clips from the matrix · Undo available · source files are kept");
-        _selectModeButton = Ui.Button("Select", () => { _selectionMode = !_selectionMode; Refresh(); }, "small");
-        ToolTip.SetTip(_selectModeButton, "Touch selection mode: tap clips to mark a group without launching. Turn off to play clips.");
-        _findMatrixClipButton = Ui.Button("Find clips…", () => _ = FindMatrixClip(), "small");
-        ToolTip.SetTip(_findMatrixClipButton, "Find a placed clip and show its slot (Ctrl+F)");
-        AutomationProperties.SetName(_compactMatrix, "Use compact clip tiles");
-        ToolTip.SetTip(_compactMatrix, "Show more layers with shorter touch-sized clip tiles");
-        _compactMatrix.IsCheckedChanged += (_, _) =>
-        {
-            foreach (var row in _rowViews.Values) row.SetTileDensity(_compactMatrix.IsChecked == true);
-        };
-        foreach (var button in new[] { _previousBank, _nextBank, _addBank, _cutButton, _pasteButton, _selectModeButton, _copyButton, _deleteButton, _findMatrixClipButton })
-            button.MinHeight = 40;
+        _previousBank.MinHeight = _nextBank.MinHeight = 40;
         _previousBank.Width = _nextBank.Width = 36;
-        // Transport and editing share one line in a full HD window. A smaller one wraps between the groups.
-        var toolbar = BuildTransportPanel();
         _bankControls = Ui.Row(_previousBank, _bankLabel, _nextBank);
-        var tools = Ui.Row(_addBank, _findMatrixClipButton, _compactMatrix);
-        var editing = Ui.Row(_selectModeButton, _copyButton, _cutButton, _pasteButton, _deleteButton);
-        foreach (var group in new[] { tools, _bankControls, editing })
-        {
-            group.Spacing = 4;
-            toolbar.Children.Add(group);
-        }
-        return Ui.Card(toolbar, 10);
+        _bankControls.Spacing = 4;
+        var toolbar = BuildTransportPanel();
+        toolbar.Children.Add(_bankControls);
+        var card = Ui.Card(toolbar, 10);
+        card.Padding = new Thickness(10, 6);
+        return _matrixToolbar = card;
     }
 
     private void RefreshMatrixToolbar()
@@ -264,6 +303,8 @@ public sealed partial class MainWindow
         _bankLabel.Text = $"APC {_engine.Project.SlotBank + 1}/{_engine.BankCount} · {bankStart + 1:00}–{bankStart + MatrixColumns:00}";
         // With a single bank there is nothing to choose.
         _bankControls.IsVisible = _engine.BankCount > 1;
+        // A presentation has neither beat nor autopilot.
+        _matrixToolbar.IsVisible = !IsPresentationSet || _bankControls.IsVisible;
         _previousBank.IsEnabled = _engine.Project.SlotBank > 0;
         _nextBank.IsEnabled = _engine.Project.SlotBank < _engine.BankCount-1;
         var editable = !_engine.PerformanceLocked;
@@ -273,8 +314,7 @@ public sealed partial class MainWindow
         _pasteButton.IsEnabled = editable && (_cutClips is not null || _copiedClips is not null);
         _selectModeButton.IsEnabled = editable;
         _pasteButton.Content = _cutClips is not null ? "Move here" : "Paste";
-        _selectModeButton.Content = _selectionMode ? "Selecting ✓" : "Select";
-        _selectModeButton.Background = Ui.Brush(_selectionMode ? "#343E46" : StudioColors.Raised);
+        _selectModeButton.IsChecked = _selectionMode;
         // The corner of the matrix has room for the number, so a selection does not move the toolbar.
         _matrixRowsHeading.Text = _selection.Ids.Count > 1 ? $"{_selection.Ids.Count} selected" : IsPresentationSet ? "Feeds" : "Layers ↑";
         _matrixRowsHeading.Foreground = Ui.Brush(_selection.Ids.Count > 1 ? StudioColors.Accent : StudioColors.Muted);
@@ -428,6 +468,14 @@ public sealed partial class MainWindow
         {
             e.Handled = true; e.DragEffects = DragDropEffects.None;
             if (_importing || _engine.PerformanceLocked) return;
+            if (e.DataTransfer.TryGetValue(LayerDragFormat) is { } dragged)
+            {
+                if (!CanDrop(dragged, layerId)) { ClearDropHighlight(); return; }
+                e.DragEffects = DragDropEffects.Move;
+                if (_dropLayer == layerId && _dropSlot < 0) return;
+                _dropLayer = layerId; _dropSlot = -1; Refresh();
+                return;
+            }
             var slot = targetSlot();
             if (e.DataTransfer.TryGetValue(ClipDragFormat) is { } clips && ReferenceEquals(clips.Project, _engine.Project) && clips.EditRevision == _engine.PerformanceLockRevision)
             {
@@ -467,6 +515,13 @@ public sealed partial class MainWindow
             var slot = targetSlot();
             ClearDropHighlight();
             if (_importing || _engine.PerformanceLocked) return;
+            if (e.DataTransfer.TryGetValue(LayerDragFormat) is { } dragged)
+            {
+                if (!CanDrop(dragged, layerId)) return;
+                e.DragEffects = DragDropEffects.Move;
+                MoveLayer(dragged.LayerId, _engine.Project.Layers.FindIndex(layer => layer.Id == layerId));
+                return;
+            }
             try
             {
                 if (e.DataTransfer.TryGetValue(ClipDragFormat) is { } clips && ReferenceEquals(clips.Project, _engine.Project) && clips.EditRevision == _engine.PerformanceLockRevision)
@@ -699,8 +754,15 @@ public sealed partial class MainWindow
             _press = null; PseudoClasses.Set(":pressed", false); e.Pointer.Capture(null); e.Handled = true;
             if (click && _toggleOnRelease) _host.SelectModified(_layerId, Slot, KeyModifiers.Control);
             else if (click && !_modifiers.HasFlag(KeyModifiers.Control) && !_modifiers.HasFlag(KeyModifiers.Shift))
+            {
                 _host.Select(_layerId, Slot, true);
+                if (OnPlus(e.GetPosition(this))) _host.OpenTileMenu(this, _layerId, Slot, add: true);
+            }
         }
+
+        /// <summary>The plus of an empty slot opens the list of sources. With clips waiting for a target, a tap only chooses the slot.</summary>
+        private bool OnPlus(Point point) => _host._cutClips is null && _host._engine.Find(_layerId)?.Clips.ElementAtOrDefault(Slot) is null &&
+            Math.Abs(point.X - Bounds.Width / 2) <= 24 && Math.Abs(point.Y - Bounds.Height / 2) <= 24;
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { Release(); _press = null; PseudoClasses.Set(":pressed", false); base.OnPointerCaptureLost(e); }
         protected override void OnClick()
         {
