@@ -118,7 +118,7 @@ public sealed class LayerState
 
 public sealed class MixerProject
 {
-    public const int CurrentVersion = 46;
+    public const int CurrentVersion = 47;
     public const int SlotsPerBank = 8;
     public int Version { get; set; } = CurrentVersion;
     public string Name { get; set; } = "Untitled session";

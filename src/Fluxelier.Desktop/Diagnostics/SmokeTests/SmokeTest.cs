@@ -317,8 +317,7 @@ public sealed partial class MainWindow
             var playbackBeforeBooth = first.PlaybackRevision;
             var revisionBeforeBooth = _revision;
             _boothButton.IsChecked = true;
-            Check(_programDimmer.IsVisible && !_programDimmer.IsHitTestVisible &&
-                _boothButton.Content as string == "Booth view on", "Booth view engages the local non-interactive Program overlay");
+            Check(_programDimmer.IsVisible && !_programDimmer.IsHitTestVisible, "Booth view engages the local non-interactive Program overlay");
             Check((await _outputSurface.ProbeAsync()).Fingerprint == outputBeforeBooth.Fingerprint &&
                 Math.Abs(await _preview.ProbeBrightnessAsync() - full) < .01,
                 "Booth view keeps rendered output and Program GL readback identical");

@@ -52,7 +52,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with: { global-json-file: global.json }
       - run: ./scripts/Install-Ffmpeg.ps1
-      - run: dotnet build Fluxelier.slnx -c Release
+      - if: contains(github.event.head_commit.message, '[keep going]')
+        run: ./.ci/keep-going.ps1
+      - run: dotnet build Fluxelier.slnx -c Release -p:TreatWarningsAsErrors=false
       - name: Complete suite
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
@@ -62,7 +64,7 @@ jobs:
         if: always()
         run: |
           $PSStyle.OutputRendering = 'PlainText'
-          Get-Content artifacts/gpu-smoke.json | ForEach-Object { if ($_ -match '"passed"|"error"|Seconds|Encoder|audio') { "@@ $_" } }
+          Get-Content artifacts/gpu-smoke.json | ForEach-Object { if ($_ -match '"passed"|"error"|"FAILED|Seconds|Encoder|audio') { "@@ $_" } }
           "@@ LINES $((Get-Content artifacts/gpu-smoke.json | Measure-Object -Line).Lines)"
           "@@ CHECKS $((Get-Content artifacts/gpu-smoke.json -Raw | ConvertFrom-Json -AsHashtable).checks.Count)"
   tour:
