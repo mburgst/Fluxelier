@@ -206,6 +206,14 @@ public sealed partial class MainWindow
             _outputEditor!.GetVisualDescendants().OfType<ListBox>().First().SelectedIndex = 1;
             _outputEditor!.GetVisualDescendants().OfType<ComboBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Editor preview pattern").SelectedIndex = 2;
             await Shot(_outputEditor!, "mapping", 3500);
+            _outputEditor!.SetDraft(new() { Enabled = true, Profiles = [new() { Name = "Pillar behind the bar", Slices = [new() { Name = "Pillar", Destination = new()
+                { TopLeft = new(.2, .14), TopRight = new(.78, .1), BottomRight = new(.74, .9), BottomLeft = new(.23, .84) } }] }] });
+            _outputEditor.Curve.SelectedItem = "5 × 2";
+            foreach (var (point, bend) in new[] { (1, .1), (2, .135), (3, .1), (6, .1), (7, .135), (8, .1) })
+                if (_outputEditor.Warp.HandlePlace(4 + point) is { } place) _outputEditor.Warp.MoveHandle(4 + point, new(place.X, place.Y + bend));
+            _outputEditor.GetVisualDescendants().OfType<ComboBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Editor preview pattern").SelectedIndex = 2;
+            _outputEditor.ShowOnOutputs.IsChecked = true;
+            await Shot(_outputEditor!, "curve", 2500);
             _outputEditor!.Close();
         });
         await Step("nodes", async () =>
@@ -305,6 +313,29 @@ public sealed partial class MainWindow
             OpenPlaylists(feeds[0].Clips[1]!.Id);
             await Shot(_playlistsWindow!, "playlists", 2000);
             _playlistsWindow!.Close();
+            var plan = _settings.Unattended;
+            plan.SetPath = @"D:\Shows\Bar and foyer screens.mix.json";
+            plan.Playback = UnattendedPlayback.Feeds;
+            plan.Outputs = [new() { Feed = feeds[0].Id, Screen = new("Samsung QB55", 1920, 0, 1920, 1080), Index = 1, FullScreen = true },
+                new() { Feed = feeds[1].Id, Screen = new("LG 43UH5F", 3840, 0, 1920, 1080), Index = 2, FullScreen = true }];
+            plan.Enabled = plan.Remote = true;
+            _settings.Remote.Key ??= "AAAAAAAAAAAAAAAAAAAAAA";
+            OpenUnattendedStart();
+            await Shot(_unattendedWindow!, "unattended", 1200);
+            _unattendedWindow!.Close();
+            plan.Enabled = plan.Remote = false; plan.Outputs = []; plan.SetPath = null; _settings.Remote.Key = null;
+            var upright = _engine.Project.Layers[3];
+            _engine.RenameLayer(upright.Id, "Menu board");
+            var boards = Directory.GetFiles(Environment.GetEnvironmentVariable("DOCS_SLIDES")!, "4-*.png").OrderDescending().ToArray();
+            for (var slot = 0; slot < boards.Length; slot++)
+                _engine.SetClip(upright.Id, slot, MediaImport.FromFile(boards[slot]) with { Name = slot == 0 ? "Menu board" : "Welcome" });
+            _engine.SetPlaylistDefaults(upright.Id, new(20, TransitionStyle.Dissolve, 1, Screen: FeedScreen.PortraitTurnedRight));
+            Select(upright.Id, 0, false);
+            _engine.StartPlaylist(upright.Id);
+            await Shot(this, "upright", 3500);
+            OpenPlaylists(upright.Clips[0]!.Id);
+            await Shot(_playlistsWindow!, "upright-playlist", 1500);
+            _playlistsWindow!.Close();
         });
         await Review(checks, Step, Shot, Starter);
     }
@@ -329,33 +360,6 @@ public sealed partial class MainWindow
         Select(layers[1].Id, 1, false);
         _inspector.SelectedIndex = 0;
         await Task.Delay(1500);
-        await step("measure-refresh", async () =>
-        {
-            foreach (var layer in _engine.Project.Layers) _engine.Execute(new(ControlAction.LaunchClip, layer.Id, 1));
-            await Task.Delay(1500);
-            Refresh();
-            double Time(int count, Action work) { var w = System.Diagnostics.Stopwatch.StartNew(); for (var i = 0; i < count; i++) work(); return Math.Round(w.Elapsed.TotalMilliseconds / count, 3); }
-            var results = new Dictionary<string, object>();
-            for (var round = 0; round < 2; round++)
-            {
-                results["refresh all " + round] = Time(100, Refresh);
-                results["rows " + round] = Time(100, () => { foreach (var row in _rowViews.Values) row.Refresh(); });
-                results["rows without cache " + round] = Time(100, () => { foreach (var row in _rowViews.Values) { row.ForgetLooks(); row.Refresh(); } });
-                results["toolbar " + round] = Time(100, RefreshMatrixToolbar);
-                results["transport " + round] = Time(100, RefreshTransportPanel);
-                results["inspector " + round] = Time(100, () => RefreshClipInspector(_engine.Find(_selectedLayer)!, SelectedClip));
-                results["effect rack " + round] = Time(100, () => _effectRack.Refresh(_selectedLayer, SelectedClip?.Id));
-                results["thumbnails " + round] = Time(100, RefreshVisibleThumbnails);
-                results["leds " + round] = Time(100, () => _midi.UpdateLeds(_engine.Project, _engine.QueuedLaunches));
-                results["fader change " + round] = Time(100, () => _engine.Execute(new(ControlAction.LayerOpacity, layers[1].Id), Random.Shared.NextDouble()));
-                results["library " + round] = Time(100, RefreshLibraryDestination);
-                results["readouts " + round] = Time(100, RefreshPerformanceReadouts);
-                results["presentation " + round] = Time(100, () => RefreshPresentationMode(_engine.Find(_selectedLayer)!));
-            }
-            _engine.Execute(new(ControlAction.LayerOpacity, layers[1].Id), 1);
-            checks["matrix timings (ms)"] = results;
-            await Task.Delay(300);
-        });
         await step("r-app-menu", async () =>
         {
             var menu = this.GetVisualDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Application menu");
@@ -392,7 +396,6 @@ public sealed partial class MainWindow
             _ledPortForTest = 9; Leds.Enabled = true; ApplyLeds(save: false); OpenLeds();
         }, 1500);
         Leds.Enabled = false; ApplyLeds(save: false); Leds.Fixtures.Clear();
-        await Pop("unattended", OpenUnattendedStart);
         await Pop("shortcuts", OpenShortcuts);
         for (var tab = 0; tab < 5; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
         _inspector.SelectedIndex = 0;

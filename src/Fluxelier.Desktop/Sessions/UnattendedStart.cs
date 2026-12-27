@@ -173,7 +173,7 @@ public sealed partial class MainWindow
     }
 }
 
-/// <summary>The time in which somebody at the computer can keep it for himself.</summary>
+/// <summary>The time in which somebody at the computer can keep it for themselves.</summary>
 internal sealed class UnattendedCountdown : Window
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };

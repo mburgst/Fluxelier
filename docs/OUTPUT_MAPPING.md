@@ -14,8 +14,29 @@ The preview adapts to the window height. Under **Slices & warp**, slice selectio
 2. Create profiles or choose **Draft layout… → Left / 4K center / Right**. This template uses a 5760×1080 canvas and three source areas of equal width; the output profiles are 1920×1080, 3840×2160 and 1920×1080. Equal canvas shares do not mean equal numbers of output pixels. A center profile with 4K creates no additional source detail. **2 projectors · 20% overlap** creates 3456×1080 with two 1920×1080 profiles, a shared 384-pixel source strip and matching right/left edges. The actual projections still have to be aligned on the same surface.
 3. Under **Slices & warp**, choose the source rectangle in canvas percent, rotation and mirroring. Drag the corners in the preview or enter target coordinates in percent. Four corners must form a convex, unfolded quadrilateral within the profile. Several slices can be sorted; later slices cover earlier ones, uncovered areas stay black.
 4. **Layer routing** uses either all layers or explicitly selected stable layer IDs. Profiles can therefore show independent content or crops of the same mix. Missing IDs never bind to other layers by name.
-5. **Apply outputs** applies the entire draft with one undo step. Only then do running outputs change. Closing discards fields that were not applied. A project change or output profiles changed elsewhere lock the old draft; **Reload / discard draft** explicitly reloads. Save the set to keep the settings permanently.
+5. **Apply outputs** applies the entire draft with one undo step. Only then does the set change. Closing discards fields that were not applied. A project change or output profiles changed elsewhere lock the old draft; **Reload / discard draft** explicitly reloads. Save the set to keep the settings permanently.
 6. **Local display → Open applied profile on display** opens the applied profile on a local monitor. F11 toggles full screen, Esc leaves it. Monitor choice, window state and test patterns are runtime state and are neither saved nor transferred.
+
+### Curved surfaces
+
+Pillars, domes and the corner of a room need more than four corners. **Curve** under **Slices & warp** adds points to the slice:
+
+| Points across × down | For example |
+| --- | --- |
+| **3 × 2, 5 × 2** | A pillar. The upper and the lower edge bend. |
+| **2 × 3, 2 × 5** | An arch that bends sideways |
+| **3 × 3, 5 × 3, 5 × 5, 9 × 9** | A dome, a sail, an irregular wall |
+
+- Drag the small points in the preview. The curve runs smoothly through all of them, and three points in a row are enough for the round edge of a pillar.
+- Without **Smooth**, the lines are straight and fold at each point. That fits steps and the corner of a room.
+- Start with few points. More points can be chosen later and keep the shape.
+- The four corners still place the whole slice. Moving one of them takes the curve along. **Reset warp** removes both.
+- Arrow keys move the last corner or point by one pixel of the output, with **Shift** by ten.
+- Source framing, rotation, mirroring, the slice mask, soft edges and color correction work as they do on a flat slice.
+
+### Aligning a projector by eye
+
+Open the profile on its display, choose **Preview grid**, and check **Show draft on outputs** below the preview. The open outputs then follow every change at once, so you can look at the wall while you drag. The set does not change until **Apply outputs**, and closing the editor returns the outputs to the applied shape. With **Grid on output** under **Local display**, the wall shows the grid as well.
 
 ### Fitting sources and matching outputs
 
@@ -40,15 +61,18 @@ In the development build, **Slice mask** limits the selected slice to a polygon 
 - Canvas and profiles: 16–8192 pixels per side, at most 8,294,400 pixels. All local outputs render the shared canvas size. A profile resolution determines the output aspect ratio; it changes neither the Windows display mode nor the actual monitor resolution. The final image is fitted into the existing window/monitor area, with black borders if the aspect ratio differs.
 - Rendering: routed layers including their clip/layer effects and transitions → existing A/B/Outside compositing → master effects → crop/framing/rotation/mirroring/projective transformation → profile RGB/gamma correction → soft edge → master opacity/blackout. The edge coordinates belong to the entire profile and do not rotate with the source image. Arbitrary additional effect chains per profile remain open.
 - An inverse homography in a dedicated GLSL pass avoids the diagonal distortion of a plain bilinear corner interpolation. Existing composition targets are reused; the mapping needs no additional full-frame render targets. GL objects are created and destroyed only in context callbacks.
+- A curved slice is drawn as triangles, eight steps between two points, with the perspective of its corners. A flat slice with points looks the same as one without. The points can leave the output, and what lies outside is cut off.
 - With active mapping, the program preview is limited to a total budget of 960×540 pixels and the editor preview to 512×288; the aspect ratio is preserved. Generators/shaders still receive the same logical canvas coordinates. Pixel-dependent effects and sampling can look different in the reduced preview. Sources keep the chosen decode quality. Slice framing fits a canvas crop; an individual media fit per clip remains a separate function.
 - Every output context has its own composition/effect textures. Large canvases and several windows need GPU memory and processing time accordingly. Synthetic tests are no promise for several 4K videos or for projector or multi-computer synchronization.
 - A removed assigned profile stays black with a render diagnostic until an existing profile is chosen. A project change closes additional windows and resets the primary output to the full canvas. Disconnecting from a controller does not change the local output.
-- Still open: interactive remote editing of the geometry, mesh/Bezier warp, black level compensation and frame lock. Deployment, prepared node cues, coordinated starts and shared media time are implemented separately; local panorama geometry alone does not synchronize separate computers. Synthetic tests are no physical proof for several computers or projectors.
+- Still open: interactive remote editing of the geometry, black level compensation and frame lock. Deployment, prepared node cues, coordinated starts and shared media time are implemented separately; local panorama geometry alone does not synchronize separate computers. Synthetic tests are no physical proof for several computers or projectors.
 
 ## Persistence and responsibility
 
 Schema **15** adds immutable profile calibration and slice framing to the OutputConfiguration/Profile/Slice values from schema 14. It reads sessions 1–14 and packages 6–15. Schema 14 keeps geometry and routing and gets neutral corrections and Stretch; before schema 14, mapping stays disabled. Newly saved sets and packages need Fluxelier 0.39+, also on nodes. Preset 2 and node protocol 1 stay unchanged. Copied profiles get independent profile/slice IDs; their immutable calibration values can be replaced independently.
 
+Schema **46** stores the curve of a slice. Older versions of Fluxelier cannot open such a set.
+
 Core fully validates names, limits, IDs, layer references, rectangles and projective geometry before the commit. Apply binds to the original project instance and the original immutable output configuration. Undo only changes this configuration; running/paused decoders, master fader, blackout and prepared starts are kept. Persistent files contain neither local screen numbers nor test patterns.
 
-Tests: OutputMappingTests/OutputCalibrationTests for geometry, atomic rejection, history, migration, framing and package round trip; OutputMappingSmokeTest/OutputCalibrationSmokeTest for real pixels in two GL contexts, additive overlap, gamma/master order, framing, editor life cycle and unchanged native decoders. Node deployment/monitor tests cover the transferred and finally rendered values. No additional GL targets or decoders for the correction. Screenshots are in the respective GPU report folder. Physical multi-screen/projector alignment must be tested separately.
+Tests: OutputMappingTests/OutputMeshTests/OutputCalibrationTests for geometry, atomic rejection, history, migration, framing and package round trip; OutputMappingSmokeTest/CurvedMappingSmokeTest/OutputCalibrationSmokeTest for real pixels in two GL contexts, additive overlap, gamma/master order, framing, editor life cycle and unchanged native decoders. Node deployment/monitor tests cover the transferred and finally rendered values. No additional GL targets or decoders for the correction. Screenshots are in the respective GPU report folder. Physical multi-screen/projector alignment must be tested separately.

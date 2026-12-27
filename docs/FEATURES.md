@@ -49,6 +49,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 - **LED lamps.** Strips and matrices with WLED or an Art-Net controller show a part of Program. [LED lamps](LED_LAMPS.md)
 - **Several feeds on one computer.** Every feed can have its own output window. **▾** next to **Open output** lists them. [Presentation mode](PRESENTATION.md)
 - **Upright screens.** Each feed can be portrait, also on a screen that Windows treats as landscape. [Upright screens](PRESENTATION.md#upright-screens)
+- **Curved mapping.** Up to 9 × 9 points bend a slice around a pillar or a dome. **Show draft on outputs** lets a projector follow every change while you align it. [Curved surfaces](OUTPUT_MAPPING.md#curved-surfaces)
 - **20 transitions** for the layers of a VJ set and for playlists: dissolves, wipes, movements and patterns. [Transitions](SHOW_PLAYBACK.md#transitions)
 - **Adjustment clips.** **New adjustment clip** in the menu of an empty tile creates a clip whose effects change everything below its layer. [Adjustment clips](EFFECTS.md#adjustment-clips)
 - **Start behavior and solo.** Clips play when launched, run while they are held, or start and stop with the same press. **S** shows single layers. [How a clip starts](CLIP_MATRIX.md#how-a-clip-starts)
@@ -129,7 +130,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 
 - **Stage D – node deployment:** package the current set including its media library once and distribute it to selected paired nodes, with up to two transfers in parallel. Progress, SHA256/package verification and readiness per node; the current output keeps running. Only **Activate staged set** takes over, opens the set stopped, backs up the previous one and optionally selects a transferred output profile. Requires host permission; 2 GiB package limit, no automatic retries or synchronized group changes. [Usage, backup and limits](NODE_DEPLOYMENT.md).
 
-- **Stage D – outputs & mapping:** a shared virtual canvas, up to eight output profiles with eight sortable slices each, crops, rotation/mirroring and a projective four-point warp. Profiles show all or selected layers; up to four local output windows with their own monitor choice. An editor with draggable corners, Draft/Apply/Undo and grid/color test patterns. A template for 1080p / 4K / 1080p. **▾ next to Open output → Output profiles & mapping…**. Desktop and node read the same profiles from the set; deployment transfers geometry and correction. Shared media time is available separately, frame lock remains open. [Usage, resolutions and limits](OUTPUT_MAPPING.md).
+- **Stage D – outputs & mapping:** a shared virtual canvas, up to eight output profiles with eight sortable slices each, crops, rotation/mirroring, a projective four-point warp and [curves](OUTPUT_MAPPING.md#curved-surfaces) for pillars and domes. Profiles show all or selected layers; up to four local output windows with their own monitor choice. An editor with draggable corners, Draft/Apply/Undo and grid/color test patterns. A template for 1080p / 4K / 1080p. **▾ next to Open output → Output profiles & mapping…**. Desktop and node read the same profiles from the set; deployment transfers geometry and correction. Shared media time is available separately, frame lock remains open. [Usage, resolutions and limits](OUTPUT_MAPPING.md).
 
 - **Stage C – show:** named A/B groups with their own MIDI-learnable crossfader and Outside layers; a cut or a fade of up to ten seconds per layer. Clip and layer effects and both clip blends stay active, master/blackout act last.
 - **Group FX.** Choose **Group A** or **Group B** in the **Effects** tab. Each chain processes its finished group mix before the crossfader and has its own bypass. [Group effects](SHOW_PLAYBACK.md#editing-group-effects)
@@ -414,6 +415,7 @@ The MIDI extension tests synthetic input through the actual app handlers, pickup
 - Portable project packages, relative paths and relinking are available. Opt-in package deployment distributes the set and media to nodes; incremental transfers and automatic resumption are missing.
 - Effect chains cost additional GPU passes. The editor shows their number. Fine pixel-dependent details can differ between preview and output. Numeric macros/modulators, selective looks, named multi-parameters and a searchable preset library with a demo preview are available.
 - The MIDI protocol and mapping are tested automatically. Real USB controllers and a physical second monitor must be tested separately.
+- The phone remote control, LED lamps, upright screens, curved mapping and the unattended start are tested with generated pictures on a single computer. Real phones, LED controllers, projectors and the sign-in to Windows still need to be tested. [Test status](VALIDATION.md)
 - CPU/GPU load, driver changes and long-term stability still need to be measured before live use.
 
 Logs: `%LOCALAPPDATA%/VideoMixer/session.log`.

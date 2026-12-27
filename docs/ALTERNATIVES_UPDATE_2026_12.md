@@ -64,7 +64,7 @@ Sources: [features](https://ultimatevj.com/features/), [mixing and effects](http
 | Transitions between clips | The most visible gap. Own shaders that serve both modes and the autopilot. | [20 transitions](SHOW_PLAYBACK.md#transitions) |
 | Adjustment layer | Fits the existing effect chains. | Built as a [clip](EFFECTS.md#adjustment-clips), so it can be launched, faded and used in cues |
 | Art-Net LEDs | Useful for bars and stages. Our version should also reach WLED controllers directly. | Built with [Art-Net and DDP](LED_LAMPS.md) |
-| Curved mesh mapping | Extends the existing slices. | Open |
+| Curved mesh mapping | Extends the existing slices. | [Built](OUTPUT_MAPPING.md#curved-surfaces) with up to 9 × 9 points |
 | HAP and DXV on the graphics card | The largest technical gap. It needs a different path through the decoder and measurements on real graphics cards. | Open |
 | Local REST, WebSocket and MCP | A phone is the more useful remote control for a bar. OSC stays the interface for other programs. | [Phone remote control](REMOTE_CONTROL.md) instead |
 | NDI | The runtime is proprietary and would have to be installed separately by the user. | Open |
@@ -87,6 +87,6 @@ Built for the first point, one set for the stage and for the screens: a [schedul
 
 Built for the second point, running on its own: the [autopilot](AUTOPILOT.md), the [unattended start](UNATTENDED.md) with a restart after a crash, and feeds that leave out a broken slide instead of stopping.
 
-Built for the third point, local and from anywhere in the room: the [phone remote control](REMOTE_CONTROL.md) without an app or a cloud, and [LED lamps](LED_LAMPS.md) in the network.
+Built for the third point, local and from anywhere in the room: the [phone remote control](REMOTE_CONTROL.md) without an app or a cloud, [LED lamps](LED_LAMPS.md) in the network, and [curved mapping](OUTPUT_MAPPING.md#curved-surfaces) for pillars and domes.
 
-Every page names the limits of its function. What was tested, and what still needs real hardware, is in the [test status](VALIDATION.md). The next candidates are curved mapping and decoding on the graphics card. [Implementation plan](IMPLEMENTATION_PLAN.md)
+Every page names the limits of its function. What was tested, and what still needs real hardware, is in the [test status](VALIDATION.md). The next candidate is decoding on the graphics card. [Implementation plan](IMPLEMENTATION_PLAN.md)

@@ -26,10 +26,10 @@
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
 | **Autopilot** | Changes the clips by itself, on the beat, after a time or at the end of a clip |
-| **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates |
+| **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates, on landscape and upright screens |
 | **Unattended** | Opens a set at the start, places the outputs on their screens, plays, and restarts after a crash |
 | **Control** | MIDI and key learn with pickup, a profile for the Akai APC mini mk2, phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
-| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, recording as MP4 |
+| **Output** | Multiple windows, slices, warping and curves, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, recording as MP4 |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
 The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits. All documents are listed in the [documentation index](docs/README.md).
@@ -118,7 +118,7 @@ In Presentation mode every row is a feed that plays its images, videos and GIFs 
 ![Presentation set with three feeds](docs/images/presentation-mode.webp)
 
 1. Choose **Presentation** under **Set → Mode** and place the slides of one feed next to each other in a row.
-2. Open **Playlists**. **Feed defaults** set how long still images stay and how they change. **Selected slide** overrides this for single slides, for example to wait until a video has ended. A **Schedule** limits a slide or the whole feed to weekdays, times and dates.
+2. Open **Playlists**. **Feed defaults** set whether the screen hangs upright, how long still images stay and how they change. **Selected slide** overrides this for single slides, for example to wait until a video has ended. A **Schedule** limits a slide or the whole feed to weekdays, times and dates.
 3. **Play from start** starts a feed. **Open feed output** shows it in a window of its own, up to four on this computer.
 4. To run feeds on other computers, send the set to [render nodes](#render-nodes) and choose one feed per node. They keep playing when the control laptop is disconnected.
 
@@ -168,7 +168,7 @@ Without further setup, **Open output** shows the whole mix in one window. For se
 
 - The **canvas** is the shared picture, for example 5760 × 1080 for three screens.
 - A **profile** describes one screen or projector: its resolution, the layers it shows and its color correction.
-- A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface. Soft edges blend overlapping projectors.
+- A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface, and add a curve for pillars and domes. Soft edges blend overlapping projectors.
 
 Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, light up [LED strips and matrices](docs/LED_LAMPS.md) with WLED or Art-Net, or be recorded as an MP4 file with up to 1080p and 60 frames per second.
 
