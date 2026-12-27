@@ -23,6 +23,26 @@ internal static class TransitionShaders
         float appear(float moment, float share) {
             return smoothstep(moment * (1.0 - share), moment * (1.0 - share) + share, uAmount);
         }
+        // Smooth noise between the values of neighboring cells.
+        float softNoise(vec2 point) {
+            vec2 cell = floor(point);
+            vec2 part = fract(point);
+            part = part * part * (3.0 - 2.0 * part);
+            return mix(mix(cellNoise(cell), cellNoise(cell + vec2(1.0, 0.0)), part.x),
+                mix(cellNoise(cell + vec2(0.0, 1.0)), cellNoise(cell + vec2(1.0, 1.0)), part.x), part.y);
+        }
+        float clouds(vec2 point) {
+            float field = softNoise(point) * 0.6 + softNoise(point * 2.3 + 9.0) * 0.28 + softNoise(point * 5.1 + 21.0) * 0.12;
+            return clamp((field - 0.25) / 0.5, 0.0, 1.0);
+        }
+        // How far a column of the melting picture has run down.
+        float meltDrop(float x, float aspect) {
+            float delay = cellNoise(vec2(floor(x * aspect * 44.0), 5.0)) * 0.35 + softNoise(vec2(x * aspect * 4.0, 2.0)) * 0.65;
+            float fall = clamp(uAmount * 1.6 - delay * 0.6, 0.0, 1.0);
+            return fall * fall * 1.02;
+        }
+        // Zero where the fire is now, negative where it has been.
+        float burnFront(vec2 uv, float aspect) { return clouds(uv * vec2(aspect, 1.0) * 2.4 + 40.0) - mix(-0.12, 1.02, uAmount); }
         float incomingShare(float brightness) {
             float aspect = iResolution.x / iResolution.y;
             vec2 centered = (vUv - 0.5) * vec2(aspect, 1.0);
@@ -48,8 +68,126 @@ internal static class TransitionShaders
                 float block = floor(vUv.x * 5.0 + cellNoise(vec2(strip, moment)) * 5.0);
                 return cellNoise(vec2(strip * 1.7 + block * 11.0, moment + 1.0)) < uAmount ? 1.0 : 0.0;
             }
+            if ({{Is(TransitionStyle.Bars)}}) return reveal(fract((1.0 - vUv.y) * 9.0), uAmount, 0.06);
+            if ({{Is(TransitionStyle.Diamond)}}) return reveal((abs(centered.x) + abs(centered.y)) / ((aspect + 1.0) * 0.5), uAmount, 0.03);
+            if ({{Is(TransitionStyle.Edges)}})
+                return reveal(min(min(vUv.x, 1.0 - vUv.x) * aspect, min(vUv.y, 1.0 - vUv.y)) * 2.0 / min(aspect, 1.0), uAmount, 0.03);
+            if ({{Is(TransitionStyle.Fan)}}) return reveal(fract(atan(centered.x, centered.y) / 6.2831853 * 8.0), uAmount, 0.02);
+            if ({{Is(TransitionStyle.Spiral)}}) {
+                float turn = fract(atan(centered.y, centered.x) / 6.2831853);
+                float way = floor(length(centered) * 5.0 - turn) + turn + 1.0;
+                return reveal(way / (length(vec2(aspect, 1.0)) * 2.5 + 2.0), uAmount, 0.012);
+            }
+            if ({{Is(TransitionStyle.Clouds)}}) return reveal(clouds(vUv * vec2(aspect, 1.0) * 3.2), uAmount, 0.09);
+            if ({{Is(TransitionStyle.Melt)}}) return smoothstep(0.0, 0.004, vUv.y + meltDrop(vUv.x, aspect) - 1.0);
+            if ({{Is(TransitionStyle.Burn)}}) return 1.0 - smoothstep(-0.015, 0.0, burnFront(vUv, aspect));
+            if ({{Is(TransitionStyle.Flash)}}) return smoothstep(0.42, 0.58, uAmount);
+            if ({{string.Join(" || ", TransitionCatalog.All.Where(entry => TransitionCatalog.Treats(entry.Style)).Select(entry => Is(entry.Style)))}}) return smoothstep(0.3, 0.7, uAmount);
             return uAmount;
         }
+        """;
+
+    /// <summary>
+    /// Changes one picture on its way through a transition. Side 0 is the leaving picture and starts unchanged, side 1 the arriving one
+    /// and ends unchanged. Each style has a program of its own, so no other style costs time. Needs the functions of Share.
+    /// </summary>
+    internal static string Treatment(TransitionStyle style) => $$"""
+        // Outside its frame a picture continues as its own mirror image.
+        vec2 folded(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
+        vec4 treated(sampler2D picture, vec2 uv, float side) {
+            float aspect = iResolution.x / iResolution.y;
+            vec2 centered = (uv - 0.5) * vec2(aspect, 1.0);
+            float peak = 1.0 - abs(uAmount * 2.0 - 1.0);
+            float swell = peak * peak * (3.0 - 2.0 * peak);
+        {{Body(style)}}
+        }
+        """;
+
+    private static string Body(TransitionStyle style) => style switch
+    {
+        TransitionStyle.Mosaic => """
+            if (swell < 0.02) return texture(picture, uv);
+            float rows = mix(200.0, 9.0, swell);
+            vec2 fields = vec2(rows * aspect, rows);
+            vec2 block = floor(uv * fields);
+            vec4 sum = vec4(0.0);
+            for (int index = 0; index < 5; index++) {
+                vec2 place = index == 4 ? vec2(0.5) : vec2(index < 2 ? 0.25 : 0.75, index % 2 == 0 ? 0.25 : 0.75);
+                sum += textureLod(picture, min((block + place) / fields, 1.0), 0.0);
+            }
+            return sum / 5.0;
+            """,
+        TransitionStyle.SoftFocus => """
+            float radius = swell * 0.05;
+            // A different angle for each pixel turns the copies of a wide blur into fine grain.
+            float start = cellNoise(floor(uv * iResolution.xy)) * 6.2831853;
+            vec4 sum = vec4(0.0);
+            for (int index = 0; index < 24; index++) {
+                float angle = start + float(index) * 2.3999632;
+                float reach = sqrt((float(index) + 0.5) / 24.0) * radius;
+                sum += textureLod(picture, folded(uv + vec2(cos(angle) / aspect, sin(angle)) * reach), 0.0);
+            }
+            return sum / 24.0;
+            """,
+        TransitionStyle.Rush => """
+            float rest = 1.0 - uAmount;
+            float scale = side < 0.5 ? 1.0 + 0.7 * uAmount * uAmount : 1.0 - 0.4 * rest * rest;
+            float shift = cellNoise(floor(uv * iResolution.xy));
+            vec4 sum = vec4(0.0);
+            for (int index = 0; index < 18; index++) {
+                float stretch = 1.0 - swell * 0.34 * (float(index) + shift) / 18.0;
+                sum += textureLod(picture, folded((uv - 0.5) * stretch / scale + 0.5), 0.0);
+            }
+            return sum / 18.0;
+            """,
+        TransitionStyle.Swirl => """
+            float rest = 1.0 - uAmount;
+            float reach = max(0.0, 1.0 - length(centered) * 1.1);
+            float turn = (side < 0.5 ? uAmount * uAmount : -rest * rest) * 9.0 * reach * reach;
+            vec2 turned = vec2(centered.x * cos(turn) - centered.y * sin(turn), centered.x * sin(turn) + centered.y * cos(turn));
+            return texture(picture, folded(turned / vec2(aspect, 1.0) + 0.5));
+            """,
+        TransitionStyle.Ripple => """
+            float far = length(centered);
+            float wave = sin(far * 34.0 - uAmount * 22.0) * 0.04 * swell;
+            return texture(picture, folded(uv + centered / max(far, 0.0001) * wave / vec2(aspect, 1.0)));
+            """,
+        TransitionStyle.ColorSplit => """
+            vec2 drift = vec2(0.08 * swell, 0.012 * swell);
+            vec4 red = texture(picture, folded(uv + drift));
+            vec4 green = texture(picture, uv);
+            vec4 blue = texture(picture, folded(uv - drift));
+            return vec4(red.r, green.g, blue.b, max(red.a, max(green.a, blue.a)));
+            """,
+        TransitionStyle.Melt => """
+            return texture(picture, side < 0.5 ? vec2(uv.x, min(uv.y + meltDrop(uv.x, aspect), 1.0)) : uv);
+            """,
+        TransitionStyle.Flash => """
+            vec4 color = texture(picture, uv);
+            return vec4(mix(color.rgb, vec3(color.a), smoothstep(0.3, 0.95, peak)), color.a);
+            """,
+        TransitionStyle.Burn => """
+            vec4 color = texture(picture, uv);
+            if (side > 0.5) return color;
+            float heat = 1.0 - smoothstep(0.0, 0.1, burnFront(uv, aspect));
+            vec3 ember = mix(vec3(0.75, 0.16, 0.01), vec3(1.0, 0.86, 0.42), smoothstep(0.55, 1.0, heat));
+            return vec4(mix(color.rgb, ember * color.a, smoothstep(0.0, 0.5, heat)), color.a);
+            """,
+        _ => throw new ArgumentOutOfRangeException(nameof(style))
+    };
+
+    /// <summary>Mixes two finished pictures that both change on the way.</summary>
+    internal static string TreatedMix(bool es, TransitionStyle style) => ShaderLibrary.Header(es) + $$"""
+        in vec2 vUv;
+        out vec4 outputColor;
+        uniform sampler2D uTexture;
+        uniform sampler2D uSecond;
+        uniform vec3 iResolution;
+        uniform float uAmount;
+        const int uStyle = {{(int)style}};
+        {{Share}}
+        {{Treatment(style)}}
+        void main() { outputColor = mix(treated(uTexture, vUv, 0.0), treated(uSecond, vUv, 1.0), incomingShare(0.0)); }
         """;
 
     /// <summary>Needs uOldPlace and uNewPlace (scale, offset x, offset y, opacity). A picture has no pixels outside its frame.</summary>

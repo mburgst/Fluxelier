@@ -46,6 +46,81 @@ public sealed partial class MainWindow
 
     private async Task VerifyLiveOperation(Dictionary<string, object> checks, string directory)
     {
+        // A flash of the upper layer must stay inside its own picture.
+        async Task CheckTransitionsOverOtherLayers()
+        {
+            LayerState bottom = _engine.Project.Layers[0], top = _engine.Project.Layers[1];
+            _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 0));
+            var small = _engine.AddEffect(new(EffectScope.Layer, top.Id), EffectKind.Zoom)!;
+            _engine.EditEffect(new(ControlAction.EffectParameter, top.Id, EffectId: small.Id), .25);
+            _engine.Execute(new(ControlAction.LaunchClip, top.Id, 1));
+            for (var attempt = 0; attempt < 200 && !Is(await ProbeProgramPicture(_preview, .5), 0, 255, 0); attempt++) await Task.Delay(30);
+            Check(Is(await ProbeProgramPicture(_preview, .5), 0, 255, 0) && Is(await ProbeProgramPicture(_preview, .04), 255, 0, 0), "A small layer lies over the lower one");
+            foreach (var style in TransitionCatalog.All.Select(entry => entry.Style).Where(TransitionCatalog.Treats))
+            {
+                _engine.SetLayerTransition(top.Id, 0);
+                _engine.Execute(new(ControlAction.LaunchClip, top.Id, 1));
+                await Task.Delay(80);
+                _engine.SetLayerTransitionStyle(top.Id, style);
+                _engine.SetLayerTransition(top.Id, 1.2);
+                _engine.Execute(new(ControlAction.LaunchClip, top.Id, 2));
+                var (white, seen) = (false, 0);
+                for (var clock = Stopwatch.StartNew(); top.Transition is not null && clock.ElapsedMilliseconds < 6000; await Task.Delay(10))
+                {
+                    if (!Is(await ProbeProgramPicture(_preview, .04), 255, 0, 0)) throw new IOException($"Live operation: {style} changes the layer below it.");
+                    white |= Is(await ProbeProgramPicture(_preview, .5), 255, 255, 255);
+                    seen++;
+                }
+                await Task.Delay(100);
+                Check(seen > 3 && _preview.RenderError is null && Is(await ProbeProgramPicture(_preview, .5), 0, 0, 255) && (style != TransitionStyle.Flash || white),
+                    $"{TransitionCatalog.Get(style).Name} leaves the layers below it alone", $"{seen} {_preview.RenderError}");
+            }
+            _engine.SetLayerTransition(top.Id, 0);
+            _engine.RemoveEffect(new(EffectScope.Layer, top.Id), small.Id);
+            _engine.StopAll();
+        }
+
+        // Group A is red and group B is green.
+        async Task CheckCrossfader()
+        {
+            LayerState bottom = _engine.Project.Layers[0], top = _engine.Project.Layers[1];
+            var show = _engine.Project.Show;
+            _engine.SetLayerGroup(bottom.Id, show.A.Id);
+            _engine.SetLayerGroup(top.Id, show.B.Id);
+            _engine.SetCrossfadeEnabled(true);
+            _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 0));
+            _engine.Execute(new(ControlAction.LaunchClip, top.Id, 1));
+            async Task<FrameProbe> At(double position, CrossfadeSettings mix, double x = .5)
+            {
+                _engine.SetCrossfadeSettings(mix);
+                _engine.Execute(CrossfadeTarget, position);
+                await Task.Delay(60);
+                return await ProbeProgramPicture(_preview, x);
+            }
+            for (var attempt = 0; attempt < 200 && !Is(await At(1, new()), 0, 255, 0); attempt++) await Task.Delay(30);
+            Check(_crossfadeRow.IsVisible && Is(await At(0, new()), 255, 0, 0) && Is(await At(1, new()), 0, 255, 0) && Is(await At(.5, new()), 128, 128, 0),
+                "The crossfader mixes both groups evenly");
+            Check(Is(await At(.5, new(Curve: CrossfadeCurve.Full)), 255, 255, 0) && Is(await At(0, new(Curve: CrossfadeCurve.Full)), 255, 0, 0), "One curve keeps both groups at full brightness in the middle");
+            Check(Is(await At(.45, new(Curve: CrossfadeCurve.Cut)), 255, 0, 0) && Is(await At(.55, new(Curve: CrossfadeCurve.Cut)), 0, 255, 0), "One curve cuts in the middle");
+            var wipe = new CrossfadeSettings(TransitionStyle.Wipe);
+            Check(Is(await At(.5, wipe, .1), 0, 255, 0) && Is(await At(.5, wipe, .9), 255, 0, 0), "The crossfader uses the looks of the transitions");
+            Check(Is(await At(.5, new(TransitionStyle.Flash)), 255, 255, 255) && Is(await At(1, new(TransitionStyle.Flash)), 0, 255, 0), "Looks that change the picture work between the groups");
+            _engine.SetTempo(240);
+            _engine.SetCrossfadeSettings(new(Beats: 1));
+            _engine.Execute(CrossfadeTarget, 0);
+            SmokeClick(_crossfadeAuto);
+            var started = _engine.IsCrossfading;
+            for (var clock = Stopwatch.StartNew(); _engine.IsCrossfading && clock.ElapsedMilliseconds < 5000;) await Task.Delay(10);
+            await Task.Delay(80);
+            Check(started && show.Crossfade == 1 && _crossfader.Value == 1 && Is(await ProbeProgramPicture(_preview, .5), 0, 255, 0), "One click fades to the other group in time");
+            await SmokeCapture(this, Path.Combine(directory, "crossfader.png"));
+            checks["Crossfader screenshot"] = "crossfader.png";
+            _engine.SetCrossfadeEnabled(false);
+            _engine.SetLayerGroup(bottom.Id, null);
+            _engine.SetLayerGroup(top.Id, null);
+            _engine.StopAll();
+        }
+
         void Check(bool passed, string label, object? detail = null)
         {
             if (!passed) throw new IOException($"Live operation: {label} {detail}");
@@ -79,7 +154,8 @@ public sealed partial class MainWindow
         foreach (var (style, x, y, oldX, oldY) in new[]
         {
             (TransitionStyle.Wipe, .1, .5, .9, .5), (TransitionStyle.Push, .9, .5, .1, .5), (TransitionStyle.PushUp, .5, .9, .5, .1),
-            (TransitionStyle.Iris, .5, .5, .03, .06), (TransitionStyle.Split, .5, .5, .03, .5), (TransitionStyle.Slide, .9, .5, .1, .5)
+            (TransitionStyle.Iris, .5, .5, .03, .06), (TransitionStyle.Split, .5, .5, .03, .5), (TransitionStyle.Slide, .9, .5, .1, .5),
+            (TransitionStyle.Diamond, .5, .5, .03, .06), (TransitionStyle.Edges, .02, .5, .5, .5), (TransitionStyle.Melt, .5, .03, .5, .97)
         })
         {
             _engine.SetLayerTransition(bottom.Id, 0);
@@ -102,6 +178,8 @@ public sealed partial class MainWindow
             Check(Is(await ProbeProgramPicture(_preview, oldX, oldY), 0, 0, 255), $"{TransitionCatalog.Get(style).Name} ends with the new clip alone");
         }
         _engine.SetLayerTransition(bottom.Id, 0);
+        await CheckTransitionsOverOtherLayers();
+        await CheckCrossfader();
 
         // Solo hides the layer above without stopping it.
         _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 0));

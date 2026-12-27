@@ -25,7 +25,36 @@ public sealed partial class MainWindow
         _crossfadeAuto.MinHeight = 36;
         _crossfadeAuto.Padding = new Thickness(9, 4);
         AutomationProperties.SetName(_crossfadeAuto, "Fade to the other group");
+        _crossfadeAuto.ContextRequested += (_, args) => { CrossfadeMenu(_engine, Learn).ShowAt(_crossfadeAuto, true); args.Handled = true; };
+        _crossfader.ContextRequested += (_, args) => { CrossfadeMenu(_engine, Learn).ShowAt(_crossfader, true); args.Handled = true; };
         return _crossfadeRow = Ui.Columns("Auto,*,Auto,Auto", _crossfadeA, _crossfader, _crossfadeB, _crossfadeAuto);
+    }
+
+    /// <summary>Look, curve and length of the crossfader.</summary>
+    internal static MenuFlyout CrossfadeMenu(MixerEngine engine, Action<ControlTarget> learn)
+    {
+        var mix = engine.Project.Show.Mix;
+        var menu = new MenuFlyout();
+        void Choices<T>(string name, IEnumerable<(T Value, string Label)> choices, T current, Func<T, CrossfadeSettings> change)
+        {
+            var group = new MenuItem { Header = name };
+            foreach (var (value, label) in choices)
+            {
+                var item = Ui.MenuAction(label, () => engine.SetCrossfadeSettings(change(value)));
+                item.ToggleType = MenuItemToggleType.Radio;
+                item.IsChecked = Equals(value, current);
+                group.Items.Add(item);
+            }
+            group.IsEnabled = !engine.PerformanceLocked;
+            menu.Items.Add(group);
+        }
+        Choices("Look", CrossfadeSettings.Styles.Select(entry => (entry.Style, entry.Name)), mix.Style, style => mix with { Style = style });
+        Choices("Curve", CrossfadeSettings.Curves, mix.Curve, curve => mix with { Curve = curve });
+        Choices("Length of a fade", new[] { .5, 1, 2, 4, 8, 16, 32 }.Select(beats => (beats, $"{beats:0.##} {(beats == 1 ? "beat" : "beats")}")), mix.Beats, beats => mix with { Beats = beats });
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Ui.MenuAction("Learn MIDI or key for the crossfader", () => learn(CrossfadeTarget)));
+        menu.Items.Add(Ui.MenuAction("Learn MIDI or key for the fade", () => learn(new(ControlAction.CrossfadeAuto))));
+        return menu;
     }
 
     private void RefreshCrossfader()
@@ -43,7 +72,7 @@ public sealed partial class MainWindow
             _crossfadeA.Foreground = Ui.Brush(value < .999 ? StudioColors.Live : StudioColors.Muted);
             _crossfadeB.Foreground = Ui.Brush(value > .001 ? StudioColors.Live : StudioColors.Muted);
             _crossfadeAuto.Classes.Set("active", _engine.IsCrossfading);
-            ToolTip.SetTip(_crossfadeAuto, $"Fade to the other group in {show.Mix.Beats:0.##} beats · {TransitionCatalog.Get(show.Mix.Style).Name}\nPress again on the way to turn around");
+            ToolTip.SetTip(_crossfadeAuto, $"Fade to the other group in {show.Mix.Beats:0.##} beats · {TransitionCatalog.Get(show.Mix.Style).Name}\nPress again on the way to turn around · right-click for look, curve and length");
             ToolTip.SetTip(_crossfader, $"{show.A.Name} {1 - value:P0} · {show.B.Name} {value:P0}" + (_engine.IsDriven(CrossfadeTarget) ? "\n" + _engine.DriverStatus(CrossfadeTarget) : ""));
         }
         finally { _showingCrossfade = false; }

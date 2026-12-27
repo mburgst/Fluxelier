@@ -40,6 +40,9 @@ public sealed class ClipTransitionTests
         Assert.DoesNotContain(TransitionStyle.Cut, TransitionCatalog.Varied);
         // Presentation sets store the first four styles since schema 19.
         Assert.Equal((0, 1, 2, 3), ((int)TransitionStyle.Cut, (int)TransitionStyle.Dissolve, (int)TransitionStyle.Wipe, (int)TransitionStyle.Push));
+        // Schema 46 stored the styles up to Random for layers.
+        Assert.Equal((18, 19, 20), ((int)TransitionStyle.Dip, (int)TransitionStyle.Random, (int)TransitionStyle.Bars));
+        Assert.All(Enum.GetValues<TransitionStyle>(), style => Assert.False(TransitionCatalog.Moves(style) && TransitionCatalog.Treats(style)));
     }
 
     [Fact]
@@ -60,7 +63,7 @@ public sealed class ClipTransitionTests
         Assert.True(engine.SetLayerTransitionStyle(layer.Id, TransitionStyle.Iris));
         Assert.Equal(TransitionStyle.Iris, Launch(0));
         Assert.True(engine.SetLayerTransitionStyle(layer.Id, TransitionStyle.Random));
-        var chosen = Enumerable.Range(0, 200).Select(turn => Launch(turn % 2)!.Value).ToHashSet();
+        var chosen = Enumerable.Range(0, 800).Select(turn => Launch(turn % 2)!.Value).ToHashSet();
         Assert.True(chosen.SetEquals(TransitionCatalog.Varied));
         Assert.True(engine.SetLayerTransitionStyle(layer.Id, TransitionStyle.Cut));
         Assert.Null(Launch(1));

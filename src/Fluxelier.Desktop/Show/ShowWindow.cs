@@ -66,19 +66,12 @@ internal sealed partial class ShowWindow : Window
         var headerStatus = Ui.Help("");
         Ui.Place(root,Ui.Columns("*,Auto",Ui.Stack(Ui.Text("Show",26,bold:true),headerStatus),Button("Close",()=>Close())),0);
         var body=new Grid { ColumnDefinitions=new("*,560"),ColumnSpacing=20 };
-        var crossfadeTarget=new ControlTarget(ControlAction.Crossfade);
-        Ui.ConfigureFader(Crossfader,"A/B crossfader"); MixerEngine.ControlGesture? edit=null;
-        void Finish() { edit?.Commit("A/B crossfade"); edit=null; }
-        Crossfader.AddHandler(InputElement.PointerPressedEvent,(_,_)=>edit=_engine.BeginControlGesture([crossfadeTarget]),RoutingStrategies.Tunnel,true);
-        Crossfader.AddHandler(InputElement.PointerReleasedEvent,(_,_)=>Finish(),RoutingStrategies.Bubble,true);
-        Crossfader.PointerCaptureLost+=(_,_)=>Finish();
-        Crossfader.PropertyChanged+=(_,e)=> { if(!_refreshing && e.Property==Slider.ValueProperty) { if(edit is null)_engine.EditPerformanceValue(crossfadeTarget,Crossfader.Value); else edit.Update(new LookValue(crossfadeTarget,Crossfader.Value)); } };
         _enabled.IsCheckedChanged+=(_,_)=> { if(!_refreshing)_engine.SetCrossfadeEnabled(_enabled.IsChecked==true); };
         var names=new Expander { Header="Group names",HorizontalAlignment=HorizontalAlignment.Stretch,Content=Ui.Stack(
             Ui.Columns("*,*",Ui.Field("A",_aName),Ui.Field("B",_bName)),EditButton("Apply group names",()=> { _engine.RenameGroup(_project.Show.A.Id,_aName.Text ?? ""); _engine.RenameGroup(_project.Show.B.Id,_bName.Text ?? ""); })) };
         editControls.Add(names);
         var left=Ui.Stack(Ui.Text("Two groups, one crossfader",20,bold:true),_enabled,names,
-            Crossfader,_mixValue,Ui.Row(EditButton("Learn A/B",()=>_learn(crossfadeTarget)),Button("Resume driver",()=>_engine.ResumeDriver(crossfadeTarget))),
+            BuildCrossfade(editControls),
             Ui.Help("Choose Group A or Group B in the Effects inspector to edit the mix before the crossfader. Outside layers sit above the A/B mix."),
             Ui.Text("Layer routing & clip changes",18,bold:true),Ui.Columns("*,110,140",Ui.Text("LAYER",11),Ui.Text("GROUP",11),Ui.Text("FADE · SEC",11)),_routing,
             Ui.Help("0 s = Cut. Fade uses the outgoing and incoming clips with their own effects and blend modes. Rapid starts replace the outgoing source; they never stack decoders."));
@@ -260,10 +253,8 @@ internal sealed partial class ShowWindow : Window
     {
         _refreshing=true;
         try {
-            var show=_project.Show; _enabled.IsChecked=show.CrossfadeEnabled; Crossfader.Value=show.Crossfade;
+            RefreshCrossfade();
             foreach(var refresh in _routingRefresh)refresh();
-            var effective=_engine.SamplePerformance().Read(new(ControlAction.Crossfade),show.Crossfade);
-            _mixValue.Text=$"{show.A.Name} ← {show.Crossfade:P0} → {show.B.Name} · effective {effective:P0} · "+_engine.DriverStatus(new(ControlAction.Crossfade));
             SyncCueSelection();
             RefreshCueBrowser();
             PrepareButton.IsEnabled=SelectedId is not null;

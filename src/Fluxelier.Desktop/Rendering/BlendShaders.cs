@@ -6,7 +6,7 @@ namespace Fluxelier.Desktop.Rendering;
 // Inputs are premultiplied RGBA; composition starts on an opaque black canvas.
 internal static class BlendShaders
 {
-    public static string Fragment(bool es, BlendMode mode, bool preserveAlpha = false, bool placed = false) => ShaderLibrary.Header(es) + """
+    public static string Fragment(bool es, BlendMode mode, bool preserveAlpha = false, bool placed = false, TransitionStyle? treated = null) => ShaderLibrary.Header(es) + """
         in vec2 vUv;
         out vec4 outputColor;
         uniform sampler2D uTexture;
@@ -51,7 +51,15 @@ internal static class BlendShaders
         }
         """ : """
         }
-        """ + "\n" + (placed ? """
+        """ + "\n" + (treated is { } style ? $$"""
+        uniform vec3 iResolution;
+        uniform float uAmount;
+        uniform float uSide;
+        const int uStyle = {{(int)style}};
+        {{TransitionShaders.Share}}
+        {{TransitionShaders.Treatment(style)}}
+        vec4 readSource() { return treated(uTexture, vUv, uSide); }
+        """ : placed ? """
         uniform vec4 uPlace;
         vec4 readSource() {
             vec2 point=(vUv-.5-uPlace.yz)/uPlace.x+.5;
