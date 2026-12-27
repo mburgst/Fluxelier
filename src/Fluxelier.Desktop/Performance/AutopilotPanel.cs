@@ -143,7 +143,7 @@ public sealed partial class MainWindow
     {
         { Active: false } => ("AUTOPILOT OFF", "This layer is left out of the autopilot. Change it in the Set tab."),
         { Note: { } note } => (status.Next is null ? "STAYS" : "AUTOPILOT WAITS", note),
-        { Next: null } => ("NO OTHER CLIP", "The autopilot has nothing else to show on this layer."),
+        { Next: null } => ("", null),
         { Remaining: { } left } => ("NEXT IN " + Math.Ceiling(left).ToString(CultureInfo.InvariantCulture) + (status.InBeats ? "" : " s"), "Next · " + status.Next.Name),
         _ => ("NEXT AT CLIP END", "Next · " + status.Next.Name)
     };
