@@ -30,7 +30,7 @@ public sealed partial class MainWindow
     private readonly TextBlock _matrixRange = Ui.Text("", 11, StudioColors.Text, true);
     private readonly TextBlock _bankLabel = Ui.Text("", 11, StudioColors.Text, true);
     private Grid _matrixScrollRow = null!;
-    private Control _bankControls = null!;
+    private StackPanel _bankControls = null!;
     private Button _previousBank = null!, _nextBank = null!, _addBank = null!, _cutButton = null!, _pasteButton = null!;
     private Button _previousColumns = null!, _nextColumns = null!;
     private ClipDrag? _cutClips;
