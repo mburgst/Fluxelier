@@ -1,4 +1,4 @@
-# MIDI value pickup and mappings · 0.10
+# MIDI, keys, value pickup and mappings
 
 ## Usage
 
@@ -15,6 +15,24 @@ For continuous CC targets, the minimum/maximum between 0 and 100 % and the inver
 Removing restores the device default target, if there is one. Changing a range and removing are each one atomic undo step. Undo/redo use the shared history and the existing locks during import/drag/file dialogs. They do not restore earlier live values.
 
 **Learn controls…** opens the learning targets for transport, column launch and bank change. **Cancel learn** stays available at the top of the tab. **Learn bank ‹ / ›** learns relative bank navigation by note or CC edge. The navigation switches between the existing slot groups and stops at either end. A bank change shows the group in the matrix and updates the APC default profile. The horizontal scroll bar only moves the view. Learned column launch targets address the respective absolute slot number.
+
+**Learn autopilot on / off**, **Learn next autopilot change**, **Learn mute layer**, **Learn solo layer** and **Learn stop layer** are in the same menu. The layer targets belong to the layer that is selected when you learn them.
+
+## Keys of the computer
+
+The keyboard is a controller as well. Without any setup, two rows of keys follow the matrix:
+
+| Keys | Action |
+| --- | --- |
+| **1** to **8** | Launch the eight columns in view |
+| The row below, **Q W E R T Y U I** or **Q W E R T Z U I** | Launch the clips in view on the selected layer |
+
+A key can also be learned like a pad. Start **Learn** anywhere, for example **Learn launch pad or key** in the menu of a tile, and press the key instead. Combinations with **Shift**, **Ctrl** and **Alt** are separate keys. The mapping appears as **Keyboard · Shift+K** in **Manage mappings…** and takes precedence over the two rows.
+
+- Clips that run while held end when the key is released, or when the window loses the focus.
+- Keys work while the main window has the focus. In a text field, a list or a menu they type and select as usual.
+- Keys with a fixed function, such as **F12**, **Esc**, **Space**, the arrows and **Ctrl+S**, cannot be learned. Symbols such as comma and hash are not available either.
+- A key has no position in between, so faders and effect values need a knob.
 
 ## Quick beat selection
 

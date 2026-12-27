@@ -14,8 +14,10 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Effects | [Effect chains](EFFECTS.md) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
 | Effect graphs on a tile | [Node patches](NODE_PATCHES.md) |
 | Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Show preparation and recovery](SHOW_PREPARATION.md) |
+| Clips that change by themselves | [Autopilot](AUTOPILOT.md) |
 | Playlists for screens | [Presentation mode](PRESENTATION.md) |
-| Controllers and automation | [MIDI](MIDI_CONTROL.md) · [Macros, LFOs, looks and OSC](PERFORMANCE_CONTROLS.md) |
+| Schedule, start without an operator | [Running without an operator](UNATTENDED.md) |
+| Controllers and automation | [MIDI and keys](MIDI_CONTROL.md) · [Phone remote control](REMOTE_CONTROL.md) · [Macros, LFOs, looks and OSC](PERFORMANCE_CONTROLS.md) |
 | Sound input: levels, tempo and recorded sound | [Sound input](AUDIO.md) |
 | Saving and moving sets | [Portable sessions](SESSION_PACKAGES.md) |
 
@@ -26,6 +28,7 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Recording and still images | [Recording Program](RECORDING.md) |
 | Projectors and screens | [Output profiles, mapping and screen matching](OUTPUT_MAPPING.md) |
 | Other applications | [Spout and depth effects](SPOUT_DEPTH.md) · [Virtual camera](VIRTUAL_CAMERA.md) |
+| LED strips and matrices | [LED lamps](LED_LAMPS.md) |
 | Render nodes | [Setup and control](NETWORK_NODES.md) · [Deployment](NODE_DEPLOYMENT.md) · [Monitoring](NODE_MONITORING.md) |
 | Starting nodes together | [Prepared cues](NODE_CUES.md) · [Timed starts](NODE_TIMING.md) · [Shared media time](NODE_MEDIA_TIME.md) |
 
@@ -37,4 +40,4 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | What was tested | [Validation log](VALIDATION.md) · [Performance measurements](PERFORMANCE_BENCHMARK.md) |
 | Releases | [Building and verifying releases](RELEASES.md) · [Text shipped with a release](RELEASE_README.txt) · [Package list](dependencies.csv) |
 | Name and icon | [Branding](BRANDING.md) · [Name ideas](NAME_IDEAS.md) |
-| Research on other tools | [Overview](ALTERNATIVES_REVIEW.md) · [Individual analysis](ALTERNATIVES_DEEP_DIVE.md) · [Workflows and requests](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md) · [November update](ALTERNATIVES_UPDATE_2026_11.md) · [Workflow review](WORKFLOW_REVIEW_2026_11_18.md) · [Resolume effects](EFFECT_RESEARCH.md) |
+| Research on other tools | [Overview](ALTERNATIVES_REVIEW.md) · [Individual analysis](ALTERNATIVES_DEEP_DIVE.md) · [Workflows and requests](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md) · [November update](ALTERNATIVES_UPDATE_2026_11.md) · [December update with Ultimate VJ](ALTERNATIVES_UPDATE_2026_12.md) · [Workflow review](WORKFLOW_REVIEW_2026_11_18.md) · [Resolume effects](EFFECT_RESEARCH.md) |

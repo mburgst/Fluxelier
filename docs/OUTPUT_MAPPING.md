@@ -6,7 +6,7 @@ Stage D begins with a shared virtual canvas, independent output profiles and loc
 
 ## Usage
 
-**Save ▾ → Output profiles & mapping…**, the same action in the **Set** inspector or **Nodes → Local output** opens the editor.
+**▾ next to Open output → Output profiles & mapping…**, the same action in the **Set** inspector or **Nodes → Local output** opens the editor.
 
 The preview adapts to the window height. Under **Slices & warp**, slice selection and sorting stay above the scrollable form. **Apply outputs** and **Reload / discard draft** stay visible at the bottom. Under **Screen matching**, soft edges and color correction are next to each other.
 

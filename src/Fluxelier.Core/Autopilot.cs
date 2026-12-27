@@ -207,11 +207,12 @@ public sealed partial class MixerEngine
         var (beat, seconds) = Transport.ReadTime();
         run.Revision = RevisionOf(run);
         run.LaunchBeat = null;
-        run.Remaining = null;
         // Changes fall on multiples of the length, so layers with the same length change together, on the bar.
         // A clip launched by hand shortly before such a point stays for the round after it.
         var length = run.Plan.Length;
         run.Due = run.Plan.Clock == AutopilotClock.Beats ? Transport.RoundAt(beat + length / 2, length) : seconds + length;
+        run.InBeats = run.Plan.Clock == AutopilotClock.Beats;
+        run.Remaining = run.Plan.Clock switch { AutopilotClock.Beats => run.Due - beat, AutopilotClock.Seconds => length, _ => null };
     }
 
     private long RevisionOf(AutopilotRun run) => run.Layer?.PlaybackRevision ?? _columnRevision;

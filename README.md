@@ -3,24 +3,33 @@
 [![Build](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml/badge.svg)](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**A live visual mixer for Windows.** Launch clips from a matrix, mix up to eight layers, process them with effects and send the result to several outputs or computers. The same application also plays independent slide and video playlists for screens at a bar or in a foyer. Written in C# with .NET 10, Avalonia and OpenGL, without a game engine.
+**A live visual mixer for Windows, for the stage and for the screens around it.** Launch clips from a matrix, mix up to eight layers, process them with effects and send the result to projectors, LED lamps or other computers. The same application plays scheduled slides and videos on the screens at the bar or in the foyer. Written in C# with .NET 10, Avalonia and OpenGL, without a game engine.
 
 ![Main window with the clip matrix, the live program and the inspector](docs/images/vj-mode.webp)
 
-**Contents:** [Getting started](#getting-started) · [Main window](#main-window) · [VJ mode](#vj-mode) · [Presentation mode](#presentation-mode) · [Node patches](#node-patches) · [Show and cues](#show-and-cues) · [Perform](#perform) · [Outputs](#outputs-and-mapping) · [Render nodes](#render-nodes) · [Development](#development)
+**What sets it apart**
+
+- **One program for stage and screens.** The visuals behind the DJ and the drinks menu at the bar use the same media, outputs and computers.
+- **It can run without an operator.** The autopilot mixes in time with the music, slides follow a schedule, and after a power cut everything starts again by itself.
+- **It grows with the venue.** Up to eight render computers play their own part and keep playing when the control laptop is gone.
+- **It is yours.** Open source, no account, no subscription and no internet connection. Sets and media stay on your computers.
+
+**Contents:** [Getting started](#getting-started) · [Main window](#main-window) · [VJ mode](#vj-mode) · [Presentation mode](#presentation-mode) · [Node patches](#node-patches) · [Show and cues](#show-and-cues) · [Perform](#perform) · [Outputs](#outputs-and-mapping) · [Without an operator](#without-an-operator) · [Remote control](#phone-remote-control) · [Render nodes](#render-nodes) · [Development](#development)
 
 ## Features
 
 | Area | What you get |
 | --- | --- |
-| **Matrix and layers** | 8 layers with up to 64 clips each, a blend mode per clip, A/B groups, launches in time with the set tempo |
+| **Matrix and layers** | 8 layers with up to 64 clips each, a blend mode per clip, solo and mute, 20 transitions, A/B groups, launches in time with the set tempo |
 | **Sources** | Video, GIF, images, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
 | **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX |
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
-| **Presentation** | One playlist per row with timing and transitions, playable on separate computers |
-| **Control** | MIDI learn with pickup, a profile for the Akai APC mini mk2, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
-| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera, recording as MP4 |
+| **Autopilot** | Changes the clips by itself, on the beat, after a time or at the end of a clip |
+| **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates |
+| **Unattended** | Opens a set at the start, places the outputs on their screens, plays, and restarts after a crash |
+| **Control** | MIDI and key learn with pickup, a profile for the Akai APC mini mk2, phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
+| **Output** | Multiple windows, slices, warping, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, recording as MP4 |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
 The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits. All documents are listed in the [documentation index](docs/README.md).
@@ -52,21 +61,22 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 2. Drag your own videos, images, GIFs or shader files onto a tile, or use **Import media**.
 3. Select a clip and change its **Blend** mode in the inspector, or open **Effects** and add one.
 4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture. **● Rec** above the preview records the mix as a video.
-5. Start your own set with **Open ▾ → New empty set** and save it with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer.
+5. Press **Autopilot** below the matrix and let Fluxelier change the clips.
+6. Start your own set with **Open ▾ → New empty set** and save it with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer.
 
 ## Main window
 
 | Part | What it is for |
 | --- | --- |
-| **Toolbar** (top) | Undo, **Open ▾** with recent and new sets, **Save ▾**, import, **Media library**, **Live inputs…** for cameras, Spout and the virtual camera, **Booth view** to dim the previews, **Open output** |
+| **Toolbar** (top) | **Fluxelier ▾** with command search, remote control, unattended start and diagnostics, undo, **Open ▾** with recent and new sets, **Save ▾**, import, **Media library**, **Inputs ▾** for cameras and Spout, **Booth view** to dim the previews, **Open output** and next to it **▾** with all other outputs |
 | **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
-| **Layer controls** | On the left **M** mutes, **■** stops and **FX** opens the layer effects. The fader on the right sets the opacity. |
+| **Layer controls** | On the left **M** mutes, **S** shows only this layer, **■** stops and **FX** opens the layer effects. The fader on the right sets the opacity. |
 | **Program** (top right) | The live mix as it goes to the output, with its frame rate. **● Rec** records it, **•••** saves a still image and opens the scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
-| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices, mappings and tempo from a MIDI clock. **Audio**: sound input for macros, tempo and recordings. **Set**: mode, quality, outputs, layer settings. |
-| **Bottom bar** | Tempo with **Tap**, the launch grid (immediate, next beat or next bar), selection and clipboard, clip speed and beat length |
+| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices, mappings and tempo from a MIDI clock. **Audio**: sound input for macros, tempo and recordings. **Set**: mode, quality, outputs, layer settings with transition and autopilot. |
+| **Bottom bar** | Tempo with **Tap**, the launch grid from immediate to every four bars, **Autopilot**, selection and clipboard, clip speed and beat length |
 
-**Lock edits** protects the set during a show: launches, faders and cues keep working, changes to the content do not. The **Media library** holds all sources of a set, including those that are not placed in the matrix. It also finds and relinks missing files.
+**Lock edits** protects the set during a show: launches, faders and cues keep working, changes to the content do not. The **Media library** holds all sources of a set, including those that are not placed in the matrix. It also finds and relinks missing files. **Ctrl+K** finds any command, cue or recent set by name.
 
 [Matrix](docs/CLIP_MATRIX.md) · [Tempo and launch grid](docs/TRANSPORT.md) · [Media library](docs/MEDIA_LIBRARY.md) · [Live inputs](docs/LIVE_INPUTS.md)
 
@@ -91,14 +101,15 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
                                                                 ├→ A/B groups → Master effects → Master fader → Blackout → Outputs
 ```
 
-- **Launching.** Click a tile, press a MIDI pad or launch a column. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field, the MIDI clock of a DJ program or the [music itself](docs/AUDIO.md#tempo-from-the-music).
-- **Mixing.** Set the opacity per layer and one of 24 blend modes per clip. Two groups, A and B, can be crossfaded as a whole.
+- **Launching.** Click a tile, press a MIDI pad or a key, or launch a column. Clips can also run only while you hold them, or start and stop with the same press. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field, the MIDI clock of a DJ program or the [music itself](docs/AUDIO.md#tempo-from-the-music).
+- **Mixing.** Set the opacity per layer and one of 24 blend modes per clip. Each layer has its own transition between clips, from a dissolve to tiles and glitches. Two groups, A and B, can be crossfaded as a whole.
+- **Autopilot.** It changes the clips of all layers by itself, on the beat or at the end of a clip. A launch by hand always wins. Layers can have a pace of their own, and single clips can be left out.
 - **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
-- **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO.
+- **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO. An **adjustment clip** applies its effects to everything below its layer.
 
 ![Effect chain of a clip in the inspector](docs/images/effects.webp)
 
-[Clip playback](docs/CLIP_PLAYBACK.md) · [Effects](docs/EFFECTS.md) · [Blend modes](docs/BLENDING.md) · [MIDI](docs/MIDI_CONTROL.md)
+[Autopilot](docs/AUTOPILOT.md) · [Clip playback](docs/CLIP_PLAYBACK.md) · [Effects](docs/EFFECTS.md) · [Blend modes](docs/BLENDING.md) · [MIDI](docs/MIDI_CONTROL.md)
 
 ### Presentation mode
 
@@ -107,13 +118,13 @@ In Presentation mode every row is a feed that plays its images, videos and GIFs 
 ![Presentation set with three feeds](docs/images/presentation-mode.webp)
 
 1. Choose **Presentation** under **Set → Mode** and place the slides of one feed next to each other in a row.
-2. Open **Playlists**. **Feed defaults** set how long still images stay and how they change: cut, dissolve, wipe or push. **Selected slide** overrides this for single slides, for example to wait until a video has ended.
-3. **Play from start** starts a feed. **Open feed output** shows it on this computer.
+2. Open **Playlists**. **Feed defaults** set how long still images stay and how they change. **Selected slide** overrides this for single slides, for example to wait until a video has ended. A **Schedule** limits a slide or the whole feed to weekdays, times and dates.
+3. **Play from start** starts a feed. **Open feed output** shows it in a window of its own, up to four on this computer.
 4. To run feeds on other computers, send the set to [render nodes](#render-nodes) and choose one feed per node. They keep playing when the control laptop is disconnected.
 
 ![Playlist settings of a feed](docs/images/playlists.webp)
 
-[Presentation mode](docs/PRESENTATION.md)
+[Presentation mode](docs/PRESENTATION.md) · [Schedule](docs/UNATTENDED.md#schedule-for-slides-and-feeds)
 
 ## Node patches
 
@@ -137,7 +148,7 @@ A cue stores which clip starts on which layer, optionally with a look for the fa
 - **Prepare** loads the first frame of every clip in the background. **Go** then starts all of them together.
 - **Rehearse…** plays the transition in a separate preview. **Follow** starts the next cue automatically after seconds or beats.
 - The left side assigns layers to group A or B for the crossfader and sets a fade time per layer.
-- **Save ▾ → Show check & diagnostics…** finds missing files and problematic media before the show. If the application closes unexpectedly, it offers to restore the set on the next start.
+- **Fluxelier ▾ → Show check & diagnostics…** finds missing files and problematic media before the show. If the application closes unexpectedly, it offers to restore the set on the next start.
 
 [Show](docs/SHOW_PLAYBACK.md) · [Show preparation](docs/SHOW_PREPARATION.md)
 
@@ -151,7 +162,7 @@ A cue stores which clip starts on which layer, optionally with a look for the fa
 
 ## Outputs and mapping
 
-Without further setup, **Open output** shows the whole mix in one window. For several screens or a projection surface, use **Save ▾ → Output profiles & mapping…**.
+Without further setup, **Open output** shows the whole mix in one window. For several screens or a projection surface, use **Output profiles & mapping…** under **▾** next to **Open output**.
 
 ![Output mapping with three profiles on one canvas](docs/images/output-mapping.webp)
 
@@ -159,9 +170,25 @@ Without further setup, **Open output** shows the whole mix in one window. For se
 - A **profile** describes one screen or projector: its resolution, the layers it shows and its color correction.
 - A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface. Soft edges blend overlapping projectors.
 
-Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, or be recorded as an MP4 file with up to 1080p and 60 frames per second.
+Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, light up [LED strips and matrices](docs/LED_LAMPS.md) with WLED or Art-Net, or be recorded as an MP4 file with up to 1080p and 60 frames per second.
 
-[Output mapping](docs/OUTPUT_MAPPING.md) · [Spout](docs/SPOUT_DEPTH.md) · [Virtual camera](docs/VIRTUAL_CAMERA.md) · [Recording](docs/RECORDING.md)
+[Output mapping](docs/OUTPUT_MAPPING.md) · [Spout](docs/SPOUT_DEPTH.md) · [Virtual camera](docs/VIRTUAL_CAMERA.md) · [LED lamps](docs/LED_LAMPS.md) · [Recording](docs/RECORDING.md)
+
+## Without an operator
+
+**Unattended start…** under **Fluxelier ▾** remembers a set, the open outputs and what should play. From then on, Fluxelier opens the set at every start, moves the outputs to their screens and plays: the autopilot, a cue list or all feeds with their schedules. It can start with Windows, waits for screens and network drives that appear later, and starts again after a crash.
+
+![Setup of the unattended start](docs/images/unattended.webp)
+
+[Running without an operator](docs/UNATTENDED.md)
+
+## Phone remote control
+
+**Phone remote control…** under **Fluxelier ▾** shows a code for the camera of a phone. The phone then launches clips, moves faders and runs cues or feeds in its browser, without an app. Commands are signed with a key that only the scanned code contains, and nothing leaves your network.
+
+![Clips, mix and feeds on a phone](docs/images/remote-phone.webp)
+
+[Phone remote control](docs/REMOTE_CONTROL.md)
 
 ## Render nodes
 
@@ -191,6 +218,9 @@ The most important keys. **F1** shows all of them in the application.
 | **F12** | Blackout, also from output windows and most tool windows. **Esc** does the same in the main window. |
 | **F11** / **Esc** | Enter or leave full screen in an output window |
 | **Arrow keys**, **Enter** or **Space** | Move between tiles and launch the focused tile |
+| **1** … **8** | Launch the columns in view |
+| **Q** … **I** | Launch the clips of the selected layer, with the row of keys below the digits |
+| **Ctrl+K** | Search commands, cues and recent sets |
 | **Ctrl+F** | Find clips in the matrix |
 | **F9** / **F8** | Start or stop a recording, save a still image |
 | **Ctrl+S** / **Ctrl+O** / **Ctrl+N** | Save, open or start a new set |
@@ -202,9 +232,9 @@ The most important keys. **F1** shows all of them in the application.
 | Project | Purpose |
 | --- | --- |
 | `src/Fluxelier.Core` | Mixing logic, sets, cues and undo, independent of UI, MIDI and FFmpeg |
-| `src/Fluxelier.Media` | Decoders, live inputs, import, Spout and ONNX models |
+| `src/Fluxelier.Media` | Decoders, live inputs, import, Spout, LED lamps and ONNX models |
 | `src/Fluxelier.Midi` | MIDI devices and the controller profile |
-| `src/Fluxelier.Network` | Node protocol, OSC, discovery and clock alignment |
+| `src/Fluxelier.Network` | Node protocol, phone remote control, OSC, discovery and clock alignment |
 | `src/Fluxelier.Desktop` | Avalonia interface and OpenGL renderer, grouped into folders by feature |
 | `src/Fluxelier.Node` | Lightweight launcher for a render node |
 | `src/Fluxelier.DemoAssets` | Generates the bundled demo media |

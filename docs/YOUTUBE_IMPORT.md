@@ -6,7 +6,7 @@
 
 The app looks for `tools/youtube/Scripts/python.exe` upwards from the app/working directory; alternatively `VIDEOMIXER_YOUTUBE_PYTHON`. Node is located through `VIDEOMIXER_NODE` or the PATH. Your own Python environments must contain the same required packages. Missing tools produce a hint with the setup command. On the tested computer: Python 3.14.8, Node.js 24.21.0. These externally provided runtimes are neither downloaded by the app nor published with it.
 
-**Import link… → YouTube…** in the main window imports a finished video of up to 61 minutes into the selected matrix position. The additional minute covers short intros and credits of one-hour videos. In the library, only the source is registered. Dropping a text link takes its target into the same dialog. 720p is the default, 1080p is optional. Browsers provide links in different ways. If a drag provides no text link, copy the URL into the dialog.
+**Import link ▾ → YouTube…** in the main window imports a finished video of up to 61 minutes into the selected matrix position. The additional minute covers short intros and credits of one-hour videos. In the library, only the source is registered. Dropping a text link takes its target into the same dialog. 720p is the default, 1080p is optional. Browsers provide links in different ways. If a drag provides no text link, copy the URL into the dialog.
 
 **Clip → Excerpts… → Detect scenes** checks the imported local video for cuts and dissolves. The analysis needs no chapter marks. Suggestions use the same media resource and can be viewed and edited before they are placed. [Scenes and excerpts](CLIP_EXCERPTS.md)
 

@@ -12,7 +12,7 @@ A successful save without changes in the meantime, a confirmed project change or
 
 ## Show check & diagnostics
 
-**Save ▾ → Show check & diagnostics…** checks an independent snapshot of the entire media library including unplaced sources:
+**Fluxelier ▾ → Show check & diagnostics…** checks an independent snapshot of the entire media library including unplaced sources:
 
 - missing local files and missing FFmpeg/ffprobe;
 - image/video metadata, shader source rules and local bundle resources;
