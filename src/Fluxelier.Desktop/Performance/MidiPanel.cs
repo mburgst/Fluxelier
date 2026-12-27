@@ -48,7 +48,12 @@ public sealed partial class MainWindow
             _midiMappingsWindow.Activate();
             return;
         }
-        _midiMappingsWindow = new(_engine, RestoreEdit);
+        var map = Ui.WithIcon(Ui.Button("Map controls", () => { SetMapping(true); Activate(); }), IconKind.Keys);
+        ToolTip.SetTip(map, "Click a control in the main window, then move a knob or press a pad or key");
+        var load = Ui.Button("Load…", () => _ = ImportMidiMappings()); var save = Ui.Button("Save…", () => _ = ExportMidiMappings());
+        ToolTip.SetTip(load, "Adds the mappings of a file to this set");
+        ToolTip.SetTip(save, "Saves these mappings for another set");
+        _midiMappingsWindow = new(_engine, RestoreEdit, map, load, save);
         AttachBlackoutShortcut(_midiMappingsWindow);
         _midiMappingsWindow.Closed += (_, _) => _midiMappingsWindow = null;
         _midiMappingsWindow.ShowMappings(target);

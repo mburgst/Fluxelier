@@ -67,38 +67,35 @@ public sealed partial class MainWindow
         var list = window.GetVisualDescendants().OfType<ListBox>().Single();
         var listScroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
         var listViewport = InspectorViewport(listScroll);
-        Check(window.Bounds is { Width: 1100, Height: 720 } && list.Items.Count == 8 &&
-            list.Items.Cast<ListBoxItem>().All(row => FitsIn(row, listViewport)),
-            "All eight mappings on the first page are fully visible at 1100 by 720");
-        Click(ButtonIn(window,"›")); Check(list.Items.Count == 4,"Mapping manager next page shows remaining mappings");
+        Check(window.Bounds is { Width: 1100, Height: 720 } && list.Items.Count == 12 &&
+            list.Items.Cast<ListBoxItem>().Take(10).All(row => FitsIn(row, listViewport)),
+            "The list holds every mapping and shows ten of them at 1100 by 720");
         var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "Search device, control or target…");
         search.Text = "Chromatic"; await Task.Delay(80); var targetSearch = list.Items.Count == 1;
         search.Text = "LPD8"; await Task.Delay(80); Check(targetSearch && list.Items.Count == 2,"Mapping search filters device and target labels");
         var row = list.Items.Cast<ListBoxItem>().Single(r => ((MidiBinding)r.Tag!).Number == 7); list.SelectedItem = row;
-        var range = window.GetVisualDescendants().OfType<NumericUpDown>().ToArray(); range[0].Value = 20; range[1].Value = 80;
-        var invert = window.GetVisualDescendants().OfType<CheckBox>().Single(); invert.IsChecked = true;
         await Task.Delay(50);
-        var dialogActions = new[] { "Apply range", "Remove selected", "Undo", "Redo", "Close" }.Select(label => ButtonIn(window, label)).ToArray();
-        Check(dialogActions.All(button => button.Bounds.Height >= 44 && FitsIn(button, window)) &&
-            range.All(field => field.Bounds is { Width: >= 128, Height: >= 40 } && FitsIn(field, window)) && FitsIn(invert, window) &&
-            range[0].TranslatePoint(default, window)!.Value.X >= list.Bounds.Width + 20,
-            "Mapping range fields and full-height actions fit beside the results list");
-        Click(ButtonIn(window,"Apply range"));
+        var dialogActions = new[] { "Undo", "Redo", "Close" }.Select(label => ButtonIn(window, label)).ToArray();
+        var editors = new Control[] { window.From, window.To, window.Reversed, window.Knob, ButtonIn(window, "Remove") };
+        Check(dialogActions.All(button => button.Bounds.Height >= 44 && FitsIn(button, window)) && editors.All(control => FitsIn(control, window)) &&
+            window.From.TranslatePoint(default, window)!.Value.X >= list.Bounds.Width + 20,
+            "The range, the kind of knob and all actions fit beside the results list");
+        window.From.Value = .2; window.To.Value = .8; window.Reversed.IsChecked = true; window.Commit();
         var edited = _engine.Project.MidiBindings.Single(b => b.Device == knob.Device && b.Number == 7);
         Check(edited.Minimum == .2 && edited.Maximum == .8 && edited.Inverted && layer.Opacity == 1,"Mapping editor commits range and inversion without changing live values");
         HandleMidi(knob); Check(_engine.LastMidiFeedback?.State == MidiInputState.OutsideRange && layer.Opacity == 1,
             "Out-of-range pickup reports a reason instead of jumping the value");
-        Click(ButtonIn(window,"Remove selected")); Check(!_engine.Project.MidiBindings.Contains(edited),"Mapping manager removes selected binding");
+        Click(ButtonIn(window,"Remove")); Check(!_engine.Project.MidiBindings.Contains(edited),"Mapping manager removes selected binding");
         Click(ButtonIn(window,"Undo")); Check(_engine.Project.MidiBindings.Contains(edited) && layer.Opacity == 1,"Mapping removal undo restores binding without changing live values");
         search.Text = ""; await Task.Delay(80); list.SelectedItem = list.Items.Cast<ListBoxItem>().FirstOrDefault(r => ((MidiBinding)r.Tag!).Number == 7);
         await Capture(window,"midi-mappings-1100.png");
-        window.Width = 760; window.Height = 560;
+        window.Width = 720; window.Height = 480;
         await Task.Delay(70);
-        list.ScrollIntoView(7);
+        list.ScrollIntoView(list.ItemCount - 1);
         await Task.Delay(70);
-        Check(FitsIn((ListBoxItem)list.Items[7]!, listViewport) && dialogActions.All(button => FitsIn(button, window)),
+        Check(FitsIn((ListBoxItem)list.Items[^1]!, listViewport) && dialogActions.All(button => FitsIn(button, window)),
             "At the MIDI dialog minimum size the last row scrolls into view while all actions stay reachable");
-        window.Width = 840; window.Height = 660;
+        window.Width = 860; window.Height = 640;
         list.ScrollIntoView(0);
         await Capture(window,"midi-mappings.png"); Click(ButtonIn(window,"Close"));
 

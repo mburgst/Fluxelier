@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Platform.Storage;
 using Fluxelier.Core;
 using Fluxelier.Midi;
 
@@ -56,7 +57,7 @@ public sealed partial class MainWindow
                 _mappingLayer.Children.AddRange([_mapping, banner]);
                 ShowMappingHint(MappingStart);
             }
-            else if (_mappingHint.GetLogicalParent() is Panel parent) parent.Children.Remove(_mappingHint);
+            else (_mappingHint.Parent as Panel)?.Children.Remove(_mappingHint);
             _mappingLayer.IsVisible = on;
         }
         _mapButton.IsChecked = on;

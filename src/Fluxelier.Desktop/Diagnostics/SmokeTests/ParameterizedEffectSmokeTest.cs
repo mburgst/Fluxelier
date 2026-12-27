@@ -124,7 +124,7 @@ public sealed partial class MainWindow
         Button MappingAction(string label) => mappings.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label);
         string? StatusFor(MidiMessage message) => ((StackPanel)list.Items.Cast<ListBoxItem>().Single(row =>
             ((MidiBinding)row.Tag!).Number == message.Number).Content!).Children.OfType<TextBlock>().Last().Text;
-        Check(!MappingAction("Apply range").IsEnabled && !MappingAction("Remove selected").IsEnabled &&
+        Check(!mappings.From.IsEffectivelyEnabled && !mappings.Knob.IsEffectivelyEnabled && !MappingAction("Remove").IsEnabled &&
             StatusFor(knob) == "MIDI waiting for pickup" && StatusFor(restricted) == "MIDI outside range",
             "The filtered list displays independent pickup states and honours the edit lock");
         HandleMidi(knob with { Value = 10 });
