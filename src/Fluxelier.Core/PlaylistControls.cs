@@ -4,7 +4,7 @@ namespace Fluxelier.Core;
 
 public sealed partial class MixerEngine
 {
-    private const double PlaylistWaitSeconds = 15;
+    private const double PlaylistWaitSeconds = 15, PlaylistRetrySeconds = 30;
     private readonly Dictionary<Guid, PlaylistRun> _playlists = [];
 
     /// <summary>The feed chosen on this node when a set was activated. It belongs to the loaded set instance.</summary>
@@ -56,19 +56,32 @@ public sealed partial class MixerEngine
     public bool CanPlayPlaylist(Guid layerId) => Project.Mode == SetMode.Presentation &&
         (AssignedPlaylistFeed is null || AssignedPlaylistFeed == layerId) && Find(layerId) is not null;
 
-    /// <summary>Start a feed at its first slide or explicitly jump to a slide in the same row.</summary>
+    private DateTime LocalTime => _time.GetLocalNow().DateTime;
+    private static bool IsScheduled(LayerState layer, ClipDefinition clip, DateTime time) =>
+        layer.Playlist.Schedule?.IsActive(time) != false && clip.Slide?.Schedule?.IsActive(time) != false;
+
+    /// <summary>
+    /// Start a feed at its first slide or explicitly jump to a slide in the same row. A chosen slide appears once even outside its schedule.
+    /// Without a slide for the present time the feed waits for the next one.
+    /// </summary>
     public bool StartPlaylist(Guid layerId, Guid? clipId = null)
     {
         if (!CanPlayPlaylist(layerId) || Find(layerId) is not { } layer) return false;
-        var clip = layer.Clips.FirstOrDefault(c => c is not null && PlaylistSettings.Supports(c.Kind) && (clipId is null || c.Id == clipId));
-        if (clip is null) return false;
+        var slides = layer.Clips.OfType<ClipDefinition>().Where(c => PlaylistSettings.Supports(c.Kind) && (clipId is null || c.Id == clipId)).ToArray();
+        if (slides.Length == 0) return false;
+        var time = LocalTime;
+        var clip = clipId is null ? slides.FirstOrDefault(slide => IsScheduled(layer, slide, time)) : slides[0];
         if (!_playlists.TryGetValue(layerId, out var run)) _playlists[layerId] = run = new(layer);
-        run.Request = run.Error is null && run.Pending is { } next && ReferenceEquals(next.Clip, clip) && next.IsCurrent(Project)
+        run.Request = clip is null ? null : run.RetryAt is null && run.Pending is { } next && ReferenceEquals(next.Clip, clip) && next.IsCurrent(Project)
             ? next : new(Project, layer, clip);
+        run.ByHand = clipId is not null;
         run.Pending = null;
         run.WaitingSince = null;
         run.Error = null;
-        run.Phase = PlaylistPhase.Preparing;
+        run.RetryAt = null;
+        run.Retrying = false;
+        run.Failed.Clear();
+        run.Phase = clip is null ? PlaylistPhase.Scheduled : PlaylistPhase.Preparing;
         Changed?.Invoke(ChangeKind.PlaylistStatus);
         return true;
     }
@@ -76,25 +89,45 @@ public sealed partial class MixerEngine
     public PlaylistStatus ReadPlaylist(Guid layerId)
     {
         if (Find(layerId) is not { } layer || !CanPlayPlaylist(layerId)) return default;
+        var time = LocalTime;
         if (!_playlists.TryGetValue(layerId, out var run))
-            return new(PlaylistPhase.Stopped, null, NextPlaylistClip(layer), null);
-        return new(run.Phase, layer.ActiveClip, run.Request?.Clip ?? NextPlaylistClip(layer), run.Error);
+            return new(PlaylistPhase.Stopped, null, NextPlaylistClip(layer, null, time), null);
+        return new(run.Phase, layer.ActiveClip, run.Request?.Clip ?? NextPlaylistClip(layer, run, time), run.Error,
+            run.Phase == PlaylistPhase.Scheduled ? NextScheduledSlide(layer, time) : null);
+    }
+
+    /// <summary>The next moment at which the feed and one of its slides may be shown.</summary>
+    public static DateTime? NextScheduledSlide(LayerState layer, DateTime time)
+    {
+        DateTime? earliest = null;
+        var feed = layer.Playlist.Schedule;
+        foreach (var clip in layer.Clips)
+        {
+            if (clip is null || !PlaylistSettings.Supports(clip.Kind)) continue;
+            // The later of both beginnings counts. A few rounds are enough to bring two weekly plans together.
+            DateTime? moment = time;
+            for (var round = 0; round < 60 && moment is { } at && !IsScheduled(layer, clip, at); round++)
+                moment = feed?.IsActive(at) == false ? feed.NextStart(at) : clip.Slide!.Schedule!.NextStart(at);
+            if (moment is { } found && IsScheduled(layer, clip, found) && !(found >= earliest)) earliest = found;
+        }
+        return earliest;
     }
 
     public IReadOnlyList<PreparedClipTarget> PlaylistPreparations()
     {
         if (_playlists.Count == 0) return [];
+        var time = LocalTime;
         var targets = new List<PreparedClipTarget>(_playlists.Count);
         foreach (var run in _playlists.Values)
         {
             var layer = run.Layer;
-            if (run.Error is not null || layer.Transition is not null) continue;
+            if (run.RetryAt is not null || layer.Transition is not null) continue;
             if (run.Request is { } request)
             {
                 if (!request.IsCurrent(Project)) continue;
                 run.Pending = request;
             }
-            else if (NextPlaylistClip(layer) is { } clip)
+            else if (NextPlaylistClip(layer, run, time) is { } clip)
             {
                 if (run.Pending is not { } current || !ReferenceEquals(current.Clip, clip) || !current.IsCurrent(Project))
                     run.Pending = new(Project, layer, clip);
@@ -112,58 +145,81 @@ public sealed partial class MixerEngine
         if (_playlists.Count == 0) return;
         var now = Transport.ReadTime().Seconds;
         var instant = Stopwatch.GetTimestamp();
+        var time = LocalTime;
         var started = false;
         var statusChanged = false;
         foreach (var run in _playlists.Values)
         {
             var before = run.Phase;
-            started |= AdvancePlaylist(run, now, instant, preparation, ended, mediaError);
+            started |= AdvancePlaylist(run, now, instant, time, preparation, ended, mediaError);
             statusChanged |= before != run.Phase;
         }
         if (started) Changed?.Invoke(ChangeKind.PlaybackCompleted);
         else if (statusChanged) Changed?.Invoke(ChangeKind.PlaylistStatus);
     }
 
-    private bool AdvancePlaylist(PlaylistRun run, double now, long instant,
+    /// <returns>True if the picture of the feed has changed.</returns>
+    private bool AdvancePlaylist(PlaylistRun run, double now, long instant, DateTime time,
         Func<PreparedClipTarget, PlaylistPreparation> preparation, Func<Guid, bool> ended, Func<Guid, string?> mediaError)
     {
         var layer = run.Layer;
-        if (run.Error is not null || layer.Transition is not null) return false;
+        if (run.RetryAt is { } retry)
+        {
+            if (now < retry) return false;
+            // The file can be back, for example on a network drive.
+            run.RetryAt = null;
+            run.Error = null;
+            run.Retrying = true;
+            run.Failed.Clear();
+            run.Phase = PlaylistPhase.Waiting;
+            return false;
+        }
+        if (layer.Transition is not null) return false;
+        if (run.Failed.Count > 0)
+        {
+            foreach (var (id, until) in run.Failed) if (now >= until) run.Failed.Remove(id);
+            if (run.Failed.Count == 0) run.Error = null;
+        }
         var current = layer.ActiveClip;
         if (run.Request is { } request && !request.IsCurrent(Project))
         {
-            BlockPlaylist(run, "The selected slide changed. Select it again to start.");
+            BlockPlaylist(run, now, "The selected slide changed. Select it again to start.");
             return false;
         }
+        var expired = false;
         if (run.Request is null && current is not null)
         {
             if (layer.Paused) return false;
+            expired = !run.Forced && !IsScheduled(layer, current, time);
             if (mediaError(layer.Id) is { } error)
             {
-                BlockPlaylist(run, error);
-                return false;
+                if (!run.Retrying && !run.Failed.ContainsKey(current.Id)) return LeaveOut(run, current, now, time, error);
             }
-            if (!layer.PlaylistHolding && !SlideDue(current, layer, now - run.StartedAt, ended)) return false;
+            else if (!expired && !layer.PlaylistHolding && !SlideDue(current, layer, now - run.StartedAt, ended)) return false;
         }
         if (run.Pending is not { } target)
         {
-            layer.HoldPlaylistFrame(false);
             run.WaitingSince = null;
-            run.Phase = PlaylistPhase.Playing;
-            return false;
+            layer.HoldPlaylistFrame(false);
+            if (current is not null && !expired)
+            {
+                run.Phase = PlaylistPhase.Playing;
+                return false;
+            }
+            // Nothing is planned for now. An empty picture is better than an offer that has ended.
+            run.Phase = PlaylistPhase.Scheduled;
+            run.Current = null;
+            layer.ActiveSlot = null;
+            return current is not null;
         }
         var state = preparation(target);
-        if (state.Error is { } failure)
-        {
-            BlockPlaylist(run, failure);
-            return false;
-        }
+        if (state.Error is { } failure) return LeaveOut(run, target.Clip, now, time, failure);
         if (!state.Ready)
         {
             run.WaitingSince ??= now;
             if (now - run.WaitingSince >= PlaylistWaitSeconds)
-                BlockPlaylist(run, "The next slide did not produce a frame. Select a slide to try again.");
-            else if (current is not null)
+                return LeaveOut(run, target.Clip, now, time, "The next slide did not produce a frame.");
+            if (current is not null)
             {
                 layer.HoldPlaylistFrame(true);
                 run.Phase = PlaylistPhase.Waiting;
@@ -174,6 +230,9 @@ public sealed partial class MixerEngine
         var style = incoming.Slide?.Transition ?? layer.Playlist.Transition;
         var duration = incoming.Slide?.TransitionSeconds ?? layer.Playlist.TransitionSeconds;
         StartLayer(layer, incoming, instant, duration, style);
+        // A slide that was chosen by hand outside its schedule stays for its normal time.
+        run.Forced = run.ByHand && !IsScheduled(layer, incoming, time);
+        run.ByHand = run.Retrying = false;
         run.Current = incoming;
         run.Request = run.Pending = null;
         run.StartedAt = now;
@@ -189,22 +248,44 @@ public sealed partial class MixerEngine
         return onePass ? ended(layer.Id) : elapsed >= (clip.Slide?.Seconds ?? layer.Playlist.StillSeconds);
     }
 
-    private static ClipDefinition? NextPlaylistClip(LayerState layer)
+    private static ClipDefinition? NextPlaylistClip(LayerState layer, PlaylistRun? run, DateTime time)
     {
+        if (layer.Playlist.Schedule?.IsActive(time) == false) return null;
         var start = layer.ActiveSlot ?? -1;
         for (var step = 1; step <= layer.Clips.Count; step++)
         {
             var slot = (start + step) % layer.Clips.Count;
-            if (layer.Clips[slot] is not { } clip || !PlaylistSettings.Supports(clip.Kind)) continue;
+            if (layer.Clips[slot] is not { } clip || !PlaylistSettings.Supports(clip.Kind) || clip.Slide?.Schedule?.IsActive(time) == false ||
+                run?.Failed.ContainsKey(clip.Id) == true) continue;
             // A row with a single still is already showing that still. A single video can wrap to itself.
             return slot == start && clip.Kind == SourceKind.Image ? null : clip;
         }
         return null;
     }
 
-    private static void BlockPlaylist(PlaylistRun run, string error)
+    /// <summary>A feed without an operator goes on with its other slides. The broken one gets another chance later.</summary>
+    private static bool LeaveOut(PlaylistRun run, ClipDefinition clip, double now, DateTime time, string error)
+    {
+        run.Failed[clip.Id] = now + PlaylistRetrySeconds;
+        run.Retrying = false;
+        if (run.ByHand || NextPlaylistClip(run.Layer, run, time) is not { } next || ReferenceEquals(next, run.Layer.ActiveClip))
+        {
+            BlockPlaylist(run, now, error);
+            return false;
+        }
+        run.Error = $"Left out: {clip.Name} · {error}";
+        run.Request = run.Pending = null;
+        run.WaitingSince = null;
+        return false;
+    }
+
+    private static void BlockPlaylist(PlaylistRun run, double now, string error)
     {
         run.Error = error;
+        run.RetryAt = now + PlaylistRetrySeconds;
+        run.Request = run.Pending = null;
+        run.ByHand = false;
+        run.WaitingSince = null;
         run.Phase = PlaylistPhase.Blocked;
         run.Layer.HoldPlaylistFrame(run.Layer.ActiveClip is not null);
     }
@@ -221,7 +302,7 @@ public sealed partial class MixerEngine
             if (run.WaitingSince is { } waiting) run.WaitingSince = waiting + now - paused;
             run.PausedAt = null;
         }
-        if (run.Error is null)
+        if (run.RetryAt is null)
             run.Phase = layer.Paused ? PlaylistPhase.Paused : layer.PlaylistHolding ? PlaylistPhase.Waiting : PlaylistPhase.Playing;
         Changed?.Invoke(ChangeKind.PlaybackCompleted);
     }
@@ -241,7 +322,7 @@ public sealed partial class MixerEngine
         run.StartedAt = Transport.ReadTime().Seconds;
         run.PausedAt = layer.Paused ? run.StartedAt : null;
         run.WaitingSince = null;
-        layer.HoldPlaylistFrame(run.Error is not null);
+        layer.HoldPlaylistFrame(run.RetryAt is not null);
     }
 
     private void MaintainPlaylists(ChangeKind kind)
@@ -266,7 +347,16 @@ public sealed partial class MixerEngine
         public double StartedAt { get; set; }
         public double? WaitingSince { get; set; }
         public double? PausedAt { get; set; }
+        /// <summary>Slides that could not be opened, and when they get another chance.</summary>
+        public Dictionary<Guid, double> Failed { get; } = [];
         public string? Error { get; set; }
+        /// <summary>Set while the feed is blocked.</summary>
+        public double? RetryAt { get; set; }
+        public bool Retrying { get; set; }
+        /// <summary>The requested slide was chosen by the user.</summary>
+        public bool ByHand { get; set; }
+        /// <summary>The running slide was chosen by the user outside its schedule.</summary>
+        public bool Forced { get; set; }
         public PlaylistPhase Phase { get; set; }
     }
 }

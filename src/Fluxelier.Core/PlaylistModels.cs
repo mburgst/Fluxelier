@@ -1,11 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace Fluxelier.Core;
 
 public enum SetMode { Vj, Presentation }
 public enum PlaylistAdvance { Default, Timed, ClipEnd }
-public enum PlaylistPhase { Stopped, Preparing, Playing, Paused, Waiting, Blocked }
+public enum PlaylistPhase { Stopped, Preparing, Playing, Paused, Waiting, Blocked, Scheduled }
 
 public sealed record PlaylistSettings(double StillSeconds = 8, TransitionStyle Transition = TransitionStyle.Dissolve,
-    double TransitionSeconds = .75)
+    double TransitionSeconds = .75, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlaySchedule? Schedule = null)
 {
     public const double MinimumSeconds = .1;
     public const double MaximumTransitionSeconds = 10;
@@ -14,7 +16,8 @@ public sealed record PlaylistSettings(double StillSeconds = 8, TransitionStyle T
     public static bool Supports(SourceKind kind) => kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif;
     internal static bool ValidSeconds(double seconds) => seconds is >= MinimumSeconds and <= ClipPlayback.MaximumSeconds;
     internal static bool ValidTransitionSeconds(double seconds) => seconds is >= 0 and <= MaximumTransitionSeconds;
-    internal bool IsValid => ValidSeconds(StillSeconds) && Enum.IsDefined(Transition) && ValidTransitionSeconds(TransitionSeconds);
+    internal bool IsValid => ValidSeconds(StillSeconds) && Enum.IsDefined(Transition) && ValidTransitionSeconds(TransitionSeconds) &&
+        Schedule?.IsValid != false;
 
     // Presentation clips make one pass. Timed video slides hold their last frame when the range ends early.
     public static ClipPlayback PlaybackFor(SetMode mode, ClipDefinition clip) =>
@@ -26,14 +29,17 @@ public sealed record PlaylistSettings(double StillSeconds = 8, TransitionStyle T
 
 // The transition override describes the incoming slide.
 public sealed record PlaylistItemSettings(PlaylistAdvance Advance = PlaylistAdvance.Default, double? Seconds = null,
-    TransitionStyle? Transition = null, double? TransitionSeconds = null)
+    TransitionStyle? Transition = null, double? TransitionSeconds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlaySchedule? Schedule = null)
 {
     internal bool IsValid(SourceKind kind) => PlaylistSettings.Supports(kind) && Enum.IsDefined(Advance) &&
         (Advance != PlaylistAdvance.ClipEnd || ClipPlayback.Supports(kind)) &&
         (Seconds is null || Advance == PlaylistAdvance.Timed && PlaylistSettings.ValidSeconds(Seconds.Value)) &&
         (Transition is null || Enum.IsDefined(Transition.Value)) &&
-        (TransitionSeconds is null || PlaylistSettings.ValidTransitionSeconds(TransitionSeconds.Value));
+        (TransitionSeconds is null || PlaylistSettings.ValidTransitionSeconds(TransitionSeconds.Value)) && Schedule?.IsValid != false;
 }
 
-public readonly record struct PlaylistStatus(PlaylistPhase Phase, ClipDefinition? Current, ClipDefinition? Next, string? Error);
+/// <param name="Error">Why the feed is blocked, or which slide it has left out.</param>
+/// <param name="Resumes">When a feed without a slide for the present time continues.</param>
+public readonly record struct PlaylistStatus(PlaylistPhase Phase, ClipDefinition? Current, ClipDefinition? Next, string? Error, DateTime? Resumes = null);
 public readonly record struct PlaylistPreparation(bool Ready, string? Error = null);

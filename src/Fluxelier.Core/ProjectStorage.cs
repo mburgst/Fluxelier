@@ -116,6 +116,7 @@ public static class ProjectStorage
         foreach (var layer in project.Layers)
         {
             if (project.Version < 19) layer.Playlist = new();
+            else if (project.Version < 46 && layer.Playlist?.Schedule is not null) layer.Playlist = layer.Playlist with { Schedule = null };
             if (layer.Playlist is null || !layer.Playlist.IsValid) throw new InvalidDataException("Invalid playlist defaults.");
             if (project.Version < 46) (layer.Autopilot, layer.SkipAutopilot, layer.Solo, layer.TransitionStyle) = (null, false, false, TransitionStyle.Dissolve);
             else if (layer.Autopilot is { IsValid: false } || !Enum.IsDefined(layer.TransitionStyle))
@@ -148,7 +149,11 @@ public static class ProjectStorage
             foreach (var clip in layer.Clips.OfType<ClipDefinition>())
             {
                 if (project.Version < 19) clip.Slide = null;
-                if (project.Version < 46) (clip.SkipAutopilot, clip.Trigger) = (false, ClipTrigger.Normal);
+                if (project.Version < 46)
+                {
+                    (clip.SkipAutopilot, clip.Trigger) = (false, ClipTrigger.Normal);
+                    if (clip.Slide?.Schedule is not null) clip.Slide = clip.Slide with { Schedule = null };
+                }
                 else if (!Enum.IsDefined(clip.Trigger)) throw new InvalidDataException("Invalid clip start.");
                 if (clip.Framing is { } framing && (project.Version < 28 || framing.Travel is not null && project.Version < 29 ||
                     !ClipFraming.Supports(clip.Kind) || !framing.IsValid))

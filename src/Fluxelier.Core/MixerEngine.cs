@@ -7,10 +7,12 @@ public sealed partial class MixerEngine
     public MixerProject Project { get; private set; } = new();
     public event Action<ChangeKind>? Changed;
     private readonly Dictionary<(string Device, MidiMessageKind Kind, int Channel, int Number), bool> _midiGates = [];
+    private readonly TimeProvider _time;
 
     public MixerEngine(MixerLimits? limits = null, TimeProvider? timeProvider = null)
     {
-        Transport = new(timeProvider);
+        _time = timeProvider ?? TimeProvider.System;
+        Transport = new(_time);
         Changed += PruneQueuedLaunches;
         Changed += MaintainMidiState;
         Changed += RefreshPerformanceBindings;
