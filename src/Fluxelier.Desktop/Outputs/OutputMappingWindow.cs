@@ -41,7 +41,7 @@ internal sealed class OutputMappingWindow : Window
     internal ComboBox Curve { get; } = new() { MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
     internal CheckBox CurveSmooth { get; } = new() { Content = "Smooth", MinHeight = 40 };
     internal CheckBox ShowOnOutputs { get; } = new() { Content = "Show draft on outputs", MinHeight = 40 };
-    internal ToggleButton LargePreview { get; } = new() { Content = "Large preview", MinHeight = 40 };
+    internal ToggleButton LargePreview { get; } = new() { Content = "Large preview", Classes = { "booth" }, MinHeight = 40, FontWeight = Avalonia.Media.FontWeight.Normal };
     internal ComboBox SliceFit { get; }=new() { ItemsSource=new[] { "Stretch · fill slice","Fit · keep whole source","Fill · crop to slice" },SelectedIndex=0,MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch };
     internal NumericUpDown[] EdgeWidths { get; }=Enumerable.Range(0,4).Select(_=>Number(0,50,0,.5m)).ToArray();
     internal NumericUpDown[] ColorGains { get; }=Enumerable.Range(0,3).Select(_=>Number(0,200,100,1)).ToArray();

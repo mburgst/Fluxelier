@@ -1,3 +1,31 @@
+# Test status of December 27, 2026
+
+## Autopilot, unattended screens, remote control, LED lamps and curved mapping
+
+The development state 0.73.0 was tested in GitHub Actions on Windows with software rendering (WARP) at 1920 × 1080. The release build ran without warnings. @TESTS@ .NET tests passed, with the test groups running one after the other. The complete GPU/UI suite of the desktop apphost passed with @CHECKS@ checks. It now includes the scopes `live-operation`, `unattended` and `curved-mapping`, which can also be started individually. No release package was built.
+
+**Autopilot.** Tests with a controlled clock cover changes after beats, after a time and at the end of clips, the three orders, whole columns, launches by hand, cues, pauses, queued launches and files that cannot be opened. The suite lets it run with real decoders and checks the order, the left-out clip and the countdown in the rows.
+
+**Transitions and adjustment clips.** The suite reads pixels in the middle and at the end of six transitions between two layers of color. All 20 transitions were compared between the renderer of the layers and that of the playlists in a software OpenGL context. They start with the old picture and end with the new one, and both renderers draw the same steps, with a difference of at most 1 of 255 in the dissolves.
+
+**Starts and keys.** A clip that runs while it is held, a clip that stops with the second press, solo, the digit keys, the keys for the clips and a learned key are operated through the real tiles and key handlers.
+
+**Schedule.** Tests cover weekdays, times past midnight, dates, impossible plans, a feed outside its hours and a slide chosen by hand outside its time. In the suite, a slide for another weekday stays out of a running feed.
+
+**Unattended start.** The suite remembers a set with two feed outputs, one of them in full screen, closes everything and lets the countdown run. Set, windows, full screen, playback and edit lock come back, and the output of a screen that does not exist is reported. The request that keeps the screens on, the entry for the sign-in under a test key and the restart after an error code are checked as well. A real sign-in, several real screens, a power cut and a crash of a graphics driver were not tested.
+
+**Phone remote control.** Tests over loopback cover the proof of the key, signed commands, repeated, altered and skipped commands, foreign pages, held clips after a lost connection and the limits. The suite connects to the real application, launches clips, moves faders and loads posters. The page itself was operated with touch input in Chrome at the size of a phone and a tablet, including a lost connection. No real phone, Wi-Fi network or firewall was tested.
+
+**LED lamps.** The packets were compared byte by byte with the published formats of DDP and Art-Net. In the suite, a receiver on the same computer gets the colors of Program, darkness during a blackout and at the end. No real controller was tested.
+
+**Upright screens.** A picture and a video with four colored quarters were read back from the preview and from the output window in all three upright settings. The decoders deliver 360 × 640 pixels instead of 640 × 360. A real upright screen was not tested.
+
+**Curved mapping.** Pixels of a color gradient were compared with positions calculated by hand for a curve, a fold, a slice mask and soft edges in two GL contexts. A slice with a flat grid of points shows the same picture as one without. In a software OpenGL context, the difference was at most 2 of 255 steps, also with perspective, rotation, mirroring, fit, soft edges and color correction. No projector was tested.
+
+**Matrix.** Tiles are only updated when something about them has changed. Refreshing all eight rows takes 0.01 ms instead of 0.06 ms on the runner. This was not a bottleneck before. The transport and editing bars became one, so 1920 × 1080 shows almost six layers instead of five.
+
+**Interface.** The main window, the new windows and menus were checked visually in screen captures at 1920 × 1080, the main window also at 1100 × 720.
+
 # Test status of December 26, 2026
 
 ## Sound input, tempo from music and recorded sound

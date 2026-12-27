@@ -214,6 +214,8 @@ public sealed partial class MainWindow
             _outputEditor.GetVisualDescendants().OfType<ComboBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Editor preview pattern").SelectedIndex = 2;
             _outputEditor.ShowOnOutputs.IsChecked = true;
             await Shot(_outputEditor!, "curve", 2500);
+            _outputEditor.LargePreview.IsChecked = true;
+            await Shot(_outputEditor!, "curve-large", 1500);
             _outputEditor!.Close();
         });
         await Step("nodes", async () =>
@@ -385,7 +387,21 @@ public sealed partial class MainWindow
             WindowState = WindowState.Maximized; await Task.Delay(1000);
             _padSettings.IsExpanded = true; await shot(this, "r-start", 600); _padSettings.IsExpanded = false;
         });
-        await Pop("remote", () => { OpenRemoteControl(); _remoteWindow!.Toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }, 1500);
+        await step("r-remote", async () =>
+        {
+            OpenRemoteControl();
+            var phones = _remoteWindow!;
+            phones.Toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Task.Delay(1500);
+            const string link = "http://192.168.2.20:8765/#EXAMPLE-ONLY-NOT-A-KEY";
+            phones.GetVisualDescendants().OfType<SelectableTextBlock>().First(text => text.Text?.StartsWith("http") == true).Text = link;
+            phones.Qr.Code = QrCode.Encode(link);
+            var network = phones.GetVisualDescendants().OfType<ComboBox>().First();
+            network.ItemsSource = new[] { System.Net.IPAddress.Parse("192.168.2.20") };
+            network.SelectedIndex = 0;
+            await shot(phones, "r-remote", 800);
+            phones.Close();
+        });
         await StopRemote();
         await Pop("leds", () =>
         {

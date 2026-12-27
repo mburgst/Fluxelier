@@ -40,7 +40,7 @@ internal sealed class PlaylistWindow : Window
         _engine = engine;
         _project = engine.Project;
         Title = "Fluxelier · Playlists";
-        Width = 820; Height = 760; MinWidth = 640; MinHeight = 520;
+        Width = 820; Height = 830; MinWidth = 640; MinHeight = 520;
         _slides.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<SlideChoice>((choice, _) =>
         {
             if (choice is null) return null;
