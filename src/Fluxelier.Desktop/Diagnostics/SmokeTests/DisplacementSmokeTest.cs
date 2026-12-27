@@ -34,16 +34,7 @@ public sealed partial class MainWindow
         OpenEffectInspector(EffectScope.Clip);
 
         var address = new EffectAddress(EffectScope.Clip, layer.Id, clip.Id);
-        var catalog = (Flyout)_effectRack.CatalogButton.Flyout!;
-        catalog.ShowAt(_effectRack.CatalogButton);
-        var form = (Control)catalog.Content!;
-        var search = form.GetVisualDescendants().OfType<TextBox>().Single(box => box.PlaceholderText == "Find an effect…");
-        var add = form.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "+ Add"));
-        var choices = form.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == "Effect to add");
-        search.Text = "displacement";
-        await Wait(() => choices.SelectedItem is EffectDescriptor { Kind: EffectKind.Displacement } && add.IsEnabled);
-        Click(add);
-        search.Text = "";
+        await AddEffectFromList("displacement", EffectKind.Displacement);
         var effect = _engine.EffectsAt(address)!.Single();
         var anchor = _engine.AddEffect(address, EffectKind.Invert)!;
         _engine.Execute(new(ControlAction.EffectEnabled, EffectId: anchor.Id));

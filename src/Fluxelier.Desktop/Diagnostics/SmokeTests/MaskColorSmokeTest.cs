@@ -106,7 +106,8 @@ public sealed partial class MainWindow
         try { await _preview.CaptureEffectInputAsync(key.Id,CancellationToken.None); throw new IOException("Inactive capture succeeded."); }
         catch(InvalidOperationException) { Check(_preview.RenderError is null,"Inactive pipette reports availability without poisoning renderer"); }
         Select(front.Id,1,true); _engine.ClearHistory(); _dirty = false; var revision = front.PlaybackRevision;
-        var edit = EditEffectColor(key.Id, EffectColorSlot.Source); await Wait(() => OwnedWindows.OfType<EffectColorWindow>().FirstOrDefault()?.Snapshot is not null);
+        var keyColor = EffectColors.For(key)[0];
+        var edit = EditEffectColor(key.Id, keyColor); await Wait(() => OwnedWindows.OfType<EffectColorWindow>().FirstOrDefault()?.Snapshot is not null);
         var dialog = OwnedWindows.OfType<EffectColorWindow>().Single();
         dialog.Hex.Text = "bad hex"; await Task.Delay(30); Check(!dialog.ApplyButton.IsEnabled,"Color dialog rejects invalid hex input");
         dialog.Hex.Text = "#11223344"; await Task.Delay(30); Check(!dialog.ApplyButton.IsEnabled,"Color dialog does not silently truncate an alpha hex value");
@@ -114,7 +115,7 @@ public sealed partial class MainWindow
         Check(!dialog.ApplyButton.IsEnabled,"Color dialog rejects an empty RGB component");
         dialog.Hex.Text = "#112233"; await Task.Delay(30);
         Check(dialog.ApplyButton.IsEnabled && rgbFields[0].Value==17 && rgbFields[1].Value==34 && rgbFields[2].Value==51,"Valid hex restores synchronized RGB fields");
-        Check(!_dirty && _engine.UndoCount==0 && RgbColor.FromEffect(key)==new RgbColor(0,255,0),"Color draft does not mutate live effect");
+        Check(!_dirty && _engine.UndoCount==0 && RgbColor.FromEffect(key,keyColor)==new RgbColor(0,255,0),"Color draft does not mutate live effect");
         var p = dialog.Snapshot!; var image = dialog.SnapshotImage; var scale = Math.Min(image.Bounds.Width/p.Width,image.Bounds.Height/p.Height);
         Check(dialog.Pick(new Point(image.Bounds.Width*.5-p.Width*scale*.25,image.Bounds.Height*.5-p.Height*scale*.25)) && dialog.Draft==new RgbColor(255,0,0),"Actual dialog pipette selects image color");
         Check(!dialog.Pick(new Point(-1,0)),"Pipette rejects letterbox and outside coordinates");
@@ -123,27 +124,24 @@ public sealed partial class MainWindow
         Check(buttonBottom<=dialog.Bounds.Height-20 && dialog.ApplyButton.Bounds.Height>=40,"Compact color picker retains visible touch-sized Apply");
         Check(!dialog.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Content is StackPanel).AllowAutoHide,"Compact picker reserves scrollbar space outside its fields");
         await Capture(dialog,"key-color-picker-compact.png"); Click(dialog.ApplyButton); await edit;
-        Check(_dirty && _engine.UndoCount==1 && RgbColor.FromEffect(key)==new RgbColor(255,0,0) && revision==front.PlaybackRevision,"Apply color commits one edit without retrigger");
-        Set(key,"softness",.3); _engine.Undo(); Check(key.Parameter("softness")==.3 && RgbColor.FromEffect(key)==new RgbColor(0,255,0),"Color Undo preserves other live key settings");
-        edit = EditEffectColor(key.Id, EffectColorSlot.Source); await Wait(() => OwnedWindows.OfType<EffectColorWindow>().Any()); dialog = OwnedWindows.OfType<EffectColorWindow>().Single();
+        Check(_dirty && _engine.UndoCount==1 && RgbColor.FromEffect(key,keyColor)==new RgbColor(255,0,0) && revision==front.PlaybackRevision,"Apply color commits one edit without retrigger");
+        Set(key,"softness",.3); _engine.Undo(); Check(key.Parameter("softness")==.3 && RgbColor.FromEffect(key,keyColor)==new RgbColor(0,255,0),"Color Undo preserves other live key settings");
+        edit = EditEffectColor(key.Id, keyColor); await Wait(() => OwnedWindows.OfType<EffectColorWindow>().Any()); dialog = OwnedWindows.OfType<EffectColorWindow>().Single();
         dialog.Hex.Text = "#ABCDEF"; dialog.Close(); await edit;
-        Check(RgbColor.FromEffect(key)==new RgbColor(0,255,0),"Closing picker discards the draft during capture");
+        Check(RgbColor.FromEffect(key,keyColor)==new RgbColor(0,255,0),"Closing picker discards the draft during capture");
 
-        edit = EditEffectColor(key.Id, EffectColorSlot.Source); await Wait(() => OwnedWindows.OfType<EffectColorWindow>().Any()); dialog = OwnedWindows.OfType<EffectColorWindow>().Single();
+        edit = EditEffectColor(key.Id, keyColor); await Wait(() => OwnedWindows.OfType<EffectColorWindow>().Any()); dialog = OwnedWindows.OfType<EffectColorWindow>().Single();
         _engine.RemoveEffect(address,key.Id); var history = _engine.UndoCount; Click(dialog.ApplyButton); await edit;
         Check(_engine.FindEffect(key.Id) is null && _engine.UndoCount==history,"Stale color dialog cannot commit to a removed effect");
 
         _inspector.SelectedIndex = 1; _effectRack.SelectScope(EffectScope.Clip);
         await Task.Delay(60);
         var catalog = (Flyout)_effectRack.CatalogButton.Flyout!;
-        catalog.ShowAt(_effectRack.CatalogButton);
-        var form = (Control)catalog.Content!;
-        var search = form.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText=="Find an effect…");
-        var add = form.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string=="+ Add");
-        search.Text = "not-an-effect-xyz"; await Task.Delay(30); Check(!add.IsEnabled,"Empty effect search disables Add");
-        search.Text = "shape mask"; await Task.Delay(30); Click(add);
-        Check(front.ActiveClip!.Effects.Last().Kind==EffectKind.ShapeMask,"Filtered catalog adds the matching mask effect"); search.Text = "";
-        _effectRack.GetVisualDescendants().OfType<Expander>().Single(e => (e.Header as string)?.StartsWith("Parameters") == true).IsExpanded = true;
+        catalog.ShowAt(_effectRack.CatalogButton); await Task.Delay(60);
+        _effectRack.Picker.Search.Text = "not-an-effect-xyz"; await Task.Delay(30); Check(_effectRack.Picker.Results.ItemCount==0,"A search without a match offers nothing to add");
+        catalog.Hide(); await AddEffectFromList("shape mask",EffectKind.ShapeMask);
+        Check(front.ActiveClip!.Effects.Last().Kind==EffectKind.ShapeMask,"Filtered catalog adds the matching mask effect");
+        Check(_effectRack.IsExpanded(front.ActiveClip.Effects.Last().Id),"A new effect shows its parameters at once");
         _effectRack.ChainScroll.Offset = default;
         SetStatus("Shape mask · rectangle / ellipse · MIDI and Undo");
         await Capture(this,"mask-effects.png");
@@ -153,7 +151,7 @@ public sealed partial class MainWindow
         var videoKey = _engine.AddEffect(new(EffectScope.Clip,front.Id,front.ActiveClip!.Id),EffectKind.ChromaKey)!;
         snapshot = await _preview.CaptureEffectInputAsync(videoKey.Id,CancellationToken.None);
         Check(ColorSampling.TryRead(snapshot,snapshot.Width/2,snapshot.Height/2,out picked) && picked.Green>240,"Pipette captures paused video input");
-        _engine.SetChromaColor(videoKey.Id,new(0,0,255)); _engine.Undo();
+        _engine.SetEffectColor(videoKey.Id,EffectColors.For(videoKey)[0],new(0,0,255)); _engine.Undo();
         Check(ReferenceEquals(frame,_media.FrameFor(front.Id)) && front.Paused && front.PlaybackRevision==playbackRevision,"Color edit and undo preserve paused decoder identity");
         checks["Key color picker screenshot"] = "key-color-picker.png"; checks["Shape mask editor screenshot"] = "mask-effects.png";
     }

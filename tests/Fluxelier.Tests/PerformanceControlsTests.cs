@@ -153,7 +153,7 @@ public sealed class PerformanceControlsTests
         var (e,_,_,_)=Fixture(); var fx=e.AddEffect(new(EffectScope.Master),EffectKind.ChromaKey)!;
         var red=new ControlTarget(ControlAction.EffectParameter,EffectId:fx.Id,ParameterKey:"red"); var softness=red with { ParameterKey="softness" };
         e.AssignDriver(red,lfo:new(red)); e.AssignDriver(softness,lfo:new(softness)); e.ClearHistory();
-        e.SetChromaColor(fx.Id,new(255,0,0)); Assert.True(e.IsManual(red)); Assert.False(e.IsManual(softness)); Assert.Equal(1,e.UndoCount);
+        e.SetEffectColor(fx.Id,EffectColors.For(fx)[0],new(255,0,0)); Assert.True(e.IsManual(red)); Assert.False(e.IsManual(softness)); Assert.Equal(1,e.UndoCount);
         e.Undo(); Assert.False(e.IsManual(red)); Assert.False(e.IsManual(softness)); e.ResetEffect(fx.Id);
         Assert.True(e.IsManual(red)); Assert.True(e.IsManual(softness)); e.Undo(); Assert.False(e.IsManual(red)); Assert.False(e.IsManual(softness));
     }

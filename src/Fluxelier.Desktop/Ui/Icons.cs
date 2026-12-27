@@ -10,7 +10,7 @@ namespace Fluxelier.Desktop;
 internal enum IconKind
 {
     Undo, Redo, Folder, Save, Add, Library, Monitor, Lock, Moon, Search, Copy, Cut, Paste, Trash, Select, Tiles, Show, Sliders,
-    Nodes, Keys, Play, Pause, Stop, Next, Close, Panel, Chevron, Wave, Swap, Grip, Star, StarFilled, Loop, Refresh
+    Nodes, Keys, Play, Pause, Stop, Next, Close, Panel, Chevron, Wave, Swap, Grip, Star, StarFilled, Loop, Refresh, More
 }
 
 /// <summary>Draws one icon in the text color of the control around it.</summary>
@@ -48,6 +48,7 @@ internal sealed class Icon : Control
         [IconKind.Wave] = Lines("M1.5,8 C3.25,1.5 6,1.5 8,8 S12.75,14.5 14.5,8"),
         [IconKind.Swap] = Lines("M5,3 L2,6 L5,9 M2,6 H11 M11,7 L14,10 L11,13 M14,10 H5"),
         [IconKind.Grip] = Solid("M5,2.5 H7 V4.5 H5 Z M9,2.5 H11 V4.5 H9 Z M5,7 H7 V9 H5 Z M9,7 H11 V9 H9 Z M5,11.5 H7 V13.5 H5 Z M9,11.5 H11 V13.5 H9 Z"),
+        [IconKind.More] = Solid("M2,8 A1.5,1.5 0 1 1 5,8 A1.5,1.5 0 1 1 2,8 Z M6.5,8 A1.5,1.5 0 1 1 9.5,8 A1.5,1.5 0 1 1 6.5,8 Z M11,8 A1.5,1.5 0 1 1 14,8 A1.5,1.5 0 1 1 11,8 Z"),
         [IconKind.Star] = Lines(StarPath),
         [IconKind.StarFilled] = Solid(StarPath),
         [IconKind.Loop] = Lines("M11,2 L13.5,4.5 L11,7 M13.5,4.5 H5 A2.75,2.75 0 0 0 2.25,7.25 V8 M5,14 L2.5,11.5 L5,9 M2.5,11.5 H11 A2.75,2.75 0 0 0 13.75,8.75 V8"),

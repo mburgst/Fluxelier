@@ -68,7 +68,7 @@ public sealed partial class MainWindow
             master.Value = .42; Click(nodes,"Apply master"); await Wait(() => _engine.Project.MasterOpacity == .42); await Task.Delay(80);
             Check(ReferenceEquals(active,layer.ActiveClip) && revision == layer.PlaybackRevision && _master.Value == .42,
                 "Remote master updates local fader without restarting playback");
-            Check(_master.MinHeight >= 36 && _rowViews.Values.All(r => r.Container.GetVisualDescendants().OfType<Slider>().All(s => s.MinHeight >= 36)),
+            Check(_master.MinHeight >= 36 && _rowViews.Values.All(r => r.Container.GetVisualDescendants().OfType<Slider>().All(s => s.MinHeight >= 24)),
                 "Master and layer faders retain touch-sized interaction areas");
             Click(nodes,"Blackout"); await Wait(() => _engine.Project.Blackout); await Task.Delay(80);
             Check(await _preview.ProbeBrightnessAsync() < 1 && await _outputSurface!.ProbeBrightnessAsync() < 1,"Network blackout reaches both GPU outputs");

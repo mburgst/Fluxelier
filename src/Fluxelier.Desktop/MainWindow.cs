@@ -41,8 +41,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _sessionName = Ui.Text("Untitled session", 22, bold: true);
     private readonly TextBlock _matrixClipContext = Ui.Text("", 12, StudioColors.Muted);
     private readonly TextBlock _learnStatus = Ui.Text("Select a target below, then move a control.", 11, StudioColors.Muted);
-    private readonly Slider _master = new() { Minimum = 0, Maximum = 1, Value = 1 };
-    private readonly TextBlock _masterReadout = Ui.Text("100%", 14, StudioColors.Text, true);
+    private readonly ValueBar _master = new("Master") { Value = 1, DefaultValue = 1, Height = 44, MinHeight = 44 };
     private readonly EffectRack _effectRack;
     private const int ClipTab = 0, EffectsTab = 1, MacrosTab = 2, AudioTab = 3, MidiTab = 4, SetTab = 5;
     private readonly TabControl _inspector = new();
@@ -84,6 +83,7 @@ public sealed partial class MainWindow : Window
         Title = $"{Program.ProductName} {Program.Version} · Live visual instrument";
         Width = 1460; Height = 930; MinWidth = 1100; MinHeight = 720;
         WindowState = WindowState.Maximized;
+        _engine.ReadClipPlace = layer => _media.PassTime(layer)?.Place;
         _engine.SeedDemo();
         try
         {
@@ -115,7 +115,7 @@ public sealed partial class MainWindow : Window
         _effectRack.LoadPresetRequested += address => _ = LoadEffectPreset(address);
         _effectRack.BrowsePresetsRequested += address => _ = BrowseEffectPresets(address);
         _effectRack.Status += SetStatus;
-        _effectRack.ColorRequested += (id, slot) => _ = EditEffectColor(id, slot);
+        _effectRack.ColorRequested += (id, field) => _ = EditEffectColor(id, field);
         _effectRack.GeometryRequested += effect => _ = PlaceEffect(effect);
         _effectRack.MaskRequested += (address, effect) => _ = ChooseEffectMask(address, effect);
         _effectRack.DisplacementImageRequested += (address, effect) => _ = ChooseDisplacementImage(address, effect);
@@ -125,7 +125,10 @@ public sealed partial class MainWindow : Window
         _effectRack.BrowseRetroPalettesRequested += () => _ = OpenRetroPalettes();
         _effectRack.PerformanceRequested += target => OpenPerformance(target);
         _effectRack.MidiMappingsRequested += target => OpenMidiMappings(target);
-        _masterFx = Ui.Button("Master FX", () => OpenEffectInspector(EffectScope.Master), "small");
+        _effectRack.AudioRequested += () => ShowInspector(AudioTab);
+        _masterFx = Ui.Button("FX", () => OpenEffectInspector(EffectScope.Master), "strip");
+        AutomationProperties.SetName(_masterFx, "Master effects");
+        ToolTip.SetTip(_masterFx, "Effects of the complete program");
         _pause = Ui.Button("Pause", () => _engine.Execute(new(ControlAction.PauseLayer, _selectedLayer)), "small");
         _resolution.SelectionChanged += (_, _) => { if (!_updating && _resolution.SelectedIndex >= 0) _engine.SetResolution((MediaResolution)_resolution.SelectedIndex); };
         _blend.SelectionChanged += (_, _) => { if (!_updating && _blend.SelectedItem is BlendDescriptor blend && SelectedClip is { } clip) _engine.SetClipBlend(_selectedLayer, clip.Id, blend.Mode); };
@@ -194,7 +197,6 @@ public sealed partial class MainWindow : Window
         BuildMatrixGroups(captions);
         _matrixRowsHeading = Ui.Text("Layers ↑", 12, StudioColors.Muted, true);
         Ui.Place(captions, _matrixRowsHeading, 0, 1);
-        Ui.Place(captions, Ui.Text("Opacity", 12, StudioColors.Muted, true), 2, 1);
         Ui.Place(matrix, captions, 0, 1);
         _matrixScroll = new ScrollViewer { Name = "MatrixScroll", Content = BuildMatrixBody(), AllowAutoHide = false,
             Padding = new Thickness(0,0,8,0), VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
@@ -288,18 +290,14 @@ public sealed partial class MainWindow : Window
     /// <summary>What has to be in reach at any moment: master, blackout, the crossfader and the cues of a set that uses them.</summary>
     private Border BuildLiveCard()
     {
-        Ui.ConfigureFader(_master, "Master opacity");
-        var masterFader = Ui.Stack(Ui.Columns("*,Auto", Ui.Text("Master", 13, StudioColors.Text, true), _masterReadout), _master);
-        masterFader.Spacing = 0;
-        var stopAll = Ui.Button("Stop all", () => _engine.StopAll());
+        AutomationProperties.SetName(_master, "Master opacity");
+        ToolTip.SetTip(_master, "Brightness of the complete program");
+        var stopAll = Ui.WithIcon(Ui.Button("Stop all", () => _engine.StopAll(), "strip"), IconKind.Stop, IconRoom.IconOnly, 13);
         ToolTip.SetTip(stopAll, "Stop playback on every layer and cancel queued starts");
-        _blackout.MinWidth = 84;
-        foreach (var button in new[] { _masterFx, stopAll, _blackout })
-        {
-            button.MinHeight = 44;
-            button.Padding = new Thickness(9, 5);
-        }
-        var master = Ui.Columns("*,Auto,Auto,Auto", masterFader, _masterFx, stopAll, _blackout);
+        foreach (var button in new[] { _masterFx, stopAll, _blackout }) button.MinHeight = 44;
+        _masterFx.MinWidth = stopAll.MinWidth = 42;
+        _blackout.MinWidth = 88;
+        var master = Ui.Columns("*,Auto,Auto,Auto", _master, _masterFx, stopAll, _blackout);
         master.ColumnSpacing = 6;
         var controls = Ui.Stack(master, BuildCrossfader(), BuildLiveCueSummary(), BuildLiveCueActions());
         controls.Spacing = 4;
@@ -413,8 +411,7 @@ public sealed partial class MainWindow : Window
         try
         {
             _master.Value = _engine.Project.MasterOpacity;
-            _masterReadout.Text = $"{_engine.Project.MasterOpacity*100:0}%";
-            _masterFx.Content = "Master FX" + (_engine.Project.MasterEffects.Count > 0 ? $" · {_engine.Project.MasterEffects.Count}" : "");
+            _masterFx.Content = _engine.Project.MasterEffects.Count > 0 ? $"{_engine.Project.MasterEffects.Count} FX" : "FX";
             _masterFx.Foreground = Ui.Brush(_engine.Project.MasterEffectsEnabled && _engine.Project.MasterEffects.Any(e => e.Enabled && e.Mix > 0) ? StudioColors.Accent : StudioColors.Muted);
             var blackout = _engine.Project.Blackout;
             _blackout.Classes.Set("active", blackout);
@@ -642,9 +639,7 @@ public sealed partial class MainWindow : Window
 
     private void Heartbeat()
     {
-        _effectRack.RefreshPerformance();
         _midiMappingsWindow?.RefreshPickup();
-        RefreshPerformanceReadouts();
         RecoveryHeartbeat();
         DisplayAwake.Set(OpenOutputs().Any(output => output.Window.IsVisible && output.Window.WindowState != WindowState.Minimized));
         if (DateTime.UtcNow >= _nextThumbnailRefresh)

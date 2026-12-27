@@ -4,19 +4,20 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Fluxelier.Core;
 
 namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private readonly Grid _macroGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 8, RowSpacing = 8 };
+    private readonly Grid _macroGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 6, RowSpacing = 6 };
     private readonly List<MacroCell> _macroCells = [];
     private MixerProject? _macroProject;
     private bool _showingMacros;
 
-    /// <summary>One macro of the inspector: its name, its value and a fader that is wide enough for a finger.</summary>
-    private sealed record MacroCell(PerformanceMacro Macro, ControlTarget Target, TextBlock Name, TextBlock Value, Slider Fader, Border Live, Border Card, Action Finish);
+    /// <summary>One macro of the inspector. Its bar shows the name, the value and what an input makes of it.</summary>
+    private sealed record MacroCell(PerformanceMacro Macro, ControlTarget Target, ValueBar Bar, Action Finish);
 
     private Control BuildMacroPanel()
     {
@@ -38,29 +39,12 @@ public sealed partial class MainWindow
         {
             var macro = project.Performance.Macros[index];
             var target = new ControlTarget(ControlAction.MacroValue, MacroId: macro.Id);
-            var name = Ui.Text(macro.Name, 12, bold: true);
-            var value = Ui.Text("", 11, StudioColors.Muted);
-            var fader = new Slider { Minimum = 0, Maximum = 1 };
-            Ui.ConfigureFader(fader, macro.Name);
-            var finish = GestureSlider.Connect(_engine, fader, () => ReferenceEquals(project, _engine.Project) ? target : null, () => _updating || _showingMacros);
-            // The value that arrives at the targets, for example from an LFO or the sound input.
-            var live = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Ui.Brush(StudioColors.Live), HorizontalAlignment = HorizontalAlignment.Left };
-            var track = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = Ui.Brush(StudioColors.Border), Child = live, Margin = new Thickness(6, 0) };
-            var content = Ui.Stack(Ui.Columns("*,Auto", name, value), fader, track);
-            content.Spacing = 0;
-            var card = Ui.Card(content, 8);
-            card.Padding = new Thickness(8, 6, 8, 7);
-            ToolTip.SetTip(name, "Double-click to rename · right-click for targets");
-            var cell = new MacroCell(macro, target, name, value, fader, live, card, finish);
-            card.DoubleTapped += (_, args) =>
-            {
-                if (args.Source is not TextBlock) return;
-                RenameMacro(cell);
-                args.Handled = true;
-            };
-            card.ContextFlyout = MacroMenu(cell);
+            var bar = new ValueBar(macro.Name) { Height = 44, MinHeight = 44, DefaultValue = 0 };
+            var finish = GestureSlider.Connect(_engine, bar, () => ReferenceEquals(project, _engine.Project) ? target : null, () => _updating || _showingMacros);
+            var cell = new MacroCell(macro, target, bar, finish);
+            bar.ContextFlyout = MacroMenu(cell);
             _macroCells.Add(cell);
-            Ui.Place(_macroGrid, card, index % 2, index / 2);
+            Ui.Place(_macroGrid, bar, index % 2, index / 2);
         }
     }
 
@@ -69,7 +53,8 @@ public sealed partial class MainWindow
         var menu = new MenuFlyout();
         var on = Ui.MenuAction("Moves its targets", () => _engine.ConfigureMacro(cell.Macro.Id, cell.Macro.Name, !cell.Macro.Enabled));
         on.ToggleType = MenuItemToggleType.CheckBox;
-        menu.Items.Add(Ui.MenuAction("Rename…", () => RenameMacro(cell)));
+        menu.Items.Add(Ui.MenuAction("Rename…", () => Dispatcher.UIThread.Post(() => RenameMacro(cell))));
+        menu.Items.Add(Ui.MenuAction("Type a value…", () => Dispatcher.UIThread.Post(cell.Bar.OpenEntry)));
         menu.Items.Add(Ui.MenuAction("Targets…", () => OpenPerformance(macro: cell.Macro.Id)));
         menu.Items.Add(on);
         menu.Items.Add(new Separator());
@@ -95,7 +80,7 @@ public sealed partial class MainWindow
             if (_engine.ConfigureMacro(cell.Macro.Id, input.Text ?? "", cell.Macro.Enabled)) flyout.Hide();
         };
         flyout.Opened += (_, _) => { input.Focus(); input.SelectAll(); };
-        flyout.ShowAt(cell.Card);
+        flyout.ShowAt(cell.Bar);
     }
 
     private void RefreshMacroPanel()
@@ -113,15 +98,14 @@ public sealed partial class MainWindow
             foreach (var cell in _macroCells)
             {
                 var macro = cell.Macro;
-                var live = frame.Read(cell.Target, macro.Value);
-                cell.Name.Text = macro.Name;
-                cell.Fader.Value = macro.Value;
                 var used = macro.Bindings.Length > 0;
-                cell.Value.Text = !used ? "free" : !macro.Enabled ? "off" : $"{live:P0}";
-                cell.Name.Foreground = Ui.Brush(used && macro.Enabled ? StudioColors.Text : StudioColors.Muted);
-                cell.Live.Width = Math.Max(0, (cell.Card.Bounds.Width - 30) * live);
-                ToolTip.SetTip(cell.Value, !used ? "This macro has no targets yet. Choose Targets… or press Drive on an effect control."
-                    : $"{macro.Bindings.Length} {(macro.Bindings.Length == 1 ? "target" : "targets")} · {_engine.DriverStatus(cell.Target)}");
+                cell.Bar.Label = macro.Name + (!used ? " · free" : !macro.Enabled ? " · off" : "");
+                cell.Bar.Value = macro.Value;
+                cell.Bar.ShowLive(_engine.IsDriven(cell.Target) ? frame.Read(cell.Target, macro.Value) : null);
+                AutomationProperties.SetName(cell.Bar, macro.Name);
+                var tip = !used ? "This macro has no targets yet. Choose “Macro” in the Animate menu of an effect parameter, or right-click here for Targets…"
+                    : $"{macro.Bindings.Length} {(macro.Bindings.Length == 1 ? "target" : "targets")} · {_engine.DriverStatus(cell.Target)}\nRight-click to rename it or to change its targets";
+                if (!Equals(ToolTip.GetTip(cell.Bar), tip)) ToolTip.SetTip(cell.Bar, tip);
             }
         }
         finally { _showingMacros = false; }

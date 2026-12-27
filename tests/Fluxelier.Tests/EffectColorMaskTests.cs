@@ -17,6 +17,33 @@ public sealed class EffectColorMaskTests
     public void BadColorTextIsRejected(string input) => Assert.False(RgbColor.TryParse(input,out _));
 
     [Fact]
+    public void HueSaturationAndBrightnessReturnTheSameColor()
+    {
+        for (var red = 0; red < 256; red += 15)
+            for (var green = 0; green < 256; green += 17)
+                for (var blue = 0; blue < 256; blue += 51)
+                {
+                    var color = new RgbColor((byte)red, (byte)green, (byte)blue);
+                    var (hue, saturation, brightness) = color.ToHsv();
+                    Assert.Equal(color, RgbColor.FromHsv(hue, saturation, brightness));
+                }
+        Assert.Equal(new RgbColor(255, 0, 0), RgbColor.FromHsv(1, 1, 1));
+    }
+
+    [Fact]
+    public void EveryColorFieldNamesThreeParametersOfItsEffect()
+    {
+        foreach (var kind in Enum.GetValues<EffectKind>().Where(kind => kind != EffectKind.IsfFilter))
+        {
+            var effect = EffectCatalog.Create(kind);
+            var keys = EffectParameters.For(effect).Select(parameter => parameter.Key).ToHashSet();
+            Assert.All(EffectColors.For(effect), field => Assert.All([field.Red, field.Green, field.Blue], key => Assert.Contains(key, keys)));
+            // A color without its field would only offer three separate sliders.
+            Assert.Equal(keys.Count(key => key == "red" || key.EndsWith("Red", StringComparison.Ordinal) && key != "monoRed"), EffectColors.For(effect).Count);
+        }
+    }
+
+    [Fact]
     public void ColorEditIsAtomicAndUndoPreservesOtherLiveValues()
     {
         var e = new MixerEngine(); e.SeedDemo(); var layer = e.Project.Layers[0];
@@ -25,16 +52,17 @@ public sealed class EffectColorMaskTests
         var binding = new ControlTarget(ControlAction.EffectParameter,EffectId:fx.Id,ParameterKey:"red");
         e.Bind(new("Fixture",MidiMessageKind.ControlChange,0,1,0),binding); e.SetMidiPickup(true);
         e.ClearHistory(); var events = 0; e.Changed += _ => events++;
-        Assert.True(e.SetChromaColor(fx.Id,new(100,120,140))); Assert.Equal(1,e.UndoCount); Assert.Equal(1,events);
+        var key = Assert.Single(EffectColors.For(fx));
+        Assert.True(e.SetEffectColor(fx.Id,key,new(100,120,140))); Assert.Equal(1,e.UndoCount); Assert.Equal(1,events);
         e.Execute(new(ControlAction.EffectParameter,EffectId:fx.Id,ParameterKey:"softness"),.8);
         e.Execute(new(ControlAction.MasterOpacity),.4);
-        e.Undo(); Assert.Equal(new(0,255,0),RgbColor.FromEffect(fx)); Assert.Equal(.8,fx.Parameter("softness")); Assert.Equal(.4,e.Project.MasterOpacity);
+        e.Undo(); Assert.Equal(new(0,255,0),RgbColor.FromEffect(fx,key)); Assert.Equal(.8,fx.Parameter("softness")); Assert.Equal(.4,e.Project.MasterOpacity);
         Assert.Equal(revision,layer.PlaybackRevision); Assert.True(layer.Paused);
-        e.StopAll(); e.Redo(); Assert.Null(layer.ActiveClip); Assert.Equal(new(100,120,140),RgbColor.FromEffect(fx));
-        e.ClearHistory(); events = 0; Assert.True(e.SetChromaColor(fx.Id,new(100,120,140))); Assert.Equal(0,events); Assert.Equal(0,e.UndoCount);
+        e.StopAll(); e.Redo(); Assert.Null(layer.ActiveClip); Assert.Equal(new(100,120,140),RgbColor.FromEffect(fx,key));
+        e.ClearHistory(); events = 0; Assert.True(e.SetEffectColor(fx.Id,key,new(100,120,140))); Assert.Equal(0,events); Assert.Equal(0,e.UndoCount);
         e.ApplyMappedMidi(new("Fixture",MidiMessageKind.ControlChange,0,1,0)); Assert.Equal(MidiInputState.Waiting,e.LastMidiFeedback!.State);
         Assert.Equal(100/255d,fx.Parameter("red"));
-        Assert.False(e.SetChromaColor(Guid.NewGuid(),new()));
+        Assert.False(e.SetEffectColor(Guid.NewGuid(),key,new()));
     }
 
     [Fact]
@@ -44,19 +72,19 @@ public sealed class EffectColorMaskTests
         var effect = engine.AddEffect(new(EffectScope.Master), EffectKind.ColorReplace)!;
         var picked = new RgbColor(34, 128, 222);
         var replacement = new RgbColor(244, 80, 14);
-        Assert.False(engine.SetChromaColor(effect.Id, picked));
-        Assert.False(engine.SetColorReplaceColor(effect.Id, (EffectColorSlot)20, picked));
-        Assert.True(engine.SetColorReplaceColor(effect.Id, EffectColorSlot.Replacement, replacement));
+        var (source, target) = (EffectColors.For(effect)[0], EffectColors.For(effect)[1]);
+        Assert.False(engine.SetEffectColor(effect.Id, source with { Red = "softness" }, picked));
+        Assert.True(engine.SetEffectColor(effect.Id, target, replacement));
         engine.ClearHistory();
 
-        Assert.True(engine.SetColorReplaceColor(effect.Id, EffectColorSlot.Source, picked));
+        Assert.True(engine.SetEffectColor(effect.Id, source, picked));
         Assert.Equal(1, engine.UndoCount);
         engine.Execute(new(ControlAction.EffectParameter, EffectId: effect.Id, ParameterKey: "replacementGreen"), 120 / 255d);
         engine.Execute(new(ControlAction.EffectParameter, EffectId: effect.Id, ParameterKey: "softness"), .35);
         engine.Execute(new(ControlAction.EffectParameter, EffectId: effect.Id), .25);
         Assert.True(engine.Undo());
-        Assert.Equal(new RgbColor(0, 255, 0), RgbColor.FromEffect(effect));
-        Assert.Equal(replacement with { Green = 120 }, RgbColor.FromEffect(effect, EffectColorSlot.Replacement));
+        Assert.Equal(new RgbColor(0, 255, 0), RgbColor.FromEffect(effect, source));
+        Assert.Equal(replacement with { Green = 120 }, RgbColor.FromEffect(effect, target));
         Assert.Equal(.35, effect.Parameter("softness"));
         Assert.Equal(.25, effect.Amount);
         Assert.True(engine.Redo());
@@ -64,8 +92,8 @@ public sealed class EffectColorMaskTests
         var restored = ProjectStorage.CreateSnapshot(engine.Project);
         ProjectStorage.Validate(restored, engine.Limits);
         var restoredEffect = Assert.Single(restored.MasterEffects);
-        Assert.Equal(picked, RgbColor.FromEffect(restoredEffect));
-        Assert.Equal(replacement with { Green = 120 }, RgbColor.FromEffect(restoredEffect, EffectColorSlot.Replacement));
+        Assert.Equal(picked, RgbColor.FromEffect(restoredEffect, source));
+        Assert.Equal(replacement with { Green = 120 }, RgbColor.FromEffect(restoredEffect, target));
 
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".vfx.json");
         try

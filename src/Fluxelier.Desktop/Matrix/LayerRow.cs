@@ -13,7 +13,7 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    /// <summary>One layer of the matrix: its switches, its tiles and its fader.</summary>
+    /// <summary>One layer of the matrix: its name, its switches and its opacity on the left, its clips beside them.</summary>
     private sealed class LayerRow
     {
         private const double TileHeight = 104, CompactTileHeight = 74, NarrowTile = 92;
@@ -42,9 +42,10 @@ public sealed partial class MainWindow
         private readonly ClipTile[] _clips = new ClipTile[MatrixColumns + 1];
         private readonly TileView[] _views = new TileView[MatrixColumns + 1];
         private readonly TileLook[] _looks = new TileLook[MatrixColumns + 1];
-        private readonly Slider _opacity;
-        private readonly TextBlock _opacityValue = Ui.Text("", 11, StudioColors.Text, true);
-        private readonly Button _mute, _solo, _fx;
+        private readonly ValueBar _opacity;
+        private readonly Button _mute, _solo, _stop, _fx;
+        private readonly Grid _title;
+        private readonly StackPanel _head, _notes;
         private readonly TextBlock _note = Ui.Text("", 9, StudioColors.Pending, true);
         private readonly TextBlock _muted = Ui.Text("MUTED", 10, StudioColors.Danger, true);
         private readonly TextBlock _name;
@@ -131,6 +132,7 @@ public sealed partial class MainWindow
             var number = Ui.Text($"{index + 1:00}", 11, StudioColors.Muted, true);
             var label = Ui.Button(layer.Name, () => host.Select(layer.Id, layer.ActiveSlot ?? 0, false), "small");
             label.Padding = new Thickness(2, 0);
+            label.MinHeight = 22;
             label.Background = Brushes.Transparent;
             label.BorderThickness = new Thickness(0);
             label.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -141,20 +143,25 @@ public sealed partial class MainWindow
             label.DoubleTapped += (_, _) => { host.Select(layer.Id, layer.ActiveSlot ?? 0, false); _ = host.RenameSelection(true); };
             _mute = Strip(Ui.Button("M", () => host._engine.ToggleMute(layer.Id)), "Mute layer");
             _solo = Strip(Ui.Button("S", () => host._engine.ToggleSolo(layer.Id)), "Solo · hides all layers without solo");
-            var stop = Strip(Ui.WithIcon(Ui.Button("Stop", () => host._engine.Execute(new(ControlAction.StopLayer, layer.Id))), IconKind.Stop, IconRoom.IconOnly, 11), "Stop layer");
+            _stop = Strip(Ui.WithIcon(Ui.Button("Stop", () => host._engine.Execute(new(ControlAction.StopLayer, layer.Id))), IconKind.Stop, IconRoom.IconOnly, 11), "Stop layer");
             _fx = Strip(Ui.Button("FX", () => { host.Select(layer.Id, layer.ActiveSlot ?? 0, false); host.OpenEffectInspector(EffectScope.Layer); }), "Layer effects");
-            AutomationProperties.SetName(stop, $"Stop {layer.Name}");
+            AutomationProperties.SetName(_stop, $"Stop {layer.Name}");
             AutomationProperties.SetName(_fx, $"{layer.Name} effects");
             // Feeds have screens of their own, so there is nothing to compare them with.
-            var actions = host.IsPresentationSet ? Ui.Columns("*,*,*", _mute, stop, _fx) : Ui.Columns("*,*,*,*", _mute, _solo, stop, _fx);
+            var actions = host.IsPresentationSet ? Ui.Columns("*,*,*", _mute, _stop, _fx) : Ui.Columns("*,*,*,*", _mute, _solo, _stop, _fx);
             actions.ColumnSpacing = 3;
             // The free area beside the text also has to react to the pointer.
-            var title = Ui.Columns("Auto,*", number, label);
-            title.Background = Brushes.Transparent;
-            host.WireLayerDrag(title, layer.Id);
-            var controls = Ui.Stack(title, actions, _muted, _note);
-            controls.Spacing = 3;
-            var head = new Panel { Background = Brushes.Transparent, Children = { controls } };
+            _title = Ui.Columns("Auto,*,Auto", number, label);
+            _title.Background = Brushes.Transparent;
+            _title.ColumnSpacing = 4;
+            host.WireLayerDrag(_title, layer.Id);
+            _opacity = new ValueBar("Opacity") { Value = layer.Opacity, DefaultValue = 1 };
+            _opacity.PropertyChanged += (_, args) => { if (!host._updating && args.Property == Slider.ValueProperty) host._engine.Execute(new(ControlAction.LayerOpacity, layer.Id), _opacity.Value); };
+            AutomationProperties.SetName(_opacity, layer.Name + " opacity");
+            _notes = Ui.Row(_muted, _note);
+            _notes.Spacing = 6;
+            _head = Ui.Stack(_title, actions, _opacity, _notes);
+            var head = new Panel { Background = Brushes.Transparent, Children = { _head } };
             head.PointerReleased += (_, args) =>
             {
                 if (args.InitialPressMouseButton == MouseButton.Right && host.OpenLayerMenu(head, layer.Id)) args.Handled = true;
@@ -172,7 +179,6 @@ public sealed partial class MainWindow
                 var button = new ClipTile(host, layer.Id, i)
                 {
                     HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0),
-                    Height = host._compactMatrix.IsChecked ? CompactTileHeight : TileHeight,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
                     Content = view.Content
                 };
@@ -184,21 +190,13 @@ public sealed partial class MainWindow
             SetThumbnailOpacity(host._boothMode ? BoothThumbnailOpacity : NormalThumbnailOpacity);
             Ui.Place(grid, _strip, 1);
 
-            _opacity = new Slider { Minimum = 0, Maximum = 1, Value = layer.Opacity, VerticalAlignment = VerticalAlignment.Center };
-            _opacity.PropertyChanged += (_, args) => { if (!host._updating && args.Property == Slider.ValueProperty) host._engine.Execute(new(ControlAction.LayerOpacity, layer.Id), _opacity.Value); };
-            Ui.ConfigureFader(_opacity, layer.Name + " opacity");
-            _opacity.Height = 40;
-            _opacityValue.HorizontalAlignment = HorizontalAlignment.Right;
-            var fader = Ui.Stack(_opacityValue, _opacity);
-            fader.Spacing = 0;
-            fader.VerticalAlignment = VerticalAlignment.Center;
-            Ui.Place(grid, fader, 2);
             Container = new Border
             {
                 Background = Ui.Brush(StudioColors.Surface), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1),
                 Child = new Panel { Children = { _selectedMark, new Border { Padding = new Thickness(6), Child = grid } } }
             };
             host.WireDropTarget(Container, layer.Id, () => layer.Clips.FindLastIndex(c => c is not null) + 1);
+            SetTileDensity(host._compactMatrix.IsChecked);
         }
 
         private static Button Strip(Button button, string tip)
@@ -232,6 +230,14 @@ public sealed partial class MainWindow
         public void SetTileDensity(bool compact)
         {
             foreach (var tile in _clips) tile.Height = compact ? CompactTileHeight : TileHeight;
+            foreach (var button in new[] { _mute, _solo, _stop, _fx }) button.MinHeight = compact ? 26 : 33;
+            _opacity.Height = _opacity.MinHeight = compact ? 20 : 26;
+            _title.Height = compact ? 22 : 24;
+            _head.Spacing = compact ? 2 : 3;
+            // A low row has no line of its own for the notes.
+            _head.Children.Remove(_notes);
+            _title.Children.Remove(_notes);
+            if (compact) Ui.Place(_title, _notes, 2); else _head.Children.Add(_notes);
         }
 
         // Narrow tiles use a second line for the name, because one line would only show its first letters.
@@ -257,8 +263,9 @@ public sealed partial class MainWindow
         {
             var target = new ControlTarget(ControlAction.LayerOpacity, _layer.Id);
             var driven = _host._engine.IsDriven(target);
-            _opacityValue.Text = driven ? $"{_layer.Opacity:P0} → {frame.Read(target, _layer.Opacity):P0}" : _layer.Opacity.ToString("P0");
-            ToolTip.SetTip(_opacityValue, driven ? "Manual base → effective · " + _host._engine.DriverStatus(target) : _host._engine.DriverStatus(target));
+            _opacity.ShowLive(driven ? frame.Read(target, _layer.Opacity) : null);
+            var tip = "Opacity of the layer" + (driven ? "\nMoved by " + _host._engine.DriverStatus(target) : "");
+            if (!Equals(ToolTip.GetTip(_opacity), tip)) ToolTip.SetTip(_opacity, tip);
         }
 
         public void Refresh()
@@ -268,7 +275,7 @@ public sealed partial class MainWindow
             var project = _host._engine.Project;
             _name.Text = project.NameOf(_layer);
             _muted.IsVisible = project.Hides(_layer);
-            _muted.Text = _layer.Muted ? "MUTED" : "HIDDEN BY SOLO";
+            _muted.Text = _layer.Muted ? "MUTED" : _host._compactMatrix.IsChecked ? "HIDDEN" : "HIDDEN BY SOLO";
             _mute.Classes.Set("muted", _layer.Muted);
             _solo.Classes.Set("solo", _layer.Solo);
             AutomationProperties.SetName(_mute, $"{(_layer.Muted ? "Unmute" : "Mute")} {_layer.Name}");

@@ -129,10 +129,8 @@ public sealed partial class MainWindow
             "Save confirmation persists blend edits to the current session file");
         _blend.SelectedItem=BlendCatalog.Get(BlendMode.Screen);
         await Task.Delay(100);
-        var thumb=_master.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Thumb>().Single();
-        Check(thumb.TranslatePoint(new Point(0,0),_master) is { Y: >= 0 }&&
-            thumb.TranslatePoint(new Point(0,thumb.Bounds.Height),_master) is { } thumbBottom&&thumbBottom.Y<=_master.Bounds.Height,
-            "Compact master fader keeps the full thumb inside its touch area");
+        Check(_master.Bounds is { Width: >= 110, Height: >= 44 }&&FitsIn(_master,this)&&FitsIn(_blackout,this),
+            "Compact master fader keeps a wide touch area beside Blackout");
         using(var bitmap=new RenderTargetBitmap(new PixelSize((int)Bounds.Width,(int)Bounds.Height),new Vector(96,96)))
         { bitmap.Render(this); bitmap.Save(Path.Combine(directory,"clip-inspector.png"),PngBitmapEncoderOptions.Default); }
         var windowState=WindowState; var width=Width; var height=Height;

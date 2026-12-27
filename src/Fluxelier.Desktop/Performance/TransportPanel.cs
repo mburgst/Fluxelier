@@ -70,6 +70,8 @@ public sealed partial class MainWindow
         _nextPlaybackRefresh = _clock.ElapsedMilliseconds + 66;
         foreach (var row in _rowViews.Values) row.RefreshTime();
         RefreshClipTransport();
+        _effectRack.RefreshPerformance();
+        RefreshPerformanceReadouts();
         if (_engine.IsCrossfading || _engine.IsDriven(CrossfadeTarget)) RefreshCrossfader();
     }
 

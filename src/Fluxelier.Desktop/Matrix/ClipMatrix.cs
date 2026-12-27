@@ -44,7 +44,7 @@ public sealed partial class MainWindow
     private int _dropSlot = -1;
     private const int MatrixColumns = MixerProject.SlotsPerBank;
     /// <summary>Layer controls, clips and fader. The headings and the scroll bar follow the same columns.</summary>
-    private const string MatrixRowColumns = "132,*,96";
+    private const string MatrixRowColumns = "140,*";
     private const double MatrixColumnGap = 5;
     private MixerProject? _matrixProject;
     private bool _syncingMatrixScroll;
@@ -71,7 +71,7 @@ public sealed partial class MainWindow
         Ui.Place(captions, _matrixHeader, 1, 1);
 
         // Match the padded, vertically scrolling rows so the scrollbar covers just the clips.
-        var scrollRow = _matrixScrollRow = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns), ColumnSpacing = 8, Margin = captions.Margin };
+        var scrollRow = _matrixScrollRow = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns + ",44"), ColumnSpacing = 8, Margin = captions.Margin };
         _previousColumns = Ui.Button("«", () => ScrollMatrixTo(_matrixOffset - MatrixColumns), "small");
         _nextColumns = Ui.Button("»", () => ScrollMatrixTo(_matrixOffset + MatrixColumns), "small");
         foreach (var button in new[] { _previousColumns, _nextColumns })

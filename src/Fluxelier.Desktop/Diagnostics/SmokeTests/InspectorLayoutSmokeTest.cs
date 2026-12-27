@@ -102,11 +102,9 @@ public sealed partial class MainWindow
         var originalEffects = clip.Effects.ToArray();
         var catalogButton = _effectRack.CatalogButton;
         var catalog = (Flyout)catalogButton.Flyout!;
-        var catalogForm = (Panel)catalog.Content!;
-        var search = catalogForm.Children.OfType<TextBox>().Single();
         try
         {
-            _engine.AddEffect(address, EffectKind.Bloom);
+            var bloom = _engine.AddEffect(address, EffectKind.Bloom)!;
             _engine.AddEffect(address, EffectKind.Transform);
             _engine.AddEffect(address, EffectKind.ChromaKey);
             Click(_clipFx);
@@ -115,53 +113,69 @@ public sealed partial class MainWindow
             var scroll = _effectRack.ChainScroll;
             var viewport = InspectorViewport(scroll);
             var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(item => item.Name == "PART_VerticalScrollBar");
-            var firstAmount = SliderNamed("Bloom amount");
-            var mix = SliderNamed("Bloom Wet / dry");
+            var mains = new[] { SliderNamed("Bloom amount"), SliderNamed("Transform amount"), SliderNamed("Chroma key amount") };
             var toolbarPosition = catalogButton.TranslatePoint(default, _effectRack);
             Capture("effect-inspector-compact.png");
             Check(_inspector.SelectedIndex == EffectsTab && FitsIn(catalogButton, _effectRack) && FitsIn(_effectRack.ChainActionsButton, _effectRack) &&
-                FitsIn(firstAmount, viewport) && FitsIn(mix, viewport) && bar is { IsVisible: true, Bounds.Width: 16 },
-                "Compact effect tab shows the toolbar and the first effect’s two main sliders with a visible scrollbar",
-                $"Viewport {viewport.Bounds}, scroll {scroll.Offset}, amount {firstAmount.TranslatePoint(default, viewport)} {firstAmount.Bounds.Size}, " +
-                $"mix {mix.TranslatePoint(default, viewport)} {mix.Bounds.Size}, toolbar {toolbarPosition}, scrollbar {bar.IsVisible} {bar.Bounds.Width}.");
+                mains.Take(2).All(control => FitsIn(control, viewport) && control.Bounds is { Width: >= 200, Height: >= 30 }),
+                "Compact effect tab shows the toolbar and the main control of the first effects",
+                $"Viewport {viewport.Bounds}, scroll {scroll.Offset}, toolbar {toolbarPosition}, " +
+                string.Join(", ", mains.Select(control => $"{control.TranslatePoint(default, viewport)} {control.Bounds.Size}")));
 
-            _effectRack.GetVisualDescendants().OfType<Expander>().First().IsExpanded = true;
+            _effectRack.Expand(bloom.Id);
             await Task.Delay(80);
-            Check(FitsIn(mix, viewport), "Expanding named parameters keeps the first effect’s mix above them");
+            Check(FitsIn(mains[0], viewport) && bar is { IsVisible: true, Bounds.Width: 16 }, "Opening an effect keeps its main control in place and shows the scrollbar");
             var radius = SliderNamed("Bloom / Radius");
-            Check(radius.Focus(NavigationMethod.Tab), "A named parameter accepts keyboard focus below the fold");
+            var mix = SliderNamed("Bloom mix");
+            Check(mix.Focus(NavigationMethod.Tab), "The last control of an open effect accepts keyboard focus below the fold");
             await Task.Delay(60);
-            var controls = radius.GetVisualParent()!.GetVisualDescendants().OfType<Button>()
-                .Where(button => button.Content is "Learn" or "Drive").ToArray();
+            var animate = radius.GetVisualParent()!.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Animate Bloom / Radius");
             Capture("effect-inspector-parameters-compact.png");
-            Check(scroll.Offset.Y > 0 && catalogButton.TranslatePoint(default, _effectRack) == toolbarPosition &&
-                FitsIn(radius, viewport) && radius.Bounds is { Width: >= 120, Height: >= 40 } && controls.Length == 2 &&
-                controls.All(button => button.Bounds is { Width: >= 44, Height: >= 40 } && FitsIn(button, viewport)),
-                "A focused parameter scrolls clear of the scrollbar with full-size Learn and Drive targets",
-                $"Viewport {viewport.Bounds}, scroll {scroll.Offset}, radius {radius.TranslatePoint(default, viewport)} {radius.Bounds.Size}, " +
-                string.Join(", ", controls.Select(button => $"{button.Content} {button.TranslatePoint(default, viewport)} {button.Bounds.Size}")));
+            Check(catalogButton.TranslatePoint(default, _effectRack) == toolbarPosition && FitsIn(mix, viewport) &&
+                radius.Bounds is { Width: >= 200, Height: >= 30 } && animate.Bounds is { Width: >= 24, Height: >= 30 },
+                "A focused parameter scrolls clear of the scrollbar and keeps its wave button",
+                $"Viewport {viewport.Bounds}, scroll {scroll.Offset}, mix {mix.TranslatePoint(default, viewport)} {mix.Bounds.Size}, radius {radius.Bounds.Size}, animate {animate.Bounds}");
 
-            catalog.ShowAt(catalogButton);
+            var before = bloom.Parameter("radius");
+            _engine.ClearHistory();
+            Click(animate);
+            await Task.Delay(80);
+            var panel = AnimatePanel.Current;
+            Check(panel is { IsEffectivelyVisible: true }, "The wave button opens the animation of its parameter");
+            Click(panel!.Movers[(int)AnimatePanel.Mover.Wave]);
+            await Task.Delay(80);
+            var target = new ControlTarget(ControlAction.EffectParameter, EffectId: bloom.Id, ParameterKey: "radius");
+            Check(_engine.IsDriven(target) && bloom.Parameter("radius") == before && _engine.UndoCount == 1, "One click lets a wave move the parameter and keeps its own value");
+            _effectRack.RefreshPerformance();
+            Check(((ValueBar)radius).Live is not null, "The bar shows the value that the wave gives");
+            Click(panel.Movers[(int)AnimatePanel.Mover.Curve]);
+            await Task.Delay(80);
+            Check(_engine.ReadDriver(target).Driver is { Wave: ModulationWave.Curve, Shape: not null } && panel.Shape.IsEffectivelyVisible, "The curve shows its drawing field");
+            Click(panel.Movers[(int)AnimatePanel.Mover.Sound]);
+            await Task.Delay(80);
+            Check(_engine.ReadDriver(target).Driver is { Clock: ModulationClock.Sound } && panel.BandBox.IsEffectivelyVisible, "Sound offers its frequency ranges");
+            Click(panel.Movers[0]);
+            await Task.Delay(80);
+            _effectRack.RefreshPerformance();
+            Check(!_engine.IsDriven(target) && ((ValueBar)radius).Live is null && bloom.Parameter("radius") == before, "Off gives the parameter back");
+            panel.Close();
             await Task.Delay(60);
-            search.Text = "Invert";
-            await Task.Delay(60);
-            Click(catalogForm.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "+ Add")));
+
+            await AddEffectFromList("Invert", EffectKind.Invert);
             await Task.Delay(100);
             Check(!catalog.IsOpen && clip.Effects.Count == 4 && clip.Effects[^1].Kind == EffectKind.Invert,
-                "Filtered catalog adds the selected stage to the compact chain");
+                "The list adds the found effect to the compact chain");
             var amount = SliderNamed("Invert amount");
-            var newMix = SliderNamed("Invert Wet / dry");
-            Check(amount.IsFocused && FitsIn(amount, viewport) && FitsIn(newMix, viewport),
-                "Adding an effect to a long chain reveals and focuses its main sliders",
-                $"Scroll {scroll.Offset}, open {catalog.IsOpen}, focused {amount.IsFocused}, " +
-                $"amount {amount.TranslatePoint(default, viewport)} {amount.Bounds.Size}, mix {newMix.TranslatePoint(default, viewport)} {newMix.Bounds.Size}.");
+            Check(amount.IsFocused && FitsIn(amount, viewport),
+                "Adding an effect to a long chain reveals and focuses its main control",
+                $"Scroll {scroll.Offset}, open {catalog.IsOpen}, focused {amount.IsFocused}, amount {amount.TranslatePoint(default, viewport)} {amount.Bounds.Size}.");
 
             var actions = _effectRack.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Invert actions");
             var stageMenu = (MenuFlyout)actions.Flyout!;
             stageMenu.ShowAt(actions);
             await Task.Delay(60);
             var commands = stageMenu.Items.OfType<MenuItem>().ToArray();
-            Check(commands.Length == 6 && commands.All(item => item.Bounds.Height >= 40) &&
+            Check(commands.Length == 7 && commands.All(item => item.Bounds.Height >= 40) &&
                 !commands.Single(item => Equals(item.Header, "Move down")).IsEnabled,
                 "Effect actions use full-height menu items and preserve the chain boundaries");
             var moveUp = commands.Single(item => Equals(item.Header, "Move up"));
@@ -177,10 +191,9 @@ public sealed partial class MainWindow
 
             _effectRack.SelectScope(EffectScope.Clip);
             var mixer = _engine.AddEffect(address, EffectKind.HslColorMixer)!;
-            var ranges = _effectRack.GetVisualDescendants().OfType<Expander>().Single(e => Equals(e.Header, "Color ranges"));
-            ranges.IsExpanded = true;
+            _effectRack.Expand(mixer.Id);
             await Task.Delay(60);
-            var range = ranges.GetVisualDescendants().OfType<ComboBox>()
+            var range = _effectRack.GetVisualDescendants().OfType<ComboBox>()
                 .Single(c => AutomationProperties.GetName(c) == "HSL Color Mixer / Color range");
             var history = _engine.UndoCount;
             range.SelectedIndex = 3;
@@ -189,7 +202,7 @@ public sealed partial class MainWindow
             var green = SliderNamed("HSL Color Mixer / Green Saturation");
             Check(range.ItemCount == 8 && range.Bounds.Height >= 40 && FitsIn(range, viewport) &&
                 green.Value == .5 && _engine.UndoCount == history &&
-                ranges.GetVisualDescendants().OfType<Slider>().Count() == 4,
+                _effectRack.GetVisualDescendants().OfType<Slider>().Count(slider => slider.IsEffectivelyVisible && AutomationProperties.GetName(slider)?.StartsWith("HSL Color Mixer / ", StringComparison.Ordinal) == true) == 4,
                 "The compact HSL editor shows just the selected range's three sliders and skin protection");
             green.Value = .25;
             _engine.EndEditGroup();
@@ -208,7 +221,7 @@ public sealed partial class MainWindow
         finally
         {
             catalog.Hide();
-            search.Text = "";
+            AnimatePanel.Current?.Close();
             _engine.ReplaceEffects(address, originalEffects);
             _effectRack.SelectScope(EffectScope.Clip);
             _inspector.SelectedIndex = 0;

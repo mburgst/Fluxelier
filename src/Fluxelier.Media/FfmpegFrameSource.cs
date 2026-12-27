@@ -101,7 +101,7 @@ public sealed class FfmpegFrameSource : IDisposable
         // FFmpeg repeats a whole file in one run, which only counts the total time.
         if (double.IsNaN(position)) position = MediaPositionSeconds % end;
         var speed = Volatile.Read(ref _speed);
-        return new(Math.Max(0, _backwards ? position - playback.InSeconds : end - position) / speed, (end - playback.InSeconds) / speed);
+        return new(Math.Max(0, _backwards ? position - playback.InSeconds : end - position) / speed, (end - playback.InSeconds) / speed, _backwards);
     }
 
     private double? FileSeconds()

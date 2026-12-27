@@ -90,8 +90,7 @@ public sealed partial class MainWindow
     private void RefreshPerformanceReadouts()
     {
         var frame=_engine.SamplePerformance(); var target=new ControlTarget(ControlAction.MasterOpacity);
-        _masterReadout.Text=_engine.IsDriven(target) ? $"{_engine.Project.MasterOpacity:P0} → {frame.Read(target,_engine.Project.MasterOpacity):P0}" : _engine.Project.MasterOpacity.ToString("P0");
-        ToolTip.SetTip(_masterReadout,"Manual base → effective · "+_engine.DriverStatus(target));
+        _master.ShowLive(_engine.IsDriven(target) ? frame.Read(target,_engine.Project.MasterOpacity) : null);
         foreach(var row in _rowViews.Values)row.RefreshDrivenOpacity(frame);
         RefreshMacroValues(frame);
     }

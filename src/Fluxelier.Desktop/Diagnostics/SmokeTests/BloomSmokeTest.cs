@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
@@ -158,18 +159,18 @@ public sealed partial class MainWindow
 
         // The real parameter slider still uses grouped edits and keeps the current paused source.
         Select(front.Id,1,false); _inspector.SelectedIndex=1; _effectRack.SelectScope(EffectScope.Clip); await Task.Delay(60);
-        var extras=_effectRack.GetVisualDescendants().OfType<Expander>().Single(e => e.Header as string=="Parameters · 3"); extras.IsExpanded=true;
-        await Task.Delay(60); // Let the expanded control template create its visual children.
+        _effectRack.Expand(bloom.Id);
+        await Task.Delay(60);
         _engine.Execute(new(ControlAction.PauseLayer,front.Id)); var revision=front.PlaybackRevision;
         _engine.ClearHistory(); _dirty=false;
-        var slider=_effectRack.GetVisualDescendants().OfType<Slider>().Single(s => ToolTip.GetTip(s) as string=="Radius");
+        var slider=_effectRack.GetVisualDescendants().OfType<Slider>().Single(s => AutomationProperties.GetName(s)=="Bloom / Radius");
         slider.Value=.7; _engine.EndEditGroup();
         Check(bloom.Parameter("radius")==.7 && _dirty && _engine.UndoCount==1 && front.Paused && front.PlaybackRevision==revision,"Bloom slider edits live without retrigger");
         _engine.Undo(); Check(bloom.Parameter("radius")==1 && front.Paused,"Bloom slider Undo restores radius and keeps pause");
         _engine.MoveEffect(at,bloom.Id,1); await Task.Delay(40);
-        Check(_effectRack.GetVisualDescendants().OfType<Expander>().Single(e => e.Header as string=="Parameters · 3").IsExpanded,"Expanded parameters survive effect reordering");
+        Check(_effectRack.IsExpanded(bloom.Id),"Expanded parameters survive effect reordering");
         _engine.MoveEffect(at,bloom.Id,-1); _engine.RemoveEffect(at,anchor.Id); await Task.Delay(40);
-        Check(_effectRack.GetVisualDescendants().OfType<Expander>().Single(e => e.Header as string=="Parameters · 3").IsExpanded,"Expanded parameters survive removing another effect");
+        Check(_effectRack.IsExpanded(bloom.Id),"Expanded parameters survive removing another effect");
         _effectRack.ChainScroll.Offset=default;
         SetStatus("Bloom · threshold / transition / radius · Undo and MIDI"); await Task.Delay(60);
         using(var screenshot=new RenderTargetBitmap(new PixelSize((int)Bounds.Width,(int)Bounds.Height),new Vector(96,96)))

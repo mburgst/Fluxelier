@@ -164,10 +164,55 @@
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Foreground" Value="#746B5E" />
     </Style>
+    <!-- Something moves this control by itself. -->
+    <Style Selector="Button.quiet.moving">
+      <Setter Property="Foreground" Value="#ABC39E" />
+    </Style>
+    <Style Selector="Button.quiet.held">
+      <Setter Property="Foreground" Value="#F2A292" />
+    </Style>
     <Style Selector="ToggleButton.quiet:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#3A3023" />
       <Setter Property="Foreground" Value="#F4DBAF" />
       <Setter Property="BorderBrush" Value="#D7AD73" />
+    </Style>
+    <!-- An arrow that opens a part shows its state by its direction. -->
+    <Style Selector="ToggleButton.quiet.fold:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#E8DFD3" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <!-- A color shows itself, also under the pointer. -->
+    <Style Selector="Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+      <Setter Property="BorderBrush" Value="#F4DBAF" />
+    </Style>
+    <Style Selector="ToggleButton.segment">
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="MinWidth" Value="32" />
+      <Setter Property="Padding" Value="9,4" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="#B9AEA0" />
+    </Style>
+    <Style Selector="ToggleButton.segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#24221F" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="#E8DFD3" />
+    </Style>
+    <Style Selector="ToggleButton.segment:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.segment:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#3A3023" />
+      <Setter Property="BorderBrush" Value="#655D51" />
+      <Setter Property="Foreground" Value="#F4DBAF" />
+    </Style>
+    <Style Selector="ToggleButton.segment:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="#746B5E" />
     </Style>
     <Style Selector="ToggleButton.booth">
       <Setter Property="MinHeight" Value="36" />

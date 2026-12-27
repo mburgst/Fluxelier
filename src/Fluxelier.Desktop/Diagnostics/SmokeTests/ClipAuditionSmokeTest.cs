@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         Check(ReferenceEquals(frame,_media.FrameFor(layer.Id)) && frame.Version==version,"Repeated preview replacement leaves live media intact");
         var fx=_engine.AddEffect(new(EffectScope.Clip,layer.Id,layer.Clips[1]!.Id),EffectKind.BeatPulse)!;
         _inspector.SelectedIndex=1; _effectRack.SelectScope(EffectScope.Clip); await Task.Delay(60);
-        _effectRack.GetVisualDescendants().OfType<Expander>().Single(x => (x.Header as string)?.StartsWith("Parameters") == true).IsExpanded=true;
+        _effectRack.Expand(fx.Id);
         await Task.Delay(30);
         var cycle=_effectRack.GetVisualDescendants().OfType<ComboBox>().Single(x => AutomationProperties.GetName(x)=="Beat pulse / Cycle");
         _engine.ClearHistory(); cycle.SelectedIndex=4; Check(fx.Parameter("rate")==.8 && _engine.UndoCount==1,"Beat cycle UI writes a named undoable choice");

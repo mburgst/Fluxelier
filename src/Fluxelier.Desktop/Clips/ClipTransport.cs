@@ -177,8 +177,7 @@ public sealed partial class MainWindow
         if (SelectedClip is not { } clip || _engine.Find(_selectedLayer) is not { } layer || !ReferenceEquals(layer.ActiveClip, clip)) return null;
         if (_media.SourceSeconds(layer.Id) is { } seconds) return seconds;
         // FFmpeg repeats a whole file in one run and only counts the total time.
-        return ClipRange(clip) is { } range && _media.PassTime(layer) is { Length: > 0 } pass
-            ? range.Start + (range.End - range.Start) * Math.Clamp(1 - pass.Remaining / pass.Length, 0, 1) : null;
+        return ClipRange(clip) is { } range && _media.PassTime(layer) is { Length: > 0 } pass ? range.Start + (range.End - range.Start) * pass.Place : null;
     }
 
     private void RefreshClipTransport()
