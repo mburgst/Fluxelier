@@ -35,7 +35,7 @@ public sealed class RemoteControlHost : IAsyncDisposable
     private readonly ConcurrentDictionary<Phone, byte> _phones = [];
     private readonly ConcurrentDictionary<Task, byte> _running = [];
     private readonly Task _accepting;
-    private volatile Message? _set, _live;
+    private Message? _set, _live;
     private bool _disposed;
 
     private sealed record Message(byte[] Json);
@@ -103,7 +103,7 @@ public sealed class RemoteControlHost : IAsyncDisposable
     {
         var json = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, T> { [name] = value }, Format);
         if (current is { } before && before.Json.AsSpan().SequenceEqual(json)) return false;
-        current = new(json);
+        Volatile.Write(ref current, new(json));
         return true;
     }
 
@@ -283,8 +283,8 @@ public sealed class RemoteControlHost : IAsyncDisposable
         Message? set = null, live = null;
         while (!cancellation.IsCancellationRequested)
         {
-            if (_set is { } newSet && !ReferenceEquals(newSet, set)) await Send(socket, (set = newSet).Json, cancellation).ConfigureAwait(false);
-            if (_live is { } newLive && !ReferenceEquals(newLive, live)) await Send(socket, (live = newLive).Json, cancellation).ConfigureAwait(false);
+            if (Volatile.Read(ref _set) is { } newSet && !ReferenceEquals(newSet, set)) await Send(socket, (set = newSet).Json, cancellation).ConfigureAwait(false);
+            if (Volatile.Read(ref _live) is { } newLive && !ReferenceEquals(newLive, live)) await Send(socket, (live = newLive).Json, cancellation).ConfigureAwait(false);
             await Task.Delay(SendInterval, cancellation).ConfigureAwait(false);
             await phone.Changed.WaitAsync(cancellation).ConfigureAwait(false);
         }
