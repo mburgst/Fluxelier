@@ -79,6 +79,7 @@ internal sealed partial class NodeCard : Border
         _online = Ui.Stack(overview, _error, pages, _note);
         _offline = Ui.Stack(_lost, Ui.Row(Ui.Button("Connect again", () => _ = _window.Open(_invitation, this), "primary"), Ui.Button("Remove", () => _window.Remove(this))));
         Child = Ui.Stack(header, _online, _offline, BuildDetails());
+        Note("");
         Show();
     }
 

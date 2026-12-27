@@ -41,7 +41,6 @@ public sealed partial class MainWindow
                 SelectPlaced(layerId, target, placed.ClipIds);
                 return null;
             });
-        AttachBlackoutShortcut(window);
         _patchEditorOpen = true;
         try
         {

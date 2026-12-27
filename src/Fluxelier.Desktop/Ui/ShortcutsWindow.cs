@@ -14,7 +14,6 @@ public sealed partial class MainWindow
         if (_shortcutsWindow is not null) { _shortcutsWindow.Activate(); return; }
         var window = new ShortcutsWindow();
         _shortcutsWindow = window;
-        AttachBlackoutShortcut(window);
         window.Closed += (_, _) => _shortcutsWindow = null;
         window.ShowTool(this);
     }

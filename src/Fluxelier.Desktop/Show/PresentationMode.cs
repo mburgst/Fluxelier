@@ -40,17 +40,23 @@ public sealed partial class MainWindow
         var feed = _engine.AssignedPlaylistFeed ?? _selectedLayer;
         if (_playlistsWindow is null)
         {
-            _playlistsWindow = new(_engine, ShowPlaylistOutput);
-            _playlistsWindow.Closed += (_, _) => _playlistsWindow = null;
-            AttachBlackoutShortcut(_playlistsWindow);
+            var window = new PlaylistWindow(_engine, new(_thumbnails, RefreshVisibleThumbnails, ShowPlaylistOutput, AddSlides));
+            window.Closed += (_, _) => { _playlistsWindow = null; RefreshVisibleThumbnails(); };
+            _playlistsWindow = window;
             _playlistsWindow.Select(feed, clip);
-            _playlistsWindow.ShowTool(this);
+            _playlistsWindow.ShowTool(this, undo: true);
         }
         else
         {
             _playlistsWindow.Select(feed, clip);
             _playlistsWindow.Activate();
         }
+    }
+
+    /// <summary>New slides go behind the last one.</summary>
+    private void AddSlides(Guid feed)
+    {
+        if (_engine.Find(feed) is { } layer) _ = ImportMedia(feed, layer.Clips.FindLastIndex(clip => clip is not null) + 1, _playlistsWindow);
     }
 
     private void ShowPlaylistOutput(Guid feed)

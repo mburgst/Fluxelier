@@ -126,7 +126,6 @@ public sealed partial class MainWindow
         var preferredRow = Math.Max(0, project.Layers.FindIndex(layer => layer.Id == _selectedLayer));
         var window = new MatrixGroupsWindow(project, _engine.SlotCount, _selectedSlot, preferredRow, kind, groupId, Commit, draft);
         _matrixGroupsWindow = window;
-        AttachBlackoutShortcut(window);
         try { await window.ShowToolDialog(this); }
         finally { _matrixGroupsWindow = null; }
 

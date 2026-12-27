@@ -99,7 +99,7 @@ public sealed partial class MainWindow : Window
             RenderPixelLimit = 960 * 540, OptimizeProgramPreview = true, OutputNeedsRenderTime = OutputNeedsRenderTime
         };
         _thumbnails = new(_preview, _media.FfmpegPath);
-        _thumbnails.Changed += () => { foreach (var row in _rowViews.Values) row.RefreshThumbnails(); _browser.RefreshPosters(); _showWindow?.RefreshPosters(); RefreshInspectorPreview(); };
+        _thumbnails.Changed += () => { foreach (var row in _rowViews.Values) row.RefreshThumbnails(); _browser.RefreshPosters(); _showWindow?.RefreshPosters(); _playlistsWindow?.RefreshPosters(); RefreshInspectorPreview(); };
         _blackout = Ui.Button("Blackout", () => _engine.Execute(new(ControlAction.Blackout)), "blackout");
         _blackout.HorizontalAlignment = HorizontalAlignment.Stretch;
         ToolTip.SetTip(_blackout, "Toggle blackout in the mixer (F12).");
@@ -179,7 +179,7 @@ public sealed partial class MainWindow : Window
         KeyDown += OnKeyDown;
         KeyUp += (_, args) => { _heldPatchKeys.Remove(args.Key); ReleaseKey(args); };
         Deactivated += (_, _) => { _heldPatchKeys.Clear(); ReleaseKeys(); (FocusManager?.GetFocusedElement() as ClipTile)?.Release(); };
-        AttachBlackoutShortcut(this);
+        ShareKeys(this);
         AppLog.Write("Mixer window constructed");
     }
 
@@ -487,16 +487,16 @@ public sealed partial class MainWindow : Window
         if (layer.Clips.Any(c => c is not null)) { SetStatus("Clear the layer's clips before removing it."); return; }
         _engine.RemoveLayer(_selectedLayer);
     }
-    private async Task ImportMedia()
+    private async Task ImportMedia(Guid? layer = null, int? slot = null, Window? owner = null)
     {
         if (_fileDialogOpen || !CanEdit()) return;
         _fileDialogOpen = true;
         var editRevision = _engine.PerformanceLockRevision;
-        var targetLayer = _selectedLayer;
-        var targetSlot = _selectedSlot;
+        var targetLayer = layer ?? _selectedLayer;
+        var targetSlot = slot ?? _selectedSlot;
         try
         {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import clips, images or a shader", AllowMultiple = true,
+            var files = await (owner?.StorageProvider ?? StorageProvider).OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import clips, images or a shader", AllowMultiple = true,
                 FileTypeFilter = [new FilePickerFileType("Visual media") { Patterns = MediaImport.Extensions.Select(e => "*" + e).ToArray() }] });
             if (files.Count > 0 && CanEdit(editRevision)) await ImportPaths(files.Select(f => f.TryGetLocalPath()).Where(p => p is not null).Cast<string>().ToArray(), targetLayer, targetSlot);
         }
@@ -686,7 +686,7 @@ public sealed partial class MainWindow : Window
     private void RefreshVisibleThumbnails() => _thumbnails.SetVisible(_engine.Project.Layers
         .SelectMany(l => l.Clips.Skip(_firstVisibleSlot).Take(VisibleSlotCount)).OfType<ClipDefinition>()
         .Concat(_browser.VisiblePosters)
-        .Concat(_showWindow?.VisiblePosters ?? []));
+        .Concat(_showWindow?.VisiblePosters ?? []).Concat(_playlistsWindow?.VisiblePosters ?? []));
 
     private void OnKeyDown(object? sender, KeyEventArgs args)
     {

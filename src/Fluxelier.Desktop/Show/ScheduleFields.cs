@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Media;
 using Fluxelier.Core;
 
@@ -18,6 +19,9 @@ internal sealed class ScheduleFields : Expander
     private readonly TextBlock _summary = Ui.Help("");
     private bool _showing;
 
+    /// <summary>A day, a date or a finished time was changed by hand. Half a time never counts.</summary>
+    internal event Action? Edited;
+
     protected override Type StyleKeyOverride => typeof(Expander);
     internal ToggleButton[] Days => _days;
     internal TextBox Start => _start;
@@ -30,14 +34,23 @@ internal sealed class ScheduleFields : Expander
         var days = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
         foreach (var day in _days)
         {
-            day.IsCheckedChanged += (_, _) => Refresh();
+            day.IsCheckedChanged += (_, _) => Change();
             days.Children.Add(day);
         }
-        _start.TextChanged += (_, _) => Refresh();
-        _end.TextChanged += (_, _) => Refresh();
-        _from.SelectedDateChanged += (_, _) => Refresh();
-        _until.SelectedDateChanged += (_, _) => Refresh();
-        var clear = Ui.Button("Always", () => Show(null));
+        foreach (var time in new[] { _start, _end })
+        {
+            time.TextChanged += (_, _) => Refresh();
+            time.LostFocus += (_, _) => Change();
+            time.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter) return;
+                Change();
+                e.Handled = true;
+            };
+        }
+        _from.SelectedDateChanged += (_, _) => Change();
+        _until.SelectedDateChanged += (_, _) => Change();
+        var clear = Ui.Button("Always", () => { Show(null); Change(); });
         clear.MinHeight = 36;
         ToolTip.SetTip(clear, "Remove all limits");
         var body = Ui.Stack(days, Ui.Columns("*,*", Ui.Field("From time", _start), Ui.Field("Until time", _end)),
@@ -71,6 +84,13 @@ internal sealed class ScheduleFields : Expander
         _until.SelectedDate = value.Until?.ToDateTime(TimeOnly.MinValue);
         _showing = false;
         Refresh();
+    }
+
+    private void Change()
+    {
+        if (_showing) return;
+        Refresh();
+        Edited?.Invoke();
     }
 
     private void Refresh()

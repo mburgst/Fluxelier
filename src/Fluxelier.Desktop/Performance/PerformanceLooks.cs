@@ -98,8 +98,8 @@ public sealed partial class MainWindow
     private void OpenPerformance(ControlTarget? target=null,Guid? macro=null)
     {
         if(_performanceWindow is null) {
-            _performanceWindow=new(_engine,Learn,ShowAudioTab); AttachBlackoutShortcut(_performanceWindow);
-            _performanceWindow.Closed+=(_,_)=>_performanceWindow=null; _performanceWindow.ShowTool(this);
+            _performanceWindow=new(_engine,Learn,ShowAudioTab);
+            _performanceWindow.Closed+=(_,_)=>_performanceWindow=null; _performanceWindow.ShowTool(this, undo: true);
         } else _performanceWindow.Activate();
         if(target is not null)_performanceWindow.SelectTarget(target);
         if(macro is { } id)_performanceWindow.SelectMacro(id);

@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Fluxelier.Core;
 using Fluxelier.Desktop.Rendering;
@@ -65,10 +66,10 @@ public sealed partial class MainWindow
         for (var day = 0; day < 7; day++) schedule.Days[day].IsChecked = other == (ScheduleDays)(1 << day);
         schedule.Start.Text = "17:00";
         schedule.End.Text = "27:00";
-        SmokeClick(SmokeButton(playlists, "Apply slide settings"));
-        Check(counter.Clips[1]!.Slide?.Schedule is null, "A time that does not exist is not applied");
+        schedule.End.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Check(counter.Clips[1]!.Slide?.Schedule == new PlaySchedule(Days: other), "A time that does not exist is not applied");
         schedule.End.Text = "19.30";
-        SmokeClick(SmokeButton(playlists, "Apply slide settings"));
+        schedule.End.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         Check(counter.Clips[1]!.Slide?.Schedule == new PlaySchedule(Days: other, Start: new(17, 0), End: new(19, 30)), "Weekday and time apply to a slide",
             counter.Clips[1]!.Slide?.Schedule);
         schedule = playlists.GetVisualDescendants().OfType<ScheduleFields>().Single(fields => fields.Name == "SlideSchedule");

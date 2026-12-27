@@ -15,7 +15,7 @@ internal sealed class ClipCuePointsWindow : Window
     private readonly TextBlock _status = Ui.Help("");
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(150) };
 
-    internal ClipCuePointsWindow(ClipDefinition clip, Func<bool> canEdit, Func<int, bool> canJump, Func<int, bool> jump, Action blackout)
+    internal ClipCuePointsWindow(ClipDefinition clip, Func<bool> canEdit, Func<int, bool> canJump, Func<int, bool> jump)
     {
         Title = "Cue points · " + clip.Name;
         Width = 480; SizeToContent = SizeToContent.Height; CanResize = false;
@@ -71,12 +71,6 @@ internal sealed class ClipCuePointsWindow : Window
         _timer.Tick += (_, _) => Refresh();
         Opened += (_, _) => { Refresh(); (apply.IsEnabled ? (Control)_fields[0] : cancel).Focus(); _timer.Start(); };
         Closed += (_, _) => _timer.Stop();
-        AddHandler(KeyUpEvent, (_, e) =>
-        {
-            if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
-            blackout();
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 }
 
@@ -105,8 +99,7 @@ public sealed partial class MainWindow
         }
         try
         {
-            var window = new ClipCuePointsWindow(clip, () => CanEdit(revision) && IsCurrent(), CanJump, Jump,
-                () => _engine.Execute(new(ControlAction.Blackout)));
+            var window = new ClipCuePointsWindow(clip, () => CanEdit(revision) && IsCurrent(), CanJump, Jump);
             if (await window.ShowToolDialog<ClipCuePoints?>(this) is { } update && CanEdit(revision) && IsCurrent())
                 SetStatus(_engine.SetClipCuePoints(layer.Id, clip, points, update)
                     ? "Cue points saved · Undo available" : "Clip or cue points changed; reopen the editor.");

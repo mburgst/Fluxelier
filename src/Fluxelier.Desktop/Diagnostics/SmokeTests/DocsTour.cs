@@ -269,9 +269,16 @@ public sealed partial class MainWindow
                     engine.Load(Starter());
                     engine.SaveCue(new(Guid.NewGuid(), "Drop", "", [new(engine.Project.Layers[1].Id, engine.Project.Layers[1].Clips[slot]!.Id)]));
                     engine.LaunchColumn(slot);
-                    var session = new NodeSession(engine, name, () => new(true, width, height, 60));
+                    var (output, pictures) = (Guid.NewGuid(), 0L);
+                    var session = new NodeSession(engine, name, () => new(true, width, height, 60))
+                    {
+                        MonitorCapability = () => new(true), DeploymentCapability = () => new(true),
+                        HealthReport = () => new([new(output, null, "Program output", width, height, 600, 12, 60, 2.1, 3.4, 4)], [])
+                    };
                     var server = new NodeServer(IPAddress.Loopback, 0, async (command, token) =>
-                        await Dispatcher.UIThread.InvokeAsync(() => session.Apply(command), DispatcherPriority.Normal, token));
+                        await Dispatcher.UIThread.InvokeAsync(() => session.Apply(command), DispatcherPriority.Normal, token),
+                        monitor: (request, _) => Task.FromResult(new NodeMonitorReply(request.Sequence, true, null,
+                            new(session.Id, request.Layout, request.Output, ++pictures, request.Width, request.Height, Waves(request.Width, request.Height, slot * 2.1)))));
                     hosts.Add((server, session));
                 }
                 OpenNodes();
@@ -462,5 +469,20 @@ public sealed partial class MainWindow
         await Pop("shortcuts", OpenShortcuts);
         for (var tab = 0; tab < 7; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
         _inspector.SelectedIndex = 0;
+    }
+
+    /// <summary>A quiet picture for the nodes of the tour that have no graphics card of their own.</summary>
+    private static byte[] Waves(int width, int height, double shift)
+    {
+        var rgb = new byte[width * height * 3];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                var (u, v) = (x / (double)width * 3, y / (double)height * 2);
+                var light = .2 + .8 * Math.Pow(Math.Sin(u * 2 + shift + Math.Sin(v * 2.3 + shift) * 1.4) * .5 + .5, 1.6);
+                for (var channel = 0; channel < 3; channel++)
+                    rgb[(y * width + x) * 3 + channel] = (byte)(255 * light * (.5 + .5 * Math.Cos(shift + u * .35 + v * .2 + channel * 2.1)));
+            }
+        return rgb;
     }
 }

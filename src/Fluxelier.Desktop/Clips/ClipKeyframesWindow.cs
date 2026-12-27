@@ -137,7 +137,6 @@ public sealed partial class MainWindow
         try
         {
             var window = new ClipKeyframesWindow(clip);
-            AttachBlackoutShortcut(window);
             if (await window.ShowToolDialog<ClipKeyframesWindow.Edit?>(this) is { } edit && ReferenceEquals(project,_engine.Project) && CanEdit(revision))
                 SetStatus(_engine.SetClipKeyframes(layer,clip,expected,edit.Target.EffectId,edit.Target.Key,edit.Track)
                     ? "Clip keyframes updated · Undo available" : "The clip or target changed, or all eight tracks are in use.");

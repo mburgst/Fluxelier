@@ -162,8 +162,8 @@ internal sealed partial class NodeCard
     private string Numbers(NodeState state, NodeRenderStatus? output)
     {
         var lines = new List<string> { $"Last answer {Client.StatusAgeMs / 1000:0.0} s ago" + (Client.LastRequestMs is { } answer ? $", after {answer:0} ms" : "") };
-        if (output is not null) lines.Add($"{output.Name}: {output.Width} × {output.Height}, {output.Fps:0.0} fps, last picture {output.FrameAgeMs / 1000:0.0} s ago, {output.CpuMedianMs:0.0} ms per picture ({output.CpuP95Ms:0.0} ms at most in 95 %), {output.EffectPasses} effect passes");
-        if (_history.Count > 1) lines.Add($"Last {_history.Count} s: {_history.Min(entry => entry.Fps):0} to {_history.Max(entry => entry.Fps):0} fps, up to {_history.Max(entry => entry.Milliseconds):0.0} ms per picture");
+        if (output is not null) lines.Add($"{output.Name}: {output.Width} × {output.Height}, {output.Fps:0.0} fps, last picture {output.FrameAgeMs / 1000:0.0} s ago, {output.EffectPasses} effect passes. A picture takes {output.CpuMedianMs:0.0} ms of work, 95 % stay below {output.CpuP95Ms:0.0} ms");
+        if (_history.Count > 1) lines.Add($"Last {_history.Count} s: {_history.Min(entry => entry.Fps):0} to {_history.Max(entry => entry.Fps):0} fps, at most {_history.Max(entry => entry.Milliseconds):0.0} ms of work");
         foreach (var decoder in state.Health?.Decoders ?? [])
             lines.Add($"{decoder.Layer} · {decoder.Clip}: " + (decoder.Error ?? $"{(decoder.Ended ? "ended" : decoder.Paused ? "paused" : "running")}, {decoder.Frames} pictures read, {decoder.PipeWaitMs:0.0} ms wait"));
         if (!IsPresentation) lines.Add($"Launch grid {state.Quantization}, {state.Queued} queued");

@@ -58,10 +58,23 @@ public sealed partial class MainWindow
         SetStatus(locked ? "Edits locked · launch, Stop, cues, faders, MIDI beat presets and F12 available." : "Edits unlocked.");
     }
 
-    private void AttachBlackoutShortcut(Window window) => window.AddHandler(KeyUpEvent, (_, e) =>
+    /// <summary>
+    /// Keys that work in every window of the program, not only in this one: F12 for the blackout, and Undo and Redo where changes count at
+    /// once. Dialogs with a draft of their own only get the blackout.
+    /// </summary>
+    internal void ShareKeys(Window window, bool undo = false)
     {
-        if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
-        _engine.Execute(new(ControlAction.Blackout));
-        e.Handled = true;
-    }, RoutingStrategies.Tunnel);
+        window.AddHandler(KeyUpEvent, (_, e) =>
+        {
+            if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
+            _engine.Execute(new(ControlAction.Blackout));
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        if (undo) window.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Key is not (Key.Z or Key.Y) || window.FocusManager?.GetFocusedElement() is TextBox) return;
+            RestoreEdit(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            e.Handled = true;
+        });
+    }
 }

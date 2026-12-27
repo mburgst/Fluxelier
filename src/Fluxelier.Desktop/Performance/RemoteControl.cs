@@ -45,7 +45,6 @@ public sealed partial class MainWindow
         if (_remoteWindow is not null) { _remoteWindow.Activate(); return; }
         var window = new RemoteControlWindow(this);
         _remoteWindow = window;
-        AttachBlackoutShortcut(window);
         window.Closed += (_, _) => _remoteWindow = null;
         window.ShowTool(this);
     }

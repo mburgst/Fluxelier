@@ -138,12 +138,6 @@ internal sealed partial class ShowWindow : Window
         corner.HorizontalAlignment=HorizontalAlignment.Right; corner.VerticalAlignment=VerticalAlignment.Top;
         Content=new Grid { Margin=new Thickness(20,12,20,14),Children={ Sections,corner } };
         CueList.SelectionChanged+=(_,_)=> { if(!_refreshing && SelectedId is { } id)_engine.SelectCue(id); };
-        AddHandler(KeyUpEvent, (_, e) =>
-        {
-            if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
-            _engine.Execute(new(ControlAction.Blackout));
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
         void RefreshLock()
         {
             var locked = _engine.PerformanceLocked;
@@ -316,7 +310,7 @@ public sealed partial class MainWindow
             _showWindow=new(_engine,_media,_thumbnails,RefreshVisibleThumbnails,Learn,()=>_selectedSlot);
             _showWindow.Closed+=(_,_)=> { _showWindow=null; RefreshVisibleThumbnails(); };
             RefreshVisibleThumbnails();
-            _showWindow.ShowTool(this);
+            _showWindow.ShowTool(this, undo: true);
         }
         else _showWindow.Activate();
     }

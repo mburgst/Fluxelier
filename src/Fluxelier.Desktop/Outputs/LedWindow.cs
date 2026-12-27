@@ -25,7 +25,6 @@ public sealed partial class MainWindow
         if (_ledWindow is not null) { _ledWindow.Activate(); return; }
         var window = new LedWindow(this);
         _ledWindow = window;
-        AttachBlackoutShortcut(window);
         window.Closed += (_, _) => _ledWindow = null;
         window.ShowTool(this);
     }

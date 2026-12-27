@@ -90,7 +90,7 @@ public sealed partial class MainWindow
 
     private void PrepareOutputWindow(Window window)
     {
-        AttachBlackoutShortcut(window);
+        ShareKeys(window);
         window.KeyDown += (_, args) =>
         {
             if (args.Key is not (Key.F11 or Key.Escape)) return;

@@ -55,10 +55,9 @@ public sealed partial class MainWindow
         ToolTip.SetTip(load, "Adds the mappings of a file to this set");
         ToolTip.SetTip(save, "Saves these mappings for another set");
         _midiMappingsWindow = new(_engine, RestoreEdit, map, load, save);
-        AttachBlackoutShortcut(_midiMappingsWindow);
         _midiMappingsWindow.Closed += (_, _) => _midiMappingsWindow = null;
         _midiMappingsWindow.ShowMappings(target);
-        _midiMappingsWindow.ShowTool(this);
+        _midiMappingsWindow.ShowTool(this, undo: true);
     }
 
     private void CancelMidiLearn()

@@ -110,7 +110,6 @@ public sealed partial class MainWindow
             }
         }
         var window = _matrixClipFinder = new MatrixClipFinder(hits.ToArray());
-        AttachBlackoutShortcut(window);
         Guid? result;
         try { result = await window.ShowToolDialog<Guid?>(this); }
         finally { _matrixClipFinder = null; }

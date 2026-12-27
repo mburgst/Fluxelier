@@ -69,12 +69,6 @@ internal sealed class CuePreviewWindow : Window
         Ui.Place(panel, new Border { Background = Ui.Brush("#000000"), ClipToBounds = true, Child = Surface }, 0, 1);
         Ui.Place(panel, footer, 0, 2);
         Content = panel;
-        AddHandler(KeyUpEvent, (_, e) =>
-        {
-            if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
-            owner.Execute(new(ControlAction.Blackout));
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     internal void RefreshRenderStatus()

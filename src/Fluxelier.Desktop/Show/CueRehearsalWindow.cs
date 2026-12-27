@@ -79,12 +79,6 @@ internal sealed class CueRehearsalWindow : Window
             _engine.Changed -= Changed;
             Cleanup = Drain();
         };
-        AddHandler(KeyUpEvent, (_, e) =>
-        {
-            if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
-            owner.Execute(new(ControlAction.Blackout));
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     private void Changed(ChangeKind kind)

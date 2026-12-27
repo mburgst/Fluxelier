@@ -712,7 +712,6 @@ public sealed partial class MainWindow
             var mode = project.Mode;
             var original = clip.Framing;
             var dialog = new CameraMoveWindow(clip, canvas, _media.FfmpegPath, project.TempoBpm, mode);
-            AttachBlackoutShortcut(dialog);
             var edit = await dialog.ShowToolDialog<CameraMoveWindow.Edit?>(this);
             await dialog.Cleanup;
             if (edit is null) return;

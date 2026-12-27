@@ -90,7 +90,6 @@ public sealed partial class MainWindow
         {
             if (kind == ChangeKind.Structure && !ReferenceEquals(project, _engine.Project)) window.Close();
         }
-        AttachBlackoutShortcut(window);
         _engine.Changed += CheckProject;
         window.Closed += (_, _) => { _engine.Changed -= CheckProject; _oscWindow = null; };
         _oscWindow = window;

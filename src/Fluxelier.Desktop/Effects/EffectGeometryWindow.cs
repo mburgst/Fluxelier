@@ -115,7 +115,7 @@ internal sealed class EffectGeometryPad(EffectKind kind, EffectGeometry initial,
 
 internal sealed class EffectGeometryWindow : Window
 {
-    internal EffectGeometryWindow(EffectKind kind, EffectGeometry starting, Bitmap bitmap, Action blackout)
+    internal EffectGeometryWindow(EffectKind kind, EffectGeometry starting, Bitmap bitmap)
     {
         var effect = EffectCatalog.Get(kind).Name;
         Title = effect + " · Position on image";
@@ -137,12 +137,6 @@ internal sealed class EffectGeometryWindow : Window
         cancel.IsCancel = true;
         Ui.Place(grid, Ui.Columns("*,Auto,Auto", readout, cancel, Ui.Button("Apply", () => Close((EffectGeometry?)pad.Value), "primary")), 0, 2);
         Content = grid;
-        AddHandler(KeyUpEvent, (_, e) =>
-        {
-            if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
-            blackout();
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 }
 
@@ -163,7 +157,7 @@ public sealed partial class MainWindow
             if (_closing || !ReferenceEquals(project, _engine.Project) || !CanEdit(editRevision) ||
                 !ReferenceEquals(effect, _engine.FindEffect(effect.Id))) return;
             using var bitmap = Ui.BitmapFromPixels(input);
-            var window = new EffectGeometryWindow(effect.Kind, geometry, bitmap, () => _engine.Execute(new(ControlAction.Blackout)));
+            var window = new EffectGeometryWindow(effect.Kind, geometry, bitmap);
             if (await window.ShowToolDialog<EffectGeometry?>(this) is { } next && CanEdit(editRevision) && ReferenceEquals(project, _engine.Project))
                 SetStatus(_engine.ApplyEffectGeometry(effect, geometry, next) ? "Effect position applied · Undo available" : "Effect position changed. Open the editor again.");
         }

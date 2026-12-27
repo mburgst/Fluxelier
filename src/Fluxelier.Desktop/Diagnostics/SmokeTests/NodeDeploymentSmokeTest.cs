@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using Avalonia;
 using Avalonia.Controls;
@@ -23,10 +22,8 @@ public sealed partial class MainWindow
         var fixture=new MixerEngine(); var row=fixture.Project.Layers[0]; fixture.Project.Name="Stage D media set";
         fixture.SetClip(row.Id,0,new() { Name="Green excerpt",Kind=SourceKind.Video,Source=Path.Combine(directory,"clip-ranges.mkv"),Playback=new(1,2) });
         var (still,moving,gradient)=(Path.Combine(directory,"node-still.png"),Path.Combine(directory,"node-moving.gif"),Path.Combine(directory,"node-gradient.frag"));
-        foreach(var (path,input) in new[] { (still,"color=orange:s=96x54:d=0.04"),(moving,"testsrc=s=96x54:r=5:d=1") }) {
-            using var ffmpeg=Process.Start(new ProcessStartInfo(_media.FfmpegPath!,["-loglevel","error","-nostdin","-f","lavfi","-i",input,"-y",path]) { UseShellExecute=false,CreateNoWindow=true })!;
-            await ffmpeg.WaitForExitAsync(); Check(ffmpeg.ExitCode==0,"Generated media for the set: "+Path.GetFileName(path));
-        }
+        foreach(var (path,input) in new[] { (still,"color=orange:s=96x54:d=0.04"),(moving,"testsrc=s=96x54:r=5:d=1") })
+            await ExternalProcess.RunAsync(_media.FfmpegPath!,["-loglevel","error","-nostdin","-f","lavfi","-i",input,"-y",path],directory,TimeSpan.FromSeconds(20));
         await File.WriteAllTextAsync(gradient,"void mainImage(out vec4 c,in vec2 p) { vec2 uv=p/iResolution.xy; c=vec4(uv.x,1.-uv.y,0.,1.); }");
         fixture.SetClip(row.Id,1,MediaImport.FromFile(still)); fixture.SetClip(row.Id,2,MediaImport.FromFile(moving)); fixture.SetClip(row.Id,3,MediaImport.FromFile(gradient));
         var deploymentOutputs=OutputConfiguration.ThreeScreens() with { CanvasWidth=640,CanvasHeight=360 };

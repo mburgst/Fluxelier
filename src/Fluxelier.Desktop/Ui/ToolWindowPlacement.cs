@@ -8,9 +8,10 @@ internal static class ToolWindowPlacement
     // Width and Height describe the client area. Reserve room for the Windows frame and title bar.
     private static readonly Size FrameAllowance = new(16, 48);
 
-    internal static void ShowTool(this Window window, Window owner)
+    /// <param name="undo">For a window whose changes count at once: Undo and Redo work in it, too.</param>
+    internal static void ShowTool(this Window window, Window owner, bool undo = false)
     {
-        Prepare(window, owner);
+        Prepare(window, owner, undo);
         window.Show(owner);
     }
 
@@ -18,13 +19,15 @@ internal static class ToolWindowPlacement
 
     internal static Task<TResult> ShowToolDialog<TResult>(this Window window, Window owner)
     {
-        Prepare(window, owner);
+        Prepare(window, owner, undo: false);
         return window.ShowDialog<TResult>(owner);
     }
 
-    private static void Prepare(Window window, Window owner)
+    private static void Prepare(Window window, Window owner, bool undo)
     {
         window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        for (WindowBase? parent = owner; parent is not null; parent = parent.Owner)
+            if (parent is MainWindow main) { main.ShareKeys(window, undo); break; }
         if ((owner.Screens.ScreenFromWindow(owner) ?? owner.Screens.Primary) is not { } screen) return;
 
         ConstrainInitialSize(window, screen.WorkingArea, screen.Scaling);

@@ -35,7 +35,7 @@ internal sealed partial class NodesWindow : Window
     };
     private readonly WrapPanel _launchers = new() { ItemSpacing = 6, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _add, _stopAll, _blackout, _cancelQueued;
-    private readonly Control _bar;
+    private readonly Control _header, _bar;
     private readonly Control[] _bars;
     private readonly TabControl _tabs;
     private bool _closed, _showing;
@@ -70,10 +70,9 @@ internal sealed partial class NodesWindow : Window
         _bar = Ui.Card(bars, 10);
         _list.SizeChanged += (_, _) => Arrange();
 
-        var header = Ui.Columns("Auto,*,Auto", _pages, new Panel(), Ui.Row(_add, _stopAll, _blackout));
-        header.MinHeight = 40;
+        _header = Ui.Columns("Auto,*,Auto", _pages, new Panel(), Ui.Row(_add, _stopAll, _blackout));
         var control = new Grid { RowDefinitions = new("Auto,Auto,*,Auto"), RowSpacing = 10, Margin = new Thickness(0, 12, 0, 0) };
-        Ui.Place(control, header, 0);
+        Ui.Place(control, _header, 0);
         Ui.Place(control, _bar, 0, 1);
         var cards = Ui.Stack(_pairing, _list);
         cards.Spacing = Gap;
@@ -174,7 +173,7 @@ internal sealed partial class NodesWindow : Window
     {
         if (_closed) return;
         var ticked = Ticked();
-        _pages.IsVisible = _add.IsVisible = _stopAll.IsVisible = _blackout.IsVisible = _bar.IsVisible = _cards.Count > 0;
+        _header.IsVisible = _bar.IsVisible = _cards.Count > 0;
         _stopAll.IsEnabled = _blackout.IsEnabled = _master.IsEnabled = ticked.Length > 0;
         _launchers.IsEnabled = ticked.Any(card => !card.IsPresentation);
         _blackout.Classes.Set("active", ticked.Length > 0 && ticked.All(card => card.Client.State.Blackout));

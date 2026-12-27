@@ -254,7 +254,7 @@ public sealed partial class MainWindow
             (OpenShortcuts, window => window is ShortcutsWindow, "Close"),
             (OpenSpoutIo, window => window is SpoutIoWindow, "Close"),
             (OpenVirtualCamera, window => ReferenceEquals(window,_virtualCameraWindow), "Close"),
-            (() => new ClipCuePointsWindow(video, () => true, _ => false, _ => false, () => { }).ShowTool(this),
+            (() => new ClipCuePointsWindow(video, () => true, _ => false, _ => false).ShowTool(this),
                 window => window is ClipCuePointsWindow, "Close"),
             (() => new ClipKeyframesWindow(video).ShowTool(this), window => window is ClipKeyframesWindow, "Cancel"),
             (() => new ClipFramingWindow(video, (1920,1080)).ShowTool(this), window => window is ClipFramingWindow, "Cancel"),
@@ -263,7 +263,7 @@ public sealed partial class MainWindow
             (() => new RetroPaletteDeleteWindow(palette.Name).ShowTool(this), window => window is RetroPaletteDeleteWindow, "Cancel"),
             (() => new RetroPalettePackageWindow([palette],palette).ShowTool(this), window => window is RetroPalettePackageWindow, "Cancel"),
             (() => new PresetDetailsWindow(EffectPresetCatalog.All[0],"").ShowTool(this), window => window is PresetDetailsWindow, "Cancel"),
-            (() => new EffectGeometryWindow(EffectKind.Vignette,new(.5,.5,.5,.5),bitmap,() => { }).ShowTool(this),
+            (() => new EffectGeometryWindow(EffectKind.Vignette,new(.5,.5,.5,.5),bitmap).ShowTool(this),
                 window => window is EffectGeometryWindow, "Cancel")
         };
         foreach (var (open,match,closeLabel) in cases)

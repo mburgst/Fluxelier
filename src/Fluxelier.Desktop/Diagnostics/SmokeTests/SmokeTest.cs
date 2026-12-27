@@ -177,6 +177,10 @@ public sealed partial class MainWindow
             }
             if (Program.SmokeScope == "presentation")
             {
+                // The complete suite has these two already.
+                foreach (var (name, picture, format) in new[] { ("demo-video.mp4", "testsrc2=size=640x360:rate=30:d=3", new[] { "-c:v", "mpeg4", "-q:v", "3" }),
+                    ("media-composite-alpha.mkv", "color=red@0.5:s=640x360:r=30:d=0.2,format=rgba", ["-c:v", "ffv1", "-pix_fmt", "bgra"]) })
+                    await ExternalProcess.RunAsync(_media.FfmpegPath!, ["-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", picture, .. format, "-y", Path.Combine(reportDirectory, name)], reportDirectory, TimeSpan.FromSeconds(20));
                 OpenOutput();
                 await VerifyPresentation(checks, reportDirectory);
                 await WriteSuccess();
