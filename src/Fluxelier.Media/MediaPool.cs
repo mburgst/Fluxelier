@@ -36,17 +36,16 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         PruneLoops(project);
         foreach(var id in _outgoing.Keys.ToArray())
             if(project.Layers.FirstOrDefault(l=>l.Id==id) is not { } layer || !ReferenceEquals(layer.Transition,_outgoing[id].Transition) ||
-                _outgoing[id].Entry.Resolution!=project.Resolution && _outgoing[id].Entry.Clip.Framing is null) { Retire(_outgoing[id].Entry.Source, id); _outgoing.Remove(id); }
+                !_outgoing[id].Entry.HasFormatOf(project)) { Retire(_outgoing[id].Entry.Source, id); _outgoing.Remove(id); }
         foreach (var id in _sources.Keys.ToArray())
         {
             var layer = project.Layers.FirstOrDefault(l => l.Id == id); var current = _sources[id];
             if (ReferenceEquals(layer, current.Layer) && ReferenceEquals(layer?.ActiveClip, current.Clip) &&
-                layer.PlaybackRevision == current.Revision && current.Clip.Source == current.Path &&
-                (project.Resolution == current.Resolution || current.Clip.Framing is not null)) continue;
+                layer.PlaybackRevision == current.Revision && current.Clip.Source == current.Path && current.HasFormatOf(project)) continue;
             var rolling = _beatSlices.Remove(id);
             if(layer?.Transition is { } t && ReferenceEquals(t.Clip,current.Clip) && t.Revision==current.Revision &&
                 t.Source==current.Path && (rolling || PlaylistSettings.PlaybackFor(project.Mode, t.Clip)==current.Source.Playback) &&
-                (project.Resolution==current.Resolution || current.Clip.Framing is not null)) {
+                current.HasFormatOf(project)) {
                 RemoveLoop(id); current.Source.HoldLoopBoundary(false);
                 if(_outgoing.Remove(id,out var previous))Retire(previous.Entry.Source, id);
                 _outgoing[id]=(t,current);
@@ -66,7 +65,7 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
             if(source is null && !HasCleanupRoom)continue;
             source ??=Create(clip,project.Resolution,layer.HoldsFrame,project.Mode, layer.Id);
             var file = FileRevision.For(clip);
-            _sources[layer.Id]=new(layer,clip,clip.Source,layer.PlaybackRevision,project.Resolution,source,file,
+            _sources[layer.Id]=new(layer,clip,clip.Source,layer.PlaybackRevision,project.Resolution,project.IsPortrait(layer),source,file,
                 source.InputPath == clip.Source ? file : FileRevision.ForPath(source.InputPath));
         }
         foreach (var entry in _sources.Values)
@@ -104,7 +103,8 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         var decode = playback == clip.Playback && input == clip.Source ? clip : clip with { Playback = playback, Source = input };
         var readAhead = OperatingSystem.IsWindows() && mode == SetMode.Vj && resolution == MediaResolution.FullHD1080 &&
             clip.Kind == SourceKind.Video && clip.Framing is null;
-        var settings = DecodeSettings.For(resolution) with
+        var portrait = feed is { } id && _project is { } project && project.Layers.FirstOrDefault(layer => layer.Id == id) is { } owner && project.IsPortrait(owner);
+        var settings = DecodeSettings.For(resolution, portrait) with
         {
             NativeSize = clip.Framing is not null,
             // Both FFmpeg pipes block their reader on Windows. Eight clips with prepared successors would hold up to
@@ -312,9 +312,11 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     }
     internal ModelDepthWorker Depth { get; } = new();
     private sealed record DecoderRetirement(long Generation, Guid? Feed, Task Completion);
-    private sealed record PlaybackSource(LayerState Layer, ClipDefinition Clip, string Path, long Revision, MediaResolution Resolution,
+    private sealed record PlaybackSource(LayerState Layer, ClipDefinition Clip, string Path, long Revision, MediaResolution Resolution, bool Portrait,
         FfmpegFrameSource Source,FileRevision File,FileRevision InputFile)
     {
+        /// <summary>A clip with a set size and position is decoded in its original size, whatever the set and the feed ask for.</summary>
+        public bool HasFormatOf(MixerProject project) => Clip.Framing is not null || project.Resolution == Resolution && project.IsPortrait(Layer) == Portrait;
         public (Task Generation, long AfterVersion)? PersonMatteRangeBoundary { get; set; }
         public SourceFileCheck Files { get; } = new(Path, File, Source.InputPath, InputFile);
     }

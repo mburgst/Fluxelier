@@ -48,6 +48,7 @@ public sealed partial class MainWindow
             }
             if (Program.SmokeScope == "unattended")
             {
+                await VerifyUprightFeeds(checks, reportDirectory);
                 await VerifyUnattended(checks, reportDirectory);
                 await WriteSuccess();
                 return;
@@ -421,6 +422,7 @@ public sealed partial class MainWindow
             await VerifyCameraMoveEditor(checks, reportDirectory);
             // These load sets of their own and close the outputs.
             await VerifyLiveOperation(checks, reportDirectory);
+            await VerifyUprightFeeds(checks, reportDirectory);
             await VerifyUnattended(checks, reportDirectory);
             await WriteSuccess();
         }

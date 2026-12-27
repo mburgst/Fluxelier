@@ -24,7 +24,7 @@ public sealed class ClipAudition
     private ClipAudition(MixerEngine owner,LayerState layer,ClipDefinition clip)
     {
         _owner=owner; _project=owner.Project; _layer=layer; _original=clip; _template=MixerEngine.CopyClip(clip);
-        if (clip.Framing is not null) _nativeCanvas = _project.Outputs;
+        if (clip.Framing is not null) _nativeCanvas = _project.IsPortrait(layer) ? OutputConfiguration.ForScreen(FeedScreen.Portrait) : _project.Outputs;
         var performance=owner.SamplePerformance(); _template.Effects=clip.Effects.Zip(_template.Effects)
             .Select(pair=>performance.Resolve(pair.First) with { Id = pair.Second.Id }).ToList();
         LayerName=layer.Name; _bpm=_project.TempoBpm;

@@ -28,6 +28,7 @@ public sealed partial class MainWindow
 
     private MixerSurface CreateOutputSurface(Guid? profileId = null) => new(_engine, _media, _clock)
     {
+        FillsScreen = true,
         OutputProfileId = profileId,
         PlaylistFeedId = _engine.Find(_selectedLayer)?.Id,
         MediaSharing = _outputMediaSharing,
@@ -139,11 +140,18 @@ public sealed partial class MainWindow
         {
             OpenOutput();
             _outputSurface!.PlaylistFeedId = feed.Id;
-            window = _outputWindow;
+            window = Shaped(_outputWindow);
         }
-        else window = OpenAdditionalOutput(feed.Id, 540, null, feed.Id);
+        else window = Shaped(OpenAdditionalOutput(feed.Id, 540, null, feed.Id));
         if (window is not null) window.Title = $"{Program.ProductName} · {feed.Name} · F11 fullscreen / Esc windowed";
         return window;
+
+        // A window for an upright screen is upright, too.
+        Window? Shaped(Window? opened)
+        {
+            if (opened is not null && _engine.Project.IsPortrait(feed) && feed.Playlist.Screen == FeedScreen.Portrait) (opened.Width, opened.Height) = (405, 720);
+            return opened;
+        }
     }
 
     private IEnumerable<(Window Window, MixerSurface Surface)> OpenOutputs()

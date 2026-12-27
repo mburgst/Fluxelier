@@ -9,7 +9,7 @@ public sealed partial class MixerSurface
     private D3d11Interop? _presentationUploader;
     private (D3d11Texture Texture, int Width, int Height)? _sparePresentationTexture;
     private PresentationTextureScope? _presentationTextureScope;
-    private readonly record struct PresentationTextureScope(MixerProject Project, Guid Feed, MediaResolution Resolution);
+    private readonly record struct PresentationTextureScope(MixerProject Project, Guid Feed, MediaResolution Resolution, bool Portrait);
     internal bool ForceGlPresentationUploads { get; init; }
     internal long DirectPresentationUploads { get; private set; }
     internal long DirectPresentationTextureAllocations { get; private set; }
@@ -18,7 +18,7 @@ public sealed partial class MixerSurface
     // belongs to this renderer, so it needs neither an export handle nor a cross-context fence.
     private bool TryUploadLocalVideo(TextureState state, int width, int height, byte[] pixels, ref bool changesStorage)
     {
-        if (_presentationResolver is not { } resolve || width > 1920 || height > 1080) return false;
+        if (_presentationResolver is not { } resolve || Math.Max(width, height) > 1920 || Math.Min(width, height) > 1080) return false;
         // Keep a live preview texture through layer-count changes until it is retired.
         var reusePreviewTexture = OptimizeProgramPreview && state.Native is not null && !changesStorage;
         if (engine.Project.Mode != SetMode.Presentation && !_multiLayerPreview && !reusePreviewTexture) return false;

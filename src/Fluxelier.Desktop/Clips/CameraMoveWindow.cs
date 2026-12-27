@@ -697,7 +697,7 @@ public sealed partial class MainWindow
 
     private async Task EditCameraMove()
     {
-        if (_cameraEditorOpen || !CanEdit() || SelectedClip is not { } clip || !ClipFraming.Supports(clip.Kind)) return;
+        if (_cameraEditorOpen || !CanEdit() || SelectedClip is not { } clip || !ClipFraming.Supports(clip.Kind) || _engine.Find(_selectedLayer) is not { } owner) return;
         _cameraEditorOpen = true;
         try
         {
@@ -708,7 +708,7 @@ public sealed partial class MainWindow
             var resource = clip.ResourceId;
             var range = clip.Playback;
             var version = ClipPlaybackWindow.ReadSourceVersion(source);
-            var canvas = project.Outputs.FramingCanvasSize;
+            var canvas = project.FramingCanvas(owner);
             var mode = project.Mode;
             var original = clip.Framing;
             var dialog = new CameraMoveWindow(clip, canvas, _media.FfmpegPath, project.TempoBpm, mode);
@@ -716,7 +716,7 @@ public sealed partial class MainWindow
             var edit = await dialog.ShowToolDialog<CameraMoveWindow.Edit?>(this);
             await dialog.Cleanup;
             if (edit is null) return;
-            var current = ReferenceEquals(project, _engine.Project) && CanEdit(revision) && mode == project.Mode && canvas == project.Outputs.FramingCanvasSize &&
+            var current = ReferenceEquals(project, _engine.Project) && CanEdit(revision) && mode == project.Mode && canvas == project.FramingCanvas(owner) &&
                 source == clip.Source && resource == clip.ResourceId && range == clip.Playback && original == clip.Framing &&
                 ClipPlaybackWindow.ReadSourceVersion(source) == version;
             var framing = (original ?? new ClipFraming()) with { Travel = edit.Move };
