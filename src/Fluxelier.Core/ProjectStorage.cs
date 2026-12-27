@@ -253,6 +253,9 @@ public static class ProjectStorage
                 Calibration=new(),Slices=System.Collections.Immutable.ImmutableArray.CreateRange(p.Slices.Select(s=>s with { Fit=OutputFit.Stretch }))
             }))
         };
+        if (project.Version < 46)
+            project.Outputs = project.Outputs with
+                { Profiles = [.. project.Outputs.Profiles.Select(p => p with { Slices = [.. p.Slices.Select(s => s with { Mesh = null })] })] };
         foreach (var binding in project.MidiBindings)
         {
             if(binding.Target.MacroId is not null && binding.Target.Action!=ControlAction.MacroValue ||

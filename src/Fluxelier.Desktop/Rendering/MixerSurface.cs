@@ -681,6 +681,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         if (_present is not null) _gl.DeleteProgram(_present.Handle);
         ReleaseReducedEffectTargets(); ReleaseShowTargets(); ReleaseMonitorTargets(); ReleaseTemporalHistories(); ReleasePersonTexture();
         ReleasePatchTargets();
+        ReleaseMeshes();
         RetireDepthStages(all: true);
         ReleaseProgramExportTarget();
         ReleaseReadbacks(_recordingReadbacks);
@@ -704,6 +705,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         ResetTextureVisibilityProbe();
         ResetPresentationUploads();
         _gl?.Dispose(); _gl = null; _present = null; _width = 0; _height = 0;
+        ReleaseMeshes();
         RetireDepthStages(all: true);
         ProgramVirtualCamera?.Invalidate();
         ReleaseProgramExportTarget();

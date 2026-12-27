@@ -12,6 +12,21 @@ A set uses either **VJ** or **Presentation**. In Presentation, every matrix row 
 4. **Selected slide** sets the advance condition, the duration, the transition *into* this slide and its own **Schedule**. **After duration** counts from the actual start of the slide. **Clip end** waits for the end of the chosen In/Out range or of the file for video and GIF. With a fixed duration, a shorter video holds its last frame until the change. Each change starts after the previous transition at the earliest.
 5. **Play from start** starts the chosen row at its first slide. **Play from slide** or a click on a matrix tile starts at that position. **Pause**, **Stop feed** and the status display each apply to the chosen feed. **Open feed output** opens a window for this feed. Each feed can have its own, up to four on one computer, and **▾** next to **Open output** lists them all. F11 toggles full screen there. The program preview follows the selected row.
 
+## Upright screens
+
+Menu boards and information screens often hang upright. Choose the **Screen** of a feed under **Playlists → Feed defaults**:
+
+| Screen | When |
+| --- | --- |
+| **Landscape** | The usual 16:9 screen |
+| **Portrait** | Windows shows this screen upright (Settings → Display → Orientation) |
+| **Portrait · turned right** | The screen hangs upright, turned clockwise, but Windows still treats it as landscape |
+| **Portrait · turned left** | The same, turned counterclockwise |
+
+Each feed has its own setting, so an upright menu board and a landscape screen can run from one computer. The turned variants need no change in Windows and work with render nodes, too. They turn the output only. The preview shows the feed the way the audience sees it.
+
+Upright feeds decode their slides at 9:16, with the same number of pixels as a landscape feed: 1080 × 1920 at 1080p. A landscape slide gets black bars above and below. **Size & position** and **Camera move** use the upright canvas. Recording, the virtual camera, Spout and LED lamps keep their 16:9 picture with the feed in the middle. With [output mapping](OUTPUT_MAPPING.md) on, the canvas and the profiles decide instead, and the choice is locked.
+
 ## Playing one feed per node
 
 1. Run Fluxelier 0.53 or later with FFmpeg on the target node. In the Nodes window, explicitly allow it to receive sets and pair the node as usual.
@@ -25,10 +40,12 @@ To let a computer open the set, place its outputs and play without an operator, 
 
 ## Playback and compatibility
 
-The control owner prepares at most the next slide for each running feed. On the change, it takes over that slide's first frame and decoder. During the transition the old slide occupies this additional slot. Feeds with a single still image keep showing it, single videos restart after their end. If the next slide is still loading at the change point, the feed holds the last frame. Decoding errors or a wait of 15 seconds lead to **Blocked**. Explicitly choosing a slide starts the next attempt.
+The control owner prepares at most the next slide for each running feed. On the change, it takes over that slide's first frame and decoder. During the transition the old slide occupies this additional slot. Feeds with a single still image keep showing it, single videos restart after their end. If the next slide is still loading at the change point, the feed holds the last frame.
+
+A slide that cannot be decoded, or that shows nothing for 15 seconds, is left out, and the feed goes on with its other slides. The Playlists window names it. After 30 seconds it gets another chance, so a file on a network drive comes back by itself. If no other slide is left, the feed is **Blocked**: it keeps its last picture and tries again every 30 seconds. Choosing a slide by hand tries at once.
 
 The output renders exactly the chosen feed. Clip, layer and master effects are available, and master/blackout act last. Output profiles provide geometry and color correction. Live cameras, generators and shaders remain available as content in the set and are skipped when a playlist runs.
 
-A slide or feed that is outside its schedule is skipped. If nothing is due, the feed is in the state **Scheduled**, shows black and goes on by itself. Schema 19 stores the set mode, the feed defaults and the settings per placed slide, schema 46 the schedules. Sessions 1–18 open as VJ sets and keep their existing content. Presentation sets and portable packages open stopped. The logged validation uses generated media, independent local render surfaces and paired loopback nodes. [Validation](VALIDATION.md)
+A slide or feed that is outside its schedule is skipped. If nothing is due, the feed is in the state **Scheduled**, shows black and goes on by itself. Schema 19 stores the set mode, the feed defaults and the settings per placed slide, schema 46 the schedules and the screen of a feed. Sessions 1–18 open as VJ sets and keep their existing content. Presentation sets and portable packages open stopped. The logged validation uses generated media, independent local render surfaces and paired loopback nodes. [Validation](VALIDATION.md)
 
 The presentation benchmark measures render and source frame intervals during preloading and simultaneous transitions with 1, 4 and 8 feeds. [Method and results](PERFORMANCE_BENCHMARK.md#presentation)

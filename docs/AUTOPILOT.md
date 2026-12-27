@@ -11,7 +11,7 @@ The autopilot changes the clips by itself, in time with the music. Use it while 
 - **Next** makes the change now.
 - Switching the autopilot off leaves the running clips alone.
 
-You stay in charge. A clip that you launch by hand starts at once, and the autopilot waits one full round before it goes on from there. A layer that you stop with **■** stays empty until you start something on it. While a clip is queued, a cue is running or a layer is paused, the autopilot waits.
+You stay in charge. A clip that you launch by hand starts at once and gets its own time: a new round in seconds, or in beats at least half a round, up to the next common point. Then the autopilot goes on from there. A layer that you stop with **■** stays empty until you start something on it. While a clip is queued, a cue is running or a layer is paused, the autopilot waits.
 
 The autopilot is a live control. It is not saved with the set, it is not an undo step, and it stops with **Stop all**, when another set is opened and when the mode changes.
 

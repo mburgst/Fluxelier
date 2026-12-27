@@ -34,6 +34,7 @@ At every start, a countdown leaves time to cancel. Then Fluxelier opens the set,
 
 - **Screens** are recognized by model, size and position. If Windows numbers them differently after a restart, the outputs still find theirs. The output of a screen that is not connected yet opens as soon as it is switched on.
 - **Network drives** often appear some time after the sign-in. Fluxelier waits for the file for up to ten minutes.
+- **Broken files** do not stop a feed. It leaves the slide out, goes on with the others and tries again after 30 seconds.
 - **After a crash**, Fluxelier starts again by itself, after 3 seconds and with longer pauses if it keeps failing. Closing the window ends this.
 - **Sleep.** Windows keeps the screens on while an output window is open. This applies to every output, not only to the unattended start.
 
@@ -41,7 +42,7 @@ These settings belong to the computer and not to the set. The entry for the Wind
 
 ## Several screens on one computer
 
-In Presentation mode, each feed can have its own output window: **▾** next to **Open output** lists the feeds, and **Open feed output** in Playlists does the same. Up to four windows can be open.
+In Presentation mode, each feed can have its own output window: **▾** next to **Open output** lists the feeds, and **Open feed output** in Playlists does the same. Up to four windows can be open. Screens that hang upright have [their own setting](PRESENTATION.md#upright-screens).
 
 ## Limits
 

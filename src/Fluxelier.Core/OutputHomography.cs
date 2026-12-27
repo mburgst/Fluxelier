@@ -8,6 +8,16 @@ public sealed record OutputHomography(double A,double B,double C,double D,double
         var w=G*point.X+H*point.Y+1;
         return new((A*point.X+B*point.Y+C)/w,(D*point.X+E*point.Y+F)/w);
     }
+    /// <summary>The way back, from a point of the unit rectangle to the output, as x·w, y·w and w. Behind the horizon w is not positive.</summary>
+    public (double X, double Y, double W) Place(OutputPoint point)
+    {
+        // The adjugate matrix is the inverse up to a factor. Its sign makes w positive inside the quad.
+        double x = (E - F * H) * point.X + (C * H - B) * point.Y + B * F - C * E;
+        double y = (F * G - D) * point.X + (A - C * G) * point.Y + C * D - A * F;
+        double w = (D * H - E * G) * point.X + (B * G - A * H) * point.Y + A * E - B * D;
+        var sign = Math.Sign((D * H - E * G + B * G - A * H) / 2 + A * E - B * D);
+        return (x * sign, y * sign, w * sign);
+    }
     public static bool TryCreate(OutputQuad quad,out OutputHomography result)
     {
         result=new(1,0,0,0,1,0,0,0); if(!quad.IsValid)return false;

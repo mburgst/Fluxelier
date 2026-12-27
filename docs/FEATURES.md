@@ -48,6 +48,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 - **Phone remote control.** A phone scans a code and controls clips, faders, cues and feeds in its browser, inside your network and with signed commands. [Phone remote control](REMOTE_CONTROL.md)
 - **LED lamps.** Strips and matrices with WLED or an Art-Net controller show a part of Program. [LED lamps](LED_LAMPS.md)
 - **Several feeds on one computer.** Every feed can have its own output window. **▾** next to **Open output** lists them. [Presentation mode](PRESENTATION.md)
+- **Upright screens.** Each feed can be portrait, also on a screen that Windows treats as landscape. [Upright screens](PRESENTATION.md#upright-screens)
 - **20 transitions** for the layers of a VJ set and for playlists: dissolves, wipes, movements and patterns. [Transitions](SHOW_PLAYBACK.md#transitions)
 - **Adjustment clips.** **New adjustment clip** in the menu of an empty tile creates a clip whose effects change everything below its layer. [Adjustment clips](EFFECTS.md#adjustment-clips)
 - **Start behavior and solo.** Clips play when launched, run while they are held, or start and stop with the same press. **S** shows single layers. [How a clip starts](CLIP_MATRIX.md#how-a-clip-starts)

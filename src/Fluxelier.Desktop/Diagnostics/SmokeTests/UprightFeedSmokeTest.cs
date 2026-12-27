@@ -59,6 +59,7 @@ public sealed partial class MainWindow
         fixture.SetClip(feed.Id, 1, MediaImport.FromFile(video));
         fixture.SetProjectMode(SetMode.Presentation);
         fixture.SetPlaylistDefaults(feed.Id, new(StillSeconds: 600, TransitionStyle.Cut));
+        CloseOutputs();
         _engine.Load(fixture.Project);
         feed = _engine.Find(feed.Id)!;
         Select(feed.Id, 0, false);

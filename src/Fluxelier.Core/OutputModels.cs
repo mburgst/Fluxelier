@@ -61,6 +61,8 @@ public sealed record OutputSlice
     public OutputFit Fit { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OutputPolygonMask? Mask { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OutputMesh? Mesh { get; init; }
 }
 public sealed record OutputProfile
 {
@@ -95,7 +97,7 @@ public sealed record OutputConfiguration
             foreach(var slice in profile.Slices)
                 if(slice is null || slice.Id==Guid.Empty || !ids.Add(slice.Id) || !ShowState.ValidName(slice.Name) || slice.Source?.IsValid!=true ||
                     slice.Destination?.IsValid!=true || slice.QuarterTurns is <0 or >3 || !Enum.IsDefined(slice.Fit) ||
-                    slice.Mask is { IsValid: false } || !OutputHomography.TryCreate(slice.Destination,out _))return false;
+                    slice.Mask is { IsValid: false } || slice.Mesh is { IsValid: false } || !OutputHomography.TryCreate(slice.Destination,out _))return false;
         }
         return true;
     }
