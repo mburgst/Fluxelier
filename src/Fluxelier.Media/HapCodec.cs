@@ -1,4 +1,7 @@
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Fluxelier.Media;
 
@@ -191,6 +194,8 @@ internal static class SnappyBlock
         }
         if (length < 0 || length > target.Length) throw HapCodec.Damaged();
         target = target[..length];
+        ref var input = ref MemoryMarshal.GetReference(source);
+        ref var output = ref MemoryMarshal.GetReference(target);
         var written = 0;
         while (read < source.Length)
         {
@@ -210,7 +215,10 @@ internal static class SnappyBlock
                     }
                     count++;
                     if (count <= 0 || count > source.Length - read || count > length - written) throw HapCodec.Damaged();
-                    source.Slice(read, count).CopyTo(target[written..]);
+                    // Most pieces are short. A whole vector is quicker than an exact copy, and the next piece overwrites what is too much.
+                    if (count <= 16 && source.Length - read >= 16 && length - written >= 16)
+                        Vector128.LoadUnsafe(ref input, (nuint)read).StoreUnsafe(ref output, (nuint)written);
+                    else source.Slice(read, count).CopyTo(target[written..]);
                     (read, written) = (read + count, written + count);
                     continue;
                 case 1:
@@ -229,7 +237,12 @@ internal static class SnappyBlock
                     break;
             }
             if (distance <= 0 || distance > written || count > length - written) throw HapCodec.Damaged();
-            if (distance >= count) target.Slice(written - distance, count).CopyTo(target[written..]);
+            var spare = length - written - count;
+            if (distance >= 16 && spare >= 15)
+                for (var index = 0; index < count; index += 16) Vector128.LoadUnsafe(ref output, (nuint)(written - distance + index)).StoreUnsafe(ref output, (nuint)(written + index));
+            else if (distance >= 8 && spare >= 7)
+                for (var index = 0; index < count; index += 8)
+                    Unsafe.WriteUnaligned(ref Unsafe.Add(ref output, written + index), Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref output, written - distance + index)));
             // The copy reaches into its own output, which repeats a short pattern.
             else for (var index = 0; index < count; index++) target[written + index] = target[written - distance + index];
             written += count;

@@ -18,8 +18,9 @@ public sealed class FfmpegFrameSource : IDisposable
     private MediaTimeline? _mediaTimeline;
     private sealed record BeatRun(BeatLoopClock Clock, long FirstPass);
     // One FFmpeg run: a forward range, one chunk of a reverse range, or the whole file in FFmpeg's own loop.
+    // The textures of a Hap movie are read here, so its passes have no process.
     private readonly record struct Segment(bool Backwards, double Start, double? Stop, bool NativeLoop);
-    private sealed record Pass(Segment Segment, Process Process, Task<string> Errors);
+    private sealed record Pass(Segment Segment, Process? Process, Task<string> Errors);
     // Starting FFmpeg and seeking to In takes a few hundred milliseconds under load.
     private const double PrepareNextPassSeconds = 1;
     private BeatRun? _beatRun;
@@ -29,6 +30,10 @@ public sealed class FfmpegFrameSource : IDisposable
     private double _mediaPosition;
     private double _sourceSeconds = double.NaN;
     private Task<double?>? _fileSeconds;
+    private HapMovie? _movie;
+    private bool _movieSearched;
+    private volatile bool _takesTextures;
+    private double _frameRate;
     public double MediaPositionSeconds=>Volatile.Read(ref _mediaPosition);
     internal double SourceSeconds => Volatile.Read(ref _sourceSeconds);
     internal void SetEffectiveSpeed(double speed) => Volatile.Write(ref _speed,speed);
@@ -36,7 +41,9 @@ public sealed class FfmpegFrameSource : IDisposable
     public MediaTimeline? SharedMediaTime=>Volatile.Read(ref _mediaTimeline);
     public void SetMediaTime(MediaTimeline timeline)=>Volatile.Write(ref _mediaTimeline,timeline);
     public void ReleaseMediaTime(MediaTimeline expected)=>Interlocked.CompareExchange(ref _mediaTimeline,null,expected);
-    public double PositionSeconds=>Math.Max(0,Interlocked.Read(ref _passFrames)-1)/(double)_settings.FramesPerSecond;
+    public double PositionSeconds=>Math.Max(0,Interlocked.Read(ref _passFrames)-1)/Volatile.Read(ref _frameRate);
+    /// <summary>The frames are textures of a Hap movie.</summary>
+    internal bool GivesTextures => _takesTextures && Volatile.Read(ref _movie) is not null;
     public void HoldLoopBoundary(bool hold)=>_holdLoopBoundary=hold;
     public bool AtLoopBoundary=>_atLoopBoundary;
     internal long NextBeatPass => Volatile.Read(ref _beatRun) is { } run
@@ -67,6 +74,8 @@ public sealed class FfmpegFrameSource : IDisposable
         bool measureFileFrames, double tempoBpm = 120)
     {
         _paused = paused; _settings = settings ?? new(640, 360);
+        _takesTextures = _settings.TakesTextures && clip.Kind == SourceKind.Video && _settings is { NativeSize: false, ScaleWholeSource: false };
+        _frameRate = _settings.FramesPerSecond;
         // An upright feed swaps both sides.
         var (shorter, longer) = _settings.Width < _settings.Height ? (_settings.Width, _settings.Height) : (_settings.Height, _settings.Width);
         if (shorter is < 16 or > DecodeSettings.MaximumHeight || longer > DecodeSettings.MaximumWidth ||
@@ -106,6 +115,7 @@ public sealed class FfmpegFrameSource : IDisposable
 
     private double? FileSeconds()
     {
+        if (GivesTextures) return _movie!.Seconds;
         if (_fileSeconds is null)
         {
             var stop = _stop.Token;
@@ -154,6 +164,21 @@ public sealed class FfmpegFrameSource : IDisposable
             _runStop?.Cancel(); TryKill(_process); StartRun();
         }
     }
+    /// <summary>An analysis of the picture needs ordinary pixels. The clip goes on from where it is.</summary>
+    internal void GivePixels()
+    {
+        if (!_takesTextures) return;
+        lock (_processLock)
+        {
+            if (_disposed || !_takesTextures) return;
+            var restart = GivesTextures;
+            _takesTextures = false;
+            if (!restart) return;
+            _runStop?.Cancel();
+            StartRun(SharedMediaTime is null && double.IsFinite(SourceSeconds) ? SourceSeconds : null);
+        }
+    }
+
     internal bool JumpTo(double seconds)
     {
         lock (_processLock)
@@ -244,11 +269,12 @@ public sealed class FfmpegFrameSource : IDisposable
                 return;
             }
         }
-        var (frameWidth, frameHeight) = _nativeSize ?? (Frame.Width, Frame.Height);
+        var movie = _takesTextures ? OpenMovie() : null;
+        var (frameWidth, frameHeight) = movie is null ? _nativeSize ?? (_settings.Width, _settings.Height) : (movie.Width, movie.Height);
         var samples = Frame.DecodeSamples;
         if (samples is not null) Volatile.Write(ref samples.WorkerStarted, Stopwatch.GetTimestamp());
         var temporal = ClipPlayback.Supports(_clip.Kind);
-        var wholeSourceLoop = temporal && playback is { Mode: ClipPlayMode.Loop, InSeconds: 0, OutSeconds: null, Direction: ClipDirection.Forward };
+        var wholeSourceLoop = movie is null && temporal && playback is { Mode: ClipPlayMode.Loop, InSeconds: 0, OutSeconds: null, Direction: ClipDirection.Forward };
         var beatSynchronized = playback.LoopBeats is not null;
         var beatRange = playback.OutSeconds.GetValueOrDefault() - playback.InSeconds;
         // Video is scaled in its own pixel format and converted once at the final size, after the temporal filters.
@@ -268,18 +294,27 @@ public sealed class FfmpegFrameSource : IDisposable
         (double Start, long Frames) measured = (double.NaN, 0);
         var pacing = Stopwatch.StartNew(); var nextFrame = 0.0; long published = 0, decoded=0, passFrames = 0, beatPass = 0;
         var speed = Volatile.Read(ref _speed);
-        var frameInterval = 1.0 / _settings.FramesPerSecond;
+        var frameRate = movie?.FrameRate ?? _settings.FramesPerSecond;
+        var frameInterval = 1.0 / frameRate;
+        Volatile.Write(ref _frameRate, frameRate);
         // Reverse buffers only a small run of scaled frames. Long sources are decoded in serial chunks.
-        var frameBytes = checked(frameWidth * frameHeight * 4);
+        // A movie of single pictures runs backwards as easily as forwards.
+        var frameBytes = movie?.TextureBytes ?? checked(frameWidth * frameHeight * 4);
         var framesPerReverseChunk = Math.Clamp(48*1024*1024/frameBytes,1,90);
-        var reverseChunk = framesPerReverseChunk*frameInterval;
+        var reverseChunk = movie is null ? framesPerReverseChunk*frameInterval : double.PositiveInfinity;
         var backwards = playback.Direction == ClipDirection.Reverse;
         var reverseCursor = playback.OutSeconds.GetValueOrDefault();
         var buffer = GC.AllocateUninitializedArray<byte>(frameBytes);
         var readAhead = false;
         var stopped = dedicatedReader ? cancellation.WaitHandle : null;
-        byte[] Publish(byte[] completeFrame) => _clip.Kind == SourceKind.Video
-            ? Frame.PublishFileFrame(completeFrame, cancellation) : Frame.Publish(completeFrame, frameWidth, frameHeight);
+        byte[] Publish(byte[] completeFrame)
+        {
+            var spare = _clip.Kind == SourceKind.Video
+                ? Frame.PublishFileFrame(completeFrame, frameWidth, frameHeight, movie?.Format ?? FrameFormat.Rgba, cancellation)
+                : Frame.Publish(completeFrame, frameWidth, frameHeight);
+            // The first exchange after a change of the format returns a buffer of another size.
+            return spare.Length == frameBytes ? spare : GC.AllocateUninitializedArray<byte>(frameBytes);
+        }
         async ValueTask Delay(TimeSpan duration)
         {
             if (stopped is null) await Task.Delay(duration, cancellation);
@@ -287,6 +322,7 @@ public sealed class FfmpegFrameSource : IDisposable
         }
         Pass Launch(Segment segment, bool first)
         {
+            if (movie is not null) return new(segment, null, Task.FromResult(""));
             var seek = FfmpegSeek.For(temporal
                 ? playback with { InSeconds = segment.Start, OutSeconds = segment.Stop, Direction = ClipDirection.Forward,
                     LoopFadeSeconds = 0, LoopBeats = null }
@@ -357,11 +393,12 @@ public sealed class FfmpegFrameSource : IDisposable
         }
         async ValueTask Close(Pass pass)
         {
-            TryKill(pass.Process);
+            if (pass.Process is not { } process) return;
+            TryKill(process);
             // FFmpeg from a package manager can sit behind a launcher. Its own process ends with the closed pipe.
-            pass.Process.StandardOutput.Dispose();
+            process.StandardOutput.Dispose();
             try { await Settle(pass.Errors); } catch (IOException) { }
-            pass.Process.Dispose();
+            process.Dispose();
         }
         double PassForFrame(BeatRun run, long frame) => run.FirstPass + beatPass + (offset+frame*frameInterval)/beatRange;
         async ValueTask Ready(bool beforeReading = false)
@@ -415,7 +452,7 @@ public sealed class FfmpegFrameSource : IDisposable
                 var nativeLoop = segment.NativeLoop;
                 var startSeconds = segment.Start;
                 var stopSeconds = segment.Stop;
-                readAhead = nativeLoop && _settings.ReadAheadOneFrame;
+                readAhead = movie is not null || nativeLoop && _settings.ReadAheadOneFrame;
                 Pass? pass = null;
                 try
                 {
@@ -441,7 +478,9 @@ public sealed class FfmpegFrameSource : IDisposable
                         _process = process;
                     }
                     passFrames = 0; var discardedLast=false;
-                    var output = process.StandardOutput.BaseStream;
+                    var output = process?.StandardOutput.BaseStream;
+                    var firstPicture = movie?.FrameAt(startSeconds) ?? 0;
+                    var pictures = movie is null ? 0 : (stopSeconds is { } last ? movie.FrameAt(last) : movie.Frames) - firstPicture;
                     while (!cancellation.IsCancellationRequested)
                     {
                         var pacingStarted = samples is null ? 0 : Stopwatch.GetTimestamp();
@@ -450,7 +489,12 @@ public sealed class FfmpegFrameSource : IDisposable
                         var readStarted=Stopwatch.GetTimestamp();
                         var read = 0;
                         var readCalls = 0;
-                        while (read < buffer.Length)
+                        if (movie is not null && passFrames < pictures)
+                        {
+                            movie.Read(firstPicture + (int)(backwards ? pictures - 1 - passFrames : passFrames), buffer);
+                            read = buffer.Length;
+                        }
+                        while (output is not null && read < buffer.Length)
                         {
                             var count = dedicatedReader ? output.Read(buffer, read, buffer.Length - read)
                                 : await output.ReadAsync(buffer.AsMemory(read), cancellation);
@@ -462,7 +506,7 @@ public sealed class FfmpegFrameSource : IDisposable
                             // A one-shot still holds its actual final frame when late frames were skipped.
                             if(read==0 && discardedLast && playback.Mode!=ClipPlayMode.Loop) {
                                 buffer=Publish(buffer); published++;
-                                Volatile.Write(ref _mediaPosition,(decoded-1)/(double)_settings.FramesPerSecond);
+                                Volatile.Write(ref _mediaPosition,(decoded-1)*frameInterval);
                                 Interlocked.Exchange(ref _passFrames,passFrames); Interlocked.Exchange(ref _framesPublished,published);
                             }
                             break;
@@ -470,7 +514,7 @@ public sealed class FfmpegFrameSource : IDisposable
                         var readCompleted = Stopwatch.GetTimestamp();
                         Interlocked.Exchange(ref _pipeWaitTicks,readCompleted-readStarted);
                         await Ready(); cancellation.ThrowIfCancellationRequested();
-                        var position=decoded/(double)_settings.FramesPerSecond; decoded++; passFrames++;
+                        var position=decoded*frameInterval; decoded++; passFrames++;
                         var lateForBeat = published > 0 && beatSynchronized && Volatile.Read(ref _beatRun) is { } beat &&
                             beat.Clock.Read().Passes > PassForFrame(beat, passFrames - 1) + 1.5 * frameInterval / beatRange;
                         var lateForSharedTime = temporal && Volatile.Read(ref _mediaTimeline) is { } timeline &&
@@ -500,9 +544,18 @@ public sealed class FfmpegFrameSource : IDisposable
                         var earliest = publishedAt;
                         if (readAhead && Volatile.Read(ref _mediaTimeline) is null)
                             earliest += published == 1 ? interval : interval / 2;
+                        // A slow disk costs pictures but not the tempo of the clip. Beats and shared time skip late pictures themselves.
+                        if (movie is not null && passFrames > 1 && !beatSynchronized && Volatile.Read(ref _mediaTimeline) is null &&
+                            Math.Min((long)((publishedAt - nextFrame) / interval) - 1, pictures - passFrames - 1) is > 0 and var skipped)
+                        {
+                            passFrames += skipped;
+                            decoded += skipped;
+                            nextFrame += skipped * interval;
+                            Interlocked.Add(ref _framesDiscarded, skipped);
+                        }
                         nextFrame = Math.Max(nextFrame + interval, earliest);
                         // A prepared loop head or beat pass replaces this source at the boundary and needs no second process.
-                        if (next is null && !nativeLoop && !_holdLoopBoundary && RemainingSeconds(segment) <= PrepareNextPassSeconds &&
+                        if (next is null && movie is null && !nativeLoop && !_holdLoopBoundary && RemainingSeconds(segment) <= PrepareNextPassSeconds &&
                             Following(segment) is { } following)
                         {
                             next = Task.Run(() => Launch(following, first: false));
@@ -510,10 +563,10 @@ public sealed class FfmpegFrameSource : IDisposable
                             readAhead = true;
                         }
                     }
-                    await Settle(process.WaitForExitAsync(cancellation));
+                    if (process is not null) await Settle(process.WaitForExitAsync(cancellation));
                     await Settle(pass.Errors);
                     var detail = await pass.Errors;
-                    if (process.ExitCode != 0 || passFrames == 0)
+                    if (process is { ExitCode: not 0 } || passFrames == 0)
                         throw new IOException(string.IsNullOrWhiteSpace(detail) ? "No frames in the selected range. Check In/Out against the media duration." : detail);
                 }
                 finally
@@ -542,6 +595,8 @@ public sealed class FfmpegFrameSource : IDisposable
             } while (!cancellation.IsCancellationRequested);
         }
         catch (OperationCanceledException) { }
+        // FFmpeg knows more kinds of Hap and passes over a damaged picture.
+        catch (InvalidDataException) when (movie is not null && !cancellation.IsCancellationRequested) { GivePixels(); }
         catch (Exception error) { lock (_processLock) { if (!cancellation.IsCancellationRequested) Error = error.Message; } }
         finally
         {
@@ -553,6 +608,17 @@ public sealed class FfmpegFrameSource : IDisposable
                 }
                 catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { }
         }
+    }
+
+    /// <summary>The movie stays open while its clip plays, so a jump does not read the index of the file again.</summary>
+    private HapMovie? OpenMovie()
+    {
+        if (_movieSearched) return _movie;
+        _movieSearched = true;
+        // FFmpeg reports what is wrong with a file that cannot be opened.
+        try { Volatile.Write(ref _movie, HapMovie.Open(_clip.Source)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+        return _movie;
     }
 
     private static Task<string> ReadErrors(StreamReader reader, bool dedicated)
@@ -582,7 +648,7 @@ public sealed class FfmpegFrameSource : IDisposable
             if (samples is not null) Volatile.Write(ref samples.StopStarted, Stopwatch.GetTimestamp());
             _disposed = true; _stop.Cancel(); TryKill(_process);
             if (samples is not null) Volatile.Write(ref samples.StopReturned, Stopwatch.GetTimestamp());
-            _ = Completion.ContinueWith(_ => _stop.Dispose(),TaskScheduler.Default);
+            _ = Completion.ContinueWith(_ => { _stop.Dispose(); _movie?.Dispose(); },TaskScheduler.Default);
         }
     }
     // The control owner calls this on every clip change. Killing the process tree would first walk

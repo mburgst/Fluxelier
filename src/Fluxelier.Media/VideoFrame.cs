@@ -6,7 +6,7 @@ using System.Runtime.Intrinsics.X86;
 
 namespace Fluxelier.Media;
 
-/// <summary>Two reusable RGBA buffers with an optional RGB24 cache for file video.</summary>
+/// <summary>Two reusable buffers of pixels, or of a texture as the graphics card takes it, with an optional RGB24 cache for file video.</summary>
 public sealed class VideoFrame(int width, int height)
 {
     private const int Alpha128 = 0x8888;
@@ -26,6 +26,10 @@ public sealed class VideoFrame(int width, int height)
     public object SyncRoot { get; } = new();
     public int Width { get; private set; } = width;
     public int Height { get; private set; } = height;
+    /// <summary>What <see cref="Pixels"/> holds. Every publication can change it together with the size.</summary>
+    public FrameFormat Format { get; private set; }
+    /// <summary>Textures keep the size of their file. The renderer fits them into this canvas, as FFmpeg does with ordinary pixels.</summary>
+    public (int Width, int Height) Canvas { get; } = (width, height);
     // Frozen cue previews carry the original pixel dimensions in a reduced texture.
     public (int Width, int Height)? OriginalSize { get; init; }
     public byte[] Pixels { get; private set; } = new byte[width * height * 4];
@@ -59,7 +63,7 @@ public sealed class VideoFrame(int width, int height)
     public bool TryGetOpaqueRgb24(out byte[] pixels)
     {
         pixels = Array.Empty<byte>();
-        if (Version == 0 || !CanPack(Pixels)) return false;
+        if (Version == 0 || Format != FrameFormat.Rgba || !CanPack(Pixels)) return false;
         Volatile.Write(ref _packedRequestVersion, Version);
         if (_packedVersion != Version)
         {
@@ -78,12 +82,19 @@ public sealed class VideoFrame(int width, int height)
         return true;
     }
 
+    /// <summary>Call under SyncRoot. Copies the frame as ordinary pixels, whatever its format is.</summary>
+    public void CopyRgba(Span<byte> rgba) => HapCodec.ToRgba(Format, Pixels, Width, Height, rgba);
+
     /// <summary>The serial file decoder owns completeFrame and the spare until publication.</summary>
-    internal byte[] PublishFileFrame(byte[] completeFrame, CancellationToken cancellation = default)
+    internal byte[] PublishFileFrame(byte[] completeFrame, CancellationToken cancellation = default) =>
+        PublishFileFrame(completeFrame, Width, Height, FrameFormat.Rgba, cancellation);
+
+    internal byte[] PublishFileFrame(byte[] completeFrame, int frameWidth, int frameHeight, FrameFormat format, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         var requested = Volatile.Read(ref _packedRequestVersion);
-        var prepare = requested >= 0 && Version - requested < PackingLeaseVersions && CanPack(completeFrame);
+        var prepare = requested >= 0 && Version - requested < PackingLeaseVersions && format == FrameFormat.Rgba &&
+            frameWidth == Width && frameHeight == Height && CanPack(completeFrame);
         var spare = prepare ? _spareRgb24 : null;
         var opaque = false;
         if (prepare)
@@ -105,6 +116,7 @@ public sealed class VideoFrame(int width, int height)
             cancellation.ThrowIfCancellationRequested();
             reusable = Pixels;
             Pixels = completeFrame;
+            (Width, Height, Format) = (frameWidth, frameHeight, format);
             var version = _version + 1;
             if (opaque)
             {
@@ -193,8 +205,7 @@ public sealed class VideoFrame(int width, int height)
         {
             var reusable = Pixels;
             Pixels = completeFrame;
-            Width = frameWidth;
-            Height = frameHeight;
+            (Width, Height, Format) = (frameWidth, frameHeight, FrameFormat.Rgba);
             PublishVersion(_version + 1, 0);
             return reusable;
         }

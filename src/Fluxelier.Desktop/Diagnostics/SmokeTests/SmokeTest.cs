@@ -96,6 +96,12 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
+            if (Program.SmokeScope == "hap-videos")
+            {
+                await VerifyHapVideos(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "live-cues")
             {
                 await VerifyToolWindowPlacement(checks);
@@ -379,6 +385,7 @@ public sealed partial class MainWindow
             await VerifyEditing(checks, reportDirectory);
             await VerifyMediaBrowser(checks, reportDirectory);
             await VerifyGenerators(checks, reportDirectory);
+            await VerifyHapVideos(checks, reportDirectory);
             await VerifyLibrary(checks, reportDirectory);
             await VerifyYoutube(checks, reportDirectory);
             await VerifyShadertoy(checks, reportDirectory);

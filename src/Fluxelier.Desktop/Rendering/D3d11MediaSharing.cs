@@ -179,7 +179,7 @@ internal sealed partial class D3d11MediaSharing(bool forceUnavailable = false, b
     {
         result = default;
         if (!_canShare || !_contexts.TryGetValue(surface, out var context) || frame.Width is < 1 or > 1920 ||
-            frame.Height is < 1 or > 1080)
+            frame.Height is < 1 or > 1080 || frame.Format != FrameFormat.Rgba)
             return false;
 
         try
@@ -222,7 +222,7 @@ internal sealed partial class D3d11MediaSharing(bool forceUnavailable = false, b
             {
                 locked = samples is null ? 0 : Stopwatch.GetTimestamp();
                 version = frame.Version;
-                if (version == 0) return false;
+                if (version == 0 || frame.Format != FrameFormat.Rgba) return false;
                 byte[] pixels = [];
                 var packed = allowPacked && frame.TryGetOpaqueRgb24(out pixels);
                 if (!packed) pixels = frame.Pixels;

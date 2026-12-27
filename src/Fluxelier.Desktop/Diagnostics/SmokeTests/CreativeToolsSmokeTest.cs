@@ -9,7 +9,7 @@ public sealed partial class MainWindow
     {
         void Check(bool condition, string name, object? data = null)
         {
-            if (!condition) throw new IOException("Creative tools: " + name);
+            if (!condition) throw new IOException($"Creative tools: {name} {data} {_preview.RenderError}");
             checks[name] = data ?? true;
         }
 

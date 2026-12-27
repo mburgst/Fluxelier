@@ -63,11 +63,12 @@ public sealed partial class MainWindow
             await Wait(() => _textClip.TextField.IsKeyboardFocusWithin, "A new text clip waits for its text");
             Check(_textCard.IsVisible && !_colorCard.IsVisible && _textClip.TextField.SelectedText == "Your text", "The example text is selected", _textClip.TextField.SelectedText);
             _engine.ClearHistory();
-            foreach (var typed in new[] { "F", "Flux", "Fluxelier\nlive" }) _textClip.TextField.Text = typed;
+            async Task Type(string typed) { _textClip.TextField.Text = typed; await Task.Delay(30); }
+            foreach (var typed in new[] { "F", "Flux", "Fluxelier\nlive" }) await Type(typed);
             Check(text.TitleGraphic is { Lines: ["Fluxelier", "live"] } && _engine.UndoCount == 1, "Typing changes the clip in one step", _engine.UndoCount);
-            _textClip.TextField.Text = "";
+            await Type("");
             Check(text.TitleGraphic!.Text == "Fluxelier\nlive", "An empty field keeps the last text");
-            _textClip.TextField.Text = "Fluxelier\nlive";
+            await Type("Fluxelier\nlive");
             await Wait(() => _thumbnails.Get(text.Id) is not null, "The clip shows its text in the matrix");
 
             Launch(layer, 1);

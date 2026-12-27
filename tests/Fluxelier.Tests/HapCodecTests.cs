@@ -17,6 +17,20 @@ public sealed class HapCodecTests
         Assert.Equal("abcabcabcabcX", System.Text.Encoding.ASCII.GetString(target, 0, 13));
         foreach (var damaged in new byte[][] { [], [13], [13, 2 << 2, 1], [4, 0, 1, 1, 9], [200, 0, 1], [5, 0, 1], [0x80, 0x80, 0x80, 0x80, 0x80, 1] })
             Assert.Throws<InvalidDataException>(() => SnappyBlock.Unpack(damaged, new byte[20]));
+
+        // Whatever a damaged file holds, nothing may be written behind the picture.
+        var random = new Random(41);
+        for (var round = 0; round < 20_000; round++)
+        {
+            var noise = new byte[random.Next(1, 60)];
+            random.NextBytes(noise);
+            noise[0] = (byte)random.Next(1, 100);
+            var memory = new byte[140];
+            Array.Fill(memory, (byte)0xEE, 100, 40);
+            try { SnappyBlock.Unpack(noise, memory.AsSpan(0, 100)); }
+            catch (InvalidDataException) { }
+            Assert.True(memory.AsSpan(100).IndexOfAnyExcept((byte)0xEE) < 0, $"Round {round} wrote too far.");
+        }
     }
 
     [Fact]
@@ -94,6 +108,104 @@ public sealed class HapCodecTests
             Assert.Null(HapMovie.Open(Path.ChangeExtension(path, ".mp4")));
         }
         finally { TestFiles.Delete(path); }
+    }
+
+    /// <summary>Thirty pictures in one second. The red of each one tells its number.</summary>
+    private sealed class NumberedMovie : IDisposable
+    {
+        private readonly List<(int Number, FrameFormat Format, int Width)> _seen = [];
+        internal string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"fluxelier-numbers-{Guid.NewGuid():N}.mov");
+        internal FfmpegFrameSource Source { get; private set; } = null!;
+        internal (int Number, FrameFormat Format, int Width)[] Seen { get { lock (_seen) return [.. _seen]; } }
+
+        internal static async Task<NumberedMovie> Play(ClipPlayback playback, bool textures = true)
+        {
+            var movie = new NumberedMovie();
+            await Run(FfmpegLocator.Find()!, "-f", "lavfi", "-i", "nullsrc=size=64x32:rate=30:duration=1,format=rgba,geq=r='N*8+4':g='255-N*8':b=0:a=255", "-c:v", "hap", "-y", movie.Path);
+            var clip = MediaImport.FromFile(movie.Path) with { Playback = playback };
+            movie.Source = new(clip, FfmpegLocator.Find()!, new(320, 180) { TakesTextures = textures }, true, null, false);
+            movie.Source.Frame.FileFramePublished += () =>
+            {
+                var frame = movie.Source.Frame;
+                lock (frame.SyncRoot)
+                {
+                    var pixels = new byte[frame.Width * frame.Height * 4];
+                    frame.CopyRgba(pixels);
+                    lock (movie._seen) movie._seen.Add((pixels[(frame.Height / 2 * frame.Width + frame.Width / 2) * 4] / 8, frame.Format, frame.Width));
+                }
+            };
+            await movie.Until(() => movie.Source.Frame.Version > 0);
+            movie.Source.SetPaused(false);
+            return movie;
+        }
+
+        internal async Task Until(Func<bool> done)
+        {
+            for (var clock = Stopwatch.StartNew(); !done(); await Task.Delay(5))
+                if (clock.Elapsed.TotalSeconds > 15) throw new TimeoutException($"{Source.Error} {string.Join(' ', Seen.Select(frame => frame.Number))}");
+        }
+
+        public void Dispose()
+        {
+            Source.Dispose();
+            Source.Completion.Wait();
+            TestFiles.Delete(Path);
+        }
+    }
+
+    [Fact]
+    public async Task AMoviePlaysItsOwnPicturesAndHoldsTheLastOne()
+    {
+        using var movie = await NumberedMovie.Play(new() { Mode = ClipPlayMode.OnceHold, Speed = 2 });
+        await movie.Until(() => movie.Source.Ended);
+        var numbers = movie.Seen.Select(frame => frame.Number).ToArray();
+        Assert.Equal((0, 29), (numbers[0], numbers[^1]));
+        // A busy machine may pass over a picture, but it never shows one twice or in the wrong order.
+        Assert.True(numbers.Zip(numbers.Skip(1)).All(pair => pair.First < pair.Second) && numbers.Length > 15, string.Join(' ', numbers));
+        Assert.All(movie.Seen, frame => Assert.Equal((FrameFormat.Dxt1, 64), (frame.Format, frame.Width)));
+        Assert.Equal((320, 180), movie.Source.Frame.Canvas);
+        Assert.True(movie.Source.GivesTextures);
+        Assert.Equal(29 / 30d, movie.Source.SourceSeconds, 3);
+        Assert.Equal(1, movie.Source.ReadPassTime()!.Value.Length * 2, 3);
+    }
+
+    [Theory]
+    [InlineData(ClipDirection.Reverse)] [InlineData(ClipDirection.PingPong)]
+    public async Task AMovieRunsBackwardsWithoutADecoder(ClipDirection direction)
+    {
+        using var movie = await NumberedMovie.Play(new() { InSeconds = .2, OutSeconds = .5, Direction = direction, Mode = ClipPlayMode.Loop });
+        await movie.Until(() => movie.Seen.Length > 24);
+        var numbers = movie.Seen.Select(frame => frame.Number).ToArray();
+        Assert.Equal((direction == ClipDirection.Reverse ? 14 : 6, 6, 14), (numbers[0], numbers.Min(), numbers.Max()));
+        for (var index = 1; index < numbers.Length; index++)
+        {
+            var step = numbers[index] - numbers[index - 1];
+            if (direction == ClipDirection.Reverse) Assert.True(step < 0 || step == 8, string.Join(' ', numbers));
+            else Assert.True(step != 0 && Math.Abs(step) < 5, string.Join(' ', numbers));
+        }
+    }
+
+    [Fact]
+    public async Task AMovieJumpsAndGivesPixelsWhenAnEffectNeedsThem()
+    {
+        using var movie = await NumberedMovie.Play(new() { InSeconds = .1, OutSeconds = 1, Speed = .25 });
+        Assert.True(movie.Source.JumpTo(.5));
+        await movie.Until(() => movie.Seen.Any(frame => frame.Number >= 15));
+        Assert.Equal(15, movie.Seen.First(frame => frame.Number >= 15).Number);
+        movie.Source.GivePixels();
+        await movie.Until(() => movie.Source.Frame.Format == FrameFormat.Rgba);
+        var (number, _, width) = movie.Seen.First(frame => frame.Format == FrameFormat.Rgba);
+        Assert.Equal(320, width);
+        Assert.InRange(number, 14, 20);
+        Assert.False(movie.Source.GivesTextures);
+    }
+
+    [Fact]
+    public async Task WithoutARendererForTexturesNothingChanges()
+    {
+        using var movie = await NumberedMovie.Play(new() { Speed = 4 }, textures: false);
+        await movie.Until(() => movie.Seen.Length > 5);
+        Assert.All(movie.Seen, frame => Assert.Equal((FrameFormat.Rgba, 320), (frame.Format, frame.Width)));
     }
 
     internal static async Task<byte[]> Run(string ffmpeg, params string[] arguments)

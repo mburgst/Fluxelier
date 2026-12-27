@@ -135,9 +135,9 @@ public sealed partial class MixerSurface
         if(!oldRendered || moving)return destination;
         MixTargets(outgoingTarget,destination,backdrop,progress,transition!.Style,treated: treating); return backdrop;
     }
-    private System.Numerics.Vector4 SourceView(ClipFraming? framing, VideoFrame? frame, double seconds)
+    private SourceView FramedView(ClipFraming? framing, VideoFrame? frame, double seconds)
     {
-        if (framing is null || frame is null) return new(1, 1, .5f, .5f);
+        if (framing is null || frame is null) return SourceView.Whole;
         var (width, height) = frame.OriginalSize ?? (frame.Width, frame.Height);
         var scaledWidth = width * framing.Scale;
         var scaledHeight = height * framing.Scale;
@@ -146,18 +146,22 @@ public sealed partial class MixerSurface
         {
             var geometry = new CameraGeometry((double)width / height, (double)canvasWidth / canvasHeight);
             var crop = geometry.At(move, seconds);
-            return new((float)crop.Width, (float)crop.Height, (float)(crop.X + crop.Width / 2), (float)(crop.Y + crop.Height / 2));
+            return new(new((float)crop.Width, (float)crop.Height, (float)(crop.X + crop.Width / 2), (float)(crop.Y + crop.Height / 2)));
         }
         var left = (canvasWidth - scaledWidth) / 2;
         var top = (canvasHeight - scaledHeight) / 2;
         if (framing.Scale == 1) { left = Math.Floor(left); top = Math.Floor(top); }
-        return new((float)(canvasWidth / scaledWidth), (float)(canvasHeight / scaledHeight),
+        return new(new((float)(canvasWidth / scaledWidth), (float)(canvasHeight / scaledHeight),
             (float)((canvasWidth * .5 - left - framing.X) / scaledWidth),
-            (float)((canvasHeight * .5 - top - framing.Y) / scaledHeight));
+            (float)((canvasHeight * .5 - top - framing.Y) / scaledHeight)));
     }
 
-    private void BindSourceView(GpuProgram program, System.Numerics.Vector4 view) =>
-        _gl!.Uniform4(program.Uniform("uSourceView"), view.X, view.Y, view.Z, view.W);
+    private void BindSourceView(GpuProgram program, SourceView view)
+    {
+        _gl!.Uniform4(program.Uniform("uSourceView"), view.Area.X, view.Area.Y, view.Area.Z, view.Area.W);
+        _gl.Uniform1(program.Uniform("uSourceYCoCg"), view.YCoCg ? 1 : 0);
+        _gl.Uniform1(program.Uniform("uSourceFine"), view.Fine ? 1 : 0);
+    }
 
     /// <param name="below">The composition that an adjustment clip takes as its picture.</param>
     private int? RenderSource(ClipDefinition clip,VideoFrame? frame,Guid textureId,double seconds,LayerState layer, bool patchInput = false, int? below = null)
@@ -176,7 +180,7 @@ public sealed partial class MixerSurface
             Report(new InvalidOperationException($"{clip.Name}: original size exceeds this GPU's {_maxTextureSize} px texture limit."));
             return null;
         }
-        var view = SourceView(clip.Framing, frame, seconds);
+        var view = FramedView(clip.Framing, frame, seconds);
         SourceDetailInput? sourceDetail = null;
         var useSourceDetail = (clip.Framing is not null || engine.Project.Resolution == MediaResolution.UltraHD2160) &&
             clip.Kind is (SourceKind.Image or SourceKind.Video or SourceKind.Gif) && clip.EffectsEnabled &&
@@ -191,6 +195,18 @@ public sealed partial class MixerSurface
         {
             MixTargets(composition, composition, 0, 0);
             frameVersion = 0;
+        }
+        else if (!patchInput && frame is { Format: not FrameFormat.Rgba })
+        {
+            // The upload settles what the texture holds. The decoder can go back to ordinary pixels at any time.
+            frameVersion = Upload(textureId, frame);
+            var texture = _textures[textureId];
+            view = FittedView(texture);
+            program = CachedProgram("media:native", static es => ShaderLibrary.Fragment(es, ShaderLibrary.NativeMedia));
+            Use(program, seconds);
+            BindSourceView(program, view);
+            if (useSourceDetail) sourceDetail = new(texture.Texture, view);
+            Draw();
         }
         else
         {
@@ -260,12 +276,20 @@ public sealed partial class MixerSurface
                     outputColor=mix(texture(uTexture,vUv),head,uAmount);
                 }
                 """);
-            var head = BindMediaTexture(loop.TextureId, clip.Kind, loop.Frame, packedWhenExact: false);
+            uint head;
+            var headView = view;
+            if (loop.Frame.Format != FrameFormat.Rgba)
+            {
+                Upload(loop.TextureId, loop.Frame);
+                head = _textures[loop.TextureId].Texture;
+                headView = FittedView(_textures[loop.TextureId]);
+            }
+            else head = BindMediaTexture(loop.TextureId, clip.Kind, loop.Frame, packedWhenExact: false).Name;
             if (sourceDetail is { } detail)
-                sourceDetail = detail with { LoopHead = head.Name, LoopMix = (float)loop.Amount };
+                sourceDetail = headView == view ? detail with { LoopHead = head, LoopMix = (float)loop.Amount } : null;
             BindTarget(1); Use(mix,seconds); BindInput(_targets[0].Texture);
-            BindSourceView(mix, view);
-            _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,head.Name);
+            BindSourceView(mix, headView);
+            _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,head);
             _gl.Uniform1(mix.Uniform("uHead"),1); _gl.Uniform1(mix.Uniform("uAmount"),(float)loop.Amount); Draw(); source=1;
         }
         var revision = textureId == layer.Id ? layer.PlaybackRevision : layer.Transition?.Revision ?? layer.PlaybackRevision;

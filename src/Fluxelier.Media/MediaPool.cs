@@ -96,21 +96,23 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     }
 
     private FfmpegFrameSource Create(ClipDefinition clip,MediaResolution resolution,bool paused,SetMode mode = SetMode.Vj,
-        Guid? feed = null, string? pinnedPath = null)
+        Guid? feed = null, string? pinnedPath = null, bool textures = true)
     {
         var playback = PlaylistSettings.PlaybackFor(mode, clip);
         var input = pinnedPath ?? DecodePath(_project, clip);
         var decode = playback == clip.Playback && input == clip.Source ? clip : clip with { Playback = playback, Source = input };
         var readAhead = OperatingSystem.IsWindows() && mode == SetMode.Vj && resolution == MediaResolution.FullHD1080 &&
             clip.Kind == SourceKind.Video && clip.Framing is null;
-        var portrait = feed is { } id && _project is { } project && project.Layers.FirstOrDefault(layer => layer.Id == id) is { } owner && project.IsPortrait(owner);
+        var layer = feed is { } id ? _project?.Layers.FirstOrDefault(layer => layer.Id == id) : null;
+        var portrait = layer is not null && _project!.IsPortrait(layer);
         var settings = DecodeSettings.For(resolution, portrait) with
         {
             NativeSize = clip.Framing is not null,
             // Both FFmpeg pipes block their reader on Windows. Eight clips with prepared successors would hold up to
             // 32 pool threads, and everything else, including the next launch, would wait for the pool to grow.
             UseDedicatedFrameReader = OperatingSystem.IsWindows() && ClipPlayback.Supports(clip.Kind),
-            ReadAheadOneFrame = readAhead
+            ReadAheadOneFrame = readAhead,
+            TakesTextures = textures && mode == SetMode.Vj && (layer is null || PersonMatteEffectFor(clip, layer) is null)
         };
         var previous = mode == SetMode.Presentation ? PlaylistRetirements(feed) : _retiring.Select(r => r.Completion);
         return new(decode,FfmpegPath!,settings,paused,Task.WhenAll(previous),MeasureFileFrames,_project?.TempoBpm ?? 120);
