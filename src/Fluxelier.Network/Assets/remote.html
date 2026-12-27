@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#181715">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fluxelier</title>
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root {
+  color-scheme: dark;
+  --background: #181715; --surface: #201f1c; --raised: #2a2824; --recessed: #141311; --border: #3d3933; --control: #655d51;
+  --text: #e8dfd3; --muted: #b9aea0; --accent: #d7ad73; --live: #abc39e; --pending: #e3c28f; --danger: #f2a292;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; background: var(--background); color: var(--text); overscroll-behavior: none;
+  font: 15px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--control); border-radius: 6px; background: var(--raised); color: var(--text);
+  font: inherit; font-weight: 600; touch-action: manipulation;
+}
+button:active { background: #3a362f; }
+button:disabled { opacity: .45; }
+button:focus-visible, input:focus-visible { outline: 2px solid #f4dbaf; outline-offset: 1px; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--recessed); }
+button.danger[aria-pressed="true"] { background: var(--danger); border-color: var(--danger); }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); font-size: 13px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+header {
+  display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+header h1 { flex: 1; min-width: 0; margin: 0; font-size: 17px; }
+#transport { display: grid; grid-template-columns: 1.3fr 1fr 1.3fr 1fr; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
+#transport button { padding: 0 6px; }
+main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px 18px; }
+nav { display: flex; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; min-height: 52px; border: 0; border-radius: 0; background: none; color: var(--muted); }
+nav button[aria-selected="true"] { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.head > div { flex: 1; min-width: 0; }
+.head button { min-width: 44px; padding: 0 8px; }
+.strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.tile {
+  position: relative; flex: 0 0 116px; height: 92px; padding: 0; overflow: hidden; border: 2px solid var(--border); background: var(--recessed);
+  text-align: left; font-weight: 500; touch-action: pan-x pan-y;
+}
+.tile.hold { touch-action: none; }
+.tile img { position: absolute; inset: 0; width: 100%; height: 65px; object-fit: contain; background: #000; pointer-events: none; -webkit-touch-callout: none; }
+.tile b { position: absolute; top: 0; left: 0; padding: 1px 6px; background: var(--recessed); font-size: 11px; }
+.tile i { position: absolute; top: 0; right: 0; padding: 1px 6px; background: var(--recessed); font-size: 11px; font-style: normal; font-weight: 700; }
+.tile span { position: absolute; left: 0; right: 0; bottom: 0; height: 23px; padding: 2px 6px; background: var(--recessed); font-size: 12px; }
+.tile[aria-pressed="true"] { background: var(--recessed); color: var(--text); }
+.tile.live { border-color: var(--live); } .tile.live i { color: var(--live); }
+.tile.next { border-color: var(--pending); } .tile.next i { color: var(--pending); }
+.columns { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 10px; padding-bottom: 4px; scrollbar-width: none; }
+.columns button { flex: 0 0 60px; padding: 0; }
+.fader { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; }
+.fader output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fader input { grid-column: 1 / -1; }
+input[type=range] { width: 100%; height: 44px; margin: 0; background: none; accent-color: var(--accent); touch-action: pan-y; -webkit-appearance: none; appearance: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--level, 0%), var(--border) var(--level, 0%)); }
+input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--border); }
+input[type=range]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border: 2px solid var(--recessed); border-radius: 50%; background: var(--text); }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 2px solid var(--recessed); border-radius: 50%; background: var(--text); }
+.cue { display: block; width: 100%; min-height: 52px; margin-bottom: 8px; text-align: left; background: var(--surface); border-color: var(--border); }
+.cue[aria-pressed="true"] { background: var(--raised); border-color: var(--accent); color: var(--text); }
+.cue.now { border-left: 4px solid var(--live); }
+.cueActions { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; position: sticky; top: -10px; z-index: 1; margin: -10px -12px 10px; padding: 10px 12px; background: var(--background); }
+.cueActions p { grid-column: 1 / -1; margin: 0; }
+.go { background: var(--live); border-color: var(--live); color: var(--recessed); }
+.alert { color: var(--danger); }
+#notice { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px; background: rgba(20, 19, 17, .93); text-align: center; }
+#notice strong { font-size: 19px; }
+@media (min-width: 760px) {
+  .faders { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+  .faders .card { margin: 0; }
+  .tile { flex-basis: 140px; height: 106px; } .tile img { height: 79px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="ellipsis" id="name">Fluxelier</h1>
+  <button id="stop">Stop all</button>
+  <button id="blackout" class="danger" aria-pressed="false">Blackout</button>
+</header>
+<div id="transport" hidden>
+  <button id="autopilot" aria-pressed="false">Autopilot</button>
+  <button id="next">Next</button>
+  <button id="tap">Tap</button>
+  <button id="sync">Sync 1</button>
+</div>
+<main id="main"></main>
+<nav id="tabs" role="tablist"></nav>
+<div id="notice"><strong id="title">Connecting…</strong><span id="detail" class="muted"></span></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const make = (tag, properties = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), properties);
+  element.append(...children);
+  return element;
+};
+
+// SHA-256 and HMAC. Browsers offer their own only on encrypted pages, which a computer in the local network cannot provide without warnings.
+const primes = [];
+for (let n = 2; primes.length < 64; n++) if (primes.every(p => n % p)) primes.push(n);
+const fraction = (value) => ((value - Math.floor(value)) * 4294967296) | 0;
+const rounds = primes.map(p => fraction(Math.cbrt(p)));
+const start = primes.slice(0, 8).map(p => fraction(Math.sqrt(p)));
+const utf8 = text => new TextEncoder().encode(text);
+function sha256(bytes) {
+  const size = (bytes.length + 72) >> 6 << 6, block = new Uint8Array(size), view = new DataView(block.buffer);
+  block.set(bytes);
+  block[bytes.length] = 128;
+  view.setUint32(size - 4, bytes.length * 8);
+  const state = start.slice(), words = new Int32Array(64), turn = (x, n) => x >>> n | x << 32 - n;
+  for (let offset = 0; offset < size; offset += 64) {
+    for (let i = 0; i < 64; i++) {
+      const a = words[i - 15], b = words[i - 2];
+      words[i] = i < 16 ? view.getInt32(offset + i * 4)
+        : words[i - 16] + (turn(a, 7) ^ turn(a, 18) ^ a >>> 3) + words[i - 7] + (turn(b, 17) ^ turn(b, 19) ^ b >>> 10);
+    }
+    let [a, b, c, d, e, f, g, h] = state;
+    for (let i = 0; i < 64; i++) {
+      const first = h + (turn(e, 6) ^ turn(e, 11) ^ turn(e, 25)) + (e & f ^ ~e & g) + rounds[i] + words[i] | 0;
+      const second = (turn(a, 2) ^ turn(a, 13) ^ turn(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      [a, b, c, d, e, f, g, h] = [first + second | 0, a, b, c, d + first | 0, e, f, g];
+    }
+    [a, b, c, d, e, f, g, h].forEach((value, i) => state[i] = state[i] + value | 0);
+  }
+  const result = new Uint8Array(32), out = new DataView(result.buffer);
+  state.forEach((value, i) => out.setInt32(i * 4, value));
+  return result;
+}
+const join = (a, b) => { const both = new Uint8Array(a.length + b.length); both.set(a); both.set(b, a.length); return both; };
+function hmac(key, text) {
+  const padded = new Uint8Array(64);
+  padded.set(key);
+  return sha256(join(padded.map(b => b ^ 0x5c), sha256(join(padded.map(b => b ^ 0x36), utf8(text)))));
+}
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+const decode = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+
+let key;
+try { key = decode(location.hash.slice(1)); } catch { key = []; }
+
+let socket, session, count, ticket, set, live, wait = 300, timer;
+function notice(title, detail = '') {
+  $('notice').hidden = !title;
+  $('title').textContent = title || '';
+  $('detail').textContent = detail;
+}
+function connect() {
+  clearTimeout(timer);
+  if (key.length !== 16) return notice('Scan the code again', 'This link has no key. Fluxelier shows the code under Outputs → Phone remote control.');
+  const connection = socket = new WebSocket(`ws://${location.host}/phone`);
+  let ours, theirs;
+  session = null;
+  connection.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (message.nonce) {
+      theirs = message.nonce;
+      ours = encode(crypto.getRandomValues(new Uint8Array(16)));
+      connection.send(JSON.stringify({ nonce: ours, proof: hex(hmac(key, `phone:${theirs}:${ours}`)) }));
+    } else if (message.proof) {
+      if (message.proof !== hex(hmac(key, `fluxelier:${theirs}:${ours}`))) {
+        key = [];
+        connection.close();
+        return notice('Wrong computer', 'Another program answers at this address.');
+      }
+      session = hmac(key, `session:${theirs}:${ours}`);
+      ticket = message.ticket;
+      count = 0;
+      wait = 300;
+    } else if (message.set) { set = message.set; buildSet(); }
+    else if (message.live) { live = message.live; if (set) { showLive(); notice(); } }
+  };
+  connection.onclose = event => {
+    if (connection !== socket) return;
+    session = null;
+    if (event.code === 1008) return notice('Code no longer valid', 'Scan the code that Fluxelier shows now. At most six phones can connect.');
+    if (key.length) notice('Connection lost', 'Trying again…');
+    timer = setTimeout(connect, wait);
+    wait = Math.min(wait * 1.6, 4000);
+  };
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !session && key.length) { wait = 300; socket?.close(); connect(); } });
+
+function send(action, id, value = 1, slot = 0) {
+  if (!session || socket.readyState !== 1) return;
+  const number = String(++count), body = JSON.stringify({ action, id, slot, value });
+  socket.send(`${number}.${hex(hmac(session, `${number}.${body}`))}.${body}`);
+}
+
+// A fader sends at most 25 values a second and always its last one. While a finger is on it, the computer does not move it.
+const faders = [];
+function fader(label, action, id, read, slot = 0) {
+  const output = make('output'), input = make('input', { type: 'range', min: 0, max: 1, step: .005 });
+  input.setAttribute('aria-label', label);
+  let held = 0, sent = 0, pending;
+  const show = () => { output.textContent = Math.round(input.value * 100) + '%'; input.style.setProperty('--level', input.value * 100 + '%'); };
+  const flush = () => { pending = null; sent = Date.now(); send(action, id, Number(input.value), slot); };
+  input.oninput = () => { held = Date.now() + 600; show(); pending ??= setTimeout(flush, Math.max(0, 40 - (Date.now() - sent))); };
+  const title = make('div', { className: 'head' }, make('div', { className: 'ellipsis', textContent: label }), output);
+  title.style.marginBottom = '0';
+  faders.push(() => { if (Date.now() < held) return; const value = read(); if (value == null) return; input.value = value; show(); });
+  return make('section', { className: 'card' }, title, make('div', { className: 'fader' }, input));
+}
+
+const views = {};
+let tab = 'clips', updates = [];
+function tile(layer, clip, slot) {
+  const image = make('img', { alt: '', draggable: false }), badge = make('i');
+  let tries = 0;
+  const load = () => image.src = `/picture/${ticket}/${clip.id}${tries ? '?' + tries : ''}`;
+  image.onerror = () => { image.style.visibility = 'hidden'; if (tries++ < 6) setTimeout(load, 2500); };
+  image.onload = () => image.style.visibility = '';
+  load();
+  const element = make('button', { className: 'tile', type: 'button' }, image, make('b', { textContent: slot + 1 }), badge,
+    make('span', { className: 'ellipsis', textContent: clip.name }));
+  element.querySelector('b').style.color = clip.color;
+  if (clip.start === 'hold' && !set.presentation) {
+    element.classList.add('hold');
+    const release = () => { if (!element.dataset.down) return; delete element.dataset.down; send('clip', layer.id, 0, slot); };
+    element.onpointerdown = event => { element.setPointerCapture(event.pointerId); element.dataset.down = 1; send('clip', layer.id, 1, slot); };
+    element.onpointerup = element.onpointercancel = element.onlostpointercapture = release;
+    element.oncontextmenu = event => event.preventDefault();
+  } else element.onclick = () => send(set.presentation ? 'feedPlay' : 'clip', layer.id, 1, slot);
+  return { element, slot, badge, idle: clip.start === 'hold' ? 'HOLD' : '' };
+}
+function row(layer, index) {
+  const state = () => live.layers[index] || {};
+  const title = make('div', { className: 'ellipsis' }), note = make('div', { className: 'muted ellipsis' });
+  const button = (text, action, label, pressed) => {
+    const element = make('button', { type: 'button', textContent: text, onclick: () => send(action, layer.id) });
+    element.setAttribute('aria-label', `${label} ${layer.name}`);
+    if (pressed) updates.push(() => element.setAttribute('aria-pressed', !!pressed(state())));
+    return element;
+  };
+  const buttons = set.presentation
+    ? [button('❚❚', 'feedPause', 'Pause', s => s.paused), button('▶\uFE0E', 'feedPlay', 'Play from start'), button('■', 'stop', 'Stop')]
+    : [button('M', 'mute', 'Mute', s => s.muted), button('S', 'solo', 'Solo', s => s.solo), button('■', 'stop', 'Stop')];
+  if (set.presentation) buttons[1].onclick = () => send('feedPlay', layer.id, 0);
+  const tiles = layer.clips.map((clip, slot) => clip && tile(layer, clip, slot)).filter(Boolean);
+  const strip = make('div', { className: 'strip' }, ...tiles.map(item => item.element));
+  updates.push(() => {
+    const now = state(), running = tiles.find(item => item.slot === now.slot);
+    title.textContent = layer.name;
+    note.textContent = [running && layer.clips[now.slot].name, now.note].filter(Boolean).join(' · ') || (tiles.length ? 'Not playing' : 'Empty');
+    note.classList.toggle('alert', !!now.alert);
+    for (const item of tiles) {
+      const active = item.slot === now.slot, next = !active && item.slot === now.next;
+      item.element.classList.toggle('live', active);
+      item.element.classList.toggle('next', next);
+      item.badge.textContent = active ? (now.paused ? 'PAUSED' : now.muted ? 'MUTED' : 'LIVE') : next ? 'NEXT' : item.idle;
+      item.element.setAttribute('aria-pressed', active);
+    }
+  });
+  return make('section', { className: 'card' }, make('div', { className: 'head' }, make('div', {}, title, note), ...buttons), ...(tiles.length ? [strip] : []));
+}
+function buildSet() {
+  updates = [];
+  faders.length = 0;
+  live ??= null;
+  const used = set.layers.map((layer, index) => [layer, index]).filter(([layer]) => layer.clips.some(Boolean));
+  const clips = make('div');
+  if (!set.presentation) {
+    const last = Math.max(0, ...used.map(([layer]) => layer.clips.findLastIndex(Boolean) + 1));
+    const columns = make('div', { className: 'columns' });
+    for (let slot = 0; slot < last; slot++)
+      if (used.some(([layer]) => layer.clips[slot]))
+        columns.append(make('button', { type: 'button', textContent: `▶\uFE0E ${slot + 1}`, ariaLabel: `Launch column ${slot + 1}`, onclick: () => send('column', undefined, 1, slot) }));
+    if (columns.children.length > 1) clips.append(columns);
+  }
+  clips.append(...used.map(([layer, index]) => row(layer, index)));
+  if (!used.length) clips.append(make('p', { className: 'muted', textContent: 'This set has no clips yet.' }));
+  views.clips = { label: set.presentation ? 'Feeds' : 'Clips', element: clips };
+
+  const mix = make('div', { className: 'faders' }, fader('Master', 'master', undefined, () => live.master));
+  if (!set.presentation) {
+    const mixer = fader('Crossfader A → B', 'crossfade', undefined, () => live.crossfade);
+    updates.push(() => mixer.hidden = !live.mixer);
+    mix.append(mixer);
+  }
+  mix.append(...used.map(([layer, index]) => fader(layer.name, 'opacity', layer.id, () => live.layers[index]?.opacity)));
+  views.mix = { label: 'Mix', element: mix };
+
+  delete views.cues;
+  delete views.macros;
+  if (!set.presentation && set.cues.length) {
+    const status = make('p', { className: 'muted' });
+    const prepare = make('button', { type: 'button', textContent: 'Prepare', onclick: () => send('cuePrepare') });
+    const go = make('button', { type: 'button', className: 'go', textContent: 'Go', onclick: () => send('cueGo') });
+    const cancel = make('button', { type: 'button', textContent: 'Cancel', onclick: () => send('cueCancel') });
+    const cues = make('div', {}, make('div', { className: 'cueActions' }, prepare, go, cancel, status), ...set.cues.map((cue, index) => {
+      const element = make('button', { type: 'button', className: 'cue', onclick: () => send('cueSelect', cue.id) },
+        make('div', { textContent: `${index + 1}  ${cue.name}` }), make('div', { className: 'muted', textContent: cue.note || '' }));
+      updates.push(() => { element.setAttribute('aria-pressed', live.cue.selected === cue.id); element.classList.toggle('now', live.cue.current === cue.id); });
+      return element;
+    }));
+    updates.push(() => { status.textContent = live.cue.status; go.disabled = !live.cue.ready; cancel.disabled = !live.cue.active; prepare.disabled = !live.cue.selected; });
+    views.cues = { label: 'Cues', element: cues };
+  }
+  if (!set.presentation && set.macros.length)
+    views.macros = { label: 'Macros', element: make('div', { className: 'faders' }, ...set.macros.map((name, index) =>
+      fader(name, 'macro', undefined, () => live.macros[index], index))) };
+  $('name').textContent = document.title = set.name;
+  $('transport').hidden = set.presentation;
+  $('tabs').replaceChildren(...Object.entries(views).map(([id, view]) => {
+    const button = make('button', { type: 'button', textContent: view.label, onclick: () => open(id) });
+    button.setAttribute('role', 'tab');
+    button.dataset.tab = id;
+    return button;
+  }));
+  open(views[tab] ? tab : 'clips');
+  if (live) showLive();
+}
+function open(id) {
+  if (tab !== id) $('main').scrollTop = 0;
+  tab = id;
+  $('main').replaceChildren(views[id].element);
+  for (const button of $('tabs').children) button.setAttribute('aria-selected', button.dataset.tab === id);
+}
+function showLive() {
+  if (live.layers.length !== set.layers.length) return; // The new set is on its way.
+  updates.forEach(update => update());
+  faders.forEach(update => update());
+  $('blackout').setAttribute('aria-pressed', live.blackout);
+  $('blackout').textContent = live.blackout ? 'Blackout on' : 'Blackout';
+  $('autopilot').setAttribute('aria-pressed', live.autopilot);
+  $('autopilot').disabled = !live.autopilot && !live.canAutopilot;
+  $('next').disabled = !live.autopilot;
+  $('tap').textContent = `Tap ${live.bpm.toFixed(1)}`;
+  $('tap').disabled = live.clock;
+}
+$('blackout').onclick = () => send('blackout', undefined, live?.blackout ? 0 : 1);
+$('autopilot').onclick = () => send('autopilot', undefined, live?.autopilot ? 0 : 1);
+$('next').onclick = () => send('autopilotNext');
+$('tap').onpointerdown = () => send('tap');
+$('sync').onpointerdown = () => send('sync');
+$('stop').onclick = () => {
+  const button = $('stop');
+  if (button.dataset.sure) { send('stopAll'); reset(); return; }
+  button.dataset.sure = 1;
+  button.textContent = 'Stop now?';
+  setTimeout(reset, 2500);
+  function reset() { delete button.dataset.sure; button.textContent = 'Stop all'; }
+};
+document.addEventListener('contextmenu', event => event.preventDefault());
+connect();
+</script>
+</body>
+</html>
