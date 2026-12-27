@@ -31,6 +31,11 @@ jobs:
             if (-not $p.WaitForExit(300000)) { $p.Kill(); '@@ TIMEOUT' }
             "@@REPORT $scope"
             Get-Content $report -ErrorAction SilentlyContinue | ForEach-Object { "@@ $_" }
+            if (-not (Test-Path $report)) {
+              "@@CRASH $scope exit $($p.ExitCode)"
+              Get-ChildItem "$env:LOCALAPPDATA/VideoMixer" -Recurse -Filter *.log | ForEach-Object { Get-Content $_.FullName -Tail 60 } | ForEach-Object { "## $_" }
+              Get-WinEvent -LogName Application -MaxEvents 6 | Where-Object ProviderName -match 'NET Runtime|Application Error' | ForEach-Object { "## $($_.Message)" }
+            }
           }
           exit 0
       - name: Test

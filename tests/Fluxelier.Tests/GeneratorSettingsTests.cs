@@ -111,7 +111,7 @@ public sealed class GeneratorSettingsTests
         Assert.Equal([.5, .5], shader.Inputs[0].Parameters.Select(parameter => parameter.Default));
         Assert.Equal((1d, 4d), (shader.Inputs[2].Parameters[0].Default, shader.Inputs[2].Parameters[0].Maximum));
         Assert.Equal((1d, 3d), (shader.Inputs[3].Parameters[0].Default, shader.Inputs[3].Parameters[0].Maximum));
-        Assert.Equal([2, 3, 4, 5], shader.Inputs[4].Choices);
+        Assert.Equal([2, 3, 4, 5], shader.Inputs[4].Choices.ToArray());
         Assert.Equal(1 / 3d, shader.Inputs[4].Parameters[0].Default, 9);
         Assert.Equal([1, .5, 0, 1], shader.Inputs[5].Parameters.Select(parameter => parameter.Default));
         Assert.DoesNotContain("#version", shader.FragmentBody);
