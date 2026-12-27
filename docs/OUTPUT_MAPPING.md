@@ -31,7 +31,7 @@ Pillars, domes and the corner of a room need more than four corners. **Curve** u
 - Without **Smooth**, the lines are straight and fold at each point. That fits steps and the corner of a room.
 - Start with few points. More points can be chosen later and keep the shape.
 - The four corners still place the whole slice. Moving one of them takes the curve along. **Reset warp** removes both.
-- Arrow keys move the last corner or point by one pixel of the output, with **Shift** by ten.
+- **Large preview** hides the settings, so that the points are easier to hit. Arrow keys move the last corner or point by one pixel of the output, with **Shift** by ten.
 - Source framing, rotation, mirroring, the slice mask, soft edges and color correction work as they do on a flat slice.
 
 ### Aligning a projector by eye

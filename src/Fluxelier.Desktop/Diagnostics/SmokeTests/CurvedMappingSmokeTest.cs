@@ -109,6 +109,14 @@ public sealed partial class MainWindow
         var nudged = editor.Draft.Profiles[0].Slices[0].Mesh!.Points[1];
         Check(Math.Abs(nudged.X - .5 - 1d / 1920) < 1e-9 && Math.Abs(nudged.Y - .4 - 10d / 1080) < 1e-9, "Arrow keys move a point by pixels", nudged);
         editor.Warp.MoveHandle(middle, new(.5, .4));
+        var small = editor.Warp.Bounds.Height;
+        editor.LargePreview.IsChecked = true;
+        await Task.Delay(200);
+        Check(editor.Warp.Bounds.Height > 2 * small && !editor.Tabs.IsVisible, "The large preview takes the place of the settings", editor.Warp.Bounds);
+        await SmokeCapture(editor, Path.Combine(directory, "curved-mapping-large.png"));
+        editor.LargePreview.IsChecked = false;
+        await Task.Delay(200);
+        Check(Math.Abs(editor.Warp.Bounds.Height - small) < 1 && editor.Tabs.IsVisible, "They come back afterwards", editor.Warp.Bounds);
         await SmokeCapture(editor, Path.Combine(directory, "curved-mapping.png"));
         checks["Curved mapping screenshot"] = "curved-mapping.png";
         editor.Curve.SelectedItem = "5 × 5";

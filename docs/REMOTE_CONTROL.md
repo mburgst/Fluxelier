@@ -19,11 +19,12 @@ Windows may ask once whether Fluxelier may accept connections. Allow it for priv
 | **Clips** (VJ) | All layers with posters. A tap launches, clips that run while held do so on the phone too. Columns, stop and mute per layer. |
 | **Mix** (VJ) | Master, layer opacities, A/B crossfader, tempo with **Tap**, autopilot and **Next** |
 | **Cues** (VJ) | Choose, **Prepare** and **Go** |
+| **Macros** (VJ) | The macros of the [Perform window](PERFORMANCE_CONTROLS.md) as faders |
 | **Feeds** (Presentation) | Play, pause, next slide and a jump to any slide |
 
 **Blackout** and **Stop all** are always visible. The phone shows what is running and what comes next. The launch grid, the edit lock and all other rules apply to it as they do to a click in the matrix. The phone cannot edit the set.
 
-![Clips and mix on a phone](images/remote-phone.webp)
+![Clips, mix and feeds on a phone](images/remote-phone.webp)
 
 If the connection is lost, the page says so and connects again by itself. A clip that is held on the phone ends when the connection does.
 

@@ -13,6 +13,7 @@ namespace Fluxelier.Desktop;
 
 internal sealed class OutputMappingWindow : Window
 {
+    private const int SmallPreview = 512 * 288;
     private readonly MixerEngine _engine;
     private readonly Func<string[]> _displays;
     private readonly Func<Guid,int,bool,string> _open;
@@ -38,8 +39,9 @@ internal sealed class OutputMappingWindow : Window
     // Two rows bend the upper and the lower edge of a pillar. More points follow domes and irregular shapes.
     private static readonly (int Columns, int Rows)[] CurveSizes = [(3, 2), (2, 3), (3, 3), (5, 2), (2, 5), (5, 3), (5, 5), (9, 9)];
     internal ComboBox Curve { get; } = new() { MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal CheckBox CurveSmooth { get; } = new() { Content = "Smooth", MinHeight = 40, VerticalAlignment = VerticalAlignment.Bottom };
+    internal CheckBox CurveSmooth { get; } = new() { Content = "Smooth", MinHeight = 40 };
     internal CheckBox ShowOnOutputs { get; } = new() { Content = "Show draft on outputs", MinHeight = 40 };
+    internal ToggleButton LargePreview { get; } = new() { Content = "Large preview", MinHeight = 40 };
     internal ComboBox SliceFit { get; }=new() { ItemsSource=new[] { "Stretch · fill slice","Fit · keep whole source","Fill · crop to slice" },SelectedIndex=0,MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch };
     internal NumericUpDown[] EdgeWidths { get; }=Enumerable.Range(0,4).Select(_=>Number(0,50,0,.5m)).ToArray();
     internal NumericUpDown[] ColorGains { get; }=Enumerable.Range(0,3).Select(_=>Number(0,200,100,1)).ToArray();
@@ -69,7 +71,7 @@ internal sealed class OutputMappingWindow : Window
     {
         _engine=engine; _project=engine.Project; _original=Draft=_project.Outputs; _displays=displays; _open=open; _pattern=pattern; _showDraft=showDraft;
         Title="Fluxelier · Outputs & mapping"; Width=1180; Height=900; MinWidth=1000; MinHeight=620; WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        Preview=new(engine,media,clock) { RenderPixelLimit=512*288,TestPattern=OutputTestPattern.Grid };
+        Preview=new(engine,media,clock) { RenderPixelLimit=SmallPreview,TestPattern=OutputTestPattern.Grid };
         var preview=new Grid { Margin=new Thickness(14) }; preview.Children.Add(Preview); preview.Children.Add(Warp); preview.Children.Add(_polygon);
         var root=new Grid { Margin=new Thickness(20),RowDefinitions=new("Auto,*,Auto"),RowSpacing=10 };
         Ui.Place(root,Ui.Columns("*,Auto",Ui.Text("Outputs & mapping",25,bold:true),Button("Close",()=>Close())),0);
@@ -96,12 +98,23 @@ internal sealed class OutputMappingWindow : Window
         var right = new Grid { RowDefinitions = new RowDefinitions("2*,Auto,5*"), RowSpacing = 8 };
         right.RowDefinitions[0].MinHeight = 152;
         right.RowDefinitions[0].MaxHeight = 230;
+        LargePreview.IsCheckedChanged += (_, _) =>
+        {
+            // The form makes room, so the points of a curve can be placed exactly.
+            var large = LargePreview.IsChecked == true;
+            Tabs.IsVisible = !large;
+            right.RowDefinitions[0].MaxHeight = large ? double.PositiveInfinity : 230;
+            right.RowDefinitions[2].Height = large ? new GridLength(0) : new GridLength(5, GridUnitType.Star);
+            Preview.RenderPixelLimit = large ? 960 * 540 : SmallPreview;
+        };
         Ui.Place(right,new Border { Background=Ui.Brush(StudioColors.Recessed),Child=preview,CornerRadius=new CornerRadius(8) },0);
         AutomationProperties.SetName(_previewPattern, "Editor preview pattern");
-        const string warpTip = "Drag corners and curve points. Arrow keys move them by one pixel, with Shift by ten.";
+        const string warpTip = "Drag corners and curve points, or use the arrow keys.";
         var previewTip = Ui.Help(warpTip);
+        ToolTip.SetTip(previewTip, "Arrow keys move the last corner or point by one pixel of the output, with Shift by ten.");
+        ToolTip.SetTip(LargePreview, "Hides the settings below");
         ToolTip.SetTip(ShowOnOutputs, "Open outputs follow every change at once, so you can align a projector by eye. The set changes only with Apply outputs.");
-        Ui.Place(right,Ui.Columns("*,Auto,Auto",previewTip,ShowOnOutputs,_previewPattern),0,1);
+        Ui.Place(right,Ui.Columns("*,Auto,Auto,Auto",previewTip,ShowOnOutputs,LargePreview,_previewPattern),0,1);
         Tabs.ItemsSource = new[]
         {
             new TabItem { Header = "Slices & warp", Content = BuildSliceTab() },
@@ -133,7 +146,7 @@ internal sealed class OutputMappingWindow : Window
         _turns.SelectionChanged+=(_,_)=>Edit();
         Curve.SelectionChanged += (_, _) => ChangeCurve();
         CurveSmooth.IsCheckedChanged += (_, _) => { if (!_loading && Slice.Mesh is { } mesh) SetMesh(mesh with { Smooth = CurveSmooth.IsChecked == true }); };
-        ShowOnOutputs.IsCheckedChanged += (_, _) => UpdateOutputs();
+        ShowOnOutputs.IsCheckedChanged += (_, _) => { UpdateOutputs(); Collect(); };
         Warp.MeshEdited += SetMesh;
         SliceFit.SelectionChanged+=(_,_)=>Edit();
         _previewPattern.SelectionChanged+=(_,_)=>Preview.TestPattern=_previewPattern.SelectedIndex switch { 0=>OutputTestPattern.Grid,1=>OutputTestPattern.ColorBars,3=>OutputTestPattern.SafeArea,_=>OutputTestPattern.Off };
@@ -173,6 +186,7 @@ internal sealed class OutputMappingWindow : Window
             corners.Children.Add(Ui.Columns("*,*,*", Ui.Text(labels[i]), _corners[i * 2], _corners[i * 2 + 1]));
         }
         var curve = Ui.Columns("*,Auto", Field("Curve · points across × down", Curve, "Curve points"), CurveSmooth);
+        CurveSmooth.VerticalAlignment = VerticalAlignment.Bottom;
         var form = Ui.Stack(Ui.Columns("*,Auto", _sliceName, _sliceEnabled), source, framing, curve, corners,
             Ui.Help("Later slices cover earlier ones. Keep all four corners inside the output and the shape convex."));
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
@@ -275,7 +289,8 @@ internal sealed class OutputMappingWindow : Window
             _slices.ItemsSource=profile.Slices.Select(s=>new Choice(s.Id,s.Name)).ToArray(); _slices.SelectedIndex=profile.Slices.IndexOf(nextSlice);
             _loading=false;
         }
-        Status.Text=IsCurrent ? (Draft==_original ? "Applied configuration · monitor selection stays local." : "Unapplied draft · live output is unchanged.") : "Project or output settings changed. Reload before applying.";
+        Status.Text=IsCurrent ? (Draft==_original ? "Applied configuration · monitor selection stays local." :
+            ShowsDraft ? "Open outputs show this draft · Apply outputs keeps it in the set." : "Unapplied draft · live output is unchanged.") : "Project or output settings changed. Reload before applying.";
         return true;
     }
     private bool IsCurrent=>ReferenceEquals(_project,_engine.Project) && ReferenceEquals(_original,_project.Outputs);
@@ -289,8 +304,8 @@ internal sealed class OutputMappingWindow : Window
     }
 
     /// <summary>Open outputs draw the draft while this is on. It never changes the set.</summary>
-    private void UpdateOutputs() =>
-        _showDraft(ShowOnOutputs.IsChecked == true && IsCurrent && !_engine.PerformanceLocked ? Draft with { Enabled = true } : null);
+    private void UpdateOutputs() => _showDraft(ShowsDraft ? Draft with { Enabled = true } : null);
+    private bool ShowsDraft => ShowOnOutputs.IsChecked == true && IsCurrent && !_engine.PerformanceLocked;
 
     private void ReadCurve()
     {

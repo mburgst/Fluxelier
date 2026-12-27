@@ -58,6 +58,7 @@ jobs:
           $PSStyle.OutputRendering = 'PlainText'
           Get-Content artifacts/gpu-smoke.json | ForEach-Object { if ($_ -match '"passed"|"error"|Seconds|Encoder|audio') { "@@ $_" } }
           "@@ LINES $((Get-Content artifacts/gpu-smoke.json | Measure-Object -Line).Lines)"
+          "@@ CHECKS $((Get-Content artifacts/gpu-smoke.json -Raw | ConvertFrom-Json -AsHashtable).checks.Count)"
   tour:
     if: contains(github.event.head_commit.message, '[tour]')
     runs-on: windows-latest
