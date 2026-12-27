@@ -12,12 +12,13 @@ internal sealed partial class ShowWindow
     private readonly ComboBox _mixCurve = new() { ItemsSource = CrossfadeSettings.Curves.Select(entry => entry.Name).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 40 };
     private readonly NumericUpDown _mixBeats = new() { Minimum = (decimal)CrossfadeSettings.ShortestFade, Maximum = (decimal)CrossfadeSettings.LongestFade, Increment = 1, FormatString = "0.##", MinHeight = 40 };
     private Button _fadeOver = null!, _resumeMix = null!;
+    private Action _finishCrossfade = () => { };
 
     /// <summary>The crossfader with its look, its curve and the fade that runs by itself.</summary>
     private Control BuildCrossfade(List<Control> editing)
     {
         Ui.ConfigureFader(Crossfader, "A/B crossfader");
-        GestureSlider.Connect(_engine, Crossfader, () => CrossfadeTarget, () => _refreshing, "A/B crossfade");
+        _finishCrossfade = GestureSlider.Connect(_engine, Crossfader, () => CrossfadeTarget, () => _refreshing, "A/B crossfade");
         AutomationProperties.SetName(_mixStyle, "Look of the crossfade");
         AutomationProperties.SetName(_mixCurve, "Curve of the crossfade");
         AutomationProperties.SetName(_mixBeats, "Length of a fade in beats");

@@ -312,7 +312,7 @@ public sealed partial class MainWindow
         var cases = new (Action Open, Func<Window?> Window, string[] Actions)[]
         {
             (OpenShow, () => _showWindow, ["Close", "Prepare", "Go", "Rehearse…"]),
-            (() => OpenPerformance(), () => _performanceWindow, ["Audio input…", "Close"]),
+            (() => OpenPerformance(), () => _performanceWindow, ["Sound input…", "Close"]),
             (OpenOutputMapping, () => _outputEditor, ["Close", "Apply outputs"]),
             (OpenLibrary, () => _libraryWindow, ["Add files…", "Insert selected"]),
             (OpenNodes, () => _nodesWindow, ["Connect"]),

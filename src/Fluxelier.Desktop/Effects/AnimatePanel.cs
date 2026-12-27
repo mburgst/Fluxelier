@@ -55,10 +55,12 @@ internal sealed class AnimatePanel : StackPanel
     internal void Close() => CloseRequested?.Invoke();
     internal SegmentBar Movers => _mover;
     internal ComboBox BandBox => _band;
+    internal Button ResumeButton => _resume;
+    internal decimal? Length => _length.Value;
     internal ShapeEditor Shape => _shape;
 
     /// <param name="format">Shows a value from 0 to 1 in the unit of the parameter.</param>
-    internal AnimatePanel(MixerEngine engine, ControlTarget target, string name, Func<double, string> format, Action openAudio, Action openPerform)
+    internal AnimatePanel(MixerEngine engine, ControlTarget target, string name, Func<double, string> format, Action openAudio, Action? openPerform)
     {
         (_engine, _project, _target, _format) = (engine, engine.Project, PerformanceTargets.Canonical(target), format);
         _mergeKey = $"driver:{_target}";
@@ -86,7 +88,8 @@ internal sealed class AnimatePanel : StackPanel
         _resume = Ui.Button("Move it again", () => _engine.ResumeDriver(_target), "small");
         ToolTip.SetTip(_resume, "The parameter was moved by hand. This gives it back.");
         _listen = Ui.Button("Choose a sound input…", openAudio, "small");
-        var more = Ui.Button("More in Perform…", openPerform, "small");
+        var more = Ui.Button("More in Perform…", () => openPerform?.Invoke(), "small");
+        more.IsVisible = openPerform is not null;
         _resume.MinHeight = _listen.MinHeight = more.MinHeight = 36;
         var title = Ui.Text(name, 14, bold: true);
         _now.HorizontalAlignment = HorizontalAlignment.Right;

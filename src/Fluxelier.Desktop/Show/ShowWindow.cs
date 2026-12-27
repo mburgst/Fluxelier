@@ -124,7 +124,7 @@ internal sealed partial class ShowWindow : Window
         _engine.PerformanceLockChanged += RefreshLock;
         RefreshLock();
         Opened+=(_,_)=>_timer.Start();
-        Closed+=(_,_)=> { CloseCuePreview(); _rehearsal?.Close(); Finish(); _timer.Stop(); _engine.Changed-=Changed; _engine.PerformanceLockChanged-=RefreshLock; };
+        Closed+=(_,_)=> { CloseCuePreview(); _rehearsal?.Close(); _finishCrossfade(); _timer.Stop(); _engine.Changed-=Changed; _engine.PerformanceLockChanged-=RefreshLock; };
     }
     private Guid? SelectedId=>(CueList.SelectedItem as ListBoxItem)?.Tag as Guid?;
     private ShowCue? SelectedCue=>_project.Show.Cues.FirstOrDefault(c=>c.Id==SelectedId);
