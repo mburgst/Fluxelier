@@ -30,7 +30,7 @@ internal sealed class MediaTile
 /// Pictures with names in as many columns as fit. It draws only the rows in view, so a folder with thousands of files scrolls freely.
 /// The pointer on a video shows other moments of it.
 /// </summary>
-internal sealed class MediaGrid : Control
+internal sealed class MediaGrid : DrawnControl
 {
     private const double Gap = 6, CaptionHeight = 21, NarrowestTile = 98, DragDistance = 7;
     private static readonly IBrush Empty = Ui.Brush(StudioColors.Recessed), Letters = Ui.Brush(StudioColors.Text), Quiet = Ui.Brush(StudioColors.Muted),
@@ -141,7 +141,7 @@ internal sealed class MediaGrid : Control
         return column < _columns && index < _tiles.Count && AreaOf(index).Contains(point) ? index : -1;
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         // The whole control takes the pointer, also between the tiles.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));

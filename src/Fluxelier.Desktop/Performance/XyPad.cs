@@ -5,7 +5,7 @@ using Avalonia.Media;
 
 namespace Fluxelier.Desktop;
 
-internal sealed class XyPad : Control
+internal sealed class XyPad : DrawnControl
 {
     public event Action? BeginGesture,EndGesture;
     public event Action<double,double>? Changed;
@@ -17,7 +17,7 @@ internal sealed class XyPad : Control
     public void SetValues(double x,double y) { if(X==x && Y==y)return; X=x; Y=y; InvalidateVisual(); }
     /// <summary>The names of the two macros, written along the edges.</summary>
     public void SetNames(string x,string y) { if(_nameX==x && _nameY==y)return; _nameX=x; _nameY=y; InvalidateVisual(); }
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         var area=new Rect(Bounds.Size); context.DrawRectangle(Ui.Brush(StudioColors.Recessed),new Pen(Ui.Brush(StudioColors.ControlBorder),1),area,10,10);
         for(var i=1;i<4;i++) { var pen=new Pen(Ui.Brush(StudioColors.Border),1); context.DrawLine(pen,new(area.Width*i/4,0),new(area.Width*i/4,area.Height)); context.DrawLine(pen,new(0,area.Height*i/4),new(area.Width,area.Height*i/4)); }

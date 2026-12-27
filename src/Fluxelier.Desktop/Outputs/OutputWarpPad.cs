@@ -8,7 +8,7 @@ using Fluxelier.Core;
 namespace Fluxelier.Desktop;
 
 /// <summary>Corners of a slice and the points of its curve, drawn over the preview.</summary>
-internal sealed class OutputWarpPad : Control
+internal sealed class OutputWarpPad : DrawnControl
 {
     private const double CornerRadius = 10, PointRadius = 6, Reach = 28;
     private static readonly Pen CurvePen = new(Ui.Brush(StudioColors.Accent), 1.2), EdgePen = new(Ui.Brush(StudioColors.Accent), 2), HandlePen = new(Ui.Brush(StudioColors.Recessed), 3);
@@ -56,7 +56,7 @@ internal sealed class OutputWarpPad : Control
         for (var i = 0; i < (Mesh?.Points.Length ?? 0); i++) if (!Mesh!.IsCorner(i)) yield return i + 4;
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         // Takes presses beside the small points as well.
         context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));

@@ -8,7 +8,7 @@ using Fluxelier.Core;
 namespace Fluxelier.Desktop;
 
 /// <summary>Draws one cycle of a driver. Dragging across it sets its points, one after the other.</summary>
-internal sealed class ShapeEditor : Control
+internal sealed class ShapeEditor : DrawnControl
 {
     private static readonly IBrush Field = Ui.Brush(StudioColors.Recessed), Bar = Ui.Brush("#4A3D2A"), Line = Ui.Brush(StudioColors.Accent), Head = Ui.Brush(StudioColors.Live);
     private ImmutableArray<double> _points = ParameterDriver.Ramp;
@@ -38,9 +38,10 @@ internal sealed class ShapeEditor : Control
         InvalidateVisual();
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         var size = Bounds.Size;
+        if (size.Width < 12 || size.Height < 12) return;
         context.DrawRectangle(Field, new Pen(Ui.Brush(StudioColors.Border)), new Rect(size).Deflate(.5), 4, 4);
         var inner = new Rect(size).Deflate(5);
         var step = inner.Width / _points.Length;

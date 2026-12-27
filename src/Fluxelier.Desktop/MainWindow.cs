@@ -167,6 +167,8 @@ public sealed partial class MainWindow : Window
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
         Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseLeds(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
+        FaultGuard.Kept += ShowFault;
+        Closed += (_, _) => FaultGuard.Kept -= ShowFault;
         Closed += (_,_) => _performanceWindow?.Close();
         Closed += (_,_) => _showWindow?.Close();
         Closed += (_,_) => _oscWindow?.Close();
@@ -713,5 +715,11 @@ public sealed partial class MainWindow : Window
     }
 
     private void SetStatus(string text) { _status.Text = text; ToolTip.SetTip(_status, text); }
+
+    private void ShowFault(Exception error)
+    {
+        SetStatus("Something went wrong there. The show goes on, and the log has the details.");
+        ToolTip.SetTip(_status, error.Message);
+    }
     private void ShowError(Exception error) { SetStatus(error.Message); AppLog.Write(error.ToString()); }
 }

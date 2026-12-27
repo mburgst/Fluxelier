@@ -10,7 +10,7 @@ using Fluxelier.Core;
 namespace Fluxelier.Desktop;
 
 /// <summary>Where a clip is right now. A click or drag asks for another place; the jump happens on release.</summary>
-internal sealed class ClipPositionBar : Control
+internal sealed class ClipPositionBar : DrawnControl
 {
     private static readonly IBrush Track = Ui.Brush(StudioColors.Border), Played = Ui.Brush("#5C6B52"), Head = Ui.Brush(StudioColors.Live),
         Idle = Ui.Brush(StudioColors.Muted), Cue = Ui.Brush(StudioColors.Accent), Wanted = Ui.Brush(StudioColors.Focus);
@@ -36,9 +36,10 @@ internal sealed class ClipPositionBar : Control
         InvalidateVisual();
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         var width = Bounds.Width;
+        if (width < 4) return;
         var middle = Bounds.Height / 2;
         // The whole area reacts to the pointer, also between the drawn parts.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));

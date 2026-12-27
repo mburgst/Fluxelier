@@ -1181,11 +1181,11 @@ internal sealed partial class PatchEditorWindow : Window
         return box;
     }
 
-    private sealed class PatchGrid(PatchEditorWindow editor) : Control
+    private sealed class PatchGrid(PatchEditorWindow editor) : DrawnControl
     {
         private readonly IBrush _dots = Ui.Brush("#2B393D");
 
-        public override void Render(DrawingContext context)
+        protected override void Draw(DrawingContext context)
         {
             base.Render(context);
             var view = editor._scroll;
@@ -1199,7 +1199,7 @@ internal sealed partial class PatchEditorWindow : Window
         }
     }
 
-    private sealed class PatchWires(PatchEditorWindow editor) : Control
+    private sealed class PatchWires(PatchEditorWindow editor) : DrawnControl
     {
         private sealed record Wire(Cable Cable, Point From, Point To, StreamGeometry Line, IBrush Color);
         private Wire[]? _paths;
@@ -1229,7 +1229,7 @@ internal sealed partial class PatchEditorWindow : Window
                 .Select(wire => wire.Cable).ToArray();
         }
 
-        public override void Render(DrawingContext context)
+        protected override void Draw(DrawingContext context)
         {
             base.Render(context);
             Wire? inspected = null;

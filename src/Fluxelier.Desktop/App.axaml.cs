@@ -16,6 +16,7 @@ public sealed class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         AppLog.Write("Framework initialized");
+        FaultGuard.Watch(Avalonia.Threading.Dispatcher.UIThread);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             if (Program.StartupError is { } error)

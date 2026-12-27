@@ -33,7 +33,7 @@ internal static class Mappable
 /// Lies over a window while controls are mapped. It covers each control that can be mapped with a field that names its knob, pad or
 /// key. Everything between the fields keeps working, so other tabs, layers and menus stay in reach.
 /// </summary>
-internal sealed class MappingOverlay : Control
+internal sealed class MappingOverlay : DrawnControl
 {
     private sealed record Spot(Rect Area, ControlTarget Target, string Label);
     private static readonly IBrush Free = Ui.Brush("#40B5C7D9"), Used = Ui.Brush("#66D7AD73"), Plate = Ui.Brush("#E6141311"), Letters = Ui.Brush(StudioColors.Focus);
@@ -104,7 +104,7 @@ internal sealed class MappingOverlay : Control
         return bindings.Count == 1 ? name : $"{name} +{bindings.Count - 1}";
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         foreach (var spot in _spots)
         {

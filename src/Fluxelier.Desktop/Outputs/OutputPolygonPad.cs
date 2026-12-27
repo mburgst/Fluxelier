@@ -8,7 +8,7 @@ using Fluxelier.Core;
 
 namespace Fluxelier.Desktop;
 
-internal sealed class OutputPolygonPad : Control
+internal sealed class OutputPolygonPad : DrawnControl
 {
     private int _dragIndex = -1;
     internal double Aspect { get; set; } = 16d/9;
@@ -39,7 +39,7 @@ internal sealed class OutputPolygonPad : Control
     private OutputPoint ToProfile(Point point) => new(Math.Clamp((point.X-Area.X)/Math.Max(1,Area.Width),0,1),
         Math.Clamp((point.Y-Area.Y)/Math.Max(1,Area.Height),0,1));
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         var area = Area;
         context.DrawRectangle(Brushes.Transparent, null, area);

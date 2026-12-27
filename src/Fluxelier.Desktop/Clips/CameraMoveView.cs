@@ -7,7 +7,7 @@ using Fluxelier.Core;
 
 namespace Fluxelier.Desktop;
 
-internal sealed partial class CameraMoveView(bool overview) : Control
+internal sealed partial class CameraMoveView(bool overview) : DrawnControl
 {
     private static readonly Pen StartPen = new(Ui.Brush("#62E0BC"), 2);
     private static readonly Pen EndPen = new(Ui.Brush("#FFAA62"), 2);
@@ -54,7 +54,7 @@ internal sealed partial class CameraMoveView(bool overview) : Control
     private static Rect Map(CameraView crop, Rect area) => new(area.X + crop.X * area.Width, area.Y + crop.Y * area.Height,
         crop.Width * area.Width, crop.Height * area.Height);
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         context.DrawRectangle(Brushes.Black, null, new Rect(Bounds.Size));
         if (Frame is not { } bitmap || Move is not { } move || Area is not { Width: > 0, Height: > 0 } area) return;

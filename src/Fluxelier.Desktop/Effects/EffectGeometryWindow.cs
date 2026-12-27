@@ -9,7 +9,7 @@ using Fluxelier.Core;
 
 namespace Fluxelier.Desktop;
 
-internal sealed class EffectGeometryPad(EffectKind kind, EffectGeometry initial, double aspect) : Control
+internal sealed class EffectGeometryPad(EffectKind kind, EffectGeometry initial, double aspect) : DrawnControl
 {
     private int _handle = -1;
     internal EffectGeometry Value { get; private set; } = initial;
@@ -35,7 +35,7 @@ internal sealed class EffectGeometryPad(EffectKind kind, EffectGeometry initial,
     private Point SizePoint => Band ? Center+Normal*Math.Max(18,Space) : Center+new Vector(Math.Max(18,Value.Size*Area.Width),0);
     private Point AnglePoint => Center+Tangent*Math.Max(25,ShortSide*.25);
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         using var clip = context.PushClip(Area);
         context.DrawRectangle(Brushes.Transparent, null, Area);

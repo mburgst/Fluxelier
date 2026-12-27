@@ -14,6 +14,17 @@ using Fluxelier.Media;
 
 namespace Fluxelier.Desktop;
 
+internal sealed class BrokenDrawing : DrawnControl
+{
+    internal int Attempts { get; private set; }
+
+    protected override void Draw(Avalonia.Media.DrawingContext context)
+    {
+        Attempts++;
+        throw new InvalidOperationException("Test drawing");
+    }
+}
+
 public sealed partial class MainWindow
 {
     private static void SmokeClick(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -78,6 +89,31 @@ public sealed partial class MainWindow
             _engine.SetLayerTransition(top.Id, 0);
             _engine.RemoveEffect(new(EffectScope.Layer, top.Id), small.Id);
             _engine.StopAll();
+        }
+
+        // A fault in a click or in a drawing leaves the rest of the program running.
+        async Task CheckFaults()
+        {
+            var broken = new BrokenDrawing { Width = 20, Height = 20 };
+            var place = (Panel)_status.Parent!;
+            FaultGuard.Enabled = true;
+            try
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => throw new InvalidOperationException("Test fault"));
+                await Task.Delay(60);
+                Check(_status.Text!.Contains("The show goes on") && Equals(ToolTip.GetTip(_status), "Test fault"), "A fault behind a button shows in the status line", _status.Text);
+                place.Children.Add(broken);
+                await Task.Delay(120);
+                broken.InvalidateVisual();
+                await Task.Delay(120);
+                Check(broken.Attempts > 1 && Equals(ToolTip.GetTip(_status), "Test drawing"), "A drawing that fails stays empty and is reported once", broken.Attempts);
+            }
+            finally
+            {
+                place.Children.Remove(broken);
+                FaultGuard.Enabled = false;
+                SetStatus("Ready");
+            }
         }
 
         // Group A is red and group B is green.
@@ -179,6 +215,7 @@ public sealed partial class MainWindow
         }
         _engine.SetLayerTransition(bottom.Id, 0);
         await CheckTransitionsOverOtherLayers();
+        await CheckFaults();
         await CheckCrossfader();
 
         // Solo hides the layer above without stopping it.

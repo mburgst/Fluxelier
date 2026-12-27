@@ -52,7 +52,7 @@ public sealed partial class MainWindow
 }
 
 /// <summary>The lamps with the colors they have now, at their places in the picture.</summary>
-internal sealed class LedPreview : Control
+internal sealed class LedPreview : DrawnControl
 {
     private LedFixture? _fixture;
     private byte[]? _colors;
@@ -63,7 +63,7 @@ internal sealed class LedPreview : Control
         InvalidateVisual();
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         context.FillRectangle(Brushes.Black, new Rect(Bounds.Size));
         if (_fixture is not { } fixture) return;

@@ -9,6 +9,8 @@ namespace Fluxelier.Media;
 public sealed record MediaMetadata(string Codec, int? Width, int? Height, double? FrameRate, double? DurationSeconds, string? PixelFormat, long Bytes)
 {
     public bool SwapsDisplayAxes { get; init; }
+    /// <summary>The four letters that tell the kinds of one codec apart.</summary>
+    public string? CodecTag { get; init; }
     public string Summary => string.Join(" · ",new[] {
         Width is { } w && Height is { } h ? $"{w}×{h}" : null,
         FrameRate is { } fps ? FormattableString.Invariant($"{fps:0.##} fps") : null,
@@ -43,7 +45,7 @@ public static class MediaProbe
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         void Add(params string[] args) { foreach (var arg in args) start.ArgumentList.Add(arg); }
         Add("-v", "error", "-protocol_whitelist", "file,pipe", "-probesize", "5000000", "-analyzeduration", "3000000", "-select_streams", "v:0");
-        var entries = "stream=codec_name,width,height,pix_fmt,avg_frame_rate,r_frame_rate,duration:stream_side_data=rotation:format=duration,size";
+        var entries = "stream=codec_name,codec_tag_string,width,height,pix_fmt,avg_frame_rate,r_frame_rate,duration:stream_side_data=rotation:format=duration,size";
         if (inspectImageOrientation && kind == SourceKind.Image)
         {
             // Still-image EXIF orientation can be attached to the decoded frame instead of the stream.
@@ -115,6 +117,7 @@ public static class MediaProbe
             kind == SourceKind.Image ? null : Rate(String(stream,"avg_frame_rate")) ?? Rate(String(stream,"r_frame_rate")),
             kind == SourceKind.Image ? null : duration,String(stream,"pix_fmt"),bytes)
         {
+            CodecTag = String(stream,"codec_tag_string"),
             SwapsDisplayAxes = rotation is { } degrees && Math.Abs(Math.Abs(degrees % 180) - 90) < 1
         };
     }

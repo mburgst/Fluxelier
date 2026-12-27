@@ -125,7 +125,7 @@ internal sealed class ColorPanel : StackPanel
     }
 
     /// <summary>A flat area that reports where the pointer is, from 0 to 1 on both axes.</summary>
-    private sealed class Surface(bool hueOnly) : Control
+    private sealed class Surface(bool hueOnly) : DrawnControl
     {
         private static readonly IBrush Rainbow = Gradient(true, [.. Enumerable.Range(0, 7).Select(step => ToColor(RgbColor.FromHsv(step / 6d, 1, 1)))]),
             White = Gradient(true, [Colors.White, Color.FromArgb(0, 255, 255, 255)]), Black = Gradient(false, [Color.FromArgb(0, 0, 0, 0), Colors.Black]);
@@ -141,9 +141,10 @@ internal sealed class ColorPanel : StackPanel
             InvalidateVisual();
         }
 
-        public override void Render(DrawingContext context)
+        protected override void Draw(DrawingContext context)
         {
             var area = new Rect(Bounds.Size);
+            if (area.Width < 8 || area.Height < 1) return;
             using (context.PushClip(new RoundedRect(area, 4)))
             {
                 if (hueOnly) context.FillRectangle(Rainbow, area);

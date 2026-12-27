@@ -14,7 +14,7 @@ internal enum IconKind
 }
 
 /// <summary>Draws one icon in the text color of the control around it.</summary>
-internal sealed class Icon : Control
+internal sealed class Icon : DrawnControl
 {
     private static readonly Dictionary<IconKind, (Geometry Shape, bool Filled)> Shapes = new()
     {
@@ -70,7 +70,7 @@ internal sealed class Icon : Control
         IsHitTestVisible = false;
     }
 
-    public override void Render(DrawingContext context) => Draw(context, _shape, _filled, new Rect(Bounds.Size), TextElement.GetForeground(this));
+    protected override void Draw(DrawingContext context) => Draw(context, _shape, _filled, new Rect(Bounds.Size), TextElement.GetForeground(this));
 
     /// <summary>For controls that draw themselves.</summary>
     internal static void Draw(DrawingContext context, IconKind kind, Rect area, IBrush color) => Draw(context, Shapes[kind].Shape, Shapes[kind].Filled, area, color);
