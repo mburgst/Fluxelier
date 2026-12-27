@@ -160,7 +160,8 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             timeline?.Mark(BenchmarkFramePhase.GlResourcePrepEnd, benchmarkFence);
             var canvas = RenderOutputCanvas(width, height, timeline, benchmarkFence);
             _gl.Disable(EnableCap.Blend);
-            RenderProgramExports(spout, camera, recorder, still, canvas, exportWidth, exportHeight);
+            // The lamps need only a small picture, so they do not change the size of the canvas.
+            RenderProgramExports(spout, camera, recorder, still, ProgramLeds, canvas, exportWidth, exportHeight);
             FailPendingCapture("This effect has no live input. Launch its clip and unmute its layer, or enter a color manually.");
             BenchmarkSamples?.RecordComposition(compositionStarted);
             var presentationStarted = BenchmarkSamples is null ? 0 : Stopwatch.GetTimestamp();
@@ -674,7 +675,8 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         ReleasePatchTargets();
         RetireDepthStages(all: true);
         ReleaseProgramExportTarget();
-        ReleaseRecordingReadbacks();
+        ReleaseReadbacks(_recordingReadbacks);
+        ReleaseReadbacks(_ledReadbacks);
         foreach (var target in _targets) DeleteTarget(target);
         if (_posterFbo != 0) { _gl.DeleteFramebuffer(_posterFbo); _gl.DeleteTexture(_posterTexture); }
         _gl.DeleteVertexArray(_vao); ResetContext();
@@ -697,7 +699,8 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         RetireDepthStages(all: true);
         ProgramVirtualCamera?.Invalidate();
         ReleaseProgramExportTarget();
-        ReleaseRecordingReadbacks();
+        ReleaseReadbacks(_recordingReadbacks);
+        ReleaseReadbacks(_ledReadbacks);
         _programs.Clear(); _textures.Clear(); _shaderFiles.Clear(); _failed.Clear(); _loggedErrors.Clear(); RenderError = null;
         ModelDepthError = null;
         _maskTextures.Clear(); _usedMaskTextures.Clear();

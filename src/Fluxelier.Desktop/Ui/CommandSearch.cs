@@ -130,8 +130,13 @@ public sealed partial class MainWindow
         search.InputGesture = new KeyGesture(Key.K, KeyModifiers.Control);
         var shortcuts = Ui.MenuAction("Keyboard shortcuts…", OpenShortcuts);
         shortcuts.InputGesture = new KeyGesture(Key.F1);
-        var name = Ui.Row(new Border { Width = 4, Height = 25, Background = Ui.Brush(StudioColors.Accent), CornerRadius = new CornerRadius(1) },
-            Ui.Text(Program.ProductName, 24, bold: true), Ui.Text("▾", 11, StudioColors.Muted));
+        // A narrow window needs the room for the buttons, so the name gives way first.
+        var name = new Viewbox
+        {
+            StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = Ui.Row(new Border { Width = 4, Height = 25, Background = Ui.Brush(StudioColors.Accent), CornerRadius = new CornerRadius(1) },
+                Ui.Text(Program.ProductName, 24, bold: true), Ui.Text("▾", 14, StudioColors.Muted))
+        };
         var button = new Button
         {
             Content = name, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(0, 4, 4, 4),
@@ -178,6 +183,7 @@ public sealed partial class MainWindow
         Add("Output", "Close all outputs", CloseOutputs, when: OpenOutputs().Any());
         Add("Output", "Virtual camera output…", OpenVirtualCamera, words: "teams obs webcam");
         Add("Output", "Spout I/O…", OpenSpoutIo, words: "resolume touchdesigner texture");
+        Add("Output", "LED lamps…", OpenLeds, words: "wled ddp artnet art-net strip matrix pixels lights");
         Add("Output", "Program scopes…", OpenProgramScopes, words: "waveform histogram levels");
 
         Add("Set", "Save session", () => _ = SaveProject(), "Ctrl+S");

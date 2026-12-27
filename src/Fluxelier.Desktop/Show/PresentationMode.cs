@@ -70,7 +70,6 @@ public sealed partial class MainWindow
         _removeLayer.Content = IsPresentationSet ? "Remove feed" : "Remove layer";
         _layerEffects.Content = IsPresentationSet ? "Feed effects" : "Layer effects";
         _renameLayer.Content = IsPresentationSet ? "Rename feed" : "Rename layer";
-        _matrixRowsHeading.Text = IsPresentationSet ? "Feeds" : "Layers ↑";
         ToolTip.SetTip(_matrixRowsHeading, IsPresentationSet ? "Independent playlists follow the matrix from left to right." : "Layer order from bottom to top in the mix.");
         _preview.PlaylistFeedId = layer.Id;
         if (IsPresentationSet)

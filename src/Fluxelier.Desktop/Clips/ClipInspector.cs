@@ -183,9 +183,11 @@ public sealed partial class MainWindow
     {
         _layerAutopilot.SelectionChanged += (_, _) =>
         {
-            if (_updating || _engine.Find(_selectedLayer) is not { } layer) return;
-            if (layer.SkipAutopilot != (_layerAutopilot.SelectedIndex == 2)) _engine.ToggleLayerAutopilot(layer.Id);
-            if (_layerAutopilot.SelectedIndex is 0 or 1) _engine.SetLayerAutopilot(layer.Id, _layerAutopilot.SelectedIndex == 0 ? null : layer.Autopilot ?? _engine.Project.Autopilot.Plan);
+            // The first change refreshes the panel, so the choice is read before it.
+            var choice = _layerAutopilot.SelectedIndex;
+            if (_updating || choice < 0 || _engine.Find(_selectedLayer) is not { } layer) return;
+            if (layer.SkipAutopilot != (choice == 2)) _engine.ToggleLayerAutopilot(layer.Id);
+            if (choice is 0 or 1) _engine.SetLayerAutopilot(layer.Id, choice == 0 ? null : layer.Autopilot ?? _engine.Project.Autopilot.Plan);
             Refresh();
         };
         _layerPlan.Changed += plan => _engine.SetLayerAutopilot(_selectedLayer, plan);

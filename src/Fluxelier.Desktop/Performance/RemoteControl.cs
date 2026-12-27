@@ -56,7 +56,7 @@ public sealed partial class MainWindow
         if (_remote is not null || _closing) return null;
         var key = _settings.Remote.Key is { } kept ? Convert.FromHexString(kept) : RemoteControlHost.CreateKey();
         byte[] icon;
-        using (var file = AssetLoader.Open(new Uri("avares://Fluxelier/Assets/Branding/app-128.png")))
+        using (var file = AssetLoader.Open(new Uri("avares://Fluxelier/Assets/Branding/app-256.png")))
         using (var copy = new MemoryStream())
         {
             file.CopyTo(copy);
@@ -246,6 +246,7 @@ internal sealed class RemoteControlWindow : Window
                 }
             }
         }
+        catch (Exception exception) { error = exception.Message; }
         finally { _busy = false; }
         Refresh(error);
     }
@@ -256,6 +257,7 @@ internal sealed class RemoteControlWindow : Window
         _busy = true;
         string? error;
         try { error = await _host.RenewRemoteKey(); }
+        catch (Exception exception) { error = exception.Message; }
         finally { _busy = false; }
         Refresh(error);
     }

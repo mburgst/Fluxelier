@@ -29,7 +29,7 @@ public sealed partial class MainWindow
     };
     private readonly TextBlock _matrixRange = Ui.Text("", 11, StudioColors.Text, true);
     private readonly TextBlock _bankLabel = Ui.Text("", 11, StudioColors.Text, true);
-    private readonly TextBlock _selectionLabel = Ui.Text("", 11, StudioColors.Muted);
+    private Grid _matrixScrollRow = null!;
     private Control _bankControls = null!;
     private Button _previousBank = null!, _nextBank = null!, _addBank = null!, _cutButton = null!, _pasteButton = null!;
     private Button _previousColumns = null!, _nextColumns = null!;
@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         Ui.Place(captions, _matrixHeader, 1, 1);
 
         // Match the padded, vertically scrolling rows so the scrollbar covers just the clips.
-        var scrollRow = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns), ColumnSpacing = 8, Margin = captions.Margin };
+        var scrollRow = _matrixScrollRow = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns), ColumnSpacing = 8, Margin = captions.Margin };
         _previousColumns = Ui.Button("«", () => ScrollMatrixTo(_matrixOffset - MatrixColumns), "small");
         _nextColumns = Ui.Button("»", () => ScrollMatrixTo(_matrixOffset + MatrixColumns), "small");
         foreach (var button in new[] { _previousColumns, _nextColumns })
@@ -244,15 +244,17 @@ public sealed partial class MainWindow
         foreach (var button in new[] { _previousBank, _nextBank, _addBank, _cutButton, _pasteButton, _selectModeButton, _copyButton, _deleteButton, _findMatrixClipButton })
             button.MinHeight = 40;
         _previousBank.Width = _nextBank.Width = 36;
-        var top = new WrapPanel();
+        // Transport and editing share one line in a full HD window. A smaller one wraps between the groups.
+        var toolbar = BuildTransportPanel();
         _bankControls = Ui.Row(_previousBank, _bankLabel, _nextBank);
-        foreach (var group in new[] { Ui.Row(_addBank, _findMatrixClipButton, _compactMatrix), _bankControls,
-            Ui.Row(_selectModeButton, _copyButton, _cutButton, _pasteButton, _deleteButton), Ui.Row(_selectionLabel) })
+        var tools = Ui.Row(_addBank, _findMatrixClipButton, _compactMatrix);
+        var editing = Ui.Row(_selectModeButton, _copyButton, _cutButton, _pasteButton, _deleteButton);
+        foreach (var group in new[] { tools, _bankControls, editing })
         {
-            group.Margin = new Thickness(0, 0, 14, 4);
-            top.Children.Add(group);
+            group.Spacing = 4;
+            toolbar.Children.Add(group);
         }
-        return Ui.Card(Ui.Stack(top, BuildTransportPanel()), 10);
+        return Ui.Card(toolbar, 10);
     }
 
     private void RefreshMatrixToolbar()
@@ -273,7 +275,10 @@ public sealed partial class MainWindow
         _pasteButton.Content = _cutClips is not null ? "Move here" : "Paste";
         _selectModeButton.Content = _selectionMode ? "Selecting ✓" : "Select";
         _selectModeButton.Background = Ui.Brush(_selectionMode ? "#343E46" : StudioColors.Raised);
-        _selectionLabel.Text = _selection.Ids.Count == 0 ? "" : $"{_selection.Ids.Count} selected";
+        // The corner of the matrix has room for the number, so a selection does not move the toolbar.
+        _matrixRowsHeading.Text = _selection.Ids.Count > 1 ? $"{_selection.Ids.Count} selected" : IsPresentationSet ? "Feeds" : "Layers ↑";
+        _matrixRowsHeading.Foreground = Ui.Brush(_selection.Ids.Count > 1 ? StudioColors.Accent : StudioColors.Muted);
+        _matrixScrollRow.IsVisible = _engine.SlotCount > MatrixColumns;
         RefreshMatrixColumns();
     }
 

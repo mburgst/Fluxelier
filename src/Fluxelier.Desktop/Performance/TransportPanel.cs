@@ -14,13 +14,14 @@ public sealed partial class MainWindow
     private readonly TextBlock _beatLabel = Ui.Text("Beat 1 / 4",11,StudioColors.Accent);
     private readonly ProgressBar _beatPhase = new() { Minimum = 0, Maximum = 1, MinWidth = 0, Width = 64, Height = 4 };
     private Button _cancelQueued = null!, _tap = null!;
-    private Control _transportPanel = null!;
+    private WrapPanel _transportPanel = null!;
+    private Control[] _transportGroups = [];
     private const string TempoTip = "30–300 BPM · tempo changes preserve the current beat phase";
     private string TempoTab => _midiClockDevice is null ? "Audio" : "MIDI";
     private string TempoSource => _midiClockDevice is { } device ? $"the MIDI clock of {device}" : "the music";
     private DispatcherTimer? _transportTimer;
 
-    private Control BuildTransportPanel()
+    private WrapPanel BuildTransportPanel()
     {
         _tempo.ValueChanged += (_,_) => { if (!_updating && _tempo.Value is { } bpm) _engine.SetTempo((double)bpm); };
         _launchGrid.SelectionChanged += (_,_) => { if (!_updating && _launchGrid.SelectedIndex >= 0) _engine.SetLaunchQuantization(LaunchGrid.Choices[_launchGrid.SelectedIndex].Value); };
@@ -35,17 +36,10 @@ public sealed partial class MainWindow
         // The number of waiting starts does not move the controls beside it.
         _cancelQueued.Width = 104;
         var phase = Ui.Stack(_beatLabel,_beatPhase); phase.Spacing = 3;
-        var panel = new WrapPanel
-        {
-            ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 3),
-            Children =
-            {
-                Ui.Row(Ui.Text("BPM", 11), _tempo, _tap, sync),
-                Ui.Row(_launchGrid, phase, _cancelQueued),
-                BuildAutopilotControls()
-            }
-        };
-        return _transportPanel = panel;
+        _transportGroups = [Ui.Row(Ui.Text("BPM", 11), _tempo, _tap, sync), Ui.Row(_launchGrid, phase, _cancelQueued), BuildAutopilotControls()];
+        _transportPanel = new() { ItemSpacing = 8, LineSpacing = 6 };
+        _transportPanel.Children.AddRange(_transportGroups);
+        return _transportPanel;
     }
     private void StartTransportTimer()
     {
@@ -60,7 +54,7 @@ public sealed partial class MainWindow
     }
     private void RefreshTransportPanel()
     {
-        _transportPanel.IsVisible = !IsPresentationSet;
+        foreach (var group in _transportGroups) group.IsVisible = !IsPresentationSet;
         if (IsPresentationSet) return;
         _tempo.Value = (decimal)_engine.Project.TempoBpm;
         _tempo.IsEnabled = _tap.IsEnabled = !_engine.FollowsExternalClock;

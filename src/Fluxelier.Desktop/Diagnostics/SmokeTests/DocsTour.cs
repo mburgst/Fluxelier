@@ -383,6 +383,15 @@ public sealed partial class MainWindow
         });
         await Pop("remote", () => { OpenRemoteControl(); _remoteWindow!.Toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }, 1500);
         await StopRemote();
+        await Pop("leds", () =>
+        {
+            Leds.Fixtures.Clear();
+            Leds.Fixtures.Add(new("Matrix behind the DJ", "192.168.2.40", 32, 12) { Area = new(.2, .15, .6, .7) });
+            Leds.Fixtures.Add(new("Bar shelf", "192.168.2.41", 120, 1) { Area = new(0, .45, 1, .1) });
+            Leds.Fixtures.Add(new("Entrance", "192.168.2.42", 170, 2, LedProtocol.ArtNet, Zigzag: true));
+            _ledPortForTest = 9; Leds.Enabled = true; ApplyLeds(save: false); OpenLeds();
+        }, 1500);
+        Leds.Enabled = false; ApplyLeds(save: false); Leds.Fixtures.Clear();
         await Pop("unattended", OpenUnattendedStart);
         await Pop("shortcuts", OpenShortcuts);
         for (var tab = 0; tab < 5; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }

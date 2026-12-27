@@ -11,14 +11,14 @@ namespace Fluxelier.Desktop;
 /// <summary>Weekdays, times and dates of a feed or slide, with a sentence that says what they mean.</summary>
 internal sealed class ScheduleFields : Expander
 {
-    private static readonly string[] TimeFormats = ["H:mm", "HH:mm", "H.mm", "Hmm", "HHmm", "H"];
+    private static readonly string[] TimeFormats = ["H:mm", "H.mm", "Hmm", "HHmm", "%H"];
     private readonly ToggleButton[] _days = Enumerable.Range(0, 7).Select(index => Day((ScheduleDays)(1 << index))).ToArray();
     private readonly TextBox _start = Time("Start"), _end = Time("End");
     private readonly CalendarDatePicker _from = Date("First day"), _until = Date("Last day");
     private readonly TextBlock _summary = Ui.Help("");
     private bool _showing;
 
-    internal event Action? Edited;
+    protected override Type StyleKeyOverride => typeof(Expander);
     internal ToggleButton[] Days => _days;
     internal TextBox Start => _start;
     internal TextBox End => _end;
@@ -81,7 +81,6 @@ internal sealed class ScheduleFields : Expander
         Header = new TextBlock { Text = "Schedule · " + (summary ?? "check the entries"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
         _summary.Text = summary is not null ? "" : _days.All(day => day.IsChecked != true) ? "Choose at least one day." : "Write times like 17:00. The last date must not be before the first.";
         _summary.Foreground = Ui.Brush(StudioColors.Danger);
-        Edited?.Invoke();
     }
 
     private static bool TryTime(string? text, out TimeOnly? time)

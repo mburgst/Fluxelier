@@ -9,7 +9,7 @@ public static class CommandMatch
         var total = 0;
         foreach (var word in query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var rank = name.StartsWith(word, StringComparison.OrdinalIgnoreCase) ? 0 : Find(word, name, 1, 3) ?? Find(word, otherWords, 2, 4);
+            var rank = Find(word, name, 0, 2) ?? Find(word, otherWords, 1, 3);
             if (rank is null) return null;
             total += rank.Value;
         }

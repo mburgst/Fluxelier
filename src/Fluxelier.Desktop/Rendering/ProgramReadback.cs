@@ -4,22 +4,29 @@ using Silk.NET.OpenGL;
 
 namespace Fluxelier.Desktop.Rendering;
 
-// The recorder reads through pixel buffers: the copy runs on the graphics card, and a later callback collects it.
-// A direct ReadPixels would make the output wait for every recorded frame.
+// Recorder and lamps read through pixel buffers: the copy runs on the graphics card, and a later callback collects it.
+// A direct ReadPixels would make the output wait for every frame.
 public sealed partial class MixerSurface
 {
     internal const int StillWidth = 1920, StillHeight = 1080;
-    private const int RecordingReadbacks = 3;
     // A still can be the first full-size frame. Trails and feedback need some frames to build up again.
     private const int StillWarmupFrames = 24;
-    private readonly uint[] _recordingBuffers = new uint[RecordingReadbacks];
-    private readonly nint[] _recordingFences = new nint[RecordingReadbacks];
-    private readonly long[] _recordingTimes = new long[RecordingReadbacks];
-    private int _oldestReadback, _pendingReadbacks;
-    private ProgramRecorder? _recordingOwner;
+    private readonly PixelReadbacks _recordingReadbacks = new(), _ledReadbacks = new();
     private StillRequest? _stillRequest;
 
     internal ProgramRecorder? ProgramRecorder { get; set; }
+    internal LedOutput? ProgramLeds { get; set; }
+
+    private sealed class PixelReadbacks
+    {
+        public const int Count = 3;
+        public uint[] Buffers { get; } = new uint[Count];
+        public nint[] Fences { get; } = new nint[Count];
+        public long[] Times { get; } = new long[Count];
+        public IProgramReader? Owner { get; set; }
+        public int Oldest { get; set; }
+        public int Pending { get; set; }
+    }
 
     private sealed class StillRequest
     {
@@ -50,79 +57,79 @@ public sealed partial class MixerSurface
         request.Completion.TrySetResult(pixels);
     }
 
-    private unsafe void RecordProgram(ProgramRecorder recorder, uint canvas, int exportWidth, int exportHeight)
+    private unsafe void ReadProgram(PixelReadbacks readbacks, IProgramReader reader, uint canvas, int targetWidth, int targetHeight)
     {
         var gl = _gl!;
-        var bytes = (nuint)(recorder.Width * recorder.Height * 4);
-        if (!ReferenceEquals(_recordingOwner, recorder))
+        var bytes = (nuint)(reader.Width * reader.Height * 4);
+        if (!ReferenceEquals(readbacks.Owner, reader))
         {
-            ReleaseRecordingReadbacks();
-            _recordingOwner = recorder;
-            for (var index = 0; index < RecordingReadbacks; index++)
+            ReleaseReadbacks(readbacks);
+            readbacks.Owner = reader;
+            for (var index = 0; index < PixelReadbacks.Count; index++)
             {
-                _recordingBuffers[index] = gl.GenBuffer();
-                gl.BindBuffer(BufferTargetARB.PixelPackBuffer, _recordingBuffers[index]);
+                readbacks.Buffers[index] = gl.GenBuffer();
+                gl.BindBuffer(BufferTargetARB.PixelPackBuffer, readbacks.Buffers[index]);
                 gl.BufferData(BufferTargetARB.PixelPackBuffer, bytes, null, BufferUsageARB.StreamRead);
             }
         }
         try
         {
-            CollectReadbacks(recorder, bytes);
+            CollectReadbacks(readbacks, reader, bytes);
             var now = Stopwatch.GetTimestamp();
-            if (!recorder.IsDue(now)) return;
-            if (_pendingReadbacks == RecordingReadbacks)
+            if (!reader.IsDue(now)) return;
+            if (readbacks.Pending == PixelReadbacks.Count)
             {
-                recorder.CountMissed();
+                reader.CountMissed();
                 return;
             }
-            DrawProgramExport(canvas, recorder.Width, recorder.Height, exportWidth, exportHeight);
-            var slot = (_oldestReadback + _pendingReadbacks) % RecordingReadbacks;
-            gl.BindBuffer(BufferTargetARB.PixelPackBuffer, _recordingBuffers[slot]);
-            gl.ReadPixels(0, 0, (uint)recorder.Width, (uint)recorder.Height, PixelFormat.Rgba, PixelType.UnsignedByte, null);
-            _recordingFences[slot] = gl.FenceSync(SyncCondition.SyncGpuCommandsComplete, SyncBehaviorFlags.None);
-            _recordingTimes[slot] = now;
-            _pendingReadbacks++;
+            DrawProgramExport(canvas, reader.Width, reader.Height, targetWidth, targetHeight);
+            var slot = (readbacks.Oldest + readbacks.Pending) % PixelReadbacks.Count;
+            gl.BindBuffer(BufferTargetARB.PixelPackBuffer, readbacks.Buffers[slot]);
+            gl.ReadPixels(0, 0, (uint)reader.Width, (uint)reader.Height, PixelFormat.Rgba, PixelType.UnsignedByte, null);
+            readbacks.Fences[slot] = gl.FenceSync(SyncCondition.SyncGpuCommandsComplete, SyncBehaviorFlags.None);
+            readbacks.Times[slot] = now;
+            readbacks.Pending++;
         }
         finally { gl.BindBuffer(BufferTargetARB.PixelPackBuffer, 0); }
     }
 
-    private unsafe void CollectReadbacks(ProgramRecorder recorder, nuint bytes)
+    private unsafe void CollectReadbacks(PixelReadbacks readbacks, IProgramReader reader, nuint bytes)
     {
         var gl = _gl!;
-        while (_pendingReadbacks > 0)
+        while (readbacks.Pending > 0)
         {
-            var slot = _oldestReadback;
-            if (gl.ClientWaitSync(_recordingFences[slot], SyncObjectMask.Bit, 0) == GLEnum.TimeoutExpired) return;
-            gl.DeleteSync(_recordingFences[slot]);
-            _recordingFences[slot] = 0;
-            _oldestReadback = (slot + 1) % RecordingReadbacks;
-            _pendingReadbacks--;
-            if (!recorder.TryRent(out var pixels)) continue;
-            gl.BindBuffer(BufferTargetARB.PixelPackBuffer, _recordingBuffers[slot]);
+            var slot = readbacks.Oldest;
+            if (gl.ClientWaitSync(readbacks.Fences[slot], SyncObjectMask.Bit, 0) == GLEnum.TimeoutExpired) return;
+            gl.DeleteSync(readbacks.Fences[slot]);
+            readbacks.Fences[slot] = 0;
+            readbacks.Oldest = (slot + 1) % PixelReadbacks.Count;
+            readbacks.Pending--;
+            if (!reader.TryRent(out var pixels)) continue;
+            gl.BindBuffer(BufferTargetARB.PixelPackBuffer, readbacks.Buffers[slot]);
             var data = gl.MapBufferRange(BufferTargetARB.PixelPackBuffer, 0, bytes, MapBufferAccessMask.ReadBit);
             if (data is null)
             {
-                recorder.Return(pixels);
-                recorder.CountMissed();
+                reader.Return(pixels);
+                reader.CountMissed();
                 continue;
             }
             new ReadOnlySpan<byte>(data, pixels.Length).CopyTo(pixels);
             gl.UnmapBuffer(BufferTargetARB.PixelPackBuffer);
-            recorder.Submit(pixels, _recordingTimes[slot]);
+            reader.Submit(pixels, readbacks.Times[slot]);
         }
     }
 
-    private void ReleaseRecordingReadbacks()
+    private void ReleaseReadbacks(PixelReadbacks readbacks)
     {
-        if (_recordingOwner is null) return;
+        if (readbacks.Owner is null) return;
         if (_gl is { } gl)
         {
-            foreach (var fence in _recordingFences) if (fence != 0) gl.DeleteSync(fence);
-            foreach (var buffer in _recordingBuffers) if (buffer != 0) gl.DeleteBuffer(buffer);
+            foreach (var fence in readbacks.Fences) if (fence != 0) gl.DeleteSync(fence);
+            foreach (var buffer in readbacks.Buffers) if (buffer != 0) gl.DeleteBuffer(buffer);
         }
-        Array.Clear(_recordingFences);
-        Array.Clear(_recordingBuffers);
-        _oldestReadback = _pendingReadbacks = 0;
-        _recordingOwner = null;
+        Array.Clear(readbacks.Fences);
+        Array.Clear(readbacks.Buffers);
+        readbacks.Oldest = readbacks.Pending = 0;
+        readbacks.Owner = null;
     }
 }

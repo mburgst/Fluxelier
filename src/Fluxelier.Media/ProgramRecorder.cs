@@ -11,7 +11,7 @@ namespace Fluxelier.Media;
 /// Encodes the Program image and an optional sound input into one video file. The GL callback only hands over finished
 /// frames; a dedicated thread owns the FFmpeg pipe, keeps the constant frame rate and closes the file.
 /// </summary>
-internal sealed class ProgramRecorder
+internal sealed class ProgramRecorder : IProgramReader
 {
     internal const int FrameBuffers = 5;
     private static readonly TimeSpan IdleRepeat = TimeSpan.FromMilliseconds(250);
@@ -49,8 +49,8 @@ internal sealed class ProgramRecorder
     }
 
     internal string FilePath { get; }
-    internal int Width { get; }
-    internal int Height { get; }
+    public int Width { get; }
+    public int Height { get; }
     internal int FramesPerSecond { get; }
     internal string EncoderName => _encoder.Label;
     internal bool HasSound => _sound is not null;
@@ -63,8 +63,7 @@ internal sealed class ProgramRecorder
     internal TimeSpan SkippedTime => TimeSpan.FromSeconds(Interlocked.Read(ref _skipped) / (double)FramesPerSecond);
     internal bool IsRunning => !Completion.IsCompleted && !_filled.IsAddingCompleted;
 
-    /// <summary>True once per output frame. The single caller then captures an image for that time.</summary>
-    internal bool IsDue(long now)
+    public bool IsDue(long now)
     {
         if (!IsRunning) return false;
         var slot = Slot(now, _origin);
@@ -73,7 +72,7 @@ internal sealed class ProgramRecorder
         return true;
     }
 
-    internal bool TryRent(out byte[] pixels)
+    public bool TryRent(out byte[] pixels)
     {
         if (IsRunning && _free.TryDequeue(out pixels!)) return true;
         pixels = [];
@@ -81,11 +80,10 @@ internal sealed class ProgramRecorder
         return false;
     }
 
-    internal void CountMissed() => Interlocked.Increment(ref _missed);
-    internal void Return(byte[] pixels) => _free.Enqueue(pixels);
+    public void CountMissed() => Interlocked.Increment(ref _missed);
+    public void Return(byte[] pixels) => _free.Enqueue(pixels);
 
-    /// <summary>Takes ownership of a rented bottom-up RGBA frame.</summary>
-    internal void Submit(byte[] pixels, long timestamp)
+    public void Submit(byte[] pixels, long timestamp)
     {
         try { _filled.Add((pixels, timestamp)); }
         catch (InvalidOperationException) { _free.Enqueue(pixels); }

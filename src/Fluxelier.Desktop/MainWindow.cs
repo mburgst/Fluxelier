@@ -31,7 +31,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<Guid, LayerRow> _rowViews = [];
     private const double NormalThumbnailOpacity = .95;
     private const double BoothThumbnailOpacity = .50;
-    private readonly ToggleButton _boothButton = new() { Content = "Booth view", Width = 115, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ToggleButton _boothButton = new() { Content = "Booth view", Width = 100, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _programDimmer = new() { Background = Brushes.Black, Opacity = .54, IsHitTestVisible = false, IsVisible = false };
     private readonly TextBlock _programHeading = Ui.Text("Program", 14, StudioColors.Text, true);
     private readonly TextBlock _status = Ui.Text("Ready", 12, StudioColors.Muted);
@@ -54,7 +54,7 @@ public sealed partial class MainWindow : Window
     {
         Content = "Hide inspector", Classes = { "booth" }, MinHeight = 28, Padding = new Thickness(7, 2), FontSize = 11, FontWeight = FontWeight.Normal
     };
-    private readonly ToggleButton _compactMatrix = new() { Content = "Compact tiles", Classes = { "booth" }, MinHeight = 40, FontWeight = FontWeight.Normal };
+    private readonly ToggleButton _compactMatrix = new() { Content = "Compact", Classes = { "booth" }, MinHeight = 40, FontWeight = FontWeight.Normal };
     private readonly ComboBox _resolution = new()
     {
         ItemsSource = new[] { "360p · light", "720p · HD", "1080p · Full HD", "4K · source detail" }, SelectedIndex = 0, Width = 142
@@ -162,19 +162,19 @@ public sealed partial class MainWindow : Window
         Opened += (_, _) =>
         {
             if (Program.SmokeReport is not null) _ = RunSmokeTest(Program.SmokeReport);
-            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); else StartAudio();
+            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); else { StartAudio(); ApplyLeds(save: false); }
                 // A question about an old snapshot would stop the unattended start. The snapshots stay in Save ▾ → Recovery.
                 var unattended = _settings.Unattended.Enabled && Program.NodeOptions is null;
                 _ = InitializeRecovery(ask: !unattended);
                 if (unattended) _ = BeginUnattendedStart(); }
         };
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
-        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
+        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseLeds(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
         Closed += (_,_) => _performanceWindow?.Close();
         Closed += (_,_) => _showWindow?.Close();
         Closed += (_,_) => _oscWindow?.Close();
-        Closed += (_, _) => { _remoteWindow?.Close(); _unattendedWindow?.Close(); };
+        Closed += (_, _) => { _remoteWindow?.Close(); _unattendedWindow?.Close(); _ledWindow?.Close(); };
         Screens.Changed += (_, _) => PlaceMissingOutputs();
         Closed += (_,_) => _beatLooper?.Close();
         Closed += (_,_) => _playlistsWindow?.Close();
@@ -907,7 +907,7 @@ public sealed partial class MainWindow : Window
                     ? state.Phase.ToString().ToUpperInvariant() : "";
                 tip = state.Phase == PlaylistPhase.Scheduled ? PlaylistWindow.ScheduleNote(state) : state.Error ?? state.Next?.Name;
             }
-            else if (_host._engine.AutopilotRunning && !(_layer.IgnoreColumnLaunch && _host._engine.Project.Autopilot.WholeColumns))
+            else if (_host._engine.AutopilotRunning && _layer.Clips.Any(clip => clip is not null) && !(_layer.IgnoreColumnLaunch && _host._engine.Project.Autopilot.WholeColumns))
                 (text, tip) = AutopilotNote(_host._engine.ReadAutopilot(_layer.Id));
             else (text, tip) = (_layer.IgnoreColumnLaunch ? "COLUMN PROTECTED" : "", null);
             if (_note.Text != text) _note.Text = text;

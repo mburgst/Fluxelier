@@ -1,4 +1,8 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using Fluxelier.Core;
+using Fluxelier.Media;
 using Xunit;
 
 namespace Fluxelier.Tests;
@@ -81,5 +85,34 @@ public sealed class LedOutputTests
         Assert.Contains("Universes", (Strip(171) with { Protocol = LedProtocol.ArtNet, Universe = LedFixture.MaximumUniverse }).Problem);
         Assert.NotNull((Strip(1) with { Area = new(.5, 0, .6, 1) }).Problem);
         Assert.Equal(2, Strip(171).Universes);
+    }
+
+    [Fact]
+    public async Task LampsFollowThePictureStayLitWhileItPausesAndGoOutAtTheEnd()
+    {
+        using var controller = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        async Task<byte[]> Next() => (await controller.ReceiveAsync(limit.Token)).Buffer;
+        var strip = Strip(3) with { Address = "127.0.0.1" };
+        var output = new LedOutput([strip, Strip(5) with { Address = "not an address" }]) { PortForTest = ((IPEndPoint)controller.Client.LocalEndPoint!).Port };
+        try
+        {
+            Assert.True(output.IsDue(Stopwatch.GetTimestamp()));
+            Assert.True(output.TryRent(out var picture));
+            for (var i = 0; i < picture.Length; i += 4) picture[i] = 80;
+            output.Submit(picture, Stopwatch.GetTimestamp());
+            Assert.Equal(new byte[] { 80, 0, 0, 80, 0, 0, 80, 0, 0 }, (await Next())[DdpPacket.HeaderBytes..]);
+            Assert.Equal(new byte[] { 80, 0, 0, 80, 0, 0, 80, 0, 0 }, (await Next())[DdpPacket.HeaderBytes..]); // Repeated without a new picture.
+            Assert.Equal(9, output.CopyColors(strip.Id)!.Length);
+            Assert.Equal(1, output.Frames);
+            output.Update([strip with { Protocol = LedProtocol.ArtNet, Universe = 2 }]);
+            Assert.Equal(new byte[9], (await Next())[DdpPacket.HeaderBytes..]); // The old universe goes out.
+            Assert.Equal((byte)'A', (await Next())[0]);
+        }
+        finally { output.Dispose(); }
+        byte[] last = [];
+        while (controller.Available > 0) last = await Next();
+        Assert.Equal(new byte[10], last[ArtNetPacket.HeaderBytes..]);
+        Assert.False(output.IsDue(long.MaxValue / 2));
     }
 }

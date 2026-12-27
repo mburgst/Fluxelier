@@ -178,6 +178,7 @@ public sealed partial class MainWindow
         menu.Items.Add(EditOnly(Ui.MenuAction("Output profiles & mapping…", OpenOutputMapping)));
         menu.Items.Add(Ui.MenuAction("Virtual camera output…", OpenVirtualCamera));
         menu.Items.Add(Ui.MenuAction("Spout I/O…", OpenSpoutIo));
+        menu.Items.Add(Ui.MenuAction("LED lamps…", OpenLeds));
         void RefreshMenu()
         {
             program.IsVisible = !IsPresentationSet;
@@ -196,7 +197,7 @@ public sealed partial class MainWindow
         menu.Opening += (_, _) => RefreshMenu();
         var button = new Button { Content = "▾", Flyout = menu, Width = 32, Padding = new Thickness(0), HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
         AutomationProperties.SetName(button, "Output menu");
-        ToolTip.SetTip(button, "Outputs, mapping, virtual camera and Spout");
+        ToolTip.SetTip(button, "Outputs, mapping, virtual camera, Spout and LED lamps");
         return button;
     }
 
