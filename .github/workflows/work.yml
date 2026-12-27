@@ -1,0 +1,95 @@
+# Temporary checks for work branches. Never merged to main.
+# The last commit message selects the jobs: [suite], [tour], [smoke scope,scope].
+name: Work check
+on:
+  push:
+    branches: ['work/**']
+permissions:
+  contents: read
+jobs:
+  quick:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: global.json }
+      - run: dotnet build Fluxelier.slnx -c Release
+      - run: ./scripts/Install-Ffmpeg.ps1
+      - name: Smoke scopes
+        env: { MESSAGE: '${{ github.event.head_commit.message }}' }
+        run: |
+          if ($env:MESSAGE -notmatch '\[smoke ([^\]]+)\]') { exit 0 }
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $env:VIDEOMIXER_FFMPEG = "$(Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)"
+          New-Item -ItemType Directory artifacts/rec -Force | Out-Null
+          $exe = "$(Resolve-Path src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe)"
+          foreach ($scope in $Matches[1].Split(',')) {
+            $report = Join-Path $PWD "artifacts/rec/$scope.json"
+            $p = Start-Process $exe -ArgumentList '--smoke-test', "`"$report`"", $scope -PassThru
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); '@@ TIMEOUT' }
+            "@@REPORT $scope"
+            Get-Content $report -ErrorAction SilentlyContinue | ForEach-Object { "@@ $_" }
+          }
+          exit 0
+      - name: Test
+        if: ${{ !contains(github.event.head_commit.message, '[no tests]') }}
+        run: dotnet test tests/Fluxelier.Tests/Fluxelier.Tests.csproj -c Release --no-build -- xUnit.ParallelizeTestCollections=false
+  suite:
+    if: contains(github.event.head_commit.message, '[suite]')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: global.json }
+      - run: ./scripts/Install-Ffmpeg.ps1
+      - run: dotnet build Fluxelier.slnx -c Release
+      - name: Complete suite
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          ./scripts/Verify.ps1 -GpuOnly
+          if (-not $?) { exit 1 }
+      - name: Suite report
+        if: always()
+        run: |
+          $PSStyle.OutputRendering = 'PlainText'
+          Get-Content artifacts/gpu-smoke.json | ForEach-Object { if ($_ -match '"passed"|"error"|Seconds|Encoder|audio') { "@@ $_" } }
+          "@@ LINES $((Get-Content artifacts/gpu-smoke.json | Measure-Object -Line).Lines)"
+  tour:
+    if: contains(github.event.head_commit.message, '[tour]')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: global.json }
+      - run: dotnet build src/Fluxelier.Desktop/Fluxelier.Desktop.csproj -c Release
+      - run: ./scripts/Install-Ffmpeg.ps1
+      - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
+      - name: Tour
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $env:VIDEOMIXER_FFMPEG = "$(Resolve-Path tools/ffmpeg/bin/ffmpeg.exe)"
+          New-Item -ItemType Directory artifacts/audio, artifacts/tour -Force | Out-Null
+          $env:AUDIO_WAV = Join-Path $PWD 'artifacts/audio/beat.wav'
+          & $env:VIDEOMIXER_FFMPEG -hide_banner -loglevel error -y -f lavfi -i "aevalsrc='0.7*exp(-mod(t,0.46875)/0.08)*sin(2*PI*55*mod(t,0.46875))+0.15*exp(-mod(t+0.234375,0.46875)/0.02)*sin(2*PI*8000*t)':s=48000:d=90" -ac 2 -c:a pcm_s16le $env:AUDIO_WAV
+          $env:DOCS_SLIDES = "$(Resolve-Path .ci/slides)"
+          $report = Join-Path $PWD 'artifacts/tour/report.json'
+          $p = Start-Process "$(Resolve-Path src/Fluxelier.Desktop/bin/Release/net10.0/Fluxelier.exe)" -ArgumentList '--smoke-test', "`"$report`"", 'docs-tour' -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); '@@ TIMEOUT' }
+          '@@REPORT'
+          Get-Content $report -ErrorAction SilentlyContinue
+          Get-ChildItem artifacts/tour/docs-*.png | ForEach-Object {
+            $webp = $_.FullName -replace 'png$', 'webp'
+            & $env:VIDEOMIXER_FFMPEG -hide_banner -loglevel error -y -i $_.FullName -c:v libwebp -lossless 1 -compression_level 5 $webp
+            $file = if (Test-Path $webp) { Get-Item $webp } else { $_ }
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
+            "@@FILE $($file.Name) $($file.Length)"
+            for ($i = 0; $i -lt $text.Length; $i += 6000) { '@@' + $text.Substring($i, [Math]::Min(6000, $text.Length - $i)) }
+            '@@END'
+          }
