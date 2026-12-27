@@ -1,0 +1,230 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Fluxelier.Core;
+
+namespace Fluxelier.Desktop;
+
+/// <param name="Words">Other words people may look for.</param>
+internal sealed record AppCommand(string Group, string Name, Action Run, string? Keys = null, string? Words = null);
+
+/// <summary>A search field over the main window that lists every command. It takes the keyboard while it is open.</summary>
+internal sealed class CommandSearch : Border
+{
+    private readonly TextBox _query = new() { PlaceholderText = "Search commands, cues and recent sets…", MinHeight = 40, FontSize = 15 };
+    private readonly ListBox _results = new() { MaxHeight = 400, Background = Brushes.Transparent };
+    private readonly TextBlock _empty = Ui.Help("Nothing found");
+    private IReadOnlyList<AppCommand> _commands = [];
+    private IInputElement? _returnFocus;
+
+    internal IReadOnlyList<AppCommand> Shown => _results.ItemsSource as IReadOnlyList<AppCommand> ?? [];
+    internal TextBox Query => _query;
+
+    internal CommandSearch()
+    {
+        IsVisible = false;
+        Width = 620;
+        Margin = new Thickness(0, 72, 0, 0);
+        VerticalAlignment = VerticalAlignment.Top;
+        HorizontalAlignment = HorizontalAlignment.Center;
+        Background = Ui.Brush(StudioColors.Surface);
+        BorderBrush = Ui.Brush(StudioColors.Accent);
+        BorderThickness = new Thickness(1);
+        CornerRadius = new CornerRadius(6);
+        Padding = new Thickness(12);
+        BoxShadow = new BoxShadows(new BoxShadow { Blur = 28, OffsetY = 8, Color = Color.FromArgb(150, 0, 0, 0) });
+        AutomationProperties.SetName(_query, "Search commands");
+        AutomationProperties.SetName(_results, "Commands");
+        ScrollViewer.SetHorizontalScrollBarVisibility(_results, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
+        _results.ItemTemplate = new FuncDataTemplate<AppCommand>((command, _) => command is null ? null : Row(command));
+        _empty.Margin = new Thickness(12, 8);
+        Child = Ui.Stack(_query, new Panel { Children = { _results, _empty } });
+        // TextChanged arrives later. Enter could then still run a command of the previous list.
+        _query.PropertyChanged += (_, change) => { if (change.Property == TextBox.TextProperty) Filter(); };
+        _results.PointerReleased += (_, args) => { if (args.InitialPressMouseButton == MouseButton.Left) RunSelected(); };
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, args) => args.Handled |= IsVisible, RoutingStrategies.Bubble);
+        LostFocus += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (IsVisible && !IsKeyboardFocusWithin) Close(returnFocus: false); });
+    }
+
+    internal void Open(IReadOnlyList<AppCommand> commands, IInputElement? focused)
+    {
+        _commands = commands;
+        _returnFocus = focused;
+        _query.Text = "";
+        IsVisible = true;
+        Filter();
+        _query.Focus();
+    }
+
+    internal void Close(bool returnFocus = true)
+    {
+        if (!IsVisible) return;
+        IsVisible = false;
+        _commands = [];
+        if (returnFocus) (_returnFocus ?? TopLevel.GetTopLevel(this))?.Focus();
+        _returnFocus = null;
+    }
+
+    private void Filter()
+    {
+        var query = _query.Text ?? "";
+        var found = _commands.Select((command, index) => (Command: command, Index: index, Rank: CommandMatch.Rank(query, command.Name, command.Words + " " + command.Group)))
+            .Where(entry => entry.Rank is not null).OrderBy(entry => entry.Rank).ThenBy(entry => entry.Index).Select(entry => entry.Command).ToArray();
+        _results.ItemsSource = found;
+        _results.SelectedIndex = found.Length > 0 ? 0 : -1;
+        _results.IsVisible = found.Length > 0;
+        _empty.IsVisible = found.Length == 0;
+    }
+
+    private void OnKey(object? sender, KeyEventArgs args)
+    {
+        switch (args.Key)
+        {
+            case Key.Escape: Close(); break;
+            case Key.Enter: RunSelected(); break;
+            case Key.Down: Move(1); break;
+            case Key.Up: Move(-1); break;
+            case Key.PageDown: Move(8); break;
+            case Key.PageUp: Move(-8); break;
+            default: return;
+        }
+        args.Handled = true;
+    }
+
+    private void Move(int step)
+    {
+        if (Shown.Count == 0) return;
+        _results.SelectedIndex = Math.Clamp(_results.SelectedIndex + step, 0, Shown.Count - 1);
+        _results.ScrollIntoView(_results.SelectedIndex);
+    }
+
+    private void RunSelected()
+    {
+        if (_results.SelectedItem is not AppCommand command) return;
+        Close();
+        command.Run();
+    }
+
+    private static Grid Row(AppCommand command)
+    {
+        var row = Ui.Columns("*,Auto,96", Ui.Text(command.Name, 13), Ui.Text(command.Keys ?? "", 11, StudioColors.Accent),
+            Ui.Text(command.Group, 11, StudioColors.Muted));
+        row.MinHeight = 24;
+        return row;
+    }
+}
+
+public sealed partial class MainWindow
+{
+    private readonly CommandSearch _commandSearch = new();
+
+    /// <summary>What belongs to the application and not to the set.</summary>
+    private Button BuildAppMenu()
+    {
+        var search = Ui.MenuAction("Search commands…", OpenCommandSearch);
+        search.InputGesture = new KeyGesture(Key.K, KeyModifiers.Control);
+        var shortcuts = Ui.MenuAction("Keyboard shortcuts…", OpenShortcuts);
+        shortcuts.InputGesture = new KeyGesture(Key.F1);
+        // A narrow window needs the room for the buttons, so the name gives way first.
+        var name = new Viewbox
+        {
+            StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = Ui.Row(new Border { Width = 4, Height = 25, Background = Ui.Brush(StudioColors.Accent), CornerRadius = new CornerRadius(1) },
+                Ui.Text(Program.ProductName, 24, bold: true), Ui.Text("▾", 14, StudioColors.Muted))
+        };
+        var button = new Button
+        {
+            Content = name, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(0, 4, 4, 4),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            Flyout = new MenuFlyout { Items = {
+                search, shortcuts, new Separator(),
+                Ui.MenuAction("Phone remote control…", OpenRemoteControl), Ui.MenuAction("Unattended start…", OpenUnattendedStart), new Separator(),
+                Ui.MenuAction("Show check & diagnostics…", OpenShowCheck), Ui.MenuAction("System info…", () => _ = OpenSystemInfo()) } }
+        };
+        AutomationProperties.SetName(button, "Application menu");
+        ToolTip.SetTip(button, "Command search, remote control, unattended start and diagnostics");
+        return button;
+    }
+
+    private void OpenCommandSearch() => _commandSearch.Open(Commands(), FocusManager?.GetFocusedElement());
+
+    private List<AppCommand> Commands()
+    {
+        var list = new List<AppCommand>();
+        void Add(string group, string name, Action run, string? keys = null, string? words = null, bool when = true)
+        {
+            if (when) list.Add(new(group, name, run, keys, words));
+        }
+        var edit = !_engine.PerformanceLocked;
+        var vj = !IsPresentationSet;
+        var clip = SelectedClip;
+
+        Add("Live", _engine.Project.Blackout ? "Blackout off" : "Blackout on", () => _engine.Execute(new(ControlAction.Blackout)), "F12", "black dark");
+        Add("Live", "Stop all layers", () => _engine.StopAll(), words: "panic feeds");
+        Add("Live", _engine.AutopilotRunning ? "Autopilot off" : "Autopilot on", () => _autopilotButton.IsChecked = !_engine.AutopilotRunning, words: "automatic random shuffle", when: vj);
+        Add("Live", "Next autopilot change", () => _engine.AdvanceAutopilotNow(), words: "skip", when: _engine.AutopilotRunning);
+        Add("Live", "Autopilot settings", () => _autopilotSettings.Flyout!.ShowAt(_autopilotSettings), words: "order beats shuffle", when: vj);
+        Add("Live", "Beat 1 is now", () => _engine.SynchronizeBeat(), words: "sync tempo", when: vj);
+        Add("Live", "Cancel queued starts", () => _engine.CancelQueuedLaunches(), when: vj);
+        Add("Live", _boothMode ? "Booth view off" : "Booth view on", () => _boothButton.IsChecked = !_boothMode, words: "dim dark");
+        Add("Live", _engine.PerformanceLocked ? "Unlock edits" : "Lock edits", () => _engine.SetPerformanceLocked(!_engine.PerformanceLocked), words: "protect");
+        Add("Live", _preview.ProgramRecorder is null ? "Record Program" : "Stop recording", () => _ = ToggleRecording(), "F9", "video capture", _recordButton.IsEnabled);
+        Add("Live", "Save still image", () => _ = SaveStill(), "F8", "screenshot picture");
+
+        Add("Output", "Open output", OpenOutput, words: "screen beamer projector fullscreen window");
+        if (!vj) foreach (var feed in _engine.Project.Layers.Where(layer => _engine.CanPlayPlaylist(layer.Id)))
+            Add("Output", "Open output · " + feed.Name, () => ShowPlaylistOutput(feed.Id), words: "screen feed");
+        Add("Output", "Output profiles & mapping…", OpenOutputMapping, words: "warp blend mask projector edge", when: edit);
+        Add("Output", "Close all outputs", CloseOutputs, when: OpenOutputs().Any());
+        Add("Output", "Virtual camera output…", OpenVirtualCamera, words: "teams obs webcam");
+        Add("Output", "Spout I/O…", OpenSpoutIo, words: "resolume touchdesigner texture");
+        Add("Output", "Program scopes…", OpenProgramScopes, words: "waveform histogram levels");
+
+        Add("Set", "Save session", () => _ = SaveProject(), "Ctrl+S");
+        Add("Set", "Save session as…", () => _ = SaveProject(saveAs: true));
+        Add("Set", "Export portable package…", () => _ = ExportPackage(), words: "copy usb share");
+        Add("Set", "Open set or package…", () => _ = LoadProject(), "Ctrl+O", "load", edit);
+        Add("Set", "New empty set", () => _ = OpenNewSet(demo: false), "Ctrl+N", when: edit);
+        Add("Set", "Demo set", () => _ = OpenNewSet(demo: true), words: "example", when: edit);
+        Add("Set", "Recovery…", () => _ = OpenRecovery(), words: "backup crash snapshot", when: edit);
+        Add("Set", vj ? "Switch to Presentation mode" : "Switch to VJ mode", () => _setMode.SelectedIndex = vj ? 1 : 0, words: "signage feeds playlists", when: edit);
+
+        Add("Media", "Import media…", () => _ = ImportMedia(), words: "video image gif shader file", when: edit);
+        Add("Media", "Import from YouTube…", () => _ = OpenYoutubeImport(), words: "link download", when: edit);
+        Add("Media", "Import from Shadertoy…", () => _ = OpenShadertoyImport(), words: "link glsl", when: edit);
+        Add("Media", "Media library", OpenLibrary, words: "files sources");
+        Add("Media", "Windows video input…", () => _ = AddLiveInput(), words: "camera webcam capture grabber", when: edit);
+        Add("Media", "Find clips…", () => _ = FindMatrixClip(), "Ctrl+F", "search");
+
+        Add("Clip", "Launch · " + clip?.Name, LaunchSelected, "Enter", when: clip is not null);
+        Add("Clip", "Trim & playback…", () => _ = EditClipPlayback(), words: "loop speed in out reverse", when: edit && clip is not null && ClipPlayback.Supports(clip.Kind));
+        Add("Clip", "Size & position…", () => _ = EditClipFraming(), words: "crop scale move rotate", when: edit && clip is not null && ClipFraming.Supports(clip.Kind));
+        Add("Clip", "Camera move…", () => _ = EditCameraMove(), words: "ken burns pan zoom", when: edit && clip is not null && ClipFraming.Supports(clip.Kind));
+        Add("Clip", "Clip keyframes…", () => _ = EditClipKeyframes(), words: "automation", when: edit && vj && clip is not null && !clip.Kind.IsLiveInput());
+        Add("Clip", "Node patch…", () => _ = OpenPatchEditor(_selectedLayer, _selectedSlot), words: "graph", when: edit && vj);
+
+        Add("Window", vj ? "Show · cues & crossfader" : "Playlists", OpenShowOrPlaylists, words: "schedule slides order");
+        Add("Window", "Perform · macros & modulation", () => OpenPerformance(), words: "lfo look morph gesture");
+        Add("Window", "Nodes", OpenNodes, words: "network remote computers cluster");
+        Add("Window", "Phone remote control…", OpenRemoteControl, words: "tablet mobile qr browser");
+        Add("Window", "Unattended start…", OpenUnattendedStart, words: "autostart signage kiosk boot windows");
+        Add("Window", "MIDI mappings…", () => OpenMidiMappings(), words: "controller keyboard keys learn");
+        Add("Window", "OSC…", OpenOscControl, words: "network control");
+        Add("Window", "Show check & diagnostics…", OpenShowCheck, words: "performance fps test");
+        Add("Window", "System info…", () => _ = OpenSystemInfo(), words: "gpu version driver");
+        Add("Window", "Keyboard shortcuts…", OpenShortcuts, "F1", "help keys");
+        foreach (var (name, tab) in new[] { ("Clip", 0), ("Effects", 1), ("MIDI", 2), ("Audio", AudioTab), ("Set", SetTab) })
+            Add("Inspector", "Show " + name + " tab", () => { _collapseInspector.IsChecked = false; _inspector.SelectedIndex = tab; }, words: "panel");
+        Add("Inspector", _compactMatrix.IsChecked == true ? "Normal tiles" : "Compact tiles", () => _compactMatrix.IsChecked = _compactMatrix.IsChecked != true, words: "matrix size layers");
+
+        if (vj) foreach (var cue in _engine.Project.Show.Cues) Add("Cue", "Prepare · " + cue.Name, () => { _engine.SelectCue(cue.Id); PrepareLiveCue(); }, words: "scene");
+        if (edit) foreach (var path in _settings.RecentSets) Add("Recent", "Open · " + SetName(path), () => _ = OpenRecentSet(path));
+        return list;
+    }
+}

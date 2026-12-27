@@ -91,7 +91,7 @@ public sealed partial class MainWindow
         if (_startingRecording || _finishingRecording is not null || _preview.ProgramRecorder is not null || _closing) return;
         if (_media.FfmpegPath is not { } ffmpeg)
         {
-            SetStatus("Recording needs FFmpeg · see Save ▾ → System info.");
+            SetStatus("Recording needs FFmpeg · see Fluxelier ▾ → System info.");
             return;
         }
         _startingRecording = true;

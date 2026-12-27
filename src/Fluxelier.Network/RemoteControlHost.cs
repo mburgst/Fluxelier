@@ -36,6 +36,7 @@ public sealed class RemoteControlHost : IAsyncDisposable
     private readonly ConcurrentDictionary<Task, byte> _running = [];
     private readonly Task _accepting;
     private Message? _set, _live;
+    private RemoteSet? _described;
     private bool _disposed;
 
     private sealed record Message(byte[] Json);
@@ -92,10 +93,15 @@ public sealed class RemoteControlHost : IAsyncDisposable
 
     public bool TryRead(out RemoteCommand command) => _commands.Reader.TryRead(out command!);
 
-    /// <summary>Called by the control owner. Phones receive the newest state, at most ten times a second.</summary>
+    /// <summary>Called by the control owner. Phones receive the newest state, at most ten times a second. The same set object counts as unchanged.</summary>
     public void Publish(RemoteSet set, RemoteLive live)
     {
-        var changed = Replace(ref _set, "set", set) | Replace(ref _live, "live", live);
+        var changed = Replace(ref _live, "live", live);
+        if (!ReferenceEquals(set, _described))
+        {
+            _described = set;
+            changed |= Replace(ref _set, "set", set);
+        }
         if (changed) foreach (var phone in _phones.Keys) phone.Wake();
     }
 

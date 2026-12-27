@@ -29,7 +29,8 @@ public sealed partial class MainWindow
     };
     private readonly TextBlock _matrixRange = Ui.Text("", 11, StudioColors.Text, true);
     private readonly TextBlock _bankLabel = Ui.Text("", 11, StudioColors.Text, true);
-    private readonly TextBlock _selectionLabel = Ui.Text("", 11, StudioColors.Muted);
+    private Grid _matrixScrollRow = null!;
+    private StackPanel _bankControls = null!;
     private Button _previousBank = null!, _nextBank = null!, _addBank = null!, _cutButton = null!, _pasteButton = null!;
     private Button _previousColumns = null!, _nextColumns = null!;
     private ClipDrag? _cutClips;
@@ -40,6 +41,8 @@ public sealed partial class MainWindow
     private Guid? _dropLayer;
     private int _dropSlot = -1;
     private const int MatrixColumns = MixerProject.SlotsPerBank;
+    /// <summary>Layer controls, clips and fader. The headings and the scroll bar follow the same columns.</summary>
+    private const string MatrixRowColumns = "132,*,96";
     private const double MatrixColumnGap = 5;
     private MixerProject? _matrixProject;
     private bool _syncingMatrixScroll;
@@ -66,7 +69,7 @@ public sealed partial class MainWindow
         Ui.Place(captions, _matrixHeader, 1, 1);
 
         // Match the padded, vertically scrolling rows so the scrollbar covers just the clips.
-        var scrollRow = new Grid { ColumnDefinitions = new ColumnDefinitions("116,*,96"), ColumnSpacing = 8, Margin = captions.Margin };
+        var scrollRow = _matrixScrollRow = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns), ColumnSpacing = 8, Margin = captions.Margin };
         _previousColumns = Ui.Button("«", () => ScrollMatrixTo(_matrixOffset - MatrixColumns), "small");
         _nextColumns = Ui.Button("»", () => ScrollMatrixTo(_matrixOffset + MatrixColumns), "small");
         foreach (var button in new[] { _previousColumns, _nextColumns })
@@ -241,14 +244,17 @@ public sealed partial class MainWindow
         foreach (var button in new[] { _previousBank, _nextBank, _addBank, _cutButton, _pasteButton, _selectModeButton, _copyButton, _deleteButton, _findMatrixClipButton })
             button.MinHeight = 40;
         _previousBank.Width = _nextBank.Width = 36;
-        var top = new WrapPanel();
-        foreach (var group in new[] { Ui.Row(_addBank, _findMatrixClipButton, _compactMatrix), Ui.Row(_previousBank, _bankLabel, _nextBank),
-            Ui.Row(_selectModeButton, _copyButton, _cutButton, _pasteButton, _deleteButton), Ui.Row(_selectionLabel) })
+        // Transport and editing share one line in a full HD window. A smaller one wraps between the groups.
+        var toolbar = BuildTransportPanel();
+        _bankControls = Ui.Row(_previousBank, _bankLabel, _nextBank);
+        var tools = Ui.Row(_addBank, _findMatrixClipButton, _compactMatrix);
+        var editing = Ui.Row(_selectModeButton, _copyButton, _cutButton, _pasteButton, _deleteButton);
+        foreach (var group in new[] { tools, _bankControls, editing })
         {
-            group.Margin = new Thickness(0, 0, 14, 4);
-            top.Children.Add(group);
+            group.Spacing = 4;
+            toolbar.Children.Add(group);
         }
-        return Ui.Card(Ui.Stack(top, BuildTransportPanel()), 10);
+        return Ui.Card(toolbar, 10);
     }
 
     private void RefreshMatrixToolbar()
@@ -256,6 +262,8 @@ public sealed partial class MainWindow
         RefreshMatrixGroupTools();
         var bankStart = _engine.Project.SlotBank * MatrixColumns;
         _bankLabel.Text = $"APC {_engine.Project.SlotBank + 1}/{_engine.BankCount} · {bankStart + 1:00}–{bankStart + MatrixColumns:00}";
+        // With a single bank there is nothing to choose.
+        _bankControls.IsVisible = _engine.BankCount > 1;
         _previousBank.IsEnabled = _engine.Project.SlotBank > 0;
         _nextBank.IsEnabled = _engine.Project.SlotBank < _engine.BankCount-1;
         var editable = !_engine.PerformanceLocked;
@@ -267,7 +275,10 @@ public sealed partial class MainWindow
         _pasteButton.Content = _cutClips is not null ? "Move here" : "Paste";
         _selectModeButton.Content = _selectionMode ? "Selecting ✓" : "Select";
         _selectModeButton.Background = Ui.Brush(_selectionMode ? "#343E46" : StudioColors.Raised);
-        _selectionLabel.Text = _selection.Ids.Count == 0 ? "" : $"{_selection.Ids.Count} selected";
+        // The corner of the matrix has room for the number, so a selection does not move the toolbar.
+        _matrixRowsHeading.Text = _selection.Ids.Count > 1 ? $"{_selection.Ids.Count} selected" : IsPresentationSet ? "Feeds" : "Layers ↑";
+        _matrixRowsHeading.Foreground = Ui.Brush(_selection.Ids.Count > 1 ? StudioColors.Accent : StudioColors.Muted);
+        _matrixScrollRow.IsVisible = _engine.SlotCount > MatrixColumns;
         RefreshMatrixColumns();
     }
 
@@ -529,6 +540,7 @@ public sealed partial class MainWindow
         private Point _origin;
         private KeyModifiers _modifiers;
         private bool _toggleOnRelease;
+        private ControlTarget? _held;
 
         public ClipTile(MainWindow host, Guid layerId, int slot)
         {
@@ -550,6 +562,7 @@ public sealed partial class MainWindow
             if (_press is { } press && ReferenceEquals(press.Pointer.Captured, this)) press.Pointer.Capture(null);
             _press = null;
             PseudoClasses.Set(":pressed", false);
+            Release();
             Slot = slot;
         }
 
@@ -576,7 +589,54 @@ public sealed partial class MainWindow
                 e.Handled = true;
                 return;
             }
+            if (e.Key is Key.Enter or Key.Space && e.KeyModifiers == KeyModifiers.None && (_held is not null || Hold()))
+            {
+                e.Handled = true;
+                return;
+            }
             base.OnKeyDown(e);
+        }
+
+        protected override void OnKeyUp(KeyEventArgs e)
+        {
+            if (_held is not null && e.Key is Key.Enter or Key.Space)
+            {
+                Release();
+                e.Handled = true;
+                return;
+            }
+            base.OnKeyUp(e);
+        }
+
+        protected override void OnLostFocus(FocusChangedEventArgs e)
+        {
+            Release();
+            base.OnLostFocus(e);
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            Release();
+            base.OnDetachedFromVisualTree(e);
+        }
+
+        /// <summary>Starts a clip that runs only as long as the button, the finger or the key is down.</summary>
+        private bool Hold()
+        {
+            if (_host._selectionMode || _host._directGroupKind is not null || _host.IsPresentationSet ||
+                _host._engine.Find(_layerId)?.Clips.ElementAtOrDefault(Slot) is not { Trigger: ClipTrigger.Hold }) return false;
+            _held = new(ControlAction.LaunchClip, _layerId, Slot);
+            PseudoClasses.Set(":pressed", true);
+            _host._engine.Execute(_held);
+            return true;
+        }
+
+        internal void Release()
+        {
+            if (_held is not { } target) return;
+            _held = null;
+            PseudoClasses.Set(":pressed", false);
+            _host._engine.Execute(target, 0);
         }
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -596,6 +656,14 @@ public sealed partial class MainWindow
                 _host._selection.LayerId == _layerId && _host._selection.Ids.Contains(current.Id);
             _toggleOnRelease = selected && _modifiers.HasFlag(KeyModifiers.Control) && !_modifiers.HasFlag(KeyModifiers.Shift);
             _host.SelectModified(_layerId, Slot, _toggleOnRelease ? KeyModifiers.None : _modifiers, selected);
+            if (_modifiers == KeyModifiers.None && Hold())
+            {
+                // A finger that slips while it holds the clip neither moves the clip nor scrolls the matrix.
+                _press = null;
+                e.Pointer.Capture(this);
+                e.Handled = true;
+                return;
+            }
             PseudoClasses.Set(":pressed", true);
             if (e.Pointer.Type != PointerType.Touch || _host._selectionMode) { e.Pointer.Capture(this); e.Handled = true; }
         }
@@ -620,13 +688,20 @@ public sealed partial class MainWindow
                 e.Handled = true;
                 return;
             }
+            if (_held is not null)
+            {
+                Release();
+                e.Pointer.Capture(null);
+                e.Handled = true;
+                return;
+            }
             var click = _press is not null && _pressedSlot == Slot && new Rect(Bounds.Size).Contains(e.GetPosition(this));
             _press = null; PseudoClasses.Set(":pressed", false); e.Pointer.Capture(null); e.Handled = true;
             if (click && _toggleOnRelease) _host.SelectModified(_layerId, Slot, KeyModifiers.Control);
             else if (click && !_modifiers.HasFlag(KeyModifiers.Control) && !_modifiers.HasFlag(KeyModifiers.Shift))
                 _host.Select(_layerId, Slot, true);
         }
-        protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { _press = null; PseudoClasses.Set(":pressed", false); base.OnPointerCaptureLost(e); }
+        protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { Release(); _press = null; PseudoClasses.Set(":pressed", false); base.OnPointerCaptureLost(e); }
         protected override void OnClick()
         {
             if (_host.ActivateGroupTile(this)) return;

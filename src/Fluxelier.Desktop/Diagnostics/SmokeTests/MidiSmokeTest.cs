@@ -93,9 +93,9 @@ public sealed partial class MainWindow
         targets.ShowAt(learnControls);
         await Task.Delay(70);
         var targetItems = targets.Items.OfType<MenuItem>().ToArray();
-        Check(targets.IsOpen && targetItems.Length == 7 && targetItems.All(item =>
+        Check(targets.IsOpen && targetItems.Length == 12 && targetItems.All(item =>
                 item.GetVisualParent() is Control parent && item.Bounds.Height >= 40 && FitsIn(item, parent)),
-            "Compact MIDI target menu keeps all seven transport, column and bank actions reachable");
+            "Compact MIDI target menu keeps all transport, autopilot, layer, column and bank actions reachable");
 
         _engine.AddClipBank(); _engine.SetSlotBank(0); _selectedSlot = 0;
         targetItems.Single(item => Equals(item.Header, "Learn bank ›"))

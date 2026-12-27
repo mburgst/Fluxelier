@@ -124,6 +124,7 @@ public sealed partial class MixerEngine
             if (run.Layer is null ? layer.IgnoreColumnLaunch : !ReferenceEquals(run.Layer, layer)) continue;
             if (run.Error is { } error) return new(true, null, null, false, error);
             if (run.Suspended) return new(true, null, null, false, "Stopped by hand · launch a clip to continue");
+            if (run.RetryAt is not null) return new(true, null, null, false, "There is no other clip for the autopilot");
             ClipDefinition? next = null;
             foreach (var target in run.Next) if (ReferenceEquals(target.Layer, layer)) next = target.Clip;
             if (run.Held) return new(true, next, null, false, "Waiting for a cue, a queued launch or the end of a pause");
@@ -142,7 +143,7 @@ public sealed partial class MixerEngine
             if (run.Held || run.Suspended || run.Next.IsEmpty) continue;
             var seconds = run.InBeats ? run.Remaining * 60 / Transport.Bpm : run.Remaining;
             if (run.LaunchBeat is not null || seconds <= AutopilotPreparationSeconds)
-                targets.AddRange(run.Next.Where(target => target.Clip.Kind != SourceKind.Patch && target.Layer.Transition is null));
+                targets.AddRange(run.Next.Where(target => target.Clip.Kind != SourceKind.Patch && target.Layer.Transition is null && !KeepsPicture(target.Layer)));
         }
         return targets;
     }
@@ -206,11 +207,12 @@ public sealed partial class MixerEngine
         var (beat, seconds) = Transport.ReadTime();
         run.Revision = RevisionOf(run);
         run.LaunchBeat = null;
-        run.Remaining = null;
         // Changes fall on multiples of the length, so layers with the same length change together, on the bar.
         // A clip launched by hand shortly before such a point stays for the round after it.
         var length = run.Plan.Length;
         run.Due = run.Plan.Clock == AutopilotClock.Beats ? Transport.RoundAt(beat + length / 2, length) : seconds + length;
+        run.InBeats = run.Plan.Clock == AutopilotClock.Beats;
+        run.Remaining = run.Plan.Clock switch { AutopilotClock.Beats => run.Due - beat, AutopilotClock.Seconds => length, _ => null };
     }
 
     private long RevisionOf(AutopilotRun run) => run.Layer?.PlaybackRevision ?? _columnRevision;
@@ -226,7 +228,7 @@ public sealed partial class MixerEngine
             ArmAutopilot(run);
         }
         var held = false;
-        if (run.Layer is { } layer) held = layer.Paused && layer.ActiveClip is not null || OperatorOwns(layer);
+        if (run.Layer is { } layer) held = KeepsPicture(layer) || OperatorOwns(layer);
         else foreach (var row in Project.Layers) held |= !row.IgnoreColumnLaunch && OperatorOwns(row);
         if (run.Held && !held) ArmAutopilot(run);
         run.Held = held;
@@ -238,6 +240,9 @@ public sealed partial class MixerEngine
         }
         return held || run.Suspended || run.RetryAt is not null;
     }
+
+    /// <summary>A paused layer keeps its picture when the column changes.</summary>
+    private static bool KeepsPicture(LayerState layer) => layer.Paused && layer.ActiveClip is not null;
 
     private bool OperatorOwns(LayerState layer) => layer.SharedMediaTime is not null || _queued.ContainsKey(layer.Id) ||
         PreparedCue?.Uses(layer) == true || _follow?.Uses(layer) == true;
@@ -261,6 +266,7 @@ public sealed partial class MixerEngine
         var ready = new List<PreparedClipTarget>(run.Next.Length);
         foreach (var target in run.Next)
         {
+            if (KeepsPicture(target.Layer)) continue;
             var state = target.Clip.Kind == SourceKind.Patch ? new(true) : preparation(target);
             if (state.Error is not null) run.Failed.Add(target.Clip.Id);
             else if (state.Ready) ready.Add(target);
@@ -280,6 +286,8 @@ public sealed partial class MixerEngine
         foreach (var target in ready) StartLayer(target.Layer, target.Clip, instant);
         if (run.Layer is null) MarkColumn(column);
         ArmAutopilot(run);
+        // The next clip is known at once, so no display has to show a gap in between.
+        ChooseNext(run);
         return true;
     }
 
@@ -319,9 +327,8 @@ public sealed partial class MixerEngine
         if (ChooseSlot(run, candidates, run.Layer is null ? CurrentColumn : run.Layer.ActiveSlot) is { } slot)
         {
             run.NextColumn = slot;
-            // A paused layer keeps its picture when the column changes.
             run.Next = run.Layer is { } single ? [new(Project, single, single.Clips[slot]!)]
-                : [.. Project.Layers.Where(layer => !layer.IgnoreColumnLaunch && !(layer.Paused && layer.ActiveClip is not null) &&
+                : [.. Project.Layers.Where(layer => !layer.IgnoreColumnLaunch && !KeepsPicture(layer) &&
                     IsAutopilotClip(layer.Clips.ElementAtOrDefault(slot), run)).Select(layer => new PreparedClipTarget(Project, layer, layer.Clips[slot]!))];
         }
         if (!run.Next.IsEmpty) return true;

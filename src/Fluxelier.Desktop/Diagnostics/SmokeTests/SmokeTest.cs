@@ -40,6 +40,18 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
+            if (Program.SmokeScope == "live-operation")
+            {
+                await VerifyLiveOperation(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "unattended")
+            {
+                await VerifyUnattended(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "recording")
             {
                 await VerifyRecording(checks, reportDirectory);
@@ -407,6 +419,9 @@ public sealed partial class MainWindow
             await VerifySourceDetail(checks, reportDirectory);
             await VerifyNodePatches(checks, reportDirectory);
             await VerifyCameraMoveEditor(checks, reportDirectory);
+            // These load sets of their own and close the outputs.
+            await VerifyLiveOperation(checks, reportDirectory);
+            await VerifyUnattended(checks, reportDirectory);
             await WriteSuccess();
         }
         catch (Exception error)

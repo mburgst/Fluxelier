@@ -15,15 +15,9 @@ public sealed partial class MainWindow
         save.InputGesture = new Avalonia.Input.KeyGesture(Avalonia.Input.Key.S, Avalonia.Input.KeyModifiers.Control);
         var export = Ui.MenuAction("Export portable package…", () => _ = ExportPackage());
         ToolTip.SetTip(export, "Includes the entire media library. Open the package on another computer with Open.");
-        var shortcuts = Ui.MenuAction("Keyboard shortcuts…", OpenShortcuts);
-        shortcuts.InputGesture = new Avalonia.Input.KeyGesture(Avalonia.Input.Key.F1);
         var flyout = new MenuFlyout { Items = {
             save, Ui.MenuAction("Save session as…", () => _ = SaveProject(saveAs: true)), export,
-            new Separator(),
-            shortcuts, Ui.MenuAction("System info…", () => _ = OpenSystemInfo()),
-            Ui.MenuAction("Show check & diagnostics…", OpenShowCheck),
-            Ui.MenuAction("Output profiles & mapping…", OpenOutputMapping),
-            EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())) } };
+            new Separator(), EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())) } };
         return new Button { Content = "Save ▾", Flyout = flyout, VerticalAlignment = VerticalAlignment.Center };
     }
 

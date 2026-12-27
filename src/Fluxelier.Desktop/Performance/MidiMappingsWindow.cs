@@ -123,7 +123,9 @@ internal sealed class MidiMappingsWindow : Window
         _undo.IsEnabled = !_engine.PerformanceLocked && _engine.UndoLabel is not null;
         _redo.IsEnabled = !_engine.PerformanceLocked && _engine.RedoLabel is not null;
     }
-    private static string InputLabel(MidiBinding binding) => $"{binding.Device} · Ch {binding.Channel+1} · {(binding.Kind == MidiMessageKind.Note ? "Note" : "CC")} {binding.Number}";
+    private static string InputLabel(MidiBinding binding) => InputLabel(MidiControlKey.From(binding));
+    internal static string InputLabel(MidiControlKey input) => input.Device == KeyboardControl.Device ? $"{input.Device} · {MainWindow.KeyName(input)}"
+        : $"{input.Device} · Ch {input.Channel+1} · {(input.Kind == MidiMessageKind.Note ? "Note" : "CC")} {input.Number}";
     private void Refresh()
     {
         if (!ReferenceEquals(_project, _engine.Project))

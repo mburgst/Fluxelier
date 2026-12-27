@@ -25,6 +25,13 @@ public sealed partial class MainWindow
     private MenuItem _newPatchFromClip = null!;
     private Grid _clipAppearance = null!;
     private Expander _padSettings = null!;
+    private readonly ComboBox _clipStart = new() { ItemsSource = new[] { "Plays when launched", "Runs while held", "Press on, press off" }, MinHeight = 40, FontSize = 13 };
+    private readonly CheckBox _clipInAutopilot = new() { Content = "Autopilot may start this clip", MinHeight = 36 };
+    private readonly ComboBox _layerTransition = new() { ItemsSource = TransitionCatalog.All.Select(style => style.Name).ToArray(), MinHeight = 40, MaxDropDownHeight = 420 };
+    private readonly NumericUpDown _layerTransitionSeconds = new() { Minimum = 0, Maximum = 10, Increment = .1m, FormatString = "0.0", MinHeight = 40 };
+    private readonly ComboBox _layerAutopilot = new() { ItemsSource = new[] { "Follows the plan of the set", "Has its own plan", "Left out" }, MinHeight = 40 };
+    private readonly AutopilotPlanFields _layerPlan = new() { Name = "LayerAutopilotPlan" };
+    private Control _layerTransitionFields = null!, _layerAutopilotFields = null!;
     private ScrollViewer _clipInspectorScroll = null!;
     private ClipDefinition? _shownClip;
     private ClipDefinition? SelectedClip => _engine.Find(_selectedLayer)?.Clips.ElementAtOrDefault(_selectedSlot);
@@ -86,8 +93,18 @@ public sealed partial class MainWindow
         var header = Ui.Stack(identity, InspectorButtons(_previewClip, _launchClip, _pause), _clipAppearance);
         header.Spacing = 6;
         _color.MinHeight = 40; _color.FontSize = 13;
-        _padSettings = new Expander { Header = "Pad color & MIDI", HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = Ui.Stack(_color, InspectorButtons(Ui.Button("Learn launch pad", () => Learn(new(ControlAction.LaunchClip, _selectedLayer, _selectedSlot))))) };
+        ToolTip.SetTip(_clipStart, "What a click, key or pad does. Columns, cues and the autopilot always start the clip normally.");
+        _clipStart.SelectionChanged += (_, _) =>
+        {
+            if (!_updating && _clipStart.SelectedIndex >= 0 && SelectedClip is { } clip) _engine.SetClipTrigger(_selectedLayer, [clip.Id], (ClipTrigger)_clipStart.SelectedIndex);
+        };
+        _clipInAutopilot.IsCheckedChanged += (_, _) =>
+        {
+            if (!_updating && SelectedClip is { } clip) _engine.SetClipAutopilot(_selectedLayer, [clip.Id], _clipInAutopilot.IsChecked == true);
+        };
+        _padSettings = new Expander { Header = "Start, pad color & MIDI", HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = Ui.Stack(Ui.Field("Start", _clipStart), _clipInAutopilot, Ui.Field("Pad color", _color),
+                InspectorButtons(Ui.Button("Learn launch pad or key", () => Learn(new(ControlAction.LaunchClip, _selectedLayer, _selectedSlot))))) };
         var trim = Ui.Button("Trim…", () => _ = EditClipPlayback());
         var poster = Ui.Button("Poster…", () => _ = EditClipPoster());
         var excerpts = Ui.Button("Excerpts…", () => _ = CreateClipExcerpts());
@@ -126,8 +143,9 @@ public sealed partial class MainWindow
 
         var layer = Ui.Stack(_setLayerName, EditOnly(ColumnProtection),
             InspectorButtons(_layerEffects = Ui.Button("Layer effects", () => { _inspector.SelectedIndex = 1; _effectRack.SelectScope(EffectScope.Layer); }),
-                EditOnly(_renameLayer = Ui.Button("Rename layer", () => _ = RenameSelection(true)))));
-        layer.Spacing = 2;
+                EditOnly(_renameLayer = Ui.Button("Rename layer", () => _ = RenameSelection(true)))),
+            BuildLayerTransition(), BuildLayerAutopilot());
+        layer.Spacing = 6;
 
         var addGenerator = Ui.Button("Add generator", AddGenerator);
         addGenerator.MinHeight = 40;
@@ -141,6 +159,52 @@ public sealed partial class MainWindow
         Ui.Place(layout, Ui.Card(header, 8), 0);
         Ui.Place(layout, Ui.InspectorScroll(Ui.Stack(Ui.Card(layer, 8), EditOnly(content))), 0, 1);
         return layout;
+    }
+
+    private Control BuildLayerTransition()
+    {
+        AutomationProperties.SetName(_layerTransition, "Transition between clips");
+        AutomationProperties.SetName(_layerTransitionSeconds, "Transition duration in seconds");
+        ToolTip.SetTip(_layerTransitionSeconds, "Seconds from one clip to the next. 0 cuts.");
+        _layerTransition.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _layerTransition.SelectionChanged += (_, _) =>
+        {
+            if (!_updating && _layerTransition.SelectedIndex >= 0) _engine.SetLayerTransitionStyle(_selectedLayer, TransitionCatalog.All[_layerTransition.SelectedIndex].Style);
+        };
+        _layerTransitionSeconds.ValueChanged += (_, _) =>
+        {
+            if (!_updating && _layerTransitionSeconds.Value is { } seconds) _engine.SetLayerTransition(_selectedLayer, (double)seconds);
+        };
+        var fields = Ui.Columns("*,124", Ui.Field("Transition", _layerTransition), Ui.Field("Seconds", _layerTransitionSeconds));
+        return _layerTransitionFields = EditOnly(fields);
+    }
+
+    private Control BuildLayerAutopilot()
+    {
+        _layerAutopilot.SelectionChanged += (_, _) =>
+        {
+            // The first change refreshes the panel, so the choice is read before it.
+            var choice = _layerAutopilot.SelectedIndex;
+            if (_updating || choice < 0 || _engine.Find(_selectedLayer) is not { } layer) return;
+            if (layer.SkipAutopilot != (choice == 2)) _engine.ToggleLayerAutopilot(layer.Id);
+            if (choice is 0 or 1) _engine.SetLayerAutopilot(layer.Id, choice == 0 ? null : layer.Autopilot ?? _engine.Project.Autopilot.Plan);
+            Refresh();
+        };
+        _layerPlan.Changed += plan => _engine.SetLayerAutopilot(_selectedLayer, plan);
+        return _layerAutopilotFields = EditOnly(Ui.Stack(Ui.Field("Autopilot", _layerAutopilot), _layerPlan));
+    }
+
+    private void RefreshLayerSettings(LayerState layer)
+    {
+        _layerTransitionFields.IsVisible = _layerAutopilotFields.IsVisible = !IsPresentationSet;
+        for (var i = 0; i < TransitionCatalog.All.Count; i++) if (TransitionCatalog.All[i].Style == layer.TransitionStyle) _layerTransition.SelectedIndex = i;
+        ToolTip.SetTip(_layerTransition, TransitionCatalog.Get(layer.TransitionStyle).Hint);
+        if (!_layerTransitionSeconds.IsKeyboardFocusWithin) _layerTransitionSeconds.Value = (decimal)layer.TransitionSeconds;
+        _layerAutopilot.SelectedIndex = layer.SkipAutopilot ? 2 : layer.Autopilot is null ? 0 : 1;
+        // Whole columns change together, so a layer cannot keep its own time.
+        _layerAutopilot.IsEnabled = !_engine.Project.Autopilot.WholeColumns;
+        _layerPlan.IsVisible = _layerAutopilot is { SelectedIndex: 1, IsEnabled: true };
+        _layerPlan.Show(layer.Autopilot ?? _engine.Project.Autopilot.Plan, columns: false);
     }
 
     private void RefreshInspectorPreview() => _inspectorPreview.Source = SelectedClip is { } clip ? _thumbnails.Get(clip.Id) : null;
@@ -164,12 +228,12 @@ public sealed partial class MainWindow
         var patch = clip?.Kind == SourceKind.Patch;
         var waitingForInput = live && (liveInput && _media.FrameFor(layer.Id) is null ||
             patch && _media.PatchFor(layer.Id)?.IsReady != true);
-        var state = live ? (_media.Ended(layer.Id) ? "ENDED" : layer.Muted ? "MUTED" : waitingForInput ? "NO IMAGE" : layer.Paused ? "PAUSED" : "LIVE") : "SELECTED";
+        var state = live ? (_media.Ended(layer.Id) ? "ENDED" : layer.Muted ? "MUTED" : _engine.Project.Hides(layer) ? "HIDDEN" : waitingForInput ? "NO IMAGE" : layer.Paused ? "PAUSED" : "LIVE") : "SELECTED";
         _clipState.Text = clip is null ? "EMPTY SLOT" : $"{state} · {ClipPresentation.TypeLabel(clip)}";
         _clipState.Foreground = Ui.Brush(state switch
         {
             "LIVE" => StudioColors.Live,
-            "MUTED" => StudioColors.Danger,
+            "MUTED" or "HIDDEN" => StudioColors.Danger,
             "NO IMAGE" => StudioColors.Pending,
             _ => StudioColors.Muted
         });
@@ -206,6 +270,12 @@ public sealed partial class MainWindow
         _setLayerName.Text = $"{(IsPresentationSet ? "Feed" : "Layer")} · {layer.Name}";
         ToolTip.SetTip(_setLayerName, layer.Name);
         ColumnProtection.IsChecked=layer.IgnoreColumnLaunch;
+        RefreshLayerSettings(layer);
+        _clipStart.SelectedIndex = clip is null ? -1 : (int)clip.Trigger;
+        _clipInAutopilot.IsChecked = clip is { SkipAutopilot: false } && !liveInput;
+        _clipInAutopilot.IsEnabled = !liveInput;
+        _clipStart.IsVisible = _clipInAutopilot.IsVisible = !IsPresentationSet;
+        if (_clipStart.Parent is Control startField) startField.IsVisible = !IsPresentationSet;
         _trimClipAction.IsVisible = _excerptClipAction.IsVisible = _clipPlaybackCard.IsVisible = clip is not null && ClipPlayback.Supports(clip.Kind);
         _playbackSummary.Text = clip is null ? "" : IsPresentationSet ? clip.Playback.RangeLabel
             : clip.Playback.ModeLabel+"\n"+clip.Playback.RangeLabel+

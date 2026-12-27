@@ -289,9 +289,9 @@ public sealed partial class MainWindow
         Click(_showOrPlaylists);
         var playlists = _playlistsWindow!;
         Named<NumericUpDown>(playlists,"FeedStillSeconds").Value = 2.5m;
-        Named<ComboBox>(playlists,"FeedTransition").SelectedIndex = (int)TransitionStyle.Push;
+        Named<ComboBox>(playlists,"FeedTransition").SelectedItem = "Push";
         Click(FindButton(playlists,"Apply feed defaults"));
-        Named<ComboBox>(playlists,"SlideTransition").SelectedIndex = (int)TransitionStyle.Wipe + 1;
+        Named<ComboBox>(playlists,"SlideTransition").SelectedItem = "Soft wipe";
         Named<ComboBox>(playlists,"SlideAdvance").SelectedIndex = (int)PlaylistAdvance.Timed;
         Named<NumericUpDown>(playlists,"SlideSeconds").Value = 4m;
         Click(FindButton(playlists,"Apply slide settings"));

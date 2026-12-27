@@ -22,6 +22,7 @@ public sealed partial class MainWindow
             using var bitmap = new RenderTargetBitmap(new PixelSize((int)Bounds.Width,(int)Bounds.Height),new Vector(96,96));
             bitmap.Render(this); bitmap.Save(Path.Combine(directory,name),PngBitmapEncoderOptions.Default);
         }
+        void ChooseGrid(LaunchQuantization step) => _launchGrid.SelectedIndex = LaunchGrid.Choices.ToList().FindIndex(choice => choice.Value == step);
         var demo = new MixerEngine(); demo.SeedDemo();
         // Explicit multi-layer fixture; the user-facing demo no longer repeats generators across layers.
         foreach (var i in new[] { 1,2 }) foreach (var slot in new[] { 1,2 })
@@ -30,7 +31,7 @@ public sealed partial class MainWindow
         var first = _engine.Project.Layers[0]; var original = first.ActiveClip;
         _engine.Execute(new(ControlAction.PauseLayer,first.Id));
         var before = await _preview.ProbeAsync(); var revision = first.PlaybackRevision;
-        _tempo.Value = 30; _launchGrid.SelectedIndex = 2; _engine.SynchronizeBeat();
+        _tempo.Value = 30; ChooseGrid(LaunchQuantization.Bar); _engine.SynchronizeBeat();
         Check(_engine.Project.TempoBpm == 30 && _engine.Project.LaunchQuantization == LaunchQuantization.Bar,"Tempo and launch grid controls update the engine");
         VerifyMatrixNavigation(checks, first);
         _dirty = false; var savedRevision = _revision;
@@ -47,7 +48,7 @@ public sealed partial class MainWindow
         Check(_slotHeaders[1].Content as string == "▶ 10" && _engine.QueuedLaunches.Count == 1 &&
             _engine.QueuedFor(_engine.Project.Layers[1].Id)?.ClipId == _engine.Project.Layers[1].Clips[9]!.Id,"Column header follows the visible slot bank");
         Click(_cancelQueued); _engine.SetSlotBank(0);
-        _tempo.Value = 300; _launchGrid.SelectedIndex = 1; _engine.SynchronizeBeat();
+        _tempo.Value = 300; ChooseGrid(LaunchQuantization.Beat); _engine.SynchronizeBeat();
         var playbackEvents = 0; void Observe(ChangeKind kind) { if (kind == ChangeKind.Playback) playbackEvents++; }
         _engine.Changed += Observe;
         try
@@ -64,12 +65,12 @@ public sealed partial class MainWindow
         var led = ApcMiniProfile.Leds(_engine.Project,_engine.QueuedLaunches).Single(p => p.Note == ApcMiniProfile.NoteFor(0,1));
         Check(led.Color == first.Clips[1]!.PadColor && led.Channel == 6,"Released column restores configured APC color and live brightness");
 
-        _launchGrid.SelectedIndex = 2; Click(_slotHeaders[2]); _engine.StopAll();
+        ChooseGrid(LaunchQuantization.Bar); Click(_slotHeaders[2]); _engine.StopAll();
         Check(_engine.QueuedLaunches.Count == 0 && _engine.Project.Layers.All(l => l.ActiveClip is null),"Stop all cancels queued launches immediately");
         _tempo.Value = 137.5m;
         var path = Path.Combine(directory,"transport.mix.json"); await ProjectStorage.SaveAsync(path,_engine.Project);
         _engine.Load(await ProjectStorage.LoadAsync(path,_engine.Limits));
-        Check(_tempo.Value == 137.5m && _launchGrid.SelectedIndex == 2 && _engine.QueuedLaunches.Count == 0,"Session load restores tempo grid controls without queued launches");
+        Check(_tempo.Value == 137.5m && _launchGrid.SelectedItem as string == "Next bar · 4 beats" && _engine.QueuedLaunches.Count == 0,"Session load restores tempo grid controls without queued launches");
 
         var oldState = WindowState; var oldWidth = Width; var oldHeight = Height;
         WindowState = WindowState.Normal; Width = 1100; Height = 720;
@@ -80,14 +81,14 @@ public sealed partial class MainWindow
         var tempoEditor = _tempo.GetVisualDescendants().OfType<TextBox>().Single();
         Check(new Control[] { _tempo, _launchGrid, _cancelQueued }.All(control => control.Bounds.Height >= 36 &&
                 Math.Abs(InTransport(control).Center.Y - cancelBounds.Center.Y) < 1) &&
-            InTransport(_queuedLabel).Right <= _transportPanel.Bounds.Width && tempoEditor.Bounds.Width >= 44,
-            "Compact transport keeps tempo, launch grid and cancel on one row with room for status");
+            InTransport(_cancelQueued).Right <= _transportPanel.Bounds.Width && InTransport(_autopilotSettings).Right <= _transportPanel.Bounds.Width &&
+            tempoEditor.Bounds.Width >= 44, "Compact transport keeps tempo, launch grid and cancel on one row");
 
         _tempo.Value = 30;
         _engine.SynchronizeBeat();
         Click(_slotHeaders[2]);
         await Task.Delay(80);
-        Check(_queuedLabel.Text == "3 queued" && _cancelQueued.IsEnabled && InTransport(_cancelQueued) == cancelBounds &&
+        Check(_cancelQueued.Content as string == "Cancel 3 queued" && _cancelQueued.IsEnabled && InTransport(_cancelQueued) == cancelBounds &&
             _matrixScroll.Bounds.Height == matrixHeight, "Queue status appears without moving the cancel action or resizing the matrix");
         await Capture("transport-compact.png");
         Click(_cancelQueued);

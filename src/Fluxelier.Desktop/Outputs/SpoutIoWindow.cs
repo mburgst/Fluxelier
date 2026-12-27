@@ -19,11 +19,9 @@ public sealed partial class MainWindow
         camera.Click += async (_, _) => await AddLiveInput();
         var spout = new MenuItem { Header = "Spout I/O…" };
         spout.Click += (_, _) => OpenSpoutIo();
-        var virtualCamera = new MenuItem { Header = "Virtual camera output…" };
-        virtualCamera.Click += (_, _) => OpenVirtualCamera();
-        var menu = new MenuFlyout { Items = { camera, spout, virtualCamera } };
+        var menu = new MenuFlyout { Items = { camera, spout } };
         menu.Opening += (_, _) => camera.IsEnabled = !_engine.PerformanceLocked;
-        return new Button { Content = "Live inputs…", Flyout = menu };
+        return new Button { Content = "Inputs ▾", Flyout = menu };
     }
 
     private void OpenSpoutIo()

@@ -35,7 +35,11 @@ public sealed partial class MainWindow
         ToolTip.SetTip(nextBank, "Learn a control to go to the next eight-slot APC bank.");
         var targets = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, Items = {
             LearnItem("Learn tap", () => new(ControlAction.TapTempo)), LearnItem("Learn BPM", () => new(ControlAction.Tempo)),
-            LearnItem("Learn sync 1", () => new(ControlAction.SyncBeat)), new Separator(),
+            LearnItem("Learn sync 1", () => new(ControlAction.SyncBeat)),
+            LearnItem("Learn autopilot on / off", () => new(ControlAction.Autopilot)), LearnItem("Learn next autopilot change", () => new(ControlAction.AutopilotNext)),
+            new Separator(),
+            LearnItem("Learn mute layer", () => new(ControlAction.MuteLayer, _selectedLayer)), LearnItem("Learn solo layer", () => new(ControlAction.SoloLayer, _selectedLayer)),
+            LearnItem("Learn stop layer", () => new(ControlAction.StopLayer, _selectedLayer)), new Separator(),
             column, LearnItem("Learn cancel queued", () => new(ControlAction.CancelQueued)),
             previousBank, nextBank } };
         var learnControls = EditOnly(new Button { Content = "Learn controls…", Flyout = targets });
@@ -84,7 +88,7 @@ public sealed partial class MainWindow
             _midiFeedback.Foreground = Ui.Brush(StudioColors.Muted);
             return;
         }
-        var source = $"{feedback.Message.Device} · Ch {feedback.Message.Channel+1} · {feedback.Message.Kind} {feedback.Message.Number}";
+        var source = MidiMappingsWindow.InputLabel(MidiControlKey.From(feedback.Message));
         var target = feedback.Target is null ? "No mapping" : _engine.DescribeMidiTarget(feedback.Target);
         var state = feedback.State switch
         {

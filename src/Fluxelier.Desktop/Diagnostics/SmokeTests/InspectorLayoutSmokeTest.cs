@@ -45,7 +45,8 @@ public sealed partial class MainWindow
             var tab = (Control)((TabItem)_inspector.SelectedItem!).Content!;
             var scroll = tab.GetVisualDescendants().OfType<ScrollViewer>().Single(view => view.Classes.Contains("inspectorScroll"));
             var viewport = InspectorViewport(scroll);
-            var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(item => item.Name == "PART_VerticalScrollBar");
+            // Text fields have scroll bars of their own.
+            var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(item => item.Name == "PART_VerticalScrollBar" && item.TemplatedParent == scroll);
             Button ButtonNamed(string name) => tab.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name));
             var output = ButtonNamed("Output profiles & mapping…");
             var pinned = new Control[] { _setMode, _resolution, output };

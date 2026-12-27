@@ -7,17 +7,18 @@ namespace Fluxelier.Desktop;
 
 internal sealed class PlaylistWindow : Window
 {
-    private static readonly string[] TransitionNames = ["Cut", "Dissolve", "Soft wipe", "Push"];
+    private static readonly string[] TransitionNames = TransitionCatalog.All.Select(entry => entry.Name).ToArray();
     private readonly MixerEngine _engine;
     private readonly MixerProject _project;
     private readonly ComboBox _feeds = new() { Name = "PlaylistFeed", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ListBox _slides = new() { Name = "PlaylistSlides", MinHeight = 96, MaxHeight = 270 };
     private readonly ComboBox _advance = new() { Name = "SlideAdvance", MinHeight = 40 };
-    private readonly ComboBox _fade = new() { Name = "FeedTransition", ItemsSource = TransitionNames, MinHeight = 40 };
-    private readonly ComboBox _slideFade = new() { Name = "SlideTransition", ItemsSource = new[] { "Feed default" }.Concat(TransitionNames).ToArray(), MinHeight = 40 };
+    private readonly ComboBox _fade = new() { Name = "FeedTransition", ItemsSource = TransitionNames, MinHeight = 40, MaxDropDownHeight = 420 };
+    private readonly ComboBox _slideFade = new() { Name = "SlideTransition", ItemsSource = new[] { "Feed default" }.Concat(TransitionNames).ToArray(), MinHeight = 40, MaxDropDownHeight = 420 };
     private readonly CheckBox _overrideFadeLength = new() { Content = "Set a duration for this transition", MinHeight = 36 };
     private readonly NumericUpDown _stillSeconds = Seconds("FeedStillSeconds", false), _slideSeconds = Seconds("SlideSeconds", false);
     private readonly NumericUpDown _fadeSeconds = Seconds("FeedFadeSeconds", true), _slideFadeSeconds = Seconds("SlideFadeSeconds", true);
+    private readonly ScheduleFields _feedSchedule = new("FeedSchedule"), _slideSchedule = new("SlideSchedule");
     private readonly TextBlock _runtime = Ui.Help(""), _notice = Ui.Help("");
     private readonly Button _play, _playSlide, _stop, _pause, _output, _applyFeed, _applySlide;
     private bool _refreshing;
@@ -25,17 +26,28 @@ internal sealed class PlaylistWindow : Window
     {
         public override string ToString() => Layer.Name;
     }
-    private sealed record SlideChoice(int Slot, ClipDefinition Clip)
-    {
-        public override string ToString() => $"{Slot + 1:00}   {Clip.Name}";
-    }
+    private sealed record SlideChoice(int Slot, ClipDefinition Clip);
+
+    /// <summary>When a feed that waits for its schedule goes on.</summary>
+    internal static string ScheduleNote(PlaylistStatus state) => state.Resumes is { } moment
+        ? "Continues " + moment.ToString(moment.Date == DateTime.Today ? "HH:mm" : "ddd d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+        : "No slide is scheduled any more";
 
     public PlaylistWindow(MixerEngine engine, Action<Guid> openOutput)
     {
         _engine = engine;
         _project = engine.Project;
         Title = "Fluxelier · Playlists";
-        Width = 790; Height = 700; MinWidth = 640; MinHeight = 520;
+        Width = 820; Height = 830; MinWidth = 640; MinHeight = 520;
+        _slides.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<SlideChoice>((choice, _) =>
+        {
+            if (choice is null) return null;
+            var name = Ui.Text($"{choice.Slot + 1:00}   {choice.Clip.Name}");
+            if (choice.Clip.Slide?.Schedule is not { } schedule) return name;
+            var row = Ui.Stack(name, Ui.Text("       " + schedule.Summary, 11, StudioColors.Pending));
+            row.Spacing = 1;
+            return row;
+        });
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _play = Ui.Button("Play from start", () => Play(null), "primary");
         _playSlide = Ui.Button("Play from slide", () => { if (Slide is { } slide) Play(slide.Id); });
@@ -49,9 +61,9 @@ internal sealed class PlaylistWindow : Window
             Ui.Card(Ui.Stack(Ui.Text("Playlist order", 15, bold:true), Ui.Help("Arrange slides in the matrix from left to right."), _slides, Buttons(_playSlide)), 12));
         var settingsColumn = Ui.Stack(
             Ui.Card(Ui.Stack(Ui.Text("Feed defaults", 15, bold:true), Field("Still duration (s)", _stillSeconds),
-                Field("Transition", _fade), Field("Transition duration (s)", _fadeSeconds), Buttons(_applyFeed)), 12),
+                Field("Transition", _fade), Field("Transition duration (s)", _fadeSeconds), _feedSchedule, Buttons(_applyFeed)), 12),
             Ui.Card(Ui.Stack(Ui.Text("Selected slide", 15, bold:true), Field("Advance", _advance), Field("Duration (s)", _slideSeconds),
-                Field("Transition into this slide", _slideFade), _overrideFadeLength, _slideFadeSeconds, Buttons(_applySlide)), 12));
+                Field("Transition into this slide", _slideFade), _overrideFadeLength, _slideFadeSeconds, _slideSchedule, Buttons(_applySlide)), 12));
         var columns = Ui.Columns("*,*", feedColumn, settingsColumn);
         columns.ColumnSpacing = 12;
         columns.VerticalAlignment = feedColumn.VerticalAlignment = settingsColumn.VerticalAlignment = VerticalAlignment.Top;
@@ -124,8 +136,9 @@ internal sealed class PlaylistWindow : Window
         _slides.SelectedIndex = clips.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(clips, c => c.Clip.Id == selected));
         var defaults = feed?.Playlist ?? PlaylistSettings.Default;
         _stillSeconds.Value = (decimal)defaults.StillSeconds;
-        _fade.SelectedIndex = (int)defaults.Transition;
+        _fade.SelectedIndex = StyleIndex(defaults.Transition);
         _fadeSeconds.Value = (decimal)defaults.TransitionSeconds;
+        _feedSchedule.Show(defaults.Schedule);
         _refreshing = false;
         ReadSlideFields();
         RefreshRuntime();
@@ -140,16 +153,20 @@ internal sealed class PlaylistWindow : Window
             : new[] { "Feed duration", "After duration" };
         _advance.SelectedIndex = (int)slide.Advance;
         _slideSeconds.Value = (decimal)(slide.Seconds ?? defaults.StillSeconds);
-        _slideFade.SelectedIndex = slide.Transition is { } style ? (int)style + 1 : 0;
+        _slideFade.SelectedIndex = slide.Transition is { } style ? StyleIndex(style) + 1 : 0;
         _overrideFadeLength.IsChecked = slide.TransitionSeconds is not null;
         _slideFadeSeconds.Value = (decimal)(slide.TransitionSeconds ?? defaults.TransitionSeconds);
+        _slideSchedule.Show(slide.Schedule);
         RefreshButtons();
     }
+
+    private static int StyleIndex(TransitionStyle style) => TransitionCatalog.All.ToList().FindIndex(entry => entry.Style == style);
 
     private void RefreshRuntime()
     {
         var state = Feed is { } feed ? _engine.ReadPlaylist(feed.Id) : default;
         _runtime.Text = $"{state.Phase}\nNow  {state.Current?.Name ?? "—"}\nNext  {state.Next?.Name ?? "—"}";
+        if (state.Phase == PlaylistPhase.Scheduled) _runtime.Text += "\n" + ScheduleNote(state);
         if (state.Error is { } error) _runtime.Text += "\n" + error;
         RefreshButtons();
     }
@@ -164,8 +181,8 @@ internal sealed class PlaylistWindow : Window
         _pause.IsEnabled = state.Current is not null;
         _pause.Content = Feed?.Paused == true ? "Resume" : "Pause";
         _stop.IsEnabled = state.Phase != PlaylistPhase.Stopped;
-        _applyFeed.IsEnabled = _stillSeconds.IsEnabled = _fade.IsEnabled = _fadeSeconds.IsEnabled = editable;
-        _applySlide.IsEnabled = _advance.IsEnabled = _slideFade.IsEnabled = _overrideFadeLength.IsEnabled = slideEditable;
+        _applyFeed.IsEnabled = _stillSeconds.IsEnabled = _fade.IsEnabled = _fadeSeconds.IsEnabled = _feedSchedule.IsEnabled = editable;
+        _applySlide.IsEnabled = _advance.IsEnabled = _slideFade.IsEnabled = _overrideFadeLength.IsEnabled = _slideSchedule.IsEnabled = slideEditable;
         _slideSeconds.IsEnabled = slideEditable && _advance.SelectedIndex == (int)PlaylistAdvance.Timed;
         _slideFadeSeconds.IsEnabled = slideEditable && _overrideFadeLength.IsChecked == true;
     }
@@ -182,8 +199,9 @@ internal sealed class PlaylistWindow : Window
 
     private void ApplyFeed()
     {
+        if (!_feedSchedule.TryRead(out var schedule)) { _notice.Text = "Check the schedule of the feed."; return; }
         if (Feed is not { } feed || _stillSeconds.Value is not { } duration || _fadeSeconds.Value is not { } length ||
-            !_engine.SetPlaylistDefaults(feed.Id, new((double)duration, (TransitionStyle)_fade.SelectedIndex, (double)length)))
+            !_engine.SetPlaylistDefaults(feed.Id, new((double)duration, TransitionCatalog.All[_fade.SelectedIndex].Style, (double)length, schedule)))
             _notice.Text = "Enter valid feed defaults.";
         else _notice.Text = "Feed defaults applied.";
     }
@@ -191,6 +209,7 @@ internal sealed class PlaylistWindow : Window
     private void ApplySlide()
     {
         if (Feed is not { } feed || Slide is not { } clip) return;
+        if (!_slideSchedule.TryRead(out var schedule)) { _notice.Text = "Check the schedule of the slide."; return; }
         var advance = (PlaylistAdvance)_advance.SelectedIndex;
         var timing = advance == PlaylistAdvance.Timed ? (double?)_slideSeconds.Value : null;
         var length = _overrideFadeLength.IsChecked == true ? (double?)_slideFadeSeconds.Value : null;
@@ -199,8 +218,8 @@ internal sealed class PlaylistWindow : Window
             _notice.Text = "Enter a duration.";
             return;
         }
-        var transition = _slideFade.SelectedIndex > 0 ? (TransitionStyle?)(_slideFade.SelectedIndex - 1) : null;
-        var edit = new PlaylistItemSettings(advance, timing, transition, length);
+        var transition = _slideFade.SelectedIndex > 0 ? TransitionCatalog.All[_slideFade.SelectedIndex - 1].Style : (TransitionStyle?)null;
+        var edit = new PlaylistItemSettings(advance, timing, transition, length, schedule);
         _notice.Text = _engine.SetPlaylistItem(feed.Id, clip.Id, edit == new PlaylistItemSettings() ? null : edit)
             ? "Slide settings applied." : "The selected slide is unavailable.";
     }

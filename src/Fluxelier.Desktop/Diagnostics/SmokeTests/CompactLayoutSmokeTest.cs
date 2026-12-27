@@ -87,6 +87,8 @@ public sealed partial class MainWindow
         var initialBlackout = _engine.Project.Blackout;
         Button Find(Window owner, string caption) => owner.GetVisualDescendants().OfType<Button>().Single(button =>
             button.IsEffectivelyVisible && Equals(button.Content,caption));
+        Button NamedButton(string name) => this.GetVisualDescendants().OfType<Button>().Single(button =>
+            button.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(button) == name);
 
         try
         {
@@ -94,7 +96,8 @@ public sealed partial class MainWindow
             var videoLayer = _engine.Project.Layers.First(layer => layer.Clips.Any(clip => clip?.Kind == SourceKind.Video));
             Select(videoLayer.Id, videoLayer.Clips.FindIndex(clip => clip?.Kind == SourceKind.Video), false);
             await Task.Delay(60);
-            foreach (var anchor in new[] { Find(this,"Open ▾"), Find(this,"Save ▾"), Find(this,"Import link…"), Find(this,"Live inputs…"),
+            foreach (var anchor in new[] { Find(this,"Open ▾"), Find(this,"Save ▾"), Find(this,"Import link ▾"), Find(this,"Inputs ▾"),
+                NamedButton("Application menu"), NamedButton("Output menu"), _autopilotSettings,
                 _programActions, _newMatrixGroupButton, _clipActions, _liveClipMidiLearn })
             {
                 await CheckPopup(this,anchor);
@@ -207,7 +210,8 @@ public sealed partial class MainWindow
                 if (flyout is MenuFlyout menu)
                 {
                     var entries = menu.Items.OfType<MenuItem>().Where(item => item.IsVisible && item.IsEffectivelyEnabled).ToArray();
-                    Check(entries.Length > 0 && entries.All(item => FitsIn(item,root)), name + " menu items fit the popup");
+                    Check(entries.Length > 0 && entries.All(item => FitsIn(item,root)), name + " menu items fit the popup",
+                        root.Bounds + " · " + string.Join("; ", entries.Select(item => $"{item.Header} {item.TranslatePoint(default,root)} {item.Bounds.Size}")));
                     Check(entries[0].Focus(NavigationMethod.Tab), name + " menu accepts keyboard focus");
                     if (entries.Length > 1)
                     {
