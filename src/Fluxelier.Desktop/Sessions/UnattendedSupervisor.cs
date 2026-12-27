@@ -16,11 +16,16 @@ internal static class UnattendedSupervisor
 
     public static int Run()
     {
+        var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+        start.Environment[Watched] = "1";
+        return Run(start, Thread.Sleep);
+    }
+
+    internal static int Run(ProcessStartInfo start, Action<TimeSpan> wait)
+    {
         var restart = new CrashRestart();
         while (true)
         {
-            var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
-            start.Environment[Watched] = "1";
             var clock = Stopwatch.StartNew();
             int code;
             using (var process = Process.Start(start))
@@ -31,13 +36,13 @@ internal static class UnattendedSupervisor
             }
             if (restart.Next(code, clock.Elapsed) is not { } pause) return 0;
             AppLog.Write($"The application ended with code 0x{code:X8} after {clock.Elapsed:hh\\:mm\\:ss}. It starts again in {pause.TotalSeconds:0} s.");
-            Thread.Sleep(pause);
+            wait(pause);
         }
     }
 }
 
 /// <summary>The entry that makes Windows start the application when this user signs in. Nothing else is changed in the system.</summary>
-internal sealed class StartupEntry(string key = @"Software\Microsoft\Windows\CurrentVersion\Run", string name = Program.ProductName)
+internal sealed class StartupEntry(string key = @"Software\Microsoft\Windows\CurrentVersion\Run")
 {
     private static string Command => $"\"{Environment.ProcessPath}\"";
 
@@ -48,7 +53,7 @@ internal sealed class StartupEntry(string key = @"Software\Microsoft\Windows\Cur
         {
             if (!OperatingSystem.IsWindows()) return false;
             using var entries = Registry.CurrentUser.OpenSubKey(key);
-            return string.Equals(entries?.GetValue(name) as string, Command, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(entries?.GetValue(Program.ProductName) as string, Command, StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -56,7 +61,7 @@ internal sealed class StartupEntry(string key = @"Software\Microsoft\Windows\Cur
     {
         if (!OperatingSystem.IsWindows()) return;
         using var entries = Registry.CurrentUser.CreateSubKey(key);
-        if (enabled) entries.SetValue(name, Command);
-        else entries.DeleteValue(name, throwOnMissingValue: false);
+        if (enabled) entries.SetValue(Program.ProductName, Command);
+        else entries.DeleteValue(Program.ProductName, throwOnMissingValue: false);
     }
 }

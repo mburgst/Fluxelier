@@ -41,6 +41,18 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
+            if (Program.SmokeScope == "live-operation")
+            {
+                await VerifyLiveOperation(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "unattended")
+            {
+                await VerifyUnattended(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "recording")
             {
                 await VerifyRecording(checks, reportDirectory);

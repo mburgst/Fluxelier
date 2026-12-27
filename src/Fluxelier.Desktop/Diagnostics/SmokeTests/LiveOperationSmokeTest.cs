@@ -1,0 +1,234 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
+using Fluxelier.Core;
+using Fluxelier.Desktop.Rendering;
+using Fluxelier.Media;
+
+namespace Fluxelier.Desktop;
+
+public sealed partial class MainWindow
+{
+    private static void SmokeClick(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static Button SmokeButton(Visual root, string label) => root.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, label));
+
+    private static void SmokeKey(InputElement target, Key key, PhysicalKey physical = PhysicalKey.None, KeyModifiers modifiers = KeyModifiers.None, bool down = true) =>
+        target.RaiseEvent(new KeyEventArgs { RoutedEvent = down ? KeyDownEvent : KeyUpEvent, Key = key, PhysicalKey = physical, KeyModifiers = modifiers });
+
+    private static async Task SmokeCapture(Window window, string path)
+    {
+        await Task.Delay(150);
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height), new Vector(96, 96));
+        bitmap.Render(window);
+        bitmap.Save(path, PngBitmapEncoderOptions.Default);
+    }
+
+    /// <summary>A picture in one color that no compression changes.</summary>
+    private async Task<ClipDefinition> SmokeStill(string directory, string name, string color)
+    {
+        var path = Path.Combine(directory, "still-" + name.ToLowerInvariant() + ".png");
+        var start = new ProcessStartInfo(_media.FfmpegPath!) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+        foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", $"color={color}:s=96x54", "-frames:v", "1", "-y", path })
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        if (process.ExitCode != 0) throw new IOException(await error);
+        return MediaImport.FromFile(path) with { Name = name };
+    }
+
+    private async Task VerifyLiveOperation(Dictionary<string, object> checks, string directory)
+    {
+        void Check(bool passed, string label, object? detail = null)
+        {
+            if (!passed) throw new IOException($"Live operation: {label} {detail}");
+            checks[label] = true;
+        }
+        async Task Wait(Func<bool> condition, string state, int milliseconds = 15000)
+        {
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < milliseconds; await Task.Delay(15)) if (condition()) return;
+            throw new IOException("Live operation timed out: " + state);
+        }
+        static bool Is(FrameProbe probe, double red, double green, double blue) =>
+            Math.Abs(probe.Red - red) < 40 && Math.Abs(probe.Green - green) < 40 && Math.Abs(probe.Blue - blue) < 40;
+        static bool Shows(ClipTile tile, string text) => tile.GetVisualDescendants().OfType<TextBlock>().Any(block => block.IsVisible && block.Text == text);
+
+        var red = await SmokeStill(directory, "Red", "red");
+        var green = await SmokeStill(directory, "Green", "lime");
+        var blue = await SmokeStill(directory, "Blue", "blue");
+        var fixture = new MixerEngine();
+        fixture.Project.Name = "Live operation";
+        var layers = fixture.Project.Layers;
+        foreach (var layer in layers.Take(2))
+            for (var slot = 0; slot < 3; slot++) fixture.SetClip(layer.Id, slot, new[] { red, green, blue }[slot] with { Id = Guid.NewGuid() });
+        _engine.Load(fixture.Project);
+        _engine.StopAll();
+        layers = _engine.Project.Layers;
+        LayerState bottom = layers[0], top = layers[1];
+        Select(bottom.Id, 0, false);
+        await Task.Delay(300);
+
+        // Transitions: both pictures are visible halfway, each at the place its style gives it.
+        foreach (var (style, x, y, oldX, oldY) in new[]
+        {
+            (TransitionStyle.Wipe, .1, .5, .9, .5), (TransitionStyle.Push, .9, .5, .1, .5), (TransitionStyle.PushUp, .5, .1, .5, .9),
+            (TransitionStyle.Iris, .5, .5, .03, .06), (TransitionStyle.Split, .5, .5, .03, .5), (TransitionStyle.Slide, .9, .5, .1, .5)
+        })
+        {
+            _engine.SetLayerTransition(bottom.Id, 0);
+            _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 0));
+            await Wait(() => _media.FrameFor(bottom.Id)?.Version > 0, "first still");
+            for (var attempt = 0; attempt < 100 && !Is(await ProbeProgramPicture(_preview, .5), 255, 0, 0); attempt++) await Task.Delay(30);
+            _engine.SetLayerTransitionStyle(bottom.Id, style);
+            _engine.SetLayerTransition(bottom.Id, 3);
+            _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 2));
+            var together = false;
+            for (var clock = Stopwatch.StartNew(); !together && clock.ElapsedMilliseconds < 6000; await Task.Delay(10))
+            {
+                var incoming = await ProbeProgramPicture(_preview, x, y);
+                var outgoing = await ProbeProgramPicture(_preview, oldX, oldY);
+                together = Is(incoming, 0, 0, 255) && Is(outgoing, 255, 0, 0);
+            }
+            Check(together, $"{TransitionCatalog.Get(style).Name} shows both clips at their places");
+            await Wait(() => bottom.Transition is null, "end of the transition");
+            await Task.Delay(100);
+            Check(Is(await ProbeProgramPicture(_preview, oldX, oldY), 0, 0, 255), $"{TransitionCatalog.Get(style).Name} ends with the new clip alone");
+        }
+        _engine.SetLayerTransition(bottom.Id, 0);
+
+        // Solo hides the layer above without stopping it.
+        _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 0));
+        _engine.Execute(new(ControlAction.LaunchClip, top.Id, 1));
+        await Wait(() => _media.FrameFor(top.Id)?.Version > 0, "top still");
+        await Task.Delay(200);
+        Check(Is(await ProbeProgramPicture(_preview, .5), 0, 255, 0), "The upper layer covers the lower one");
+        var solo = _rowViews[bottom.Id].Container.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "S"));
+        SmokeClick(solo);
+        await Task.Delay(200);
+        Check(Is(await ProbeProgramPicture(_preview, .5), 255, 0, 0) && Shows(FindTile(top.Id, 1)!, "HIDDEN") && ReferenceEquals(top.ActiveClip, top.Clips[1]),
+            "Solo shows one layer and names the hidden one");
+        SmokeClick(solo);
+
+        // An adjustment clip changes what is below it.
+        AddAdjustmentClip(layers[2].Id, 0);
+        var adjustment = layers[2].Clips[0]!;
+        _engine.AddEffect(new(EffectScope.Clip, layers[2].Id, adjustment.Id), EffectKind.Invert)!.Mix = 1;
+        _engine.Execute(new(ControlAction.LaunchClip, layers[2].Id, 0));
+        await Task.Delay(300);
+        Check(Is(await ProbeProgramPicture(_preview, .5), 255, 0, 255) && _inspector.SelectedIndex == 1, "An adjustment clip applies its effects to all layers below");
+        _engine.Execute(new(ControlAction.StopLayer, layers[2].Id));
+        await Task.Delay(200);
+        Check(Is(await ProbeProgramPicture(_preview, .5), 0, 255, 0), "The picture returns when the adjustment clip stops");
+        _inspector.SelectedIndex = 0;
+
+        // Start behavior, from the inspector to the tile.
+        Select(top.Id, 0, false);
+        _clipStart.SelectedIndex = 1;
+        var held = FindTile(top.Id, 0)!;
+        Check(top.Clips[0]!.Trigger == ClipTrigger.Hold && Shows(held, "HOLD"), "The inspector makes a clip run while it is held");
+        held.Focus();
+        SmokeKey(held, Key.Enter);
+        SmokeKey(held, Key.Enter);
+        Check(top.ActiveSlot == 0, "Pressing the tile starts the held clip");
+        SmokeKey(held, Key.Enter, down: false);
+        Check(top.ActiveClip is null, "Releasing it ends the clip");
+        Select(top.Id, 1, false);
+        _clipStart.SelectedIndex = 2;
+        LaunchSelected();
+        var started = top.ActiveSlot == 1;
+        LaunchSelected();
+        Check(started && top.ActiveClip is null && Shows(FindTile(top.Id, 1)!, "ON/OFF"), "A second press stops an on/off clip");
+
+        // Keys: columns, clips of the selected layer, then a learned one.
+        _engine.StopAll();
+        _preview.Focusable = true;
+        Focus();
+        SmokeKey(this, Key.D3, PhysicalKey.Digit3);
+        SmokeKey(this, Key.D3, PhysicalKey.Digit3, down: false);
+        Check(bottom.ActiveSlot == 2 && top.ActiveSlot == 2, "The digit keys launch the columns in view");
+        Select(bottom.Id, 0, false);
+        SmokeKey(this, Key.W, PhysicalKey.W);
+        SmokeKey(this, Key.W, PhysicalKey.W, down: false);
+        Check(bottom.ActiveSlot == 1 && top.ActiveSlot == 2, "The row below launches the clips of the selected layer");
+        Select(top.Id, 0, false);
+        SmokeKey(this, Key.Q, PhysicalKey.Q);
+        var holding = top.ActiveSlot == 0;
+        SmokeKey(this, Key.Q, PhysicalKey.Q, down: false);
+        Check(holding && top.ActiveClip is null, "A held clip ends with its key");
+        Learn(new(ControlAction.SoloLayer, bottom.Id));
+        SmokeKey(this, Key.B, PhysicalKey.B, KeyModifiers.Shift);
+        SmokeKey(this, Key.B, PhysicalKey.B, KeyModifiers.Shift, down: false);
+        var learned = _learnStatus.Text;
+        SmokeKey(this, Key.B, PhysicalKey.B, KeyModifiers.Shift);
+        SmokeKey(this, Key.B, PhysicalKey.B, KeyModifiers.Shift, down: false);
+        Check(learned?.StartsWith("Mapped Keyboard · Shift+B") == true && bottom.Solo, "MIDI Learn accepts a key", learned);
+        _engine.ToggleSolo(bottom.Id);
+
+        // Autopilot with its controls. The first two clips of the upper layer are left out.
+        _engine.StopAll();
+        _engine.SetTempo(240);
+        _autopilotPlan.Show(_engine.Project.Autopilot.Plan, false);
+        _engine.SetAutopilot(new(new(AutopilotOrder.Forward, AutopilotClock.Beats, 4)));
+        Select(top.Id, 1, false);
+        _clipInAutopilot.IsChecked = false;
+        Check(top.Clips[1]!.SkipAutopilot && _autopilotButton.IsEnabled && !_autopilotNext.IsEnabled, "A clip can be left out of the autopilot");
+        _autopilotButton.IsChecked = true;
+        var seen = new List<int>();
+        await Wait(() =>
+        {
+            if (bottom.ActiveSlot is { } slot && (seen.Count == 0 || seen[^1] != slot)) seen.Add(slot);
+            return seen.Count >= 5;
+        }, "five clips by autopilot");
+        Check(seen.Take(5).SequenceEqual([0, 1, 2, 0, 1]), "The autopilot plays the clips of a layer in order", string.Join(",", seen));
+        Check(top.ActiveSlot != 1 && _autopilotNext.IsEnabled, "It skips the clip that is left out");
+        var note = _rowViews[bottom.Id].Container.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsVisible).Select(block => block.Text).ToArray();
+        Check(note.Any(text => text?.StartsWith("NEXT IN ") == true), "Each row counts down to its next clip", string.Join(" | ", note));
+        Check(Enumerable.Range(0, 3).Any(slot => Shows(FindTile(bottom.Id, slot)!, "NEXT")), "The next clip is marked");
+        await SmokeCapture(this, Path.Combine(directory, "autopilot.png"));
+        checks["Autopilot screenshot"] = "autopilot.png";
+        _engine.SetAutopilot(new(new(AutopilotOrder.Forward, AutopilotClock.Beats, 4000)));
+        await Task.Delay(200);
+        var before = bottom.ActiveSlot;
+        SmokeClick(_autopilotNext);
+        await Wait(() => bottom.ActiveSlot != before, "change on request");
+        Check(true, "Next changes the clip at once");
+        Select(bottom.Id, 0, false);
+        _inspector.SelectedIndex = SetTab;
+        await Task.Delay(100);
+        _layerAutopilot.SelectedIndex = 2;
+        var stays = bottom.ActiveSlot;
+        SmokeClick(_autopilotNext);
+        await Task.Delay(700);
+        Check(bottom.SkipAutopilot && bottom.ActiveSlot == stays, "The Set tab leaves a layer out");
+        _layerAutopilot.SelectedIndex = 1;
+        _layerTransition.SelectedItem = "Iris";
+        Check(!bottom.SkipAutopilot && bottom.Autopilot is not null && _layerPlan.IsVisible && bottom.TransitionStyle == TransitionStyle.Iris,
+            "The Set tab gives a layer its own plan and transition");
+        await SmokeCapture(this, Path.Combine(directory, "layer-settings.png"));
+        _inspector.SelectedIndex = 0;
+        _autopilotButton.IsChecked = false;
+        Check(!_engine.AutopilotRunning && bottom.ActiveClip is not null, "The clips go on after the autopilot was switched off");
+
+        // Command search.
+        Focus();
+        SmokeKey(this, Key.K, modifiers: KeyModifiers.Control);
+        Check(_commandSearch.IsVisible && _commandSearch.Shown.Count > 40, "Ctrl+K lists the commands", _commandSearch.Shown.Count);
+        _commandSearch.Query.Text = "autop on";
+        Check(_commandSearch.Shown[0].Name == "Autopilot on", "The search finds words in any order", _commandSearch.Shown.FirstOrDefault()?.Name);
+        await SmokeCapture(this, Path.Combine(directory, "command-search.png"));
+        checks["Command search screenshot"] = "command-search.png";
+        SmokeKey(_commandSearch.Query, Key.Enter);
+        Check(!_commandSearch.IsVisible && _engine.AutopilotRunning, "Enter runs the first result");
+        _autopilotButton.IsChecked = false;
+        var blackout = _engine.Project.Blackout;
+        SmokeKey(this, Key.K, modifiers: KeyModifiers.Control);
+        SmokeKey(_commandSearch.Query, Key.Escape);
+        Check(!_commandSearch.IsVisible && _engine.Project.Blackout == blackout, "Esc closes the search and leaves the picture alone");
+        _engine.StopAll();
+    }
+}
