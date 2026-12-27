@@ -59,12 +59,15 @@ public sealed class UnattendedSettings
 public sealed class RemoteSettings
 {
     public int Port { get; set; } = 8765;
+    /// <summary>The network that was chosen last. Another one is used if it is gone.</summary>
+    public string? Address { get; set; }
     /// <summary>Only set if the user wants phones to connect again after a restart without a new code.</summary>
     public string? Key { get; set; }
 
     internal RemoteSettings Checked()
     {
         if (Port is < 1024 or > 65535) Port = 8765;
+        if (!System.Net.IPAddress.TryParse(Address, out _)) Address = null;
         if (Key is not { Length: 32 } || !Key.All(char.IsAsciiHexDigit)) Key = null;
         return this;
     }

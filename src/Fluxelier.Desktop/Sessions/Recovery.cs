@@ -66,11 +66,11 @@ public sealed partial class MainWindow
     private DateTime _nextRecovery;
     private bool _recoveryBusy;
     private bool _recoveryDialog;
-    private async Task InitializeRecovery()
+    private async Task InitializeRecovery(bool ask = true)
     {
         try {
             _recovery=new RecoveryStorage(AppDataPaths.For("Recovery"));
-            if(_recovery.List().Count>0) await OpenRecovery();
+            if(ask && _recovery.List().Count>0) await OpenRecovery();
         } catch(Exception e) { SetStatus("Recovery unavailable: "+e.Message); }
     }
     private void RecoveryHeartbeat()

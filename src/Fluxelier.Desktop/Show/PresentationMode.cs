@@ -56,13 +56,10 @@ public sealed partial class MainWindow
 
     private void ShowPlaylistOutput(Guid feed)
     {
-        if (!_engine.CanPlayPlaylist(feed)) return;
-        OpenOutput();
-        _outputSurface!.PlaylistFeedId = feed;
-        _outputSurface.OutputProfileId = null;
-        _outputSurface.TestPattern = Rendering.OutputTestPattern.Off;
-        _outputWindow!.Title = $"{Program.ProductName} · {_engine.Find(feed)!.Name} · F11 fullscreen / Esc windowed";
-        SetStatus($"{_engine.Find(feed)!.Name} · output open · F11 fullscreen");
+        if (!_engine.CanPlayPlaylist(feed) || _engine.Find(feed) is not { } layer) return;
+        if (FeedWindow(layer) is not { } window) { SetStatus(TooManyOutputs); return; }
+        window.Activate();
+        SetStatus($"{layer.Name} · output open · F11 fullscreen");
     }
 
     private void RefreshPresentationMode(LayerState layer)

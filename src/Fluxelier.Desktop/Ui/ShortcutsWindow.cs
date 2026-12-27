@@ -27,13 +27,16 @@ internal sealed class ShortcutsWindow : Window
         ("Live", [
             ("F12", "Blackout on or off, also from every tool window"),
             ("Esc", "Close a menu or cancel a drag or cut · otherwise blackout"),
-            ("Enter / Space", "Launch the focused clip"),
+            ("1 … 8", "Launch the columns in view"),
+            ("Q … I", "Launch the clips of the selected layer · the row of keys below the digits"),
+            ("Enter / Space", "Launch the focused clip · hold it for clips that run while held"),
             ("Alt+1 … Alt+8", "Launch the node patch with this number"),
             ("F9", "Start or stop the recording of Program"),
             ("F8", "Save Program as a still image")]),
         ("Set", [
             ("Ctrl+S", "Save"), ("Ctrl+O", "Open"), ("Ctrl+N", "New empty set"),
-            ("Ctrl+Z", "Undo"), ("Ctrl+Y / Ctrl+Shift+Z", "Redo"), ("F1", "This overview")]),
+            ("Ctrl+Z", "Undo"), ("Ctrl+Y / Ctrl+Shift+Z", "Redo"),
+            ("Ctrl+K", "Search commands, cues and recent sets"), ("F1", "This overview")]),
         ("Clip matrix", [
             ("Arrow keys", "Move the focus between tiles"),
             ("Ctrl+F", "Find clips"),

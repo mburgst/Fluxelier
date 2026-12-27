@@ -166,7 +166,7 @@ function notice(title, detail = '') {
 }
 function connect() {
   clearTimeout(timer);
-  if (key.length !== 16) return notice('Scan the code again', 'This link has no key. Fluxelier shows the code under Outputs → Phone remote control.');
+  if (key.length !== 16) return notice('Scan the code again', 'This link has no key. Fluxelier shows the code in its application menu → Phone remote control.');
   const connection = socket = new WebSocket(`ws://${location.host}/phone`);
   let ours, theirs;
   session = null;

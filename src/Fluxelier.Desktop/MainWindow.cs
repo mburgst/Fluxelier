@@ -139,7 +139,7 @@ public sealed partial class MainWindow : Window
         _resolution.SelectionChanged += (_, _) => { if (!_updating && _resolution.SelectedIndex >= 0) _engine.SetResolution((MediaResolution)_resolution.SelectedIndex); };
         _blend.SelectionChanged += (_, _) => { if (!_updating && _blend.SelectedItem is BlendDescriptor blend && SelectedClip is { } clip) _engine.SetClipBlend(_selectedLayer, clip.Id, blend.Mode); };
         _color.SelectionChanged += (_, _) => { if (!_updating && _color.SelectedIndex >= 0) _engine.SetClipColor(_selectedLayer, _selectedSlot, PadColors.Choices[_color.SelectedIndex].Midi); };
-        Content = BuildLayout();
+        Content = new Panel { Children = { BuildLayout(), _commandSearch } };
         _engine.HistoryChanged += RefreshHistory;
         _engine.PerformanceLockChanged += RefreshPerformanceLock;
         RefreshHistory();
@@ -162,20 +162,26 @@ public sealed partial class MainWindow : Window
         Opened += (_, _) =>
         {
             if (Program.SmokeReport is not null) _ = RunSmokeTest(Program.SmokeReport);
-            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); else StartAudio(); _ = InitializeRecovery(); }
+            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); else StartAudio();
+                // A question about an old snapshot would stop the unattended start. The snapshots stay in Save ▾ → Recovery.
+                var unattended = _settings.Unattended.Enabled && Program.NodeOptions is null;
+                _ = InitializeRecovery(ask: !unattended);
+                if (unattended) _ = BeginUnattendedStart(); }
         };
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
-        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
+        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
         Closed += (_,_) => _performanceWindow?.Close();
         Closed += (_,_) => _showWindow?.Close();
         Closed += (_,_) => _oscWindow?.Close();
+        Closed += (_, _) => { _remoteWindow?.Close(); _unattendedWindow?.Close(); };
+        Screens.Changed += (_, _) => PlaceMissingOutputs();
         Closed += (_,_) => _beatLooper?.Close();
         Closed += (_,_) => _playlistsWindow?.Close();
         Closed += (_,_) => ReleaseGroupCapture();
         KeyDown += OnKeyDown;
-        KeyUp += (_, args) => _heldPatchKeys.Remove(args.Key);
-        Deactivated += (_, _) => _heldPatchKeys.Clear();
+        KeyUp += (_, args) => { _heldPatchKeys.Remove(args.Key); ReleaseKey(args); };
+        Deactivated += (_, _) => { _heldPatchKeys.Clear(); ReleaseKeys(); (FocusManager?.GetFocusedElement() as ClipTile)?.Release(); };
         AttachBlackoutShortcut(this);
         AppLog.Write("Mixer window constructed");
     }
@@ -184,10 +190,7 @@ public sealed partial class MainWindow : Window
     {
         var root = new Grid { RowDefinitions = new RowDefinitions("64,*,44") };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 12, Margin = new Thickness(20, 0) };
-        var wordmark = Ui.Row(
-            new Border { Width = 4, Height = 25, Background = Ui.Brush(StudioColors.Accent), CornerRadius = new CornerRadius(1) },
-            Ui.Text(Program.ProductName, 24, bold: true));
-        Ui.Place(header, wordmark, 0);
+        Ui.Place(header, BuildAppMenu(), 0);
         _undoButton = Ui.Button("Undo", () => RestoreEdit(false), "small");
         _redoButton = Ui.Button("Redo", () => RestoreEdit(true), "small");
         _undoButton.MinHeight = _redoButton.MinHeight = 36;
@@ -195,7 +198,10 @@ public sealed partial class MainWindow : Window
         Ui.Place(header, Ui.Row(_undoButton, _redoButton, EditOnly(OpenMenuButton()), SaveMenuButton()), 1);
         Ui.Place(header, Ui.Row(EditOnly(Ui.Button("Import media", () => _ = ImportMedia())), EditOnly(LinkImportButton()), Ui.Button("Media library", OpenLibrary),
             LiveInputsMenu()), 2);
-        Ui.Place(header, Ui.Row(_boothButton, Ui.Button("Open output", OpenOutput, "primary")), 3);
+        var output = Ui.Row(Ui.Button("Open output", () => { if (IsPresentationSet) ShowPlaylistOutput(_engine.AssignedPlaylistFeed ?? _selectedLayer); else OpenOutput(); }, "primary"),
+            BuildOutputMenu());
+        output.Spacing = 3;
+        Ui.Place(header, Ui.Row(_boothButton, output), 3);
         Ui.Place(root, new Border { Child = header, Background = Ui.Brush(StudioColors.Surface),
             BorderBrush = Ui.Brush(StudioColors.Border), BorderThickness = new Thickness(0, 0, 0, 1) }, 0);
 
@@ -217,7 +223,7 @@ public sealed partial class MainWindow : Window
         foreach (var action in matrixActions.Children) action.MinHeight = 40;
         Ui.Place(matrixTitle, matrixActions, 1);
         Ui.Place(matrix, matrixTitle, 0);
-        var captions = new Grid { ColumnDefinitions = new ColumnDefinitions("116,*,96"), RowDefinitions = new RowDefinitions("34,44"),
+        var captions = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns), RowDefinitions = new RowDefinitions("34,44"),
             ColumnSpacing = 8, Margin = new Thickness(7,0,31,0) };
         BuildMatrixGroups(captions);
         _matrixRowsHeading = Ui.Text("Layers ↑", 12, StudioColors.Muted, true);
@@ -316,7 +322,7 @@ public sealed partial class MainWindow : Window
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = workspaceGap, Margin = new Thickness(20, 0, 20, 2) };
         var status = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8, Margin = new Thickness(2, 0) };
         _cancelImport = Ui.Button("Cancel operation", () => _importCancellation?.Cancel(), "small"); _cancelImport.IsVisible = false;
-        Ui.Place(status, _status, 0); Ui.Place(status, _cancelImport, 1); Ui.Place(status, Ui.Text("F1  Shortcuts   F12  Blackout", 12, StudioColors.Muted), 2);
+        Ui.Place(status, _status, 0); Ui.Place(status, _cancelImport, 1); Ui.Place(status, Ui.Text("Ctrl+K  Search   F1  Shortcuts   F12  Blackout", 12, StudioColors.Muted), 2);
         Ui.Place(footer, status, 0);
         Ui.Place(footer, BuildLiveClipTiming(), 1);
         Ui.Place(root, footer, 0, 2);
@@ -523,7 +529,8 @@ public sealed partial class MainWindow : Window
             ControlAction.LookMorph => "Learn Look Morph · move a MIDI fader or knob.",
             ControlAction.StartLookMorph => "Learn Look Morph start · press a MIDI pad or button.",
             _ when beatPreset => $"Learn {_engine.DescribeMidiTarget(target)} · press a pad or button.",
-            _ => $"Learning {target.Action}… Move a knob/fader or press a pad."
+            _ when MixerEngine.IsContinuousMidiAction(target.Action) => $"Learning {_engine.DescribeMidiTarget(target)}… Move a knob or fader.",
+            _ => $"Learning {_engine.DescribeMidiTarget(target)}… Press a pad, button or key."
         };
         SetStatus(_learnStatus.Text);
     }
@@ -539,11 +546,13 @@ public sealed partial class MainWindow : Window
         if (_learnTarget is { } target)
         {
             if (target.Action == ControlAction.LookMorph && message.Kind != MidiMessageKind.ControlChange) return;
+            // A key has no position in between.
+            if (message.Device == KeyboardControl.Device && MixerEngine.IsContinuousMidiAction(target.Action)) return;
             if ((target.Action == ControlAction.StartLookMorph || MixerEngine.IsSelectedClipBeatPreset(target.Action)) &&
                 message is { Kind: MidiMessageKind.ControlChange, Value: < 64 }) return;
             if (!_engine.Bind(message,target)) { _learnTarget = null; _learnStatus.Text = "Target unavailable or mapping limit reached; select a target again."; SetStatus(_learnStatus.Text); return; }
             _learnTarget = null;
-            _learnStatus.Text = $"Mapped {message.Device} / {message.Kind} {message.Number} → {_engine.DescribeMidiTarget(target)}";
+            _learnStatus.Text = $"Mapped {MidiMappingsWindow.InputLabel(MidiControlKey.From(message))} → {_engine.DescribeMidiTarget(target)}";
             SetStatus(_learnStatus.Text);
             return;
         }
@@ -619,12 +628,7 @@ public sealed partial class MainWindow : Window
         _outputSurface = CreateOutputSurface();
         var window = new Window { Title = $"{Program.ProductName} · Output · F11 fullscreen / Esc windowed", Width = 960, Height = 540, Background = Brushes.Black, Content = _outputSurface };
         _outputWindow = window;
-        AttachBlackoutShortcut(window);
-        window.KeyDown += (_, args) =>
-        {
-            if (args.Key == Key.F11) { window.WindowState = window.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen; args.Handled = true; }
-            if (args.Key == Key.Escape) { window.WindowState = WindowState.Normal; args.Handled = true; }
-        };
+        PrepareOutputWindow(window);
         window.Closed += (_, _) => { _outputWindow = null; _outputSurface = null; };
         window.Show();
         var external = Screens.All.FirstOrDefault(s => !s.IsPrimary);
@@ -638,9 +642,10 @@ public sealed partial class MainWindow : Window
         _midiMappingsWindow?.RefreshPickup();
         RefreshPerformanceReadouts();
         RecoveryHeartbeat();
+        DisplayAwake.Set(OpenOutputs().Any(output => output.Window.IsVisible && output.Window.WindowState != WindowState.Minimized));
         if (DateTime.UtcNow >= _nextThumbnailRefresh)
         { _nextThumbnailRefresh = DateTime.UtcNow.AddSeconds(2); _libraryWindow?.RefreshMetadata(); RefreshVisibleThumbnails(); _thumbnails.CheckFiles(); }
-        var live = _engine.Project.Layers.Count(l => l.ActiveClip is not null && !l.Muted);
+        var live = _engine.Project.Layers.Count(l => l.ActiveClip is not null && !_engine.Project.Hides(l));
         _fps.Text = $"{_preview.FramesPerSecond:0} FPS · {live} live";
         var previewPacing = _preview.IsPreviewPaced ? "\nPreview target 30 FPS while output is under load" : "";
         ToolTip.SetTip(_fps, $"{_fps.Text} · {_preview.LastEffectPasses} FX passes\n{_preview.DeviceDescription}{previewPacing}");
@@ -673,10 +678,12 @@ public sealed partial class MainWindow : Window
         if (FocusManager?.GetFocusedElement() is not TextBox && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key is Key.Z or Key.Y)
         { RestoreEdit(args.Key == Key.Y || args.KeyModifiers.HasFlag(KeyModifiers.Shift)); args.Handled = true; return; }
         if (TryLaunchPatchShortcut(args) || HandleMatrixKey(args)) return;
+        if (PressKey(args)) return;
         if (args.Key == Key.Escape) { _engine.Execute(new(ControlAction.Blackout)); args.Handled = true; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.S) { _ = SaveProject(); args.Handled = true; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.O) { _ = LoadProject(); args.Handled = true; }
         if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.N) { _ = OpenNewSet(demo: false); args.Handled = true; }
+        if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.K) { OpenCommandSearch(); args.Handled = true; }
         if (args.KeyModifiers != KeyModifiers.None) return;
         if (args.Key == Key.F1) { OpenShortcuts(); args.Handled = true; }
         if (args.Key == Key.F8) { _ = SaveStill(); args.Handled = true; }
@@ -722,9 +729,12 @@ public sealed partial class MainWindow : Window
         private readonly Slider _opacity;
         private readonly TextBlock _opacityValue=Ui.Text("",11,StudioColors.Text,true);
         private readonly Button _mute;
+        private readonly Button _solo;
         private readonly Button _fx;
-        private readonly TextBlock _protected=Ui.Text("COLUMN PROTECTED",9,StudioColors.Pending,true);
+        private readonly TextBlock _note=Ui.Text("",9,StudioColors.Pending,true);
         private readonly TextBlock _muted=Ui.Text("MUTED",10,StudioColors.Danger,true);
+        private readonly TileLook[] _looks;
+        private ClipDefinition? _autopilotNext;
         public Border Container { get; }
         public Control ClipStrip => _strip;
 
@@ -740,7 +750,8 @@ public sealed partial class MainWindow : Window
             _clipGroupDrafts = new Border[_clips.Length];
             _clipGroupLabels = new TextBlock[_clips.Length];
             _clipPreviews = new Image[_clips.Length];
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("116,*,96"), ColumnSpacing = 8, MinHeight = 50 };
+            _looks = new TileLook[_clips.Length];
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns), ColumnSpacing = 8, MinHeight = 50 };
             var number = Ui.Text($"{index + 1:00}", 11, StudioColors.Muted, true);
             var label = Ui.Button(layer.Name, () => host.Select(layer.Id, 0, false), "small");
             label.Padding = new Thickness(2, 0);
@@ -752,25 +763,28 @@ public sealed partial class MainWindow : Window
             AutomationProperties.SetName(label, layer.Name);
             ToolTip.SetTip(label, layer.Name);
             _mute = Ui.Button("M", () => host._engine.ToggleMute(layer.Id), "small");
+            _solo = Ui.Button("S", () => host._engine.ToggleSolo(layer.Id), "small");
             var stop = Ui.Button("■", () => host._engine.Execute(new(ControlAction.StopLayer, layer.Id)), "small");
             _fx = Ui.Button("FX", () => {
                 host.Select(layer.Id, layer.ActiveSlot ?? 0, false);
                 host.OpenEffectInspector(EffectScope.Layer);
             }, "small");
-            foreach (var action in new[] { _mute, stop, _fx })
+            foreach (var action in new[] { _mute, _solo, stop, _fx })
             {
                 action.MinHeight = 40;
-                action.Padding = new Thickness(3, 2);
+                action.Padding = new Thickness(1, 2);
                 action.HorizontalAlignment = HorizontalAlignment.Stretch;
             }
             ToolTip.SetTip(_mute, "Mute layer");
+            ToolTip.SetTip(_solo, "Solo · hides all layers without solo");
             ToolTip.SetTip(stop, "Stop layer");
             AutomationProperties.SetName(_mute, $"Mute {layer.Name}");
             AutomationProperties.SetName(stop, $"Stop {layer.Name}");
             AutomationProperties.SetName(_fx, $"{layer.Name} effects");
-            var actions = Ui.Columns("*,*,*", _mute, stop, _fx);
+            // Feeds have screens of their own, so there is nothing to compare them with.
+            var actions = host.IsPresentationSet ? Ui.Columns("*,*,*", _mute, stop, _fx) : Ui.Columns("*,*,*,*", _mute, _solo, stop, _fx);
             actions.ColumnSpacing = 4;
-            var controls = Ui.Stack(Ui.Columns("Auto,*", number, label), actions, _muted, _protected);
+            var controls = Ui.Stack(Ui.Columns("Auto,*", number, label), actions, _muted, _note);
             controls.Spacing = 3;
             Ui.Place(grid, controls, 0);
             for (var i = 0; i < _clips.Length; i++)
@@ -864,22 +878,15 @@ public sealed partial class MainWindow : Window
         public void Refresh()
         {
             _opacity.Value = _layer.Opacity;
-            if (_host.IsPresentationSet)
-            {
-                var state = _host._engine.ReadPlaylist(_layer.Id);
-                _protected.Text = state.Phase.ToString().ToUpperInvariant();
-                _protected.IsVisible = state.Phase is PlaylistPhase.Preparing or PlaylistPhase.Waiting or PlaylistPhase.Blocked;
-                ToolTip.SetTip(_protected, state.Error ?? state.Next?.Name);
-            }
-            else
-            {
-                _protected.Text = "COLUMN PROTECTED";
-                _protected.IsVisible = _layer.IgnoreColumnLaunch;
-                ToolTip.SetTip(_protected, null);
-            }
-            _muted.IsVisible = _layer.Muted;
+            RefreshNote();
+            var project = _host._engine.Project;
+            _muted.IsVisible = project.Hides(_layer);
+            _muted.Text = _layer.Muted ? "MUTED" : "HIDDEN BY SOLO";
             _mute.Foreground = _layer.Muted ? TileMuted : TileSecondary;
+            _solo.Foreground = _layer.Solo ? TileQueued : TileSecondary;
+            _solo.BorderBrush = _layer.Solo ? TileQueued : TileOutline;
             Avalonia.Automation.AutomationProperties.SetName(_mute, $"{(_layer.Muted ? "Unmute" : "Mute")} {_layer.Name}");
+            Avalonia.Automation.AutomationProperties.SetName(_solo, $"{(_layer.Solo ? "End solo of" : "Solo")} {_layer.Name}");
             _fx.Content = _layer.Effects.Count > 0 ? $"{_layer.Effects.Count} FX" : "FX";
             _fx.Foreground = _layer.EffectsEnabled && _layer.Effects.Any(e => e.Enabled && e.Mix > 0) ? TileLive : TileSecondary;
             ToolTip.SetTip(_fx, "Layer effects · applied to every clip" + (_layer.EffectsEnabled ? "" : " · chain bypassed"));
@@ -888,89 +895,141 @@ public sealed partial class MainWindow : Window
             RefreshSlots();
         }
 
+        /// <summary>What the operator should know about the row besides its clips.</summary>
+        private void RefreshNote()
+        {
+            string text;
+            string? tip;
+            if (_host.IsPresentationSet)
+            {
+                var state = _host._engine.ReadPlaylist(_layer.Id);
+                text = state.Phase is PlaylistPhase.Preparing or PlaylistPhase.Waiting or PlaylistPhase.Blocked or PlaylistPhase.Scheduled
+                    ? state.Phase.ToString().ToUpperInvariant() : "";
+                tip = state.Phase == PlaylistPhase.Scheduled ? PlaylistWindow.ScheduleNote(state) : state.Error ?? state.Next?.Name;
+            }
+            else if (_host._engine.AutopilotRunning && !(_layer.IgnoreColumnLaunch && _host._engine.Project.Autopilot.WholeColumns))
+                (text, tip) = AutopilotNote(_host._engine.ReadAutopilot(_layer.Id));
+            else (text, tip) = (_layer.IgnoreColumnLaunch ? "COLUMN PROTECTED" : "", null);
+            if (_note.Text != text) _note.Text = text;
+            _note.IsVisible = text.Length > 0;
+            if (!Equals(ToolTip.GetTip(_note), tip)) ToolTip.SetTip(_note, tip);
+        }
+
+        public void RefreshAutopilot()
+        {
+            RefreshNote();
+            if (!ReferenceEquals(_autopilotNext, _host._engine.ReadAutopilot(_layer.Id).Next)) RefreshSlots();
+        }
+
+        /// <summary>Everything a tile shows. Most refreshes change none or one of the visible tiles, and building its texts is the expensive part.</summary>
+        private readonly record struct TileLook(int Slot, Guid? Clip, string? Name, SourceKind Kind, string? Source, int Pad, ClipPlayback? Playback,
+            ClipTrigger Trigger, bool SkipAutopilot, string? State, IBrush? StateBrush, string? Follows, bool Selected, bool Current, bool Drop, bool Cut,
+            bool Picked, MatrixClipGroup? Group, MatrixAreaGroup? Area, string? Input, string? Error, bool Selecting, bool Playlist, bool Locked, bool Grouping);
+
         public void RefreshSlots()
         {
+            var project = _host._engine.Project;
             var inputReady = _layer.ActiveClip?.Kind == SourceKind.Patch ? _host._media.PatchFor(_layer.Id)?.IsReady == true :
                 _layer.ActiveClip?.Kind.IsLiveInput() != true || _host._media.FrameFor(_layer.Id) is not null;
-            var activeState = _layer.Muted ? "MUTED" : !inputReady
+            var hidden = project.Hides(_layer);
+            var activeState = _layer.Muted ? "MUTED" : hidden ? "HIDDEN" : !inputReady
                 ? (_host._media.ErrorFor(_layer.Id) is null ? "WAIT" : "OFFLINE")
                 : _layer.Paused ? "PAUSED" : "LIVE";
-            var activeBrush = _layer.Muted ? TileMuted : !inputReady ? TileQueued : _layer.Paused ? TileText : TileLive;
+            var activeBrush = hidden ? TileMuted : !inputReady ? TileQueued : _layer.Paused ? TileText : TileLive;
             var playlist = _host.IsPresentationSet;
             var run = playlist ? _host._engine.ReadPlaylist(_layer.Id) : default;
-            var queuedClipId = playlist
-                ? (run.Phase != PlaylistPhase.Stopped && run.Next?.Id != run.Current?.Id ? run.Next?.Id : null)
-                : _host._engine.QueuedFor(_layer.Id)?.ClipId;
+            var queued = playlist ? null : _host._engine.QueuedFor(_layer.Id)?.ClipId;
+            _autopilotNext = _host._engine.ReadAutopilot(_layer.Id).Next;
+            var next = playlist ? (run.Phase != PlaylistPhase.Stopped && run.Next?.Id != run.Current?.Id ? run.Next?.Id : null) : _autopilotNext?.Id;
             for (var i = 0; i < _clips.Length; i++)
             {
-                var button = _clips[i];
-                if (!button.IsVisible) continue;
-                var slot = button.Slot;
+                if (!_clips[i].IsVisible) continue;
+                var slot = _clips[i].Slot;
                 var clip = slot < _layer.Clips.Count ? _layer.Clips[slot] : null;
                 var active = _layer.ActiveSlot == slot;
-                var selected = clip is not null && _host._selection.LayerId == _layer.Id && _host._selection.Ids.Contains(clip.Id);
-                var currentSlot = _host._selectedLayer == _layer.Id && _host._selectedSlot == slot;
-                var drop = _host._dropLayer == _layer.Id && _host._dropSlot == slot;
-                var queued = clip is not null && queuedClipId == clip.Id;
-                var cut = clip is not null && _host._cutClips?.Ids.Contains(clip.Id) == true;
-                button.Background = drop ? TileDrop : selected ? TileSelected : active ? TileActive : clip is null ? TileCaption : TileIdle;
-                button.BorderBrush = drop || queued ? TileQueued : currentSlot || selected ? TileSelection : active ? activeBrush : TileOutline;
-                var type = clip is null ? "" : ClipPresentation.TypeLabel(clip);
-                _clipBadges[i].Text = clip is null ? "+" : clip.Kind switch
-                {
-                    SourceKind.Generator => "GEN", SourceKind.LiveCapture => "INPUT", SourceKind.Spout => "SPOUT", _ => type
-                };
-                _clipStates[i].Text = active ? activeState : "";
-                _clipStates[i].Foreground = activeBrush;
-                _clipStates[i].IsVisible = active;
-                _clipQueues[i].Text = queued ? (playlist ? "NEXT" : "QUEUED") : "";
-                _clipQueues[i].IsVisible = queued;
-                _clipSelections[i].IsVisible = selected;
-                _clipBadges[i].Foreground = clip is null ? TileSecondary : PadLabelBrushes.GetValueOrDefault(clip.PadColor, DefaultPadLabelBrush);
-                _clipBadges[i].FontSize = clip is null ? 16 : 9;
-                var name = clip?.Name ?? "Empty";
-                if (_clipNames[i].Text != name)
-                {
-                    _clipNames[i].TextWrapping = name.Any(char.IsWhiteSpace) ? TextWrapping.WrapWithOverflow : TextWrapping.NoWrap;
-                    _clipNames[i].Text = name;
-                }
-                _clipNames[i].Foreground = clip is null ? TileSecondary : TileText;
-                var clipGroup = clip is null ? null : _host._clipGroupsById.GetValueOrDefault(clip.Id);
-                var picked = clip is not null && _host._matrixGroupPicks.Contains(clip.Id);
-                _clipGroupDrafts[i].IsVisible = picked;
-                var areaGroup = _host._areaGroupsByCell.GetValueOrDefault((_rowIndex, slot));
-                var groupMarker = _clipGroupMarkers[i];
-                if (!ReferenceEquals(groupMarker.Tag, clipGroup))
-                {
-                    groupMarker.Tag = clipGroup;
-                    groupMarker.IsVisible = clipGroup is not null;
-                    if (clipGroup is not null)
-                    {
-                        groupMarker.BorderBrush = Ui.Brush(clipGroup.Color);
-                        _clipGroupLabels[i].Text = clipGroup.Name;
-                    }
-                }
-                button.Opacity = cut ? .55 : 1;
-                var accessibleName = $"{_layer.Name}, slot {slot + 1:00}, {clip?.Name ?? "empty"}"
-                    + (active ? $", {activeState.ToLowerInvariant()}" : "") + (queued ? ", queued" : "")
-                    + (selected ? ", selected" : "") + (cut ? ", cut" : "") + (picked ? ", picked for group" : "");
-                Avalonia.Automation.AutomationProperties.SetName(button, accessibleName);
-                var action = _host._selectionMode ? "Toggle selection"
-                    : playlist && clip is not null && !PlaylistSettings.Supports(clip.Kind) ? "Select a media slide to play"
-                    : playlist ? "Play feed from this slide" : "Launch clip";
-                var locked = _host._engine.PerformanceLocked;
-                var groups = (areaGroup is null ? "" : $"\nArea · {areaGroup.Name}") +
-                    (clipGroup is null ? "" : $"\nClip group · {clipGroup.Name}");
-                var patchHelp = locked || _host.IsPresentationSet || _host._directGroupKind is not null ? "" : " Shift+F10 opens patch actions.";
-                Avalonia.Automation.AutomationProperties.SetHelpText(button,
-                    (clip is null ? (locked ? "Empty slot. Edits locked." : "Empty slot. Paste or drop media here.") : $"{action} with Enter or Space.") + patchHelp + groups);
-                var tip = clip is null
-                    ? $"Slot {slot + 1} · " + (locked ? "Edits locked" : "Drop files or clips here")
-                    : $"{type} · {clip.Name}\n{(clip.Kind.IsLiveInput() && active ? _host._media.LiveInputStatus(_layer.Id) : clip.Kind == SourceKind.LiveCapture ? "Windows video device" : clip.Source)}\n{(ClipPlayback.Supports(clip.Kind) ? (playlist ? "" : clip.Playback.ModeLabel+" · ")+clip.Playback.RangeLabel : "")}\n{action} · Ctrl/Shift-click: select" +
-                        (locked ? "" : " · Drag: move\nDrop here: insert and push occupied slots right");
-                ToolTip.SetTip(button, tip + groups);
+                RefreshTile(i, new(slot, clip?.Id, clip?.Name, clip?.Kind ?? default, clip?.Source, clip?.PadColor ?? -1, clip?.Playback,
+                    clip?.Trigger ?? default, clip?.SkipAutopilot == true, active ? activeState : null, active ? activeBrush : null,
+                    clip is null ? null : queued == clip.Id ? "QUEUED" : queued is null && next == clip.Id ? "NEXT" : null,
+                    clip is not null && _host._selection.LayerId == _layer.Id && _host._selection.Ids.Contains(clip.Id),
+                    _host._selectedLayer == _layer.Id && _host._selectedSlot == slot,
+                    _host._dropLayer == _layer.Id && _host._dropSlot == slot,
+                    clip is not null && _host._cutClips?.Ids.Contains(clip.Id) == true,
+                    clip is not null && _host._matrixGroupPicks.Contains(clip.Id),
+                    clip is null ? null : _host._clipGroupsById.GetValueOrDefault(clip.Id), _host._areaGroupsByCell.GetValueOrDefault((_rowIndex, slot)),
+                    active && clip?.Kind.IsLiveInput() == true ? _host._media.LiveInputStatus(_layer.Id) : null,
+                    clip is null ? null : _host._thumbnails.ErrorFor(clip.Id),
+                    _host._selectionMode, playlist, _host._engine.PerformanceLocked, _host._directGroupKind is not null), clip);
             }
             RefreshThumbnails();
+        }
+
+        private void RefreshTile(int index, TileLook look, ClipDefinition? clip)
+        {
+            if (_looks[index] == look) return;
+            _looks[index] = look;
+            var button = _clips[index];
+            button.Background = look.Drop ? TileDrop : look.Selected ? TileSelected : look.State is not null ? TileActive : clip is null ? TileCaption : TileIdle;
+            button.BorderBrush = look.Drop || look.Follows is not null ? TileQueued : look.Current || look.Selected ? TileSelection : look.StateBrush ?? TileOutline;
+            button.Opacity = look.Cut ? .55 : 1;
+            var type = clip is null ? "" : ClipPresentation.TypeLabel(clip);
+            var badge = _clipBadges[index];
+            badge.Text = clip is null ? "+" : look.Trigger switch
+            {
+                ClipTrigger.Hold when !look.Playlist => "HOLD",
+                ClipTrigger.Toggle when !look.Playlist => "ON/OFF",
+                _ => clip.Kind switch { SourceKind.Generator => "GEN", SourceKind.LiveCapture => "INPUT", SourceKind.Spout => "SPOUT", _ => type }
+            };
+            badge.Foreground = clip is null ? TileSecondary : PadLabelBrushes.GetValueOrDefault(clip.PadColor, DefaultPadLabelBrush);
+            badge.FontSize = clip is null ? 16 : 9;
+            _clipStates[index].Text = look.State ?? "";
+            _clipStates[index].Foreground = look.StateBrush ?? TileText;
+            _clipStates[index].IsVisible = look.State is not null;
+            _clipQueues[index].Text = look.Follows ?? "";
+            _clipQueues[index].IsVisible = look.Follows is not null;
+            _clipSelections[index].IsVisible = look.Selected;
+            var name = look.Name ?? "Empty";
+            if (_clipNames[index].Text != name)
+            {
+                _clipNames[index].TextWrapping = name.Any(char.IsWhiteSpace) ? TextWrapping.WrapWithOverflow : TextWrapping.NoWrap;
+                _clipNames[index].Text = name;
+            }
+            _clipNames[index].Foreground = clip is null ? TileSecondary : TileText;
+            _clipGroupDrafts[index].IsVisible = look.Picked;
+            _clipGroupMarkers[index].IsVisible = look.Group is not null;
+            if (look.Group is { } group)
+            {
+                _clipGroupMarkers[index].BorderBrush = Ui.Brush(group.Color);
+                _clipGroupLabels[index].Text = group.Name;
+            }
+
+            Avalonia.Automation.AutomationProperties.SetName(button, $"{_layer.Name}, slot {look.Slot + 1:00}, {clip?.Name ?? "empty"}"
+                + (look.State is { } state ? $", {state.ToLowerInvariant()}" : "") + (look.Follows is { } follows ? ", " + follows.ToLowerInvariant() : "")
+                + (look.Selected ? ", selected" : "") + (look.Cut ? ", cut" : "") + (look.Picked ? ", picked for group" : ""));
+            var action = look.Selecting ? "Toggle selection"
+                : look.Playlist && clip is not null && !PlaylistSettings.Supports(clip.Kind) ? "Select a media slide to play"
+                : look.Playlist ? "Play feed from this slide" : look.Trigger switch
+                {
+                    ClipTrigger.Hold => "Runs while you hold it down", ClipTrigger.Toggle => "Start or stop the clip", _ => "Launch clip"
+                };
+            var notes = (look.SkipAutopilot && !look.Playlist ? "\nLeft out of the autopilot" : "") + (look.Area is null ? "" : $"\nArea · {look.Area.Name}") +
+                (look.Group is null ? "" : $"\nClip group · {look.Group.Name}");
+            var patchHelp = look.Locked || look.Playlist || look.Grouping ? "" : " Shift+F10 opens patch actions.";
+            Avalonia.Automation.AutomationProperties.SetHelpText(button,
+                (clip is null ? (look.Locked ? "Empty slot. Edits locked." : "Empty slot. Paste or drop media here.") : $"{action} with Enter or Space.") + patchHelp + notes);
+            if (clip is null)
+            {
+                ToolTip.SetTip(button, $"Slot {look.Slot + 1} · " + (look.Locked ? "Edits locked" : "Drop files or clips here") + notes);
+                return;
+            }
+            if (look.Error is not null)
+            {
+                ToolTip.SetTip(button, $"{clip.Name}\nPreview unavailable: {look.Error}\nClick to try playback. Preview shows the source without effects.");
+                return;
+            }
+            var origin = look.Input ?? (clip.Kind == SourceKind.LiveCapture ? "Windows video device" : clip.Source);
+            var range = ClipPlayback.Supports(clip.Kind) ? (look.Playlist ? "" : clip.Playback.ModeLabel + " · ") + clip.Playback.RangeLabel : "";
+            ToolTip.SetTip(button, $"{type} · {clip.Name}\n{origin}\n{range}\n{action} · Ctrl/Shift-click: select" +
+                (look.Locked ? "" : " · Drag: move\nDrop here: insert and push occupied slots right") + notes);
         }
 
         private static IBrush CreatePadLabelBrush(string hex)
@@ -986,8 +1045,9 @@ public sealed partial class MainWindow : Window
             {
                 var clip = _clips[i].IsVisible ? _layer.Clips.ElementAtOrDefault(_clips[i].Slot) : null;
                 _clipPreviews[i].Source = clip is null ? null : _host._thumbnails.Get(clip.Id);
-                if (clip is not null && _host._thumbnails.ErrorFor(clip.Id) is { } error)
-                    ToolTip.SetTip(_clips[i], $"{clip.Name}\nPreview unavailable: {error}\nClick to try playback. Preview shows the source without effects.");
+                // Posters arrive later than the row. Their error belongs to the tooltip.
+                if (clip is not null && _looks[i].Clip == clip.Id && _looks[i] is var look && look.Error != _host._thumbnails.ErrorFor(clip.Id))
+                    RefreshTile(i, look with { Error = _host._thumbnails.ErrorFor(clip.Id) }, clip);
             }
         }
     }

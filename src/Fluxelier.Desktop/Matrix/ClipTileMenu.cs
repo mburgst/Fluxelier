@@ -32,7 +32,8 @@ public sealed partial class MainWindow
             if (ClipFraming.Supports(clip.Kind)) Add("Size & position…", () => _ = EditClipFraming());
             Add("Clip effects", () => OpenEffectInspector(EffectScope.Clip));
             if (IsPresentationSet) Add("Slide settings…", () => OpenPlaylists(clip.Id), enabled: PlaylistSettings.Supports(clip.Kind));
-            Add("Learn launch pad", () => Learn(new(ControlAction.LaunchClip, layerId, slot)));
+            Add("Learn launch pad or key", () => Learn(new(ControlAction.LaunchClip, layerId, slot)));
+            if (!IsPresentationSet) AddStartOptions(menu, layer, clip);
             if (!patch && !IsPresentationSet) Add("New node patch…", () => _ = OpenPatchEditor(layerId, slot));
             menu.Items.Add(new Separator());
             Add("Rename…", () => _ = RenameSelection(false), Key.F2);
@@ -43,7 +44,12 @@ public sealed partial class MainWindow
         {
             Add("Import media…", () => _ = ImportMedia());
             Add("Media library", OpenLibrary);
-            if (!IsPresentationSet) Add("New node patch…", () => _ = OpenPatchEditor(layerId, slot));
+            if (!IsPresentationSet)
+            {
+                Add("New node patch…", () => _ = OpenPatchEditor(layerId, slot));
+                Add("New adjustment clip", () => AddAdjustmentClip(layerId, slot));
+                ToolTip.SetTip((MenuItem)menu.Items[^1]!, "Its effects change everything below this layer.");
+            }
             menu.Items.Add(new Separator());
         }
         Add(_cutClips is null ? "Paste" : "Move here", PasteSelection, Key.V, KeyModifiers.Control, _cutClips is not null || _copiedClips is not null);
@@ -54,5 +60,34 @@ public sealed partial class MainWindow
             DispatcherPriority.Loaded);
         menu.ShowAt(tile, showAtPointer: !keyboard);
         return true;
+    }
+
+    /// <summary>Both settings apply to all selected clips if the menu was opened on one of them.</summary>
+    private void AddStartOptions(MenuFlyout menu, LayerState layer, ClipDefinition clip)
+    {
+        Guid[] targets = _selection.LayerId == layer.Id && _selection.Ids.Contains(clip.Id) ? [.. _selection.Ids] : [clip.Id];
+        var start = new MenuItem { Header = "Start" };
+        foreach (var (label, trigger) in new[] { ("Plays when launched", ClipTrigger.Normal), ("Runs while held", ClipTrigger.Hold), ("Press on, press off", ClipTrigger.Toggle) })
+        {
+            var item = Ui.MenuAction(label, () => _engine.SetClipTrigger(layer.Id, targets, trigger));
+            item.ToggleType = MenuItemToggleType.Radio;
+            item.IsChecked = clip.Trigger == trigger;
+            start.Items.Add(item);
+        }
+        menu.Items.Add(start);
+        if (clip.Kind.IsLiveInput()) return;
+        var autopilot = Ui.MenuAction("Autopilot may start this clip", () => _engine.SetClipAutopilot(layer.Id, targets, clip.SkipAutopilot));
+        autopilot.ToggleType = MenuItemToggleType.CheckBox;
+        autopilot.IsChecked = !clip.SkipAutopilot;
+        menu.Items.Add(autopilot);
+    }
+
+    private void AddAdjustmentClip(Guid layerId, int slot)
+    {
+        if (!CanEdit() || _engine.Find(layerId)?.Clips.ElementAtOrDefault(slot) is not null) return;
+        _engine.SetClip(layerId, slot, new() { Name = "Adjustment", Source = GeneratorCatalog.LayersBelow, Kind = SourceKind.Generator, PadColor = 49 });
+        Select(layerId, slot, false);
+        OpenEffectInspector(EffectScope.Clip);
+        SetStatus("Adjustment clip added · its effects change all layers below while it plays");
     }
 }

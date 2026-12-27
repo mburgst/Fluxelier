@@ -25,6 +25,11 @@ internal static class Program
             Environment.ExitCode = VirtualCameraRegistration.Setup(args);
             return;
         }
+        if (UnattendedSupervisor.ShouldWatch(args))
+        {
+            Environment.ExitCode = UnattendedSupervisor.Run();
+            return;
+        }
         if (args.Length == 2 && args[0] == "--system-info")
         {
             File.WriteAllText(Path.GetFullPath(args[1]), SystemInfoReport.Capture().ToJson());
