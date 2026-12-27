@@ -43,7 +43,7 @@ internal sealed partial class EffectRack
 
         public void FocusAmount()
         {
-            BringIntoView();
+            this.BringIntoView();
             _amount.Focus(NavigationMethod.Tab);
         }
 
