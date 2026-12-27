@@ -24,7 +24,12 @@ public static class ClipPresentation
         return clip.Kind switch
         {
             SourceKind.Image => "IMAGE", SourceKind.Video => "VIDEO", SourceKind.Gif => "GIF",
-            SourceKind.Shader => "SHADER", _ => "GENERATOR"
+            SourceKind.Shader => "SHADER",
+            _ when GeneratorCatalog.DrawnBy(clip) is not null => "ISF",
+            _ when GeneratorCatalog.IsTitle(clip.Source) => "TEXT",
+            _ when ColorFill.Supports(clip) => "COLOR",
+            _ when GeneratorCatalog.IsAdjustment(clip) => "ADJUST",
+            _ => "GENERATOR"
         };
     }
     private static bool IsHost(string host, string expected) => host.Equals(expected, StringComparison.OrdinalIgnoreCase) || host.EndsWith("."+expected, StringComparison.OrdinalIgnoreCase);

@@ -75,13 +75,8 @@ internal static class ShaderLibrary
     // Original demo generators. No third-party shader assets.
     public static string Generator(string name) => name switch
     {
-        GeneratorCatalog.Text or GeneratorCatalog.Countdown or GeneratorCatalog.LowerThird => """
-            void mainImage(out vec4 color, in vec2 fragCoord) {
-                vec2 uv=fragCoord/iResolution.xy;
-                color=texture(uTexture,vec2(uv.x,1.0-uv.y));
-                if (color.a>0.0) color.rgb/=color.a;
-            }
-            """,
+        GeneratorCatalog.Text or GeneratorCatalog.Countdown or GeneratorCatalog.LowerThird => TitleShaders.Text,
+        GeneratorCatalog.Color => TitleShaders.Color,
         // Only previews draw this symbol. In the mix the clip shows the layers below it.
         GeneratorCatalog.LayersBelow => """
             float sheet(vec2 point, float height) {

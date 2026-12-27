@@ -5,127 +5,175 @@ using System.Text.RegularExpressions;
 
 namespace Fluxelier.Core;
 
-public enum IsfInputType { Float, Bool, Choice, Color }
+public enum IsfInputType { Float, Bool, Choice, Color, Point }
 public sealed record IsfInput(string Name, IsfInputType Type, ImmutableArray<EffectParameterDescriptor> Parameters,
     ImmutableArray<int> Choices = default);
 
-/// <summary>Portable source and metadata for a single-pass image filter.</summary>
+/// <summary>
+/// Portable source and metadata of a shader in the Interactive Shader Format with one pass. With an input named inputImage it changes a
+/// picture, without one it draws a picture of its own.
+/// </summary>
 public sealed partial record IsfFilter
 {
-    public const int MaximumBytes = 32 * 1024;
+    public const int MaximumBytes = 64 * 1024, MaximumInputs = 32, MaximumControls = 40, MaximumChoices = 32;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public string Name { get; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public string Code { get; }
+    /// <summary>The optional vertex shader that lies beside some files. It only prepares coordinates for the fragments.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public string? Vertex { get; }
     [JsonIgnore] public string FragmentBody { get; }
     [JsonIgnore] public ImmutableArray<IsfInput> Inputs { get; }
     [JsonIgnore] public ImmutableArray<EffectParameterDescriptor> Parameters { get; }
+    /// <summary>False for a generator, which draws without a picture below it.</summary>
+    [JsonIgnore] public bool NeedsImage { get; }
 
-    [GeneratedRegex(@"^(?!gl_)(?!.*__)[A-Za-z][A-Za-z0-9_]{0,31}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?!gl_)(?!.*__)[A-Za-z_][A-Za-z0-9_]{0,62}$", RegexOptions.CultureInvariant)]
     private static partial Regex Identifier();
-    [GeneratedRegex(@"(^[ \t]*#|\bdiscard\b)", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
-    private static partial Regex UnsupportedBody();
+    // The version belongs to the program around it, and nothing can be loaded from here.
+    [GeneratedRegex(@"^[ \t]*#[ \t]*(?:version|extension|pragma|line)\b[^\n]*", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex OwnedDirective();
     private static readonly string[] Reserved = ["RENDERSIZE", "TIME", "TIMEDELTA", "FRAMEINDEX", "PASSINDEX", "DATE",
-        "isf_FragNormCoord", "vUv", "iResolution", "iTime", "iTimeDelta", "iFrame", "uAmount", "uMix", "outputColor",
-        "fluxRead", "fluxResult", "fluxFilter"];
+        "isf_FragNormCoord", "vv_FragNormCoord", "vUv", "iResolution", "iTime", "iTimeDelta", "iFrame", "uAmount", "uMix", "outputColor", "main"];
 
-    public IsfFilter(string name, string code)
+    public IsfFilter(string name, string code, string? vertex = null)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl) ||
-            string.IsNullOrWhiteSpace(code) || System.Text.Encoding.UTF8.GetByteCount(code) > MaximumBytes)
-            throw new InvalidDataException("Choose a local ISF filter up to 32 KiB.");
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name.Any(char.IsControl) || string.IsNullOrWhiteSpace(code) ||
+            System.Text.Encoding.UTF8.GetByteCount(code) > MaximumBytes || vertex is not null && System.Text.Encoding.UTF8.GetByteCount(vertex) > MaximumBytes)
+            throw new InvalidDataException($"Choose a local ISF shader up to {MaximumBytes / 1024} KiB.");
         Name = name;
         Code = code;
+        Vertex = string.IsNullOrWhiteSpace(vertex) ? null : vertex;
         var source = code.AsSpan().TrimStart();
         if (source.Length > 0 && source[0] == '\uFEFF') source = source[1..].TrimStart();
         var comment = source.IndexOf("*/");
         if (!source.StartsWith("/*") || comment < 2)
-            throw new InvalidDataException("The ISF JSON header must be the first comment.");
+            throw new InvalidDataException("This is no ISF shader. Its JSON header must be the first comment.");
         try
         {
-            using var json = JsonDocument.Parse(source[2..comment].ToString(), new() { MaxDepth = 8 });
+            using var json = JsonDocument.Parse(source[2..comment].ToString(), new() { MaxDepth = 8, AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || root.TryGetProperty("IMPORTED", out _) ||
-                root.TryGetProperty("PASSES", out var passes) && !SinglePass(passes) ||
-                !root.TryGetProperty("INPUTS", out var inputs) || inputs.ValueKind != JsonValueKind.Array || inputs.GetArrayLength() > 13)
-                throw new InvalidDataException("Use one inputImage and a single pass without auxiliary images or buffers.");
+            if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Invalid ISF metadata.");
+            if (root.TryGetProperty("IMPORTED", out var imported) && Any(imported)) throw new InvalidDataException("This ISF shader loads pictures of its own, which is not supported.");
+            if (root.TryGetProperty("PASSES", out var passes) && !SinglePass(passes)) throw new InvalidDataException("This ISF shader needs several passes or a buffer that keeps its picture. Only shaders with one pass are supported.");
             var controls = ImmutableArray.CreateBuilder<IsfInput>();
             var names = Reserved.ToHashSet(StringComparer.Ordinal);
-            var gotImage = false;
-            foreach (var input in inputs.EnumerateArray())
+            if (root.TryGetProperty("INPUTS", out var inputs) && Any(inputs))
             {
-                var key = RequiredText(input, "NAME");
-                var type = RequiredText(input, "TYPE");
-                if (!Identifier().IsMatch(key) || !names.Add(key))
-                    throw new InvalidDataException("ISF input names must be distinct GLSL identifiers.");
-                if (key == "inputImage" && type == "image") { gotImage = true; continue; }
-                var label = input.TryGetProperty("LABEL", out var labelField) ? labelField.GetString() ?? key : key;
-                if (label.Length is < 1 or > 64 || label.Any(char.IsControl)) throw new InvalidDataException("Invalid ISF input label.");
-                controls.Add(ParseInput(input, key, label, type));
+                if (inputs.ValueKind != JsonValueKind.Array || inputs.GetArrayLength() > MaximumInputs) throw new InvalidDataException($"An ISF shader can have up to {MaximumInputs} inputs.");
+                foreach (var input in inputs.EnumerateArray())
+                {
+                    var key = RequiredText(input, "NAME");
+                    var type = RequiredText(input, "TYPE");
+                    if (!Identifier().IsMatch(key) || key.StartsWith("flux", StringComparison.Ordinal) || !names.Add(key))
+                        throw new InvalidDataException("ISF input names must be distinct GLSL identifiers.");
+                    if (type == "image")
+                    {
+                        if (key != "inputImage") throw new InvalidDataException(names.Contains("startImage") || key is "startImage" or "endImage"
+                            ? "This ISF shader is a transition. Only sources and effects are supported." : "This ISF shader needs a second picture, which is not supported.");
+                        NeedsImage = true;
+                        continue;
+                    }
+                    var label = (input.TryGetProperty("LABEL", out var labelField) && labelField.ValueKind == JsonValueKind.String ? labelField.GetString() : null) is { Length: > 0 } text ? text : key;
+                    if (label.Any(char.IsControl)) throw new InvalidDataException("Invalid ISF input label.");
+                    controls.Add(ParseInput(input, key, label.Length > 64 ? label[..64] : label, type));
+                }
             }
-            if (!gotImage) throw new InvalidDataException("An ISF effect needs one image input named inputImage.");
             Inputs = controls.ToImmutable();
             Parameters = Inputs.SelectMany(input => input.Parameters).ToImmutableArray();
-            if (Parameters.Length > 24) throw new InvalidDataException("Use up to 24 effect controls.");
+            if (Parameters.Length > MaximumControls) throw new InvalidDataException($"An ISF shader can have up to {MaximumControls} controls.");
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException)
         {
             throw new InvalidDataException("Invalid ISF metadata.", error);
         }
-        FragmentBody = source[(comment+2)..].ToString();
-        if (string.IsNullOrWhiteSpace(FragmentBody) || UnsupportedBody().IsMatch(FragmentBody))
-            throw new InvalidDataException("Use a single GLSL fragment body without directives or discard.");
+        FragmentBody = OwnedDirective().Replace(source[(comment+2)..].ToString(), "");
+        if (string.IsNullOrWhiteSpace(FragmentBody)) throw new InvalidDataException("This ISF shader has no GLSL code.");
+        if (Vertex is not null) Vertex = OwnedDirective().Replace(Vertex, "");
     }
 
-    private static bool SinglePass(JsonElement passes) => passes.ValueKind == JsonValueKind.Array &&
-        (passes.GetArrayLength() == 0 || passes.GetArrayLength() == 1 && passes[0].ValueKind == JsonValueKind.Object &&
-            !passes[0].EnumerateObject().Any());
+    private static bool Any(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Array => element.GetArrayLength() > 0,
+        JsonValueKind.Object => element.EnumerateObject().Any(),
+        _ => false
+    };
+
+    // A description alone changes nothing. A target, a size or a kept picture would need further textures.
+    private static bool SinglePass(JsonElement passes) => !Any(passes) || passes.ValueKind == JsonValueKind.Array && passes.GetArrayLength() == 1 &&
+        passes[0].ValueKind == JsonValueKind.Object && passes[0].EnumerateObject().All(property => property.Name is "DESCRIPTION" or "FLOAT");
 
     private static string RequiredText(JsonElement element, string key) =>
         element.GetProperty(key).GetString() ?? throw new InvalidDataException("Missing ISF " + key + ".");
 
     private static IsfInput ParseInput(JsonElement input, string key, string label, string type)
     {
-        var hasDefault = input.TryGetProperty("DEFAULT", out var defaultValue);
+        JsonElement? Field(string name) => input.TryGetProperty(name, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined) ? value : null;
+        double[]? Numbers(string name) => Field(name) is { ValueKind: JsonValueKind.Array } list ? [.. list.EnumerateArray().Select(item => item.GetDouble())] : null;
+        EffectParameterDescriptor Range(string name, string title, double? start, double? low, double? high)
+        {
+            var (minimum, maximum) = (low ?? 0, high ?? Math.Max(1, start ?? 1));
+            if (!(minimum >= -1e6 && maximum <= 1e6)) throw new InvalidDataException("Invalid ISF range.");
+            if (maximum <= minimum) maximum = minimum + 1;
+            // Some shaders start outside their own range. Their first picture is then the nearest one inside.
+            return new(name, title, (Math.Clamp(start ?? minimum, minimum, maximum) - minimum) / (maximum - minimum), minimum, maximum, "");
+        }
         switch (type)
         {
             case "float":
-                var min = input.TryGetProperty("MIN", out var minimum) ? minimum.GetDouble() : 0;
-                var max = input.TryGetProperty("MAX", out var maximum) ? maximum.GetDouble() : 1;
-                var value = hasDefault ? defaultValue.GetDouble() : min;
-                if (!(min >= -10000 && max <= 10000 && max > min && value >= min && value <= max))
-                    throw new InvalidDataException("Invalid ISF float range or default.");
-                return new(key, IsfInputType.Float, [new(key,label,(value-min)/(max-min),min,max,"")]);
-            case "bool":
-                var on = hasDefault && (defaultValue.ValueKind == JsonValueKind.Number ? defaultValue.GetInt32() != 0 : defaultValue.GetBoolean());
+                return new(key, IsfInputType.Float, [Range(key, label, Field("DEFAULT")?.GetDouble(), Field("MIN")?.GetDouble(), Field("MAX")?.GetDouble())]);
+            case "point2D":
+                var (place, low, high) = (Numbers("DEFAULT"), Numbers("MIN"), Numbers("MAX"));
+                return new(key, IsfInputType.Point, [.. new[] { "X", "Y" }.Select((axis, index) =>
+                    Range(key + "." + axis, label + " · " + axis, place?.ElementAtOrDefault(index), low?.ElementAtOrDefault(index), high?.ElementAtOrDefault(index)))]);
+            case "bool" or "event":
+                var on = Field("DEFAULT") is { } state && (state.ValueKind == JsonValueKind.Number ? state.GetDouble() != 0 : state.ValueKind == JsonValueKind.True);
                 return new(key, IsfInputType.Bool, [new(key,label,on ? 1 : 0, Type: EffectParameterType.Choice,Choices: ["Off","On"])]);
             case "long":
-                var choices = input.GetProperty("VALUES").EnumerateArray().Select(item => item.GetInt32()).ToImmutableArray();
-                if (choices.Length is < 2 or > 12 || choices.Distinct().Count() != choices.Length ||
-                    choices.Any(choice => choice is < -10000 or > 10000)) throw new InvalidDataException("Invalid ISF choice values.");
-                var labels = input.TryGetProperty("LABELS", out var choiceLabels) ?
-                    choiceLabels.EnumerateArray().Select(item => item.GetString() ?? "").ToArray() :
-                    choices.Select(item => item.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-                var defaultIndex = hasDefault ? choices.IndexOf(defaultValue.GetInt32()) : 0;
-                if (defaultIndex < 0 || labels.Length != choices.Length || labels.Any(item => item.Length is < 1 or > 64 || item.Any(char.IsControl)))
-                    throw new InvalidDataException("Invalid ISF choice default or labels.");
-                return new(key, IsfInputType.Choice,
-                    [new(key,label,defaultIndex/(double)(choices.Length-1),Type:EffectParameterType.Choice,Choices:labels)], choices);
+                var labels = Field("LABELS") is { ValueKind: JsonValueKind.Array } names ? names.EnumerateArray().Select(item => item.ToString()).ToArray() : [];
+                var choices = Numbers("VALUES") is { Length: > 0 } values ? values.Select(value => (int)value).ToImmutableArray()
+                    : labels.Length > 0 ? [.. Enumerable.Range(0, labels.Length)]
+                    : Field("MIN")?.GetInt32() is { } from && Field("MAX")?.GetInt32() is { } to && to > from && to - from < MaximumChoices ? [.. Enumerable.Range(from, to - from + 1)] : [];
+                if (choices.Length is < 1 or > MaximumChoices) throw new InvalidDataException($"An ISF choice needs 1 to {MaximumChoices} values.");
+                if (choices.Length == 1) choices = [choices[0], choices[0]];
+                var titles = choices.Select((choice, index) => labels.ElementAtOrDefault(index) is { Length: > 0 and <= 64 } title && !title.Any(char.IsControl)
+                    ? title : choice.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                var chosen = Field("DEFAULT") is { ValueKind: JsonValueKind.Number } wanted ? Math.Max(0, choices.IndexOf((int)wanted.GetDouble())) : 0;
+                return new(key, IsfInputType.Choice, [new(key,label,chosen/(double)(choices.Length-1),Type:EffectParameterType.Choice,Choices:titles)], choices);
             case "color":
-                var channels = hasDefault ? defaultValue.EnumerateArray().Select(item => item.GetDouble()).ToArray() : [1d,1d,1d,1d];
-                if (channels.Length != 4 || channels.Any(item => item is not (>= 0 and <= 1)))
-                    throw new InvalidDataException("An ISF color needs four values from 0 to 1.");
+                var channels = Numbers("DEFAULT") ?? [1, 1, 1, 1];
+                if (channels.Length == 3) channels = [.. channels, 1];
+                if (channels.Length != 4) throw new InvalidDataException("An ISF color needs three or four values.");
                 string[] letters = ["R","G","B","A"];
                 return new(key, IsfInputType.Color, letters.Select((channel,index) =>
-                    new EffectParameterDescriptor(key+"."+channel,label+" · "+channel,channels[index])).ToImmutableArray());
+                    new EffectParameterDescriptor(key+"."+channel,label+" · "+channel,Math.Clamp(channels[index],0,1))).ToImmutableArray());
+            case "audio" or "audioFFT":
+                throw new InvalidDataException("This ISF shader reads sound as a picture, which is not supported. Sound can drive every control of other shaders.");
             default:
-                throw new InvalidDataException("This ISF filter uses an unsupported input type: " + type);
+                throw new InvalidDataException("This ISF shader has an unknown kind of input: " + type);
         }
     }
 
+    /// <summary>Other GLSL files share some of the endings, so the header decides.</summary>
+    public static bool IsIsf(string path, Func<string>? read = null)
+    {
+        var ending = Path.GetExtension(path).ToLowerInvariant();
+        if (ending is ".fs" or ".isf") return true;
+        if (ending is not (".frag" or ".glsl") || read is null) return false;
+        var code = read().AsSpan().TrimStart("\uFEFF \t\r\n");
+        return code.StartsWith("/*") && code.IndexOf("*/") is > 0 and var end && code[2..end].TrimStart().StartsWith("{") &&
+            (code[..end].Contains("\"INPUTS\"", StringComparison.Ordinal) || code[..end].Contains("\"ISFVSN\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>Reads a shader and, if it exists, the vertex shader with the same name beside it.</summary>
     public static IsfFilter Read(string path)
     {
-        using var file = File.OpenRead(path);
-        if (file.Length is 0 or > MaximumBytes) throw new InvalidDataException("Choose a local ISF filter up to 32 KiB.");
-        using var reader = new StreamReader(file);
-        return new(Path.GetFileName(path), reader.ReadToEnd());
+        static string Text(string file)
+        {
+            using var stream = File.OpenRead(file);
+            if (stream.Length is 0 or > MaximumBytes) throw new InvalidDataException($"Choose a local ISF shader up to {MaximumBytes / 1024} KiB.");
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        var vertex = Path.ChangeExtension(path, ".vs");
+        return new(Path.GetFileNameWithoutExtension(path), Text(path), File.Exists(vertex) ? Text(vertex) : null);
     }
 }

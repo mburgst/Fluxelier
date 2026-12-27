@@ -98,6 +98,7 @@ public sealed partial class MainWindow
         Add("From this set…", () => OpenBrowser(MediaPanel.Place.Set), "The sources that this set already has");
         Add("From YouTube…", () => _ = OpenYoutubeImport());
         Add("From Shadertoy…", () => _ = OpenShadertoyImport());
+        if (!IsPresentationSet) Add("ISF shader…", () => _ = ImportIsf(), "One file with its own controls, for example from isf.video");
         items.Add(new Separator());
         Add("Camera or video input…", () => _ = AddLiveInput(), "USB cameras, HDMI grabbers and virtual cameras");
         Add("Spout input…", OpenSpoutIo, "The picture of another program on this computer");

@@ -245,7 +245,6 @@ public sealed partial class MainWindow
         var scale = RenderScaling;
         var scaleLabel = $"{scale * 100:0}%";
         var video = _engine.Project.Layers.SelectMany(layer => layer.Clips).First(clip => clip?.Kind == SourceKind.Video)!;
-        var title = new ClipDefinition { Name = "Title audit", Kind = SourceKind.Generator, Source = "Title" };
         var palette = new RetroPaletteData("Fixture palette",[0x0044ff,0xffaa44]);
         using var bitmap = Ui.BitmapFromPixels(new ThumbnailPixels(1,1,[0,0,0,255],false));
         var cases = new (Action Open, Func<Window,bool> Match, string CloseLabel)[]
@@ -259,7 +258,6 @@ public sealed partial class MainWindow
                 window => window is ClipCuePointsWindow, "Close"),
             (() => new ClipKeyframesWindow(video).ShowTool(this), window => window is ClipKeyframesWindow, "Cancel"),
             (() => new ClipFramingWindow(video, (1920,1080)).ShowTool(this), window => window is ClipFramingWindow, "Cancel"),
-            (() => new TitleGraphicWindow(title, () => { }).ShowTool(this), window => window is TitleGraphicWindow, "Cancel"),
             (() => new CameraAssignmentDeleteWindow("Fixture assignment","Fixture camera").ShowTool(this),
                 window => window is CameraAssignmentDeleteWindow, "Cancel"),
             (() => new RetroPaletteDeleteWindow(palette.Name).ShowTool(this), window => window is RetroPaletteDeleteWindow, "Cancel"),

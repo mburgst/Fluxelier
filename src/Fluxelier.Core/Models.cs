@@ -33,6 +33,8 @@ public sealed record ClipDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TitleGraphic? TitleGraphic { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColorFill? Fill { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PlaylistItemSettings? Slide { get; set; }
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NodePatch? Patch { get; internal set; }

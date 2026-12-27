@@ -202,6 +202,7 @@ public static class ProjectStorage
                     throw new InvalidDataException("Proportional camera grip lengths require project schema 45.");
                 if (clip.Slide is { } slide && !slide.IsValid(clip.Kind)) throw new InvalidDataException("Invalid playlist slide.");
                 if (clip.TitleGraphic is { } title && !title.IsValidFor(clip)) throw new InvalidDataException("Invalid title generator.");
+                if (clip.Fill is { } fill && (!ColorFill.Supports(clip) || !fill.IsValid)) throw new InvalidDataException("Invalid color generator.");
                 if (project.Version < 16 && clip.Kind == SourceKind.LiveCapture)
                     throw new InvalidDataException("Live video inputs require project schema 16.");
                 if (project.Version < 23 && clip.Kind == SourceKind.Spout)

@@ -68,7 +68,10 @@ public sealed partial class MainWindow
     }
     private Task ImportLibraryPaths(string[] paths) => PrepareImport(paths,ResourceCatalog.Maximum,batch =>
     {
-        var result = _engine.AddResources(batch.Clips);
+        // An ISF shader belongs to its clip and has no file that the library could keep.
+        var files = batch.Clips.Where(clip => clip.Kind != SourceKind.Generator).ToArray();
+        if (files.Length == 0) { LibraryStatus("Drop ISF shaders into the matrix. They become clips of their own."); return; }
+        var result = _engine.AddResources(files);
         if (!result.Success) { LibraryStatus(result.Error!); return; }
         _libraryWindow?.SelectResources(result.ResourceIds);
         LibraryStatus($"Library: {result.Added} new sources, {result.ResourceIds.Count-result.Added} already present."+ImportWarnings(batch));
@@ -91,6 +94,7 @@ public sealed partial class MainWindow
                 if (!_closing && ReferenceEquals(_importCancellation,cancellation)) LibraryStatus($"Checking {p.Processed}/{p.Total} · {p.FileName}");
             });
             var batch = await Task.Run(() => MediaImport.PrepareBatch(paths,cancellation.Token,progress),cancellation.Token);
+            batch = await CheckShaders(batch,cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             if (_closing || !ReferenceEquals(project,_engine.Project)) { LibraryStatus("Session changed; import cancelled."); return; }
             if (batch.Clips.Count == 0) { LibraryStatus("No supported files."+ImportWarnings(batch)); return; }
@@ -99,6 +103,23 @@ public sealed partial class MainWindow
         catch (OperationCanceledException) { LibraryStatus("Import cancelled · no clips or library sources were added."); }
         catch (Exception error) { ShowError(error); _libraryWindow?.SetStatus(error.Message); }
         finally { _importCancellation = null; _importing = _editingMediaJob = false; _cancelImport.IsVisible = false; _libraryWindow?.SetBusy(false); }
+    }
+
+    /// <summary>Leaves out the ISF shaders that this graphics card cannot run, before they reach the matrix.</summary>
+    private async Task<MediaImport.Batch> CheckShaders(MediaImport.Batch batch, CancellationToken cancellation)
+    {
+        if (batch.Clips.All(clip => clip.Effects.Count == 0)) return batch;
+        var (clips, errors) = (new List<ClipDefinition>(), batch.Errors.ToList());
+        foreach (var clip in batch.Clips)
+        {
+            try
+            {
+                if (clip.Effects.FirstOrDefault()?.Isf is { } shader) await _preview.ValidateIsfAsync(shader, cancellation);
+                clips.Add(clip);
+            }
+            catch (Exception error) when (error is InvalidDataException or TimeoutException or InvalidOperationException) { errors.Add(clip.Name + ": " + error.Message); }
+        }
+        return new(clips, errors);
     }
 
     private void WireLibraryDrop(Control target)

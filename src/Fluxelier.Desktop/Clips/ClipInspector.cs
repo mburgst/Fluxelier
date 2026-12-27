@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     private MenuItem _sizeAndPositionAction = null!;
     private Button _cameraMove = null!;
     private MenuItem _cameraMoveAction = null!;
-    private MenuItem _editTitle = null!, _cuePoints = null!, _beatLooperAction = null!;
+    private MenuItem _cuePoints = null!, _beatLooperAction = null!;
     private MenuItem _chooseProxy = null!, _removeProxy = null!, _keyframes = null!;
     private MenuItem _newPatchFromClip = null!;
     private Grid _clipAppearance = null!;
@@ -61,7 +61,6 @@ public sealed partial class MainWindow
         _excerptClipAction = Ui.MenuAction("Create excerpts…", () => _ = CreateClipExcerpts());
         _sizeAndPositionAction = Ui.MenuAction("Size & position…", () => _ = EditClipFraming());
         _cameraMoveAction = EditOnly(Ui.MenuAction("Camera move…", () => _ = EditCameraMove()));
-        _editTitle = EditOnly(Ui.MenuAction("Edit title generator…", () => _ = EditTitleGraphic()));
         _cuePoints = Ui.MenuAction("Cue points…", () => _ = OpenClipCuePoints());
         _beatLooperAction = Ui.MenuAction("Beat Looper…", OpenBeatLooper);
         _chooseProxy = Ui.MenuAction("Choose video proxy…", () => _ = ChooseVideoProxy());
@@ -69,7 +68,7 @@ public sealed partial class MainWindow
         _keyframes = Ui.MenuAction("Clip keyframes…", () => _ = EditClipKeyframes());
         _newPatchFromClip = Ui.MenuAction("New node patch…", () => _ = OpenPatchEditor(_selectedLayer, _selectedSlot));
         var actions = new MenuFlyout { Items = {
-            _trimClipAction, _excerptClipAction, _sizeAndPositionAction, _cameraMoveAction, _editTitle, _cuePoints, _beatLooperAction,
+            _trimClipAction, _excerptClipAction, _sizeAndPositionAction, _cameraMoveAction, _cuePoints, _beatLooperAction,
             _chooseProxy, _removeProxy, _keyframes, _newPatchFromClip,
             Ui.MenuAction("Rename clip…", () => _ = RenameSelection(false)),
             Ui.MenuAction("Learn launch pad", () => Learn(new(ControlAction.LaunchClip, _selectedLayer, _selectedSlot))),
@@ -122,7 +121,8 @@ public sealed partial class MainWindow
         _sizeAndPosition = EditOnly(Ui.Button("Size & position…", () => _ = EditClipFraming()));
         _cameraMove = EditOnly(Ui.Button("Camera move…", () => _ = EditCameraMove()));
         var framing = InspectorButtons(_sizeAndPosition, _cameraMove);
-        var body = Ui.Stack(_slideSettings, _clipPlaybackCard, framing, _padSettings);
+        BuildGeneratorCards();
+        var body = Ui.Stack(_slideSettings, _clipPlaybackCard, _textCard, _colorCard, framing, _padSettings);
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         Ui.Place(grid, Ui.Card(header, 10), 0);
         _clipInspectorScroll = Ui.InspectorScroll(body);
@@ -239,7 +239,7 @@ public sealed partial class MainWindow
         _slideSettings.IsVisible = IsPresentationSet && clip is not null && PlaylistSettings.Supports(clip.Kind);
         _sizeAndPosition.IsVisible = _sizeAndPositionAction.IsVisible = clip is not null && ClipFraming.Supports(clip.Kind);
         _cameraMove.IsVisible = _cameraMoveAction.IsVisible = _sizeAndPosition.IsVisible;
-        _editTitle.IsVisible = clip is not null && TitleGraphic.Supports(clip);
+        RefreshGeneratorCards(clip);
         _cuePoints.IsVisible = !IsPresentationSet && clip is not null && ClipPlayback.Supports(clip.Kind);
         _beatLooperAction.IsVisible = !IsPresentationSet && clip?.Playback.LoopBeats is not null;
         var video = SelectedVideoResource();
@@ -258,7 +258,7 @@ public sealed partial class MainWindow
         var blendHelp = clip is null ? "Select a clip to edit its blend mode." : BlendCatalog.Get(clip.Blend).Description;
         ToolTip.SetTip(_blend, blendHelp);
         AutomationProperties.SetHelpText(_blend, blendHelp);
-        _clipFx.Content = clip?.Effects.Count > 0 ? $"Clip effects · {clip.Effects.Count}" : "Add clip effects";
+        _clipFx.Content = clip is not null && GeneratorCatalog.DrawnBy(clip) is not null ? "Shader controls" : clip?.Effects.Count > 0 ? $"Clip effects · {clip.Effects.Count}" : "Add clip effects";
         _setLayerName.Text = $"{(IsPresentationSet ? "Feed" : "Layer")} · {_engine.Project.NameOf(layer)}";
         ToolTip.SetTip(_setLayerName, layer.Name);
         ColumnProtection.IsChecked=layer.IgnoreColumnLaunch;

@@ -9,7 +9,7 @@ public sealed partial class MixerSurface
 {
     private readonly ConcurrentQueue<PosterRequest> _posterRequests = new();
     private readonly ConcurrentQueue<CompileRequest> _compileRequests = new();
-    private sealed record CompileRequest(string Source,TaskCompletionSource Completion,CancellationToken Cancellation,bool IsFilter);
+    private sealed record CompileRequest(string? Source,IsfFilter? Filter,TaskCompletionSource Completion,CancellationToken Cancellation);
     private uint _posterFbo, _posterTexture;
     private sealed record PosterRequest(ClipDefinition Clip, ShaderRead? Shader, TaskCompletionSource<ThumbnailPixels> Completion, CancellationToken Cancellation);
 
@@ -20,15 +20,15 @@ public sealed partial class MixerSurface
     }
 
     // Source from ShaderAsset.Load has already passed the rules for its actual file format.
-    internal Task ValidateIsfAsync(IsfFilter filter, CancellationToken cancellation) =>
-        ValidateShaderSourceAsync(IsfShaders.Fragment(filter), cancellation, isFilter: true);
+    internal Task ValidateIsfAsync(IsfFilter filter, CancellationToken cancellation) => ValidateAsync(null, filter, cancellation);
+    internal Task ValidateShaderSourceAsync(string source, CancellationToken cancellation) => ValidateAsync(source, null, cancellation);
 
-    internal async Task ValidateShaderSourceAsync(string source,CancellationToken cancellation,bool isFilter=false)
+    private async Task ValidateAsync(string? source, IsfFilter? filter, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation); deadline.CancelAfter(TimeSpan.FromSeconds(10));
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _compileRequests.Enqueue(new(source,completion,deadline.Token,isFilter)); RequestNextFrameRendering();
+        _compileRequests.Enqueue(new(source,filter,completion,deadline.Token)); RequestNextFrameRendering();
         try { await completion.Task.WaitAsync(deadline.Token); }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellation.IsCancellationRequested)
         { throw new TimeoutException("GPU shader validation timed out. Keep the validation window visible and try again."); }
@@ -42,7 +42,7 @@ public sealed partial class MixerSurface
         if (request.Cancellation.IsCancellationRequested) { request.Completion.TrySetCanceled(); return; }
         try
         {
-            var program = Compile(request.IsFilter ? ShaderLibrary.Header(_es)+request.Source : ShaderLibrary.Fragment(_es,request.Source));
+            var program = request.Filter is { } filter ? CompileIsf(filter) : Compile(ShaderLibrary.Fragment(_es,request.Source!));
             _gl!.DeleteProgram(program.Handle);
             request.Completion.TrySetResult();
         }
@@ -51,6 +51,8 @@ public sealed partial class MixerSurface
 
     internal async Task<ThumbnailPixels> CaptureThumbnailAsync(ClipDefinition clip, CancellationToken cancellation)
     {
+        // The media browser asks for files that no clip uses yet.
+        if (clip.Kind == SourceKind.Shader && IsfFilter.IsIsf(clip.Source)) clip = await Task.Run(() => MediaImport.FromFile(clip.Source), cancellation) with { Id = clip.Id };
         var shader = clip.Kind == SourceKind.Shader ? await Task.Run(() => ReadShader(clip.Source), cancellation) : null;
         var completion = new TaskCompletionSource<ThumbnailPixels>(TaskCreationOptions.RunContinuationsAsynchronously);
         _posterRequests.Enqueue(new(clip, shader, completion, cancellation));
@@ -93,8 +95,16 @@ public sealed partial class MixerSurface
             Use(program, 2.0);
             _gl.Uniform3(program.Uniform("iResolution"), (float)width, (float)height, 1f);
             BindShaderChannels(request.Clip,program);
-            BindGeneratorInputs(request.Clip,program,request.Clip.Id,1.15,0);
+            BindGeneratorInputs(request.Clip,program,request.Clip.Id,1.15,0,still: true);
             Draw();
+            if (GeneratorCatalog.DrawnBy(request.Clip) is { Isf: { } filter } drawing && IsfProgram(filter) is { } drawn)
+            {
+                Use(drawn, 2.0);
+                _gl.Uniform3(drawn.Uniform("iResolution"), (float)width, (float)height, 1f);
+                BindInput(Target(0).Texture);
+                BindIsf(drawn, drawing, filter);
+                Draw();
+            }
             var pixels = new byte[width*height*4];
             fixed (byte* data = pixels) _gl.ReadPixels(0, 0, width, height, PixelFormat.Rgba, PixelType.UnsignedByte, data);
             var row = new byte[width*4];

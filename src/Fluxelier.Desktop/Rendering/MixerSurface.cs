@@ -420,12 +420,13 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     }
     private void Draw() => _gl!.DrawArrays(PrimitiveType.Triangles, 0, 3);
 
-    private void BindGeneratorInputs(ClipDefinition clip, GpuProgram program, Guid branch, double beat, double seconds)
+    private void BindGeneratorInputs(ClipDefinition clip, GpuProgram program, Guid branch, double beat, double seconds, bool still = false)
     {
         if (clip.Kind != SourceKind.Generator) return;
         if (clip.Source == GeneratorCatalog.HudScanner)
             _gl!.Uniform1(program.Uniform("uHudBeat"), (float)(beat % 8));
-        else if (TitleGraphic.Supports(clip)) BindTitle(clip, branch, seconds);
+        else if (TitleGraphic.Supports(clip)) BindTitle(clip, branch, program, seconds, beat, still);
+        else if (ColorFill.Supports(clip)) BindFill(clip, program);
     }
 
     private void BindInput(uint texture) { _gl!.ActiveTexture(TextureUnit.Texture0); _gl.BindTexture(TextureTarget.Texture2D, texture); }

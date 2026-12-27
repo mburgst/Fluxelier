@@ -126,7 +126,10 @@ public sealed partial class MainWindow
             pad.Maps(new ControlTarget(ControlAction.SelectedClipCuePoint, Slot: index));
             Ui.Place(pads, pad, index);
         }
-        var transport = Ui.Stack(_clipPosition, Ui.Columns("*,Auto", _clipPassed, _clipRemaining), pads);
+        _clipRemaining.TextAlignment = TextAlignment.Right;
+        var place = Ui.Columns("32,*,36", _clipPassed, _clipPosition, _clipRemaining);
+        place.ColumnSpacing = 6;
+        var transport = Ui.Stack(place, pads);
         transport.Spacing = 3;
         return _clipTransport = transport;
     }
@@ -199,8 +202,10 @@ public sealed partial class MainWindow
         _clipPosition.IsEnabled = canJump && range is not null;
         _clipPosition.Show(seconds is { } now && range is not null ? Place(now) : null, marks);
         var length = range is { } known ? known.End - known.Start : (double?)null;
-        _clipPassed.Text = seconds is { } at ? ClipTime.Format(Math.Max(0, at)) : length is { } total ? "Length " + ClipTime.Format(total) : "";
-        _clipRemaining.Text = _media.PassTime(layer) is { } pass && ReferenceEquals(layer.ActiveClip, clip) ? "−" + LayerRow.Countdown(pass.Remaining) : "";
+        // The rest of the running clip, or the length of one that waits.
+        _clipPassed.Text = seconds is { } at ? LayerRow.Countdown(Math.Floor(Math.Max(0, at))) : "";
+        _clipRemaining.Text = _media.PassTime(layer) is { } pass && ReferenceEquals(layer.ActiveClip, clip) ? "−" + LayerRow.Countdown(pass.Remaining)
+            : length is { } total ? LayerRow.Countdown(total) : "";
         for (var index = 0; index < _cuePads.Length; index++)
         {
             var pad = _cuePads[index];

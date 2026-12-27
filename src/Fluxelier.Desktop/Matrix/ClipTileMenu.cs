@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Fluxelier.Core;
 
 namespace Fluxelier.Desktop;
@@ -77,7 +78,12 @@ public sealed partial class MainWindow
     private static ClipDefinition GeneratorClip(string name) =>
         new() { Name = name == GeneratorCatalog.LayersBelow ? "Adjustment" : name, Source = name, Kind = SourceKind.Generator, PadColor = 49 };
 
-    private void AddGenerator(string name) => AddClip(GeneratorClip(name));
+    private void AddGenerator(string name)
+    {
+        if (!AddClip(GeneratorClip(name)) || !GeneratorCatalog.HasSettings(name)) return;
+        ShowInspector(ClipTab);
+        if (GeneratorCatalog.IsTitle(name)) Dispatcher.UIThread.Post(_textClip.StartTyping, DispatcherPriority.Input);
+    }
 
     private void AddAdjustmentClip()
     {

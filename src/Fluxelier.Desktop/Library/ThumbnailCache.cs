@@ -48,8 +48,29 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
     /// <summary>False until the first background check has finished.</summary>
     public bool IsMissing(string path) => _files.GetValueOrDefault(path) == MissingFile;
 
+    // Settings of text and color clips change with every letter and every move of the pointer.
+    private readonly Dictionary<Guid, (string Key, long Since)> _unsettled = [];
+    private const int SettlingMilliseconds = 350;
+    private bool _settling;
+
+    /// <summary>The new key once it stayed the same for a moment, and the old one until then.</summary>
+    private string Settled(Guid clip, string key, string? shown)
+    {
+        if (shown is null || shown == key) { _unsettled.Remove(clip); return key; }
+        var now = Environment.TickCount64;
+        if (!_unsettled.TryGetValue(clip, out var waiting) || waiting.Key != key) _unsettled[clip] = waiting = (key, now);
+        if (now - waiting.Since >= SettlingMilliseconds) { _unsettled.Remove(clip); return key; }
+        if (!_settling)
+        {
+            _settling = true;
+            DispatcherTimer.RunOnce(() => { _settling = false; if (!_disposed) Refresh(); }, TimeSpan.FromMilliseconds(SettlingMilliseconds + 20));
+        }
+        return shown;
+    }
+
     private void Refresh()
     {
+        var shown = _visible.ToDictionary();
         _visible.Clear();
         // All visible excerpts of the same file use one revision per refresh.
         var sourceKeys = new Dictionary<(SourceKind Kind, string Path), string>();
@@ -67,11 +88,10 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
             var key = ClipPlayback.Supports(clip.Kind)
                 ? sourceKey + FormattableString.Invariant($":{clip.Playback.InSeconds:R}:{clip.Playback.OutSeconds:R}:{clip.PosterSeconds:R}")
                 : sourceKey;
-            if (TitleGraphic.Supports(clip))
-            {
-                var title = TitleGraphic.For(clip);
-                key += $":{title.Seconds}:{title.Color}:{title.Alignment}:{title.Text.Length}:{title.Text}{title.Subtitle}";
-            }
+            if (TitleGraphic.Supports(clip)) key += ":" + TitleGraphic.For(clip);
+            else if (GeneratorCatalog.DrawnBy(clip)?.Isf is { } drawing) key += $":isf:{drawing.Name}:{drawing.Code.GetHashCode()}";
+            else if (ColorFill.Supports(clip)) key += ":" + ColorFill.For(clip);
+            if (clip.Kind == SourceKind.Generator && GeneratorCatalog.HasSettings(clip.Source)) key = Settled(clip.Id, key, shown.GetValueOrDefault(clip.Id));
             _visible[clip.Id] = key;
             if (!_entries.TryGetValue(key, out var entry))
             {

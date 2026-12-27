@@ -40,7 +40,7 @@ internal sealed class MediaPanel : Grid
     private CancellationTokenSource? _reading;
     private IDisposable? _posterWish;
     private string? _folder;
-    private bool _filling;
+    private bool _filling, _retryChooses;
 
     /// <summary>The chosen sources shall become clips.</summary>
     internal event Action<IReadOnlyList<MediaTile>>? Added;
@@ -88,7 +88,7 @@ internal sealed class MediaPanel : Grid
         };
         AutomationProperties.SetName(_grid, "Sources");
         _scroll = new ScrollViewer { Content = _grid, AllowAutoHide = false, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 6, 0) };
-        _retry = Ui.Button("Try again", () => _ = Read());
+        _retry = Ui.Button("Try again", () => _ = _retryChooses ? ChooseFolder() : Read());
         _retry.HorizontalAlignment = HorizontalAlignment.Left;
         _notice = Ui.Stack(_message, _retry);
         _notice.VerticalAlignment = VerticalAlignment.Top;
@@ -225,7 +225,7 @@ internal sealed class MediaPanel : Grid
             Show([.. page.Entries.Select(entry => entry.Kind is { } kind
                 ? new MediaTile { Name = entry.Name, Tip = entry.Path, Clip = new() { Name = entry.Name, Kind = kind, Source = entry.Path } }
                 : new MediaTile { Name = entry.Name, Tip = entry.Path, Folder = entry.Path })]);
-            Tell(page.Entries.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "No folders and no videos, images, GIFs or shaders here.");
+            Tell(page.Entries.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "No folders and no videos, images, GIFs or shaders here.", page.Entries.Count == 0 && words.Length == 0 ? "Choose a folder…" : null);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
@@ -233,7 +233,7 @@ internal sealed class MediaPanel : Grid
             if (_reading != reading) return;
             _page = new(folder, Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)), [], true);
             Show([]);
-            Tell("This folder cannot be read. " + error.Message, again: true);
+            Tell("This folder cannot be read. " + error.Message, "Try again");
         }
         finally { if (_reading == reading) _reading = null; }
         RefreshPath();
@@ -246,11 +246,13 @@ internal sealed class MediaPanel : Grid
         RefreshFooter();
     }
 
-    private void Tell(string? message, bool again = false)
+    private void Tell(string? message, string? action = null)
     {
         _notice.IsVisible = message is not null;
         _message.Text = message ?? "";
-        _retry.IsVisible = again;
+        _retry.IsVisible = action is not null;
+        _retry.Content = action ?? "";
+        _retryChooses = action == "Choose a folder…";
         _grid.IsVisible = message is null;
     }
 

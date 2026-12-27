@@ -132,6 +132,35 @@ public sealed partial class MainWindow
             _bandMacros[0].SelectedIndex = _bandMacros[2].SelectedIndex = 0;
             if (!player.HasExited) player.Kill(true);
         });
+        await Step("media", async () =>
+        {
+            ShowInspector(MediaTab);
+            _browser.Open(DemoLibrary.FindDirectory()!);
+            await Task.Delay(400);
+            for (var i = 0; i < 200 && !_browser.VisiblePosters.All(clip => _thumbnails.Get(clip.Id) is not null); i++) await Task.Delay(50);
+            _browser.Sources.Select(4);
+            await Shot(this, "r-media", 1500);
+            SetInspectorWidth(560);
+            await Shot(this, "r-media-wide", 2500);
+            _browser.ShowPlace(MediaPanel.Place.Generators);
+            await Shot(this, "r-media-generators", 2500);
+            SetInspectorWidth(NarrowInspector);
+        });
+        await Step("generators", async () =>
+        {
+            var free = _engine.Project.Layers[4];
+            Select(free.Id, 0, false);
+            AddGenerator(GeneratorCatalog.Text);
+            await Task.Delay(200);
+            _textClip.TextField.Text = "FLUXELIER\none set for stage and screens";
+            await Shot(this, "r-text", 1500);
+            _engine.SetTitleGraphic(free.Id, free.Clips[0]!, free.Clips[0]!.TitleGraphic, free.Clips[0]!.TitleGraphic! with { Look = TitleLook.Outline, Motion = TitleMotion.Wave, Color = 0xFFD28A });
+            _engine.Execute(new(ControlAction.LaunchClip, free.Id, 0));
+            await Shot(this, "r-text-live", 1500);
+            AddGenerator(GeneratorCatalog.Color);
+            await Shot(this, "r-color", 1500);
+            _engine.Execute(new(ControlAction.StopLayer, free.Id));
+        });
         await Step("library", async () =>
         {
             OpenLibrary();

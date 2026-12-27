@@ -580,13 +580,14 @@ public sealed partial class MainWindow
 
     private Task ImportPaths(string[] paths, Guid layerId, int slot) => PrepareImport(paths,_engine.Limits.MaxSlotsPerLayer,batch =>
     {
-            if (_media.FfmpegPath is null && batch.Clips.Any(c => c.Kind != SourceKind.Shader))
+            if (_media.FfmpegPath is null && batch.Clips.Any(c => c.Kind is SourceKind.Video or SourceKind.Gif or SourceKind.Image))
                 throw new InvalidOperationException($"FFmpeg is missing. Run scripts/Install-Ffmpeg.ps1, then restart {Program.ProductName}.");
             _learnTarget = null;
             var result = _engine.InsertClips(layerId, slot, batch.Clips);
             if (!result.Success) { SetStatus(result.Error!); return; }
             SelectPlaced(layerId, slot, result.ClipIds);
             LibraryStatus($"Imported {batch.Clips.Count} clip(s) from slot {slot+1}."+ImportWarnings(batch));
+            if (batch.Clips is [{ Effects.Count: > 0 }]) OpenEffectInspector(EffectScope.Clip);
     });
 
     // Defer launch until mouse release. A drag or modifier-selection must never launch a clip.

@@ -65,7 +65,7 @@ public sealed record NodePatch(ImmutableArray<PatchNode> Nodes, int Shortcut = 0
         kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif or SourceKind.Generator;
 
     public static bool SupportsResource(MediaResource resource) => SupportsSource(resource.Kind) &&
-        (resource.Kind != SourceKind.Generator || GeneratorCatalog.Names.Contains(resource.Source) && !GeneratorCatalog.IsTitle(resource.Source));
+        (resource.Kind != SourceKind.Generator || GeneratorCatalog.Names.Contains(resource.Source) && !GeneratorCatalog.HasSettings(resource.Source));
 
     public static bool SupportsEffect(EffectKind kind) => Enum.IsDefined(kind) &&
         !TemporalEffects.Supports(kind) && !ModelDepthEffects.Supports(kind) && kind is not (
@@ -119,7 +119,7 @@ public sealed record NodePatch(ImmutableArray<PatchNode> Nodes, int Shortcut = 0
                 case PatchNodeKind.Input when node.Inputs.IsEmpty:
                     if (node.ResourceId is { } resourceId
                         ? node.Generator is not null || !resources.TryGetValue(resourceId, out var resource) || !SupportsResource(resource)
-                        : node.Generator is not { } generator || !GeneratorCatalog.Names.Contains(generator) || GeneratorCatalog.IsTitle(generator))
+                        : node.Generator is not { } generator || !GeneratorCatalog.Names.Contains(generator) || GeneratorCatalog.HasSettings(generator))
                         return new("Choose a supported media source for each input.");
                     inputCount++;
                     break;
