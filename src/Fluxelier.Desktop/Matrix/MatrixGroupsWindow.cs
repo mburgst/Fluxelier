@@ -91,7 +91,6 @@ internal sealed class MatrixGroupsWindow : Window
             ScrollViewer.SetHorizontalScrollBarVisibility(listBox, ScrollBarVisibility.Disabled);
             listBox.ContainerPrepared += (_, e) =>
             {
-                e.Container.Classes.Add("studioSelection");
                 e.Container.MinHeight = 44;
                 if (e.Container is ListBoxItem item) item.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             };

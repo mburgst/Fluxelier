@@ -83,7 +83,6 @@ internal sealed class OutputMappingWindow : Window
         Profiles.AutoScrollToSelectedItem = true;
         ScrollViewer.SetAllowAutoHide(Profiles, false);
         ScrollViewer.SetHorizontalScrollBarVisibility(Profiles, ScrollBarVisibility.Disabled);
-        Profiles.ContainerPrepared += (_, e) => e.Container.Classes.Add("studioSelection");
         Ui.Place(left,Profiles,0,1);
         var templates=new ComboBox { ItemsSource=new[] { "Draft layout…","Left / 4K center / Right","2 projectors · 20% overlap" },SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch,MinHeight=40 };
         templates.SelectionChanged+=(_,_)=> {

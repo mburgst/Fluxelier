@@ -57,7 +57,6 @@ internal sealed partial class ShowWindow
                 HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
                 Content = Ui.Columns("*,Auto", text, state)
             };
-            item.Classes.Add("studioSelection");
             ToolTip.SetTip(item, string.IsNullOrWhiteSpace(cue.Note) ? cue.Name : cue.Note);
             _cueBrowserRows.Add(new(cue, item, state));
         }

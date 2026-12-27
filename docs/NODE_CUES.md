@@ -1,25 +1,21 @@
-# Jointly prepared node cues · since 0.35
+# Cues on several nodes
 
-Since 0.36, [Timed Go with clock alignment](NODE_TIMING.md) adds an explicitly chosen future start time. The following still describes the immediate **Go prepared cues**.
-
-Since 0.37, Timed Go can additionally enable [shared media time and continuous drift correction](NODE_MEDIA_TIME.md). This is a separate extension with its own readiness and identity checks; cue 1 alone still does not change any running timelines.
-
-A control laptop can prepare an existing cue on each of **1–8 paired nodes** and start the group explicitly. Every node may use a different cue and a different output profile. The existing video/GIF ranges, clip fades and optional looks remain part of the local cue. There is no additional stored group configuration and no schema change.
+A control laptop can prepare an existing cue on each of **1–8 paired nodes** and start the group. Every node may use a different cue and a different output profile. The video/GIF ranges, clip fades and optional looks remain part of the local cue. There is no additional stored group configuration.
 
 ## Usage
 
-1. Create the cues in the **Show** window and open the set on the nodes, or transfer and activate it with [node deployment](NODE_DEPLOYMENT.md). Open the output window on every node. Desktop and node need 0.35 or later for this feature.
-2. Under **Nodes → Control nodes**, explicitly establish pinned connections and tick the participants. Choose the desired cue under **Group cue** on every node card. If there is exactly one cue, it is chosen; several cues require a selection. Equal names do not replace IDs.
-3. **Prepare selected cues** freezes the connections, node/layout/cue IDs and a shared ticket. The current output keeps running. Each node shows Preparing, Ready or a reason for rejection. Videos, images and GIFs hold their first frame; the existing bounded media slots are reused.
-4. **Go prepared cues** only becomes available once all participants are ready. The click queries the whole group again. If one participant is not ready, no Go is sent. If a preparation is invalid, the rest of the group is released. A node that is temporarily still loading keeps the preparation intact.
-5. After a successful final group check, the Go requests are sent in parallel. Every node checks its original plan once more on its control owner and starts **immediately**, independent of the local beat/bar launch grid. The prepared decoder is taken over. A look only takes effect at the actual start; existing follow actions continue locally afterwards.
-6. **Cancel preparation**, a changed selection of participants or a disconnect only release the corresponding preparation. Clips that are already running and their opacity are kept. After a completed attempt, a new preparation must be triggered explicitly.
+1. Create the cues in the **Show** window and open the set on the nodes, or [send it](NODE_DEPLOYMENT.md). Open the output on every node.
+2. Open **Nodes → Control nodes → Cues** and tick the nodes that take part. Choose the cue on every card. If a node has exactly one, it is chosen already.
+3. **Prepare** loads the cues. The outputs do not change. Every card shows how far its node is, or why it cannot take part. Videos, images and GIFs hold their first frame.
+4. **Go** becomes available once all nodes are ready. **Start: At once** sends the start immediately; the other choices give all nodes [one common moment](NODE_TIMING.md). Go checks the whole group again. If one node is not ready, nothing starts.
+5. Every node starts independently of its own launch grid and takes over the prepared decoder. A look only takes effect at the start; follow actions then continue locally.
+6. **Cancel**, a changed selection of nodes or a disconnect only release the preparation. Clips that are already running are kept. A preparation lasts two minutes.
 
 ## Errors and limits
 
-**This is not a distributed atomic transaction and not frame synchronization.** After the final group check, a node can fail or be changed locally while others already accept the start. The UI therefore shows **Started**, **Rejected** or **Unconfirmed** per node and a clear partial start notice for a mixed result. Unconfirmed means that Go may have been executed. There is no repetition, no automatic reconnection, no rollback and no stop of other nodes. Check the actual state before preparing again.
+**This is not a distributed atomic transaction and not frame synchronization.** After the final group check, a node can fail or be changed locally while others already accept the start. Every card therefore says whether its node started, and the bar says so when only some of them did. *Not confirmed* means that Go may have been executed. There is no repetition, no automatic reconnection, no rollback and no stop of other nodes. Check the actual state before preparing again.
 
-Readiness means: valid prepared targets, an available first media frame or generator/shader source, and an open output without a currently reported error. As with a local Prepare, shaders are only compiled on the output. Ready guarantees neither error-free shader compilation nor trouble-free decoding of the entire video. An immediate Go has no shared start deadline. Timed Go adds clock alignment and a future time; there is still no genlock, scanout or Follow synchronization. The local timelines can drift apart.
+Readiness means: valid prepared targets, an available first media frame or generator/shader source, and an open output without a currently reported error. As with a local Prepare, shaders are only compiled on the output. Ready guarantees neither error-free shader compilation nor trouble-free decoding of the entire video. A start at once has no common moment. Starting together adds clock alignment and a future time; there is still no genlock, scanout or Follow synchronization. The local timelines can drift apart.
 
 A local preparation in progress, a follow action, queued launches or a gesture recording block a remote Prepare; they are not taken over. A local start/pause/stop, layout or project change, or cue/source/range/quality/look identities that have become invalid void the ticket. Undo does not revive it either. Because of the layout token, remote preparations are stricter than local ones: even a move within the same layer requires preparing the group again. Ordinary fader and blackout changes stay live and are not rolled back. Invalid sources stay blocked until Cancel or another Prepare; the controller ends an open preparation at its next check after two minutes at the latest.
 

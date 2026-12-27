@@ -32,8 +32,9 @@ public class MediaTests
             Assert.Null(source.Error);
             Assert.True(source.Frame.Version > 0);
             var poster = await ThumbnailExtractor.ExtractAsync(MediaImport.FromFile(path), ffmpeg);
-            Assert.Equal(160, poster.Width); Assert.Equal(90, poster.Height); Assert.Equal(160*90*4,poster.Rgba.Length);
-            Assert.Equal(0, poster.Rgba[3]); Assert.Equal(255,poster.Rgba[(45*160+80)*4+3]);
+            const int width = ThumbnailExtractor.Width, height = ThumbnailExtractor.Height;
+            Assert.Equal((width, height, width * height * 4), (poster.Width, poster.Height, poster.Rgba.Length));
+            Assert.Equal(0, poster.Rgba[3]); Assert.Equal(255,poster.Rgba[(height / 2 * width + width / 2) * 4 + 3]);
             lock (source.Frame.SyncRoot)
             {
                 Assert.Equal(0, source.Frame.Pixels[3]); // Square fixture: side padding remains transparent.

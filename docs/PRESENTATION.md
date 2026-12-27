@@ -8,13 +8,16 @@ A set uses either **VJ** or **Presentation**. In Presentation, every matrix row 
 
 1. In the right-hand inspector, choose **Presentation** under **Set → Mode**. Changing the mode stops playback. The chosen mode is stored with the set.
 2. Import images, videos or GIFs into a row and arrange them from left to right in display order. Empty slots are skipped. After the last slide, the row starts again with the first one. The initial eight rows can form eight feeds.
-3. Open **Playlists** at the top and choose a feed. The initial **Feed defaults** are eight seconds for still images and 0.75 seconds for the transition. There are [20 transitions](SHOW_PLAYBACK.md#transitions), from a cut to tiles and glitches. The transition duration can be set from 0 to 10 seconds. A **Schedule** limits the feed to weekdays, times and dates. [Schedule](UNATTENDED.md#schedule-for-slides-and-feeds)
-4. **Selected slide** sets the advance condition, the duration, the transition *into* this slide and its own **Schedule**. **After duration** counts from the actual start of the slide. **Clip end** waits for the end of the chosen In/Out range or of the file for video and GIF. With a fixed duration, a shorter video holds its last frame until the change. Each change starts after the previous transition at the earliest.
-5. **Play from start** starts the chosen row at its first slide. **Play from slide** or a click on a matrix tile starts at that position. **Pause**, **Stop feed** and the status display each apply to the chosen feed. **Open feed output** opens a window for this feed. Each feed can have its own, up to four on one computer, and **▾** next to **Open output** lists them all. F11 toggles full screen there. The program preview follows the selected row.
+3. Open **Playlists** at the top and choose a feed. The list shows its slides in order. **Add files…** puts new ones behind the last slide. **↑** and **↓** change the order, also in the matrix, and **Remove** takes a slide out of the feed.
+4. **Whole feed** says how long pictures stay (eight seconds at first) and which transition comes between slides (0.75 seconds at first, up to 10). There are [35 transitions](SHOW_PLAYBACK.md#transitions). **This slide** changes both for the selected slide only. Videos and GIFs stay until they end, or for a set time; a shorter video then holds its last frame. An empty transition length takes the one of the feed.
+5. A **Schedule** limits the feed or a single slide to weekdays, times and dates. [Schedule](UNATTENDED.md#schedule-for-slides-and-feeds)
+6. **Play** starts the feed at its first slide. **Play from here**, a double click in the list or a click on a matrix tile starts at that slide. **Open its screen** opens a window for this feed. Each feed can have its own, up to four on one computer, and **▾** next to **Open output** lists them all. F11 toggles full screen there. The program preview follows the selected row.
+
+Every change counts at once and is one step for Undo, which also works in this window with Ctrl+Z. A typed number waits for a short pause, and a typed time for Enter, so half of it never reaches the screen.
 
 ## Upright screens
 
-Menu boards and information screens often hang upright. Choose the **Screen** of a feed under **Playlists → Feed defaults**:
+Menu boards and information screens often hang upright. Choose the **Screen** of a feed under **Playlists → Whole feed**:
 
 | Screen | When |
 | --- | --- |
@@ -33,14 +36,14 @@ Upright feeds decode their slides at 9:16, with the same number of pixels as a l
 
 ## Playing one feed per node
 
-1. Run Fluxelier 0.53 or later with FFmpeg on the target node. In the Nodes window, explicitly allow it to receive sets and pair the node as usual.
-2. Prepare the Presentation set on the controller, select the nodes you want and choose **Stage current set on selected nodes**. Every selected node receives the same verified package with the set and its media library.
-3. On each node card, use **Choose a feed for this node** and press **Activate staged set**. The choice binds the node to the stable row ID. If needed, choose an output profile for geometry and color correction. The monitor and full screen are set on the node.
-4. Activation opens the set stopped. Select a slide on the node card and press **Play from slide**. From then on the feed runs on the node by itself, even if the controller disconnects. The card shows the current and the next entry. The assignment applies to the activated set in this instance.
+1. On the render computer, open **Nodes → This computer**, choose **Start** and turn on **Send a set and its media to this computer**. Connect it to the control laptop. [Connecting a node](NETWORK_NODES.md#connecting-a-node)
+2. On the control laptop, open the Presentation set, then **Nodes → Send set**. Tick the nodes and choose **Send this set**.
+3. On every card, choose the feed of this screen and press **Open on this node**. If needed, also choose an output profile for geometry and color correction. The monitor and full screen are set on the node.
+4. The set opens stopped. Choose a slide on the **Play** page and press **Play**. From then on the feed runs on the node by itself, even if the controller disconnects. The card shows the current and the next slide.
 
 To let a computer open the set, place its outputs and play without an operator, see [Running without an operator](UNATTENDED.md).
 
-[Pairing and node output](NETWORK_NODES.md) · [Package deployment and backup](NODE_DEPLOYMENT.md)
+[Render nodes](NETWORK_NODES.md) · [Sending sets](NODE_DEPLOYMENT.md)
 
 ## Playback and compatibility
 

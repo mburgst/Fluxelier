@@ -6,15 +6,14 @@ Session schema 14 and preset 2 do not change. No additional packages or native t
 
 ## Usage
 
-1. Update the desktop and participating nodes to 0.37+, pair them and choose a cue per node.
-2. Media must be available locally; the existing package deployment can distribute them beforehand. For identical
+1. Choose a cue per node on the **Cues** page. Media must be available locally; [sending the set](NODE_DEPLOYMENT.md) distributes them. For identical
    content, use the same files, excerpts and loop settings. Different content is allowed as well.
-3. **Prepare selected cues**, switch on **Shared media time** and use **Timed Go** with a lead time of 2/3/5 seconds.
-   All participants must support timing and media time. There is no silent substitute start without shared time.
-4. Keep the Nodes window open. It continues measuring and shows Tracking, Holdover or Local per node, media seconds,
-   correction rate, last measured phase error, decoder frame offset, measurement age and number of corrections.
-5. **Release shared time** ends running time bindings. Image decoders, the current position and playback are kept.
-   **Cancel preparation** still concerns pending starts. A new shared start needs a new Prepare/Go.
+2. Press **Prepare**, choose **Together in 2, 3 or 5 s**, turn on **Keep media in step** and press **Go**.
+   If a node cannot take part, the bar says so. There is no silent substitute start.
+3. Keep the Nodes window open. It continues measuring. The details of a card show media seconds, correction rate,
+   the last measured difference, the decoder frame offset and the number of corrections.
+4. **Stop keeping step** ends it. Decoders, the current position and playback are kept, and every node goes on with its own clock.
+   **Cancel** still concerns pending starts. A new common start needs a new **Prepare**.
 
 ## What runs on shared time
 

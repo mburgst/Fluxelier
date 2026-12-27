@@ -1,15 +1,15 @@
-# Node deployment and media distribution · from 0.34
+# Sending a set to the nodes
 
-The control laptop distributes a frozen set with its entire media library to selected paired nodes. Transfer, verification and activation are separate steps. The current output keeps running during transfer and verification. Only an explicitly triggered activation replaces the set on exactly this node and opens it **stopped**.
+The control laptop sends the open set with all its media to the ticked nodes. Sending, checking and opening are separate steps. The nodes keep playing during the first two. Only **Open on this node** replaces the set on exactly this node, and opens it **stopped**.
 
 ## Usage
 
-1. On every node, enable **Host & output → Allow session deployment from the paired controller**. This permission is not stored and ends with Stop hosting.
-2. Connect with the address/pairing code and certificate pin as before. The controller shows whether the other side supports and permits deployment version 1. Older nodes can still be controlled.
-3. Prepare the set on the control laptop, select the targets and choose **Stage current set on selected nodes**. A snapshot is created once as a portable package; up to two transfers run at the same time. It also contains unplaced library media, excerpts, effects, MIDI mappings, cues and output geometry. Later local changes only belong to the next snapshot.
-4. Progress and errors are shown per node under **Deployment & output profile**. **Staged … verified** confirms complete reception and package verification. Errors on one target do not activate other targets. **Cancel transfer** ends the running distribution; targets that are already ready stay visible individually. **Discard staged set** withdraws their readiness for activation.
-5. Choose the desired output profile or **Full canvas** per node. For a Presentation set, also choose a feed. **Activate staged set** backs up the previous settings and replaces the set, stopped. The existing primary output window keeps its monitor and window state. Additional output windows close when the set changes. Profiles and feeds use stable IDs. Without an open output window, use **Show output** locally.
-6. Launch clips or columns in VJ explicitly. For Presentation, use **Play from slide** in the assigned feed. Every node plays its media locally. [Presentation](PRESENTATION.md)
+1. On every node, turn on **Nodes → This computer → Send a set and its media to this computer**. This is not stored and ends when hosting stops.
+2. On the control laptop, open the set, then **Nodes → Send set**. Tick the nodes and choose **Send this set**. The set is packed once as a portable package, also with media that no clip uses yet, excerpts, effects, MIDI mappings, cues and output geometry. Up to two transfers run at the same time. Later changes only belong to the next transfer.
+3. Every card shows its progress, or why it cannot receive a set. A problem on one node does not concern the others. **Cancel** ends the running transfer; nodes that already have the set keep it until you open or discard it.
+4. On every card, choose what this screen shows: **The whole picture** or one of the output profiles. For a Presentation set, also choose its feed.
+5. **Open on this node** saves the previous set as a copy and opens the new one, stopped. The output window keeps its monitor and its state. Additional output windows close. If no output is open, use **Show output** there.
+6. Start clips or columns on the **Play** page. For Presentation, choose a slide there and press **Play**. Every node plays its media locally. [Presentation](PRESENTATION.md)
 
 If the set, layout or controlled values on the node have changed since the state that was displayed last, activation is rejected. The response updates the view; only another deliberate click activates the reviewed state. Local import, file, save or recovery dialogs prevent the takeover. After a lost connection, an activation may already have taken place: check the node and pair again. Unconfirmed commands are never repeated automatically.
 

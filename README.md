@@ -118,8 +118,8 @@ In Presentation mode every row is a feed that plays its images, videos and GIFs 
 ![Presentation set with three feeds](docs/images/presentation-mode.webp)
 
 1. Choose **Presentation** under **Set → Mode** and place the slides of one feed next to each other in a row.
-2. Open **Playlists**. **Feed defaults** set whether the screen hangs upright, how long still images stay and how they change. **Selected slide** overrides this for single slides, for example to wait until a video has ended. A **Schedule** limits a slide or the whole feed to weekdays, times and dates.
-3. **Play from start** starts a feed. **Open feed output** shows it in a window of its own, up to four on this computer.
+2. Open **Playlists**. **Whole feed** sets whether the screen hangs upright, how long pictures stay and how they change. **This slide** overrides this for single slides. A **Schedule** limits a slide or the whole feed to weekdays, times and dates. Every change counts at once.
+3. **Play** starts a feed. **Open its screen** shows it in a window of its own, up to four on this computer.
 4. To run feeds on other computers, send the set to [render nodes](#render-nodes) and choose one feed per node. They keep playing when the control laptop is disconnected.
 
 ![Playlist settings of a feed](docs/images/playlists.webp)
@@ -196,18 +196,18 @@ A render node is another computer that runs Fluxelier and plays its own output. 
 
 > *Node patches* and *render nodes* are unrelated. A node patch is an effect graph on a tile. A render node is a computer.
 
-![Control view with a connected render node](docs/images/render-nodes.webp)
+![Three render nodes with their pictures in the Nodes window](docs/images/render-nodes.webp)
 
-1. **On each render computer**, start `Fluxelier.Node.exe`, or open **Nodes → Host & output** in the normal application and choose **Start hosting**. Give it a name and copy its pairing code. To receive sets from the laptop, also allow session deployment.
-2. **On the control laptop**, open **Nodes → Control nodes**, select the node that was found or enter its address, paste the pairing code and choose **Connect**.
-3. **Send the set.** **Stage current set on selected nodes** transfers the set with all media and verifies it while the current picture keeps running. **Activate staged set** switches over, stopped, with the output profile or feed you chose for that node.
-4. **Play.** Launch columns on the selected nodes, or prepare cues on all of them. **Go prepared cues** starts immediately. **Timed Go** measures the clocks first and agrees on a common start time. **Shared media time** then keeps the videos aligned.
+1. **On each render computer**, open **Nodes → This computer**, choose **Start** and copy the invitation. `Fluxelier.Node.exe` does the first part by itself. There you also decide whether the laptop may see a small picture of the output and send sets.
+2. **On the control laptop**, open **Nodes → Add a node**, paste the invitation and choose **Connect**.
+3. **Send set** transfers the open set with all its media while the nodes keep playing. **Open on this node** then switches over, stopped, with the output or feed that you choose for this screen.
+4. **Play** starts columns or single clips, with master and blackout for all ticked nodes. **Cues** prepares a cue on each of them and starts all at once, or together at a common moment that the clocks agree on. **Keep media in step** then holds the videos together.
 
-If the connection drops, the nodes keep playing and nothing is repeated automatically. Fluxelier does not provide frame lock between computers.
+If the connection drops, the nodes keep playing. **Connect again** on the card brings it back; nothing is repeated by itself. Fluxelier does not provide frame lock between computers.
 
-![Host view of a render node](docs/images/render-node-host.webp)
+![A render node while its controller is connected](docs/images/render-node-host.webp)
 
-[Render nodes](docs/NETWORK_NODES.md) · [Deployment](docs/NODE_DEPLOYMENT.md) · [Cues on nodes](docs/NODE_CUES.md) · [Timed starts](docs/NODE_TIMING.md) · [Media time](docs/NODE_MEDIA_TIME.md) · [Monitoring](docs/NODE_MONITORING.md)
+[Render nodes](docs/NETWORK_NODES.md) · [Sending sets](docs/NODE_DEPLOYMENT.md) · [Cues on nodes](docs/NODE_CUES.md) · [Common start](docs/NODE_TIMING.md) · [Keeping media in step](docs/NODE_MEDIA_TIME.md) · [Pictures and status](docs/NODE_MONITORING.md)
 
 ## Keyboard
 

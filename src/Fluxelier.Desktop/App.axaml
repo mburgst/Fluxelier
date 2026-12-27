@@ -234,15 +234,15 @@
     <Style Selector="ListBox">
       <Setter Property="Background" Value="#1B1A17" />
     </Style>
-    <Style Selector="ListBoxItem.studioSelection /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderThickness" Value="2,0,0,0" />
       <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
-    <Style Selector="ListBoxItem.studioSelection:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#3A3023" />
       <Setter Property="BorderBrush" Value="#D7AD73" />
     </Style>
-    <Style Selector="ListBoxItem.studioSelection:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#493B2A" />
     </Style>
     <Style Selector="Button.small">

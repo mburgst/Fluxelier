@@ -29,8 +29,8 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Projectors and screens | [Output profiles, mapping and screen matching](OUTPUT_MAPPING.md) |
 | Other applications | [Spout and depth effects](SPOUT_DEPTH.md) · [Virtual camera](VIRTUAL_CAMERA.md) |
 | LED strips and matrices | [LED lamps](LED_LAMPS.md) |
-| Render nodes | [Setup and control](NETWORK_NODES.md) · [Deployment](NODE_DEPLOYMENT.md) · [Monitoring](NODE_MONITORING.md) |
-| Starting nodes together | [Prepared cues](NODE_CUES.md) · [Timed starts](NODE_TIMING.md) · [Shared media time](NODE_MEDIA_TIME.md) |
+| Render nodes | [Setup and control](NETWORK_NODES.md) · [Sending sets](NODE_DEPLOYMENT.md) · [Pictures and status](NODE_MONITORING.md) |
+| Starting nodes together | [Cues on several nodes](NODE_CUES.md) · [Common start](NODE_TIMING.md) · [Keeping media in step](NODE_MEDIA_TIME.md) |
 
 ## Development
 

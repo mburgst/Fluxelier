@@ -17,7 +17,7 @@ public sealed record ThumbnailPixels(int Width, int Height, byte[] Rgba, bool Pr
 /// <summary>One bounded, short-lived decoder. No preview files or long-running video loops.</summary>
 public static partial class ThumbnailExtractor
 {
-    public const int Width = 160, Height = 90;
+    public const int Width = 240, Height = 135;
     public static Task<ThumbnailPixels> ExtractAsync(ClipDefinition clip, string executable, CancellationToken cancellationToken = default) =>
         ExtractCore(clip,executable,Width,Height,clip.PosterSeconds,cancellationToken);
 

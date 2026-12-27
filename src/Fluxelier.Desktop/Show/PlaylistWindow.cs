@@ -199,7 +199,7 @@ internal sealed class PlaylistWindow : Window
         var (name, timing, when, mark) = (Ui.Text("", 14, bold: true), Ui.Text("", 12, StudioColors.Muted), Ui.Text("", 12, StudioColors.Pending), Ui.Text("", 11, StudioColors.Live, bold: true));
         var text = Ui.Stack(name, timing, when);
         (text.Spacing, text.VerticalAlignment) = (2, VerticalAlignment.Center);
-        var item = new ListBoxItem { Classes = { "studioSelection" }, Padding = new Thickness(8, 6), HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = Ui.Columns("Auto,*,Auto", frame, text, mark) };
+        var item = new ListBoxItem { Padding = new Thickness(8, 6), HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = Ui.Columns("Auto,*,Auto", frame, text, mark) };
         return new(slot, clip, item, picture, name, timing, when, mark);
     }
 

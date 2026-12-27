@@ -177,7 +177,7 @@ internal sealed class MidiMappingsWindow : Window
             if (filter is not null) _pickupRows.Add((binding, detail));
             var caption = Ui.Stack(Ui.Text(filter is null ? target : InputLabel(binding), 13), detail);
             caption.Spacing = 1;
-            var row = new ListBoxItem { Tag = binding, MinHeight = 46, Padding = new Thickness(10, 5), Content = caption, Classes = { "studioSelection" } };
+            var row = new ListBoxItem { Tag = binding, MinHeight = 46, Padding = new Thickness(10, 5), Content = caption };
             ToolTip.SetTip(row, InputLabel(binding) + "\n" + target);
             return row;
         }).ToArray();

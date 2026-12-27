@@ -124,7 +124,7 @@ internal sealed class CameraAssignmentsWindow : Window
                 var target = TargetChoice(assignment).Label;
                 var details = Ui.Stack(Ui.Text(source, 13, bold: true), Ui.Text(target, 12, StudioColors.Muted));
                 details.Spacing = 2;
-                var row = new ListBoxItem { Tag = assignment, MinHeight = 52, Content = details, Classes = { "studioSelection" } };
+                var row = new ListBoxItem { Tag = assignment, MinHeight = 52, Content = details };
                 ToolTip.SetTip(row, $"{source}\n{target}\n{assignment.SourceKey}");
                 return row;
             }).ToArray();

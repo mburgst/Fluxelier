@@ -227,6 +227,63 @@ public sealed partial class MainWindow
             editor.Close();
             await Task.Delay(500);
         });
+        async Task Look(string name, Action open, Func<Window, Task>? prepare = null, int settle = 1300)
+        {
+            var before = OwnedWindows.ToHashSet();
+            try
+            {
+                open();
+                Window? window = null;
+                for (var tries = 0; tries < 80 && (window = OwnedWindows.FirstOrDefault(w => !before.Contains(w))) is null; tries++) await Task.Delay(50);
+                if (window is null) { checks["w-" + name] = "did not open · " + _status.Text; return; }
+                await Task.Delay(300);
+                if (prepare is not null) await prepare(window);
+                await Shot(window, "w-" + name, settle);
+                window.Close();
+                await Task.Delay(200);
+            }
+            catch (Exception error) { checks["w-" + name] = error.ToString(); }
+            foreach (var left in OwnedWindows.Where(w => !before.Contains(w)).ToArray()) left.Close();
+        }
+        await Step("windows", async () =>
+        {
+            ShowInspector(ClipTab);
+            _engine.Execute(new(ControlAction.LaunchClip, motion.Id, 0));
+            Select(motion.Id, 0, false);
+            await Task.Delay(800);
+            var address = new EffectAddress(EffectScope.Clip, motion.Id, motion.Clips[0]!.Id);
+            var vignette = _engine.AddEffect(address, EffectKind.Vignette)!;
+            var tint = _engine.AddEffect(address, EffectKind.RetroPalette)!;
+            await Look("timing", () => _ = EditClipPlayback(), settle: 2500);
+            await Look("poster", () => _ = EditClipPoster(), settle: 2500);
+            await Look("excerpts", () => _ = CreateClipExcerpts(), settle: 2500);
+            await Look("cue-points", () => _ = OpenClipCuePoints());
+            await Look("keyframes", () => _ = EditClipKeyframes());
+            await Look("framing", () => _ = EditClipFraming());
+            await Look("camera-move", () => _ = EditCameraMove(), settle: 2500);
+            await Look("looper", OpenBeatLooper);
+            await Look("audition", () => _ = PreviewSelectedClip(), settle: 2000);
+            await Look("groups", () => _ = OpenMatrixGroups());
+            await Look("finder", () => _ = FindMatrixClip());
+            await Look("show-check", OpenShowCheck, settle: 2500);
+            await Look("osc", OpenOscControl);
+            await Look("mappings", () => OpenMidiMappings());
+            await Look("scopes", OpenProgramScopes, settle: 2000);
+            await Look("spout", OpenSpoutIo);
+            await Look("camera", OpenVirtualCamera);
+            await Look("live-input", () => _ = ShowLiveInputWindow(this), settle: 2500);
+            await Look("youtube", () => _ = OpenYoutubeImport());
+            await Look("shadertoy", () => _ = OpenShadertoyImport());
+            await Look("presets", () => _ = BrowseEffectPresets(address), settle: 3000);
+            await Look("palettes", () => _ = EditRetroPalette(address, tint), settle: 2000);
+            await Look("place", () => _ = PlaceEffect(vignette));
+            await Look("inspect", () => _ = InspectResource(motion.Clips[0]!.ResourceId!.Value));
+            await Look("system", () => _ = OpenSystemInfo());
+            await Look("recovery", () => _ = OpenRecovery());
+            await Look("question", () => _ = new QuestionWindow("Example question", "Something is about to happen. Is that what you want?", "Do it").ShowToolDialog<bool>(this));
+            _engine.RemoveEffect(address, vignette.Id);
+            _engine.RemoveEffect(address, tint.Id);
+        });
         await Step("mapping", async () =>
         {
             _engine.Execute(new(ControlAction.LaunchClip, generators.Id, 4));
@@ -294,7 +351,10 @@ public sealed partial class MainWindow
                     Press(nodes, "Connect");
                     await Task.Delay(1500);
                 }
-                await Shot(nodes, "nodes", 5000);
+                nodes.Height = 860;
+                // The runner draws without a graphics card and sometimes falls below the limit for a moment.
+                for (var i = 0; i < 300 && nodes.Cards.Any(card => NodeMonitoring.Condition(card.Client.State, true, 0) != NodeCondition.Running); i++) await Task.Delay(100);
+                await Shot(nodes, "nodes", 100);
                 nodes.Cards[0].ShowsDetails = true;
                 await Shot(nodes, "nodes-details", 1500);
                 nodes.Cards[0].ShowsDetails = false;
