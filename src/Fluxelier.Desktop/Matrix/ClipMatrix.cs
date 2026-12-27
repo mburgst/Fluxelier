@@ -491,6 +491,8 @@ public sealed partial class MainWindow
                 var plan = _engine.PlaceResources(resources.ResourceIds,layerId,slot,preview:true);
                 if (plan.Success) e.DragEffects = DragDropEffects.Copy; else SetStatus(plan.Error!);
             }
+            else if (e.DataTransfer.TryGetValue(MediaDragFormat) is { } media)
+            { if (IsCurrent(media) && slot < _engine.Limits.MaxSlotsPerLayer) e.DragEffects = DragDropEffects.Copy; }
             else if (e.DataTransfer.Contains(DataFormat.File) && slot < _engine.Limits.MaxSlotsPerLayer)
                 e.DragEffects = DragDropEffects.Copy;
             else if (e.DataTransfer.Contains(DataFormat.Text))
@@ -537,6 +539,8 @@ public sealed partial class MainWindow
                     if (_engine.PlaceResources(resources.ResourceIds,layerId,slot,preview:true).Success)
                     { InsertLibraryResources(resources,layerId,slot); e.DragEffects = DragDropEffects.Copy; }
                 }
+                else if (e.DataTransfer.TryGetValue(MediaDragFormat) is { } media)
+                { if (IsCurrent(media)) { e.DragEffects = DragDropEffects.Copy; await PlaceMedia(media, layerId, slot); } }
                 else if (e.DataTransfer.TryGetFiles() is { } files)
                 {
                     // Copy paths before the native data transfer is disposed. Never move the source files.
@@ -568,7 +572,7 @@ public sealed partial class MainWindow
         {
             e.Handled = true; e.DragEffects = DragDropEffects.None;
             if (_engine.PerformanceLocked) { hover.Stop(); return; }
-            if ((e.DataTransfer.Contains(ClipDragFormat) || e.DataTransfer.Contains(ResourceTransfer.Format) || e.DataTransfer.Contains(DataFormat.File)) && !hover.IsEnabled) hover.Start();
+            if ((e.DataTransfer.Contains(ClipDragFormat) || e.DataTransfer.Contains(ResourceTransfer.Format) || e.DataTransfer.Contains(MediaDragFormat) || e.DataTransfer.Contains(DataFormat.File)) && !hover.IsEnabled) hover.Start();
         });
         button.AddHandler(DragDrop.DragLeaveEvent, (_, _) => hover.Stop());
         Closed += (_, _) => hover.Stop();

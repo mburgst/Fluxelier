@@ -21,8 +21,7 @@ public sealed partial class MainWindow
         _undoButton = Ui.BarButton("Undo", IconKind.Undo, () => RestoreEdit(false), IconRoom.IconOnly);
         _redoButton = Ui.BarButton("Redo", IconKind.Redo, () => RestoreEdit(true), IconRoom.IconOnly);
         var add = EditOnly(Ui.BarMenu("Add ▾", IconKind.Add, BuildAddMenu(), tip: "Add media, inputs, generators and text to the selected slot"));
-        var library = Ui.BarButton("Library", IconKind.Library, OpenLibrary, tip: "Media library · all sources of this set");
-        AutomationProperties.SetName(library, "Media library");
+        var library = Ui.BarButton("Media", IconKind.Library, () => ShowInspector(MediaTab), tip: "Folders, generators and the sources of this set, ready to drag into the matrix");
         var set = Bar(_undoButton, _redoButton, Ui.Separator(), EditOnly(OpenMenuButton()), SaveMenuButton(), Ui.Separator(), add, library);
 
         _showOrPlaylists = Ui.BarButton("Show", IconKind.Show, OpenShowOrPlaylists, IconRoom.DropsIcon, "Cues, A/B mixing and layer fades");
@@ -90,8 +89,13 @@ public sealed partial class MainWindow
             if (tip is not null) ToolTip.SetTip(item, tip);
             items.Add(item);
         }
+        if (_browser?.Selection is { Count: > 0 } chosen && _inspector.IsVisible && _inspector.SelectedIndex == MediaTab)
+        {
+            Add(chosen.Count == 1 ? $"“{chosen[0].Name}”" : $"{chosen.Count} selected sources", () => _ = AddFromBrowser(chosen), "Selected in the Media tab");
+            items.Add(new Separator());
+        }
         Add("Media files…", () => _ = ImportMedia(), "Videos, images, GIFs and shaders", new(Avalonia.Input.Key.I, Avalonia.Input.KeyModifiers.Control));
-        Add("From the media library…", OpenLibrary);
+        Add("From this set…", () => OpenBrowser(MediaPanel.Place.Set), "The sources that this set already has");
         Add("From YouTube…", () => _ = OpenYoutubeImport());
         Add("From Shadertoy…", () => _ = OpenShadertoyImport());
         items.Add(new Separator());
@@ -114,12 +118,17 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The selected slot, or the next empty one of its layer.</summary>
-    private int FreeSlot()
+    /// <param name="count">How many empty ones have to follow each other.</param>
+    private int FreeSlot(int count = 1)
     {
         var clips = _engine.Find(_selectedLayer)!.Clips;
-        if (clips.ElementAtOrDefault(_selectedSlot) is null) return _selectedSlot;
-        var free = clips.FindIndex(_selectedSlot, clip => clip is null);
-        return free >= 0 ? free : clips.Count;
+        for (var slot = _selectedSlot; slot < clips.Count;)
+        {
+            var next = clips.FindIndex(slot, clip => clip is not null);
+            if (next < 0 || next - slot >= count) return slot;
+            slot = next + 1;
+        }
+        return clips.Count;
     }
 
     /// <summary>Puts a clip into the next free slot without moving or starting others.</summary>

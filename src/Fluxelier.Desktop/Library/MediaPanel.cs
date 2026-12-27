@@ -1,0 +1,391 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Fluxelier.Core;
+using Fluxelier.Media;
+
+namespace Fluxelier.Desktop;
+
+/// <summary>
+/// Everything that can become a clip, beside the matrix: the folders of this computer, the built-in generators and the sources that
+/// the set already has. A picture goes into a slot with a double click or by dragging it there.
+/// </summary>
+internal sealed class MediaPanel : Grid
+{
+    internal enum Place { Files, Generators, Set }
+
+    private readonly MixerEngine _engine;
+    private readonly ThumbnailCache _posters;
+    private readonly FilmStrips _strips;
+    private readonly UserSettings _settings;
+    private readonly SegmentBar _places = new("Files", "Generators", "This set");
+    private readonly Button _up, _folders, _add, _manage, _retry;
+    private readonly ToggleButton _pin = new();
+    private readonly Grid _path;
+    private readonly TextBox _search = new() { PlaceholderText = "Search here and in the folders below…", MinHeight = 34 };
+    private readonly MediaGrid _grid;
+    private readonly ScrollViewer _scroll;
+    private readonly StackPanel _notice;
+    private readonly TextBlock _message = Ui.Help(""), _count = Ui.Text("", 12, StudioColors.Muted);
+    private readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private HashSet<string> _known = [];
+    private MixerProject? _project;
+    private MediaFolderPage? _page;
+    private CancellationTokenSource? _reading;
+    private IDisposable? _posterWish;
+    private string? _folder;
+    private bool _filling;
+
+    /// <summary>The chosen sources shall become clips.</summary>
+    internal event Action<IReadOnlyList<MediaTile>>? Added;
+    internal event Action<PointerPressedEventArgs, IReadOnlyList<MediaTile>>? Dragged;
+    internal event Action<MediaTile>? Previewed;
+    internal event Action? PostersNeeded, ManageRequested, SettingsChanged;
+    /// <summary>Further commands for a source of the set.</summary>
+    internal Func<MediaTile, IEnumerable<Control>>? Commands { get; init; }
+
+    public MediaPanel(MixerEngine engine, ThumbnailCache posters, FilmStrips strips, UserSettings settings)
+    {
+        (_engine, _posters, _strips, _settings) = (engine, posters, strips, settings);
+        RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto");
+        RowSpacing = 6;
+
+        _manage = Ui.Button("Manage…", () => ManageRequested?.Invoke(), "small");
+        ToolTip.SetTip(_manage, "Details, relinking, missing files and proxies of the sources in this set");
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        Ui.Place(head, _places, 0);
+        Ui.Place(head, _manage, 2);
+        Ui.Place(this, head, 0);
+
+        _up = Ui.BarButton("Up", IconKind.Up, OpenParent, IconRoom.IconOnly, "Folder above · Backspace");
+        _folders = new Button { Content = "Choose a folder ▾", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, MinHeight = 34 };
+        Ui.WithIcon(_folders, IconKind.Folder);
+        AutomationProperties.SetName(_folders, "Folder");
+        _folders.Click += (_, _) => OpenFolderMenu();
+        Ui.BarToggle(_pin, IconKind.Star, IconRoom.IconOnly);
+        _pin.Content = "Keep this folder";
+        AutomationProperties.SetName(_pin, "Keep this folder in the list");
+        _pin.Click += (_, _) => PinFolder(_pin.IsChecked == true);
+        _path = Ui.Columns("Auto,*,Auto", _up, _folders, _pin);
+        _path.ColumnSpacing = 4;
+        Ui.Place(this, _path, 0, 1);
+
+        AutomationProperties.SetName(_search, "Search sources");
+        Ui.Place(this, _search, 0, 2);
+
+        _grid = new MediaGrid
+        {
+            Poster = tile => tile.Clip is { } clip ? _posters.Get(clip.Id) : null,
+            Length = tile => tile.Clip is { } clip ? _posters.LengthOf(clip.Id) : null,
+            Moments = tile => tile.Clip is { Kind: SourceKind.Video } clip ? _strips.Get(clip.Source) : null,
+            InSet = tile => tile.Resource is null && tile.Clip is { } clip && clip.Kind != SourceKind.Generator && _known.Contains(clip.Source)
+        };
+        AutomationProperties.SetName(_grid, "Sources");
+        _scroll = new ScrollViewer { Content = _grid, AllowAutoHide = false, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 6, 0) };
+        _retry = Ui.Button("Try again", () => _ = Read());
+        _retry.HorizontalAlignment = HorizontalAlignment.Left;
+        _notice = Ui.Stack(_message, _retry);
+        _notice.VerticalAlignment = VerticalAlignment.Top;
+        _notice.Margin = new Thickness(4, 10, 4, 0);
+        _notice.IsVisible = false;
+        Ui.Place(this, _scroll, 0, 3);
+        Ui.Place(this, _notice, 0, 3);
+
+        _add = Ui.WithIcon(Ui.Button("Add", AddSelection, "primary"), IconKind.Add);
+        _add.MinHeight = 36;
+        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        Ui.Place(foot, _count, 0);
+        Ui.Place(foot, _add, 1);
+        Ui.Place(this, foot, 0, 4);
+
+        _places.Chosen += _ => ShowPlace();
+        _typing.Tick += (_, _) => { _typing.Stop(); _ = Read(); };
+        _search.TextChanged += (_, _) => { if (_filling) return; _typing.Stop(); _typing.Start(); };
+        _search.KeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Escape && _search.Text is { Length: > 0 }) _search.Text = "";
+            else if (args.Key == Key.Down) _grid.Focus(NavigationMethod.Directional);
+            else return;
+            args.Handled = true;
+        };
+        _grid.SelectionChanged += RefreshFooter;
+        _grid.ViewChanged += AskForPosters;
+        _grid.Opened += tile => { if (tile.Folder is { } folder) Open(folder); else Added?.Invoke([tile]); };
+        _grid.Dragged += press => { if (_grid.Selection is { Count: > 0 } tiles) Dragged?.Invoke(press, tiles); };
+        _grid.Rested += tile => { if (tile.Clip is { } clip && _posters.LengthOf(clip.Id) is > 0 and { } seconds) _ = _strips.Read(clip.Source, seconds); };
+        _grid.KeyDown += (_, args) =>
+        {
+            if (args.KeyModifiers != KeyModifiers.None) return;
+            if (args.Key == Key.Back) OpenParent();
+            else if (args.Key == Key.Space && _grid.Selection is [{ Folder: null } tile]) Previewed?.Invoke(tile);
+            else if (args.Key == Key.F5) _ = Read();
+            else return;
+            args.Handled = true;
+        };
+        _grid.ContextRequested += (_, args) => { if (OpenTileMenu()) args.Handled = true; };
+        _strips.Changed += _grid.InvalidateVisual;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, args) =>
+        {
+            // Only a folder from outside makes sense here. What comes from the list itself belongs into the matrix.
+            args.DragEffects = args.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Link : DragDropEffects.None;
+            args.Handled = true;
+        });
+        AddHandler(DragDrop.DropEvent, (_, args) =>
+        {
+            args.Handled = true;
+            if (args.DataTransfer.TryGetFiles()?.Select(item => item.TryGetLocalPath()).OfType<string>().FirstOrDefault() is { } path) _ = OpenPlaceOf(path);
+        });
+        RefreshPath();
+        RefreshFooter();
+    }
+
+    internal MediaGrid Sources => _grid;
+    internal TextBox SearchBox => _search;
+    internal Button AddButton => _add;
+    internal string? Folder => _folder;
+    internal bool IsReading => _reading is not null || _typing.IsEnabled;
+    internal string? Notice => _notice.IsVisible ? _message.Text : null;
+    internal IReadOnlyList<MediaTile> Selection => [.. _grid.Selection.Where(tile => tile.Clip is not null)];
+    internal IEnumerable<ClipDefinition> VisiblePosters => IsEffectivelyVisible ? _grid.InView.Select(tile => tile.Clip).OfType<ClipDefinition>() : [];
+
+    internal Place Current => (Place)_places.SelectedIndex;
+
+    internal void ShowPlace(Place? place = null)
+    {
+        if (place is { } wanted) _places.SelectedIndex = (int)wanted;
+        _filling = true;
+        _search.Text = "";
+        _filling = false;
+        _search.PlaceholderText = Current switch { Place.Files => "Search here and in the folders below…", Place.Generators => "Search generators…", _ => "Search the sources of this set…" };
+        _path.IsVisible = Current == Place.Files;
+        _manage.IsVisible = Current == Place.Set;
+        _grid.ClearSelection();
+        _ = Read();
+    }
+
+    /// <summary>The tab came into view. Nothing touches a drive before that.</summary>
+    internal void Open()
+    {
+        if (_project is null)
+        {
+            _folder ??= _settings.MediaFolder ?? StartFolder;
+            ShowPlace();
+        }
+        else if (Current != Place.Files || _page is null) _ = Read();
+        AskForPosters();
+    }
+
+    private static string StartFolder => Environment.GetFolderPath(Environment.SpecialFolder.MyVideos) is { Length: > 0 } videos
+        ? videos : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    internal void Open(string folder)
+    {
+        _folder = folder;
+        if (_settings.MediaFolder != folder) { _settings.MediaFolder = folder; SettingsChanged?.Invoke(); }
+        _scroll.Offset = default;
+        ShowPlace(Place.Files);
+        RefreshPath();
+    }
+
+    private void OpenParent() { if (Current == Place.Files && _page?.Parent is { } parent) Open(parent); }
+
+    private async Task OpenPlaceOf(string path) => Open(await Task.Run(() => Directory.Exists(path) ? path : Path.GetDirectoryName(path)) ?? path);
+
+    private async Task Read()
+    {
+        _typing.Stop();
+        _reading?.Cancel();
+        _reading = null;
+        var words = _search.Text?.Trim() ?? "";
+        if (Current != Place.Files)
+        {
+            _page = null;
+            var fits = (string name) => words.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => name.Contains(word, StringComparison.CurrentCultureIgnoreCase));
+            Show([.. (Current == Place.Generators ? Generators() : SetSources()).Where(tile => fits(tile.Name))]);
+            Tell(_grid.Tiles.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "This set has no sources yet. Drag files into the matrix to begin.");
+            return;
+        }
+        if (_folder is not { } folder) return;
+        using var reading = new CancellationTokenSource();
+        _reading = reading;
+        // A drive that answers slowly gets a word, a fast one does not flicker.
+        using var slow = DispatcherTimer.RunOnce(() => { if (_reading == reading) Tell("Reading…"); }, TimeSpan.FromMilliseconds(400));
+        try
+        {
+            var page = await Task.Run(() => words.Length == 0 ? MediaFolder.Read(folder, reading.Token) : MediaFolder.Search(folder, words, reading.Token), reading.Token);
+            if (_reading != reading) return;
+            _page = page;
+            Show([.. page.Entries.Select(entry => entry.Kind is { } kind
+                ? new MediaTile { Name = entry.Name, Tip = entry.Path, Clip = new() { Name = entry.Name, Kind = kind, Source = entry.Path } }
+                : new MediaTile { Name = entry.Name, Tip = entry.Path, Folder = entry.Path })]);
+            Tell(page.Entries.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "No folders and no videos, images, GIFs or shaders here.");
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            if (_reading != reading) return;
+            _page = new(folder, Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)), [], true);
+            Show([]);
+            Tell("This folder cannot be read. " + error.Message, again: true);
+        }
+        finally { if (_reading == reading) _reading = null; }
+        RefreshPath();
+    }
+
+    private void Show(IReadOnlyList<MediaTile> tiles)
+    {
+        RememberSet();
+        _grid.Show(tiles);
+        RefreshFooter();
+    }
+
+    private void Tell(string? message, bool again = false)
+    {
+        _notice.IsVisible = message is not null;
+        _message.Text = message ?? "";
+        _retry.IsVisible = again;
+        _grid.IsVisible = message is null;
+    }
+
+    private static IEnumerable<MediaTile> Generators() => GeneratorCatalog.Names.Select(name => new MediaTile
+    {
+        Name = name, Tip = GeneratorCatalog.IsPicture(name) ? "Generator" : GeneratorCatalog.IsTitle(name) ? "Text" : "Its effects change everything below its layer",
+        Clip = new() { Name = name, Source = name, Kind = SourceKind.Generator, PadColor = 49 }
+    });
+
+    private IEnumerable<MediaTile> SetSources() => _engine.Project.Resources.Select(resource => new MediaTile
+    {
+        Name = resource.Name, Resource = resource.Id, Clip = resource.CreateClip() with { Id = resource.Id },
+        Tip = resource.Kind == SourceKind.LiveCapture ? "Windows video device" : resource.Source + (resource.Attribution is { } attribution ? "\n" + attribution : "")
+    });
+
+    private void RememberSet()
+    {
+        _project = _engine.Project;
+        _known = _project.Resources.Select(resource => resource.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The set changed, for example because a clip was added.</summary>
+    internal void RefreshSet()
+    {
+        if (_project is null || !IsEffectivelyVisible) return;
+        _places[(int)Place.Generators].IsEnabled = _engine.Project.Mode == SetMode.Vj;
+        if (Current == Place.Set) { _ = Read(); return; }
+        if (Current == Place.Generators && _engine.Project.Mode != SetMode.Vj) { ShowPlace(Place.Files); return; }
+        RememberSet();
+        _grid.InvalidateVisual();
+        RefreshFooter();
+    }
+
+    internal void RefreshPosters() { if (IsEffectivelyVisible) _grid.InvalidateVisual(); }
+
+    // Scrolling brings many rows into view, so the wish waits until it slows down.
+    private void AskForPosters() => _posterWish ??= DispatcherTimer.RunOnce(() => { _posterWish = null; PostersNeeded?.Invoke(); }, TimeSpan.FromMilliseconds(90));
+
+    private void RefreshPath()
+    {
+        var name = _folder is null ? "Choose a folder" : Path.GetFileName(Path.TrimEndingDirectorySeparator(_folder)) is { Length: > 0 } last ? last : _folder;
+        _folders.Content = name + " ▾";
+        ToolTip.SetTip(_folders, _folder);
+        _up.IsEnabled = _page?.Parent is not null;
+        _pin.IsChecked = _folder is not null && _settings.MediaFolders.Contains(_folder, StringComparer.OrdinalIgnoreCase);
+        _pin.IsEnabled = _folder is not null;
+        Ui.WithIcon(_pin, _pin.IsChecked == true ? IconKind.StarFilled : IconKind.Star, IconRoom.IconOnly);
+        ToolTip.SetTip(_pin, _pin.IsChecked == true ? "Take this folder out of the list" : "Keep this folder in the list");
+    }
+
+    private void RefreshFooter()
+    {
+        var selected = Selection.Count;
+        var files = _grid.Tiles.Count(tile => tile.Folder is null);
+        _count.Text = selected > 0 ? $"{selected} selected" : files == 0 ? "" : (files == 1 ? "1 source" : $"{files} sources") + (_page is { Complete: false } ? " · more than shown" : "");
+        _add.IsEnabled = selected > 0 && !_engine.PerformanceLocked;
+    }
+
+    internal void SetDestination(string name) => ToolTip.SetTip(_add, $"Puts the selected sources into the next free slots of {name} · Enter or double click");
+
+    private void AddSelection() { if (Selection is { Count: > 0 } tiles) Added?.Invoke(tiles); }
+
+    private void PinFolder(bool keep)
+    {
+        if (_folder is not { } folder) return;
+        _settings.MediaFolders.RemoveAll(entry => string.Equals(entry, folder, StringComparison.OrdinalIgnoreCase));
+        if (keep) _settings.MediaFolders.Add(folder);
+        SettingsChanged?.Invoke();
+        RefreshPath();
+    }
+
+    private void OpenFolderMenu()
+    {
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        void Add(string label, string path)
+        {
+            var item = Ui.MenuAction(label, () => Open(path));
+            ToolTip.SetTip(item, path);
+            menu.Items.Add(item);
+        }
+        foreach (var path in _settings.MediaFolders) Add("★  " + (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } name ? name : path), path);
+        if (_settings.MediaFolders.Count > 0) menu.Items.Add(new Separator());
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        foreach (var (label, path) in new[] { ("Videos", Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)), ("Pictures", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
+            ("Downloads", home.Length > 0 ? Path.Combine(home, "Downloads") : ""), ("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)) })
+            if (path.Length > 0) Add(label, path);
+        menu.Items.Add(new Separator());
+        // Only the letters: a question about its state would wait for a network drive that is gone.
+        foreach (var drive in Environment.GetLogicalDrives()) Add(drive, drive);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Ui.MenuAction("Choose a folder…", () => _ = ChooseFolder()));
+        menu.ShowAt(_folders);
+    }
+
+    private async Task ChooseFolder()
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Folder with media files" });
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } folder) Open(folder);
+    }
+
+    private bool OpenTileMenu()
+    {
+        if (_grid.Selection is not { Count: > 0 } tiles) return false;
+        var menu = new MenuFlyout();
+        if (tiles is [{ Folder: { } folder }])
+        {
+            menu.Items.Add(Ui.MenuAction("Open", () => Open(folder)));
+            var all = Ui.MenuAction("Add all files in it", () => Added?.Invoke(tiles));
+            all.IsEnabled = !_engine.PerformanceLocked;
+            menu.Items.Add(all);
+        }
+        else
+        {
+            var add = Ui.MenuAction(tiles.Count == 1 ? "Add to the matrix" : $"Add {tiles.Count} sources to the matrix", AddSelection);
+            add.IsEnabled = _add.IsEnabled;
+            menu.Items.Add(add);
+            if (tiles is [{ Clip: { } clip } tile])
+            {
+                if (!GeneratorCatalog.IsAdjustment(clip)) menu.Items.Add(Ui.MenuAction("Preview…", () => Previewed?.Invoke(tile)));
+                if (tile.Resource is not null && Commands is not null)
+                {
+                    menu.Items.Add(new Separator());
+                    foreach (var command in Commands(tile)) menu.Items.Add(command);
+                }
+                else if (tile.Resource is null && clip.Kind.IsFileBacked()) menu.Items.Add(Ui.MenuAction("Show in Explorer", () => _ = ShowInExplorer(clip.Source)));
+            }
+        }
+        menu.ShowAt(_grid, showAtPointer: true);
+        return true;
+    }
+
+    private async Task ShowInExplorer(string path)
+    {
+        if (Path.GetDirectoryName(path) is { } folder && TopLevel.GetTopLevel(this) is { } window)
+            await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder));
+    }
+}

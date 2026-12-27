@@ -433,7 +433,7 @@ public sealed partial class MainWindow
         }, 1500);
         Leds.Enabled = false; ApplyLeds(save: false); Leds.Fixtures.Clear();
         await Pop("shortcuts", OpenShortcuts);
-        for (var tab = 0; tab < 6; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
+        for (var tab = 0; tab < 7; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
         _inspector.SelectedIndex = 0;
     }
 }

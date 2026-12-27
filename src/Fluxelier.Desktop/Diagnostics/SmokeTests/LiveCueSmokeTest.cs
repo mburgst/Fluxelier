@@ -131,7 +131,10 @@ public sealed partial class MainWindow
             bool PresetsFit() => FitsIn(_liveClipTiming, this) &&
                 presets.All(button => button.Bounds is { Width: >= 44, Height: >= 40 } && FitsIn(button, _liveClipTiming));
             Check(CuesFit() && FitsIn(_liveClipTimingMode, this) && FitsIn(_liveClipSpeed, this) && _liveClipSpeed.IsEnabled &&
-                !_liveClipTimingMode.IsEnabled, "Program, Now, Next, readiness, four touch-sized actions and one-shot speed fit at 1100 by 720");
+                !_liveClipTimingMode.IsEnabled, "Program, Now, Next, readiness, four touch-sized actions and one-shot speed fit at 1100 by 720",
+                $"preview {_preview.Bounds.Height:0}, heading {_programHeading.Bounds.Width:0}, actions " + string.Join(" ", actions.Select(button => $"{button.Bounds.Width:0}×{button.Bounds.Height:0}")) +
+                ", outside " + string.Join(" ", new (string, Control)[] { ("preview", _preview), ("now", _liveCueNow), ("next", _liveCueNext), ("readiness", _liveCueReadiness), ("detail", _liveCueDetail), ("mode", _liveClipTimingMode), ("speed", _liveClipSpeed) }
+                    .Where(entry => !FitsIn(entry.Item2, this)).Select(entry => entry.Item1)));
             Check(PresetsFit() && presets.All(button => !button.IsEnabled), "Both beat presets fit at 1100 by 720 and are disabled for one-shots");
             _collapseInspector.IsChecked = true;
             _compactMatrix.IsChecked = true;

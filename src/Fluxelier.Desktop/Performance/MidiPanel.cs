@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         _learnStatus.Bind(ToolTip.TipProperty, _learnStatus.GetObservable(TextBlock.TextProperty));
         _learnStatus.TextWrapping = _midiFeedback.TextWrapping = TextWrapping.Wrap;
         _learnStatus.MaxLines = 2;
+        _learnStatus.Bind(IsVisibleProperty, _learnStatus.GetObservable(TextBlock.TextProperty, text => !string.IsNullOrEmpty(text)));
         _midiFeedback.TextTrimming = TextTrimming.None;
         _midiPickupEnabled.IsCheckedChanged += (_,_) => { if (!_updating) _engine.SetMidiPickup(_midiPickupEnabled.IsChecked == true); };
         ToolTip.SetTip(_midiPickupEnabled,"Avoid jumps: move absolute CC controls to the current software value before taking control. Applies to learned controls and APC faders. Off = direct response.");

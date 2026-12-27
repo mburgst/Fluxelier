@@ -74,12 +74,14 @@ public sealed partial class MainWindow
         menu.Items.Add(autopilot);
     }
 
-    private void AddGenerator(string name) =>
-        AddClip(new() { Name = name, Source = name, Kind = SourceKind.Generator, PadColor = 49 });
+    private static ClipDefinition GeneratorClip(string name) =>
+        new() { Name = name == GeneratorCatalog.LayersBelow ? "Adjustment" : name, Source = name, Kind = SourceKind.Generator, PadColor = 49 };
+
+    private void AddGenerator(string name) => AddClip(GeneratorClip(name));
 
     private void AddAdjustmentClip()
     {
-        if (!AddClip(new() { Name = "Adjustment", Source = GeneratorCatalog.LayersBelow, Kind = SourceKind.Generator, PadColor = 49 })) return;
+        if (!AddClip(GeneratorClip(GeneratorCatalog.LayersBelow))) return;
         OpenEffectInspector(EffectScope.Clip);
         SetStatus("Adjustment clip added · its effects change all layers below while it plays");
     }

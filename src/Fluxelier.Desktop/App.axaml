@@ -355,7 +355,7 @@
     <Style Selector="TabControl.inspector"><Setter Property="Padding" Value="0" /></Style>
     <Style Selector="TabControl.inspector TabItem">
       <Setter Property="FontSize" Value="14" />
-      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="Padding" Value="7,0" />
       <Setter Property="MinHeight" Value="38" />
     </Style>
     <Style Selector="Slider"><Setter Property="MinHeight" Value="36" /></Style>

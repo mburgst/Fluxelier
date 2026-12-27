@@ -251,6 +251,32 @@ public sealed class ClipPlaybackMediaTests
         await Watch(source,() => source.Ended,0); Assert.InRange(source.Frame.Version,1,3);
         var poster=await ThumbnailExtractor.ExtractAsync(clip,fixture.Ffmpeg); var i=(poster.Height/2*poster.Width+poster.Width/2)*4;
         Assert.True(poster.Rgba[i]>240 && poster.Rgba[i+1]<10,"Poster crossed the exclusive Out point into green.");
+        Assert.InRange(poster.Seconds!.Value,2.9,3.1); // The whole file, not the trimmed part.
+    }
+    [Theory]
+    [InlineData(1)] [InlineData(14)]
+    public async Task MomentsShowAVideoFromStartToEnd(int slower)
+    {
+        using var fixture=await Fixture.Create(true); var path=fixture.Path;
+        if(slower>1)
+        {
+            // More than half a minute, with key frames.
+            path+=".long.mp4";
+            await Fixture.Run(fixture.Ffmpeg,["-i",fixture.Path,"-vf",$"setpts={slower}*PTS","-r","10","-c:v","mpeg4","-g","10","-y",path]);
+        }
+        try
+        {
+            var moments=await ThumbnailExtractor.ExtractMomentsAsync(path,3*slower,fixture.Ffmpeg);
+            Assert.Equal((ThumbnailExtractor.Width,ThumbnailExtractor.Height*ThumbnailExtractor.Moments),(moments.Width,moments.Height));
+            var seen=Enumerable.Range(0,ThumbnailExtractor.Moments).Select(moment =>
+            {
+                var at=((moment*ThumbnailExtractor.Height+45)*moments.Width+80)*4;
+                return Array.FindIndex(moments.Rgba[at..(at+3)],value => value>200);
+            });
+            Assert.Equal([0,0,0,1,1,2,2,2],seen);
+        }
+        finally { if(slower>1) TestFiles.Delete(path); }
+        await Assert.ThrowsAsync<IOException>(() => ThumbnailExtractor.ExtractMomentsAsync(path+".gone",3,fixture.Ffmpeg));
     }
     [Theory]
     [InlineData(false)] [InlineData(true)]

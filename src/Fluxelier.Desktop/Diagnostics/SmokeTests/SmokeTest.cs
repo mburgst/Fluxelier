@@ -84,6 +84,12 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
+            if (Program.SmokeScope == "media-browser")
+            {
+                await VerifyMediaBrowser(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "live-cues")
             {
                 await VerifyToolWindowPlacement(checks);
@@ -365,6 +371,7 @@ public sealed partial class MainWindow
             Check(await _preview.ProbeBrightnessAsync() > 10, "Project roundtrip keeps rendering");
             await VerifyThumbnails(checks, reportDirectory);
             await VerifyEditing(checks, reportDirectory);
+            await VerifyMediaBrowser(checks, reportDirectory);
             await VerifyLibrary(checks, reportDirectory);
             await VerifyYoutube(checks, reportDirectory);
             await VerifyShadertoy(checks, reportDirectory);

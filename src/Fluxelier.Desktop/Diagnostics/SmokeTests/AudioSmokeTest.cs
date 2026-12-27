@@ -41,7 +41,7 @@ public sealed partial class MainWindow
         Check(await Until(() => _audioCapture?.Problem is not null, 5), "A missing sound device is reported", _audioCapture?.Problem);
         checks["Missing sound device"] = _audioCapture!.Problem!;
         var tabs = _inspector.GetVisualDescendants().OfType<TabItem>().ToArray();
-        Check(tabs.Length == 5 && tabs.All(tab => FitsIn(tab, _inspector)), "All inspector tabs are visible");
+        Check(tabs.Length == 7 && tabs.All(tab => tab.Bounds.Y == tabs[0].Bounds.Y) && tabs.All(tab => FitsIn(tab, _inspector)), "All inspector tabs are visible");
 
         var audioTab = (Visual)_inspector.SelectedContent!;
         Check(audioTab.GetVisualDescendants().OfType<NumericUpDown>().All(number => number.GetVisualDescendants().OfType<TextBox>().Single().Bounds.Width >= 48),

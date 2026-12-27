@@ -208,7 +208,10 @@ public sealed partial class MainWindow
             Add("Add", "Adjustment clip", AddAdjustmentClip, words: "new effects below layers");
         }
         Add("Add", "Missing demo media", () => _ = ImportDemoMedia(), words: "examples", when: edit);
-        Add("Media", "Media library", OpenLibrary, words: "files sources");
+        Add("Media", "Browse files", () => OpenBrowser(MediaPanel.Place.Files), words: "folders videos images drag");
+        Add("Media", "Browse generators", () => OpenBrowser(MediaPanel.Place.Generators), words: "sources text", when: vj);
+        Add("Media", "Sources of this set", () => OpenBrowser(MediaPanel.Place.Set), words: "library");
+        Add("Media", "Media library…", OpenLibrary, words: "files sources proxies relink missing manage");
         Add("Add", "Camera or video input…", () => _ = AddLiveInput(), words: "windows webcam capture grabber hdmi", when: edit);
         Add("Media", "Find clips…", () => _ = FindMatrixClip(), "Ctrl+F", "search");
 
@@ -234,7 +237,7 @@ public sealed partial class MainWindow
         Add("Window", "Show check & diagnostics…", OpenShowCheck, words: "performance fps test");
         Add("Window", "System info…", () => _ = OpenSystemInfo(), words: "gpu version driver");
         Add("Window", "Keyboard shortcuts…", OpenShortcuts, "F1", "help keys");
-        foreach (var (name, tab) in new[] { ("Clip", ClipTab), ("Effects", EffectsTab), ("Macros", MacrosTab), ("Audio", AudioTab), ("MIDI", MidiTab), ("Set", SetTab) })
+        foreach (var (name, tab) in new[] { ("Clip", ClipTab), ("Effects", EffectsTab), ("Macros", MacrosTab), ("Media", MediaTab), ("Audio", AudioTab), ("MIDI", MidiTab), ("Set", SetTab) })
             Add("Inspector", "Show " + name + " tab", () => ShowInspector(tab), words: "panel");
         Add("Inspector", _collapseInspector.IsChecked == true ? "Show inspector" : "Hide inspector", () => _collapseInspector.IsChecked = _collapseInspector.IsChecked != true, words: "panel room");
 

@@ -10,7 +10,7 @@ namespace Fluxelier.Desktop;
 internal enum IconKind
 {
     Undo, Redo, Folder, Save, Add, Library, Monitor, Lock, Moon, Search, Copy, Cut, Paste, Trash, Select, Tiles, Show, Sliders,
-    Nodes, Keys, Play, Pause, Stop, Next, Close, Panel, Chevron, Wave, Swap, Grip, Star, StarFilled, Loop, Refresh, More
+    Nodes, Keys, Play, Pause, Stop, Next, Close, Panel, Chevron, Wave, Swap, Grip, Star, StarFilled, Loop, Refresh, More, Up
 }
 
 /// <summary>Draws one icon in the text color of the control around it.</summary>
@@ -49,6 +49,7 @@ internal sealed class Icon : Control
         [IconKind.Swap] = Lines("M5,3 L2,6 L5,9 M2,6 H11 M11,7 L14,10 L11,13 M14,10 H5"),
         [IconKind.Grip] = Solid("M5,2.5 H7 V4.5 H5 Z M9,2.5 H11 V4.5 H9 Z M5,7 H7 V9 H5 Z M9,7 H11 V9 H9 Z M5,11.5 H7 V13.5 H5 Z M9,11.5 H11 V13.5 H9 Z"),
         [IconKind.More] = Solid("M2,8 A1.5,1.5 0 1 1 5,8 A1.5,1.5 0 1 1 2,8 Z M6.5,8 A1.5,1.5 0 1 1 9.5,8 A1.5,1.5 0 1 1 6.5,8 Z M11,8 A1.5,1.5 0 1 1 14,8 A1.5,1.5 0 1 1 11,8 Z"),
+        [IconKind.Up] = Lines("M8,13 V3.5 M3.75,7.5 L8,3.25 L12.25,7.5"),
         [IconKind.Star] = Lines(StarPath),
         [IconKind.StarFilled] = Solid(StarPath),
         [IconKind.Loop] = Lines("M11,2 L13.5,4.5 L11,7 M13.5,4.5 H5 A2.75,2.75 0 0 0 2.25,7.25 V8 M5,14 L2.5,11.5 L5,9 M2.5,11.5 H11 A2.75,2.75 0 0 0 13.75,8.75 V8"),
@@ -69,11 +70,15 @@ internal sealed class Icon : Control
         IsHitTestVisible = false;
     }
 
-    public override void Render(DrawingContext context)
+    public override void Render(DrawingContext context) => Draw(context, _shape, _filled, new Rect(Bounds.Size), TextElement.GetForeground(this));
+
+    /// <summary>For controls that draw themselves.</summary>
+    internal static void Draw(DrawingContext context, IconKind kind, Rect area, IBrush color) => Draw(context, Shapes[kind].Shape, Shapes[kind].Filled, area, color);
+
+    private static void Draw(DrawingContext context, Geometry shape, bool filled, Rect area, IBrush? color)
     {
-        var color = TextElement.GetForeground(this);
-        using var scale = context.PushTransform(Matrix.CreateScale(Bounds.Width / 16, Bounds.Height / 16));
-        context.DrawGeometry(_filled ? color : null, _filled ? null : new Pen(color, 1.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), _shape);
+        using var place = context.PushTransform(Matrix.CreateScale(area.Width / 16, area.Height / 16) * Matrix.CreateTranslation(area.X, area.Y));
+        context.DrawGeometry(filled ? color : null, filled ? null : new Pen(color, 1.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), shape);
     }
 
     private static (Geometry, bool) Lines(string path) => (Geometry.Parse(path), false);

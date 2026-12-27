@@ -40,13 +40,14 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _source = Ui.Text("", 11, StudioColors.Muted);
     private readonly TextBlock _sessionName = Ui.Text("Untitled session", 22, bold: true);
     private readonly TextBlock _matrixClipContext = Ui.Text("", 12, StudioColors.Muted);
-    private readonly TextBlock _learnStatus = Ui.Text("Select a target below, then move a control.", 11, StudioColors.Muted);
+    private readonly TextBlock _learnStatus = Ui.Text("", 11, StudioColors.Muted);
     private readonly ValueBar _master = new("Master") { Value = 1, DefaultValue = 1, Height = 44, MinHeight = 44 };
     private readonly EffectRack _effectRack;
-    private const int ClipTab = 0, EffectsTab = 1, MacrosTab = 2, AudioTab = 3, MidiTab = 4, SetTab = 5;
+    private const int ClipTab = 0, EffectsTab = 1, MacrosTab = 2, MediaTab = 3, AudioTab = 4, MidiTab = 5, SetTab = 6;
     private readonly TabControl _inspector = new();
     // Header, padding and a 16:9 image over the full width of the 336-pixel side column.
-    private const double ProgramCardHeight = 224;
+    // The picture fills the width of its column at this height.
+    private double ProgramCardHeight => 224 + (_inspectorWidth - NarrowInspector) * 9 / 16;
     private const double InspectorHeight = 490;
     private readonly ToggleButton _collapseInspector = new() { Content = "Hide inspector" };
     private readonly MenuItem _compactMatrix = new() { Header = "Compact tiles" };
@@ -99,7 +100,7 @@ public sealed partial class MainWindow : Window
         };
         _thumbnails = new(_preview, _media.FfmpegPath);
         _thumbnails.FilesChanged += () => _libraryWindow?.RefreshAvailability();
-        _thumbnails.Changed += () => { foreach (var row in _rowViews.Values) row.RefreshThumbnails(); _libraryWindow?.RefreshPosters(); _showWindow?.RefreshPosters(); RefreshInspectorPreview(); };
+        _thumbnails.Changed += () => { foreach (var row in _rowViews.Values) row.RefreshThumbnails(); _libraryWindow?.RefreshPosters(); _browser.RefreshPosters(); _showWindow?.RefreshPosters(); RefreshInspectorPreview(); };
         _blackout = Ui.Button("Blackout", () => _engine.Execute(new(ControlAction.Blackout)), "blackout");
         _blackout.HorizontalAlignment = HorizontalAlignment.Stretch;
         ToolTip.SetTip(_blackout, "Toggle blackout in the mixer (F12).");
@@ -186,9 +187,8 @@ public sealed partial class MainWindow : Window
         var root = new Grid { RowDefinitions = { new RowDefinition(TopBarHeight, GridUnitType.Pixel), new RowDefinition(GridLength.Star), new RowDefinition(44, GridUnitType.Pixel) } };
         Ui.Place(root, BuildTopBar(), 0);
 
-        const string workspaceColumns = "*,336";
         const double workspaceGap = 18;
-        var workspace = new Grid { ColumnDefinitions = new ColumnDefinitions(workspaceColumns), RowDefinitions = new RowDefinitions("0,*"),
+        var workspace = _workspace = new Grid { ColumnDefinitions = new ColumnDefinitions($"*,{NarrowInspector}"), RowDefinitions = new RowDefinitions("0,*"),
             Margin = new Thickness(20, 6, 20, 6), ColumnSpacing = workspaceGap };
         var matrix = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto") };
         Ui.Place(matrix, BuildMatrixHeader(), 0);
@@ -215,6 +215,7 @@ public sealed partial class MainWindow : Window
         var program = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 4 };
         _fps.HorizontalAlignment = HorizontalAlignment.Right;
         Ui.BarToggle(_collapseInspector, IconKind.Panel, IconRoom.IconOnly);
+        _collapseInspector.MinHeight = 28;
         AutomationProperties.SetName(_collapseInspector, "Collapse or expand the inspector");
         ToolTip.SetTip(_collapseInspector, "Hide the inspector and give its room to the matrix");
         var programHeader = Ui.Columns("Auto,*,Auto,Auto", _programHeading, _fps, BuildProgramActions(), _collapseInspector);
@@ -232,6 +233,7 @@ public sealed partial class MainWindow : Window
             new TabItem { Header = "Clip", Content = BuildClipInspector() },
             new TabItem { Header = "Effects", Content = _effectRack },
             new TabItem { Header = "Macros", Content = BuildMacroPanel() },
+            new TabItem { Header = "Media", Content = BuildMediaPanel() },
             new TabItem { Header = "Audio", Content = BuildAudioPanel() },
             new TabItem { Header = "MIDI", Content = BuildMidiPanel() },
             new TabItem { Header = "Set", Content = BuildSetInspector() }
@@ -243,6 +245,7 @@ public sealed partial class MainWindow : Window
             if (e.Source != _inspector) return;
             UpdateMatrixClipContextVisibility();
             if (_inspector.SelectedIndex == AudioTab) _ = ListAudioSources();
+            if (_inspector.SelectedIndex == MediaTab) _browser.Open();
         };
         UpdateMatrixClipContextVisibility();
         Ui.Place(side, _inspector, 0, 2);
@@ -255,11 +258,14 @@ public sealed partial class MainWindow : Window
         side.SizeChanged += (_, _) => ShareSpareHeight();
         liveCard.SizeChanged += (_, _) => ShareSpareHeight();
         Ui.Place(workspace, side, 1, 1);
+        var edge = BuildInspectorEdge(workspaceGap);
+        Ui.Place(workspace, edge, 1, 1);
+        workspace.SizeChanged += (_, _) => SetInspectorWidth(_settings.InspectorWidth ?? NarrowInspector);
         _collapseInspector.IsCheckedChanged += (_, _) =>
         {
             var collapsed = _collapseInspector.IsChecked == true;
             ToolTip.SetTip(_collapseInspector, collapsed ? "Show the inspector" : "Hide the inspector and give its room to the matrix");
-            _inspector.IsVisible = !collapsed;
+            _inspector.IsVisible = edge.IsVisible = !collapsed;
             UpdateMatrixClipContextVisibility();
             workspace.RowDefinitions[0].Height = collapsed ? GridLength.Auto : new GridLength(0);
             workspace.RowSpacing = collapsed ? 6 : 0;
@@ -430,6 +436,7 @@ public sealed partial class MainWindow : Window
             RefreshMidiFeedback();
             RefreshAudioChoices();
             RefreshLibraryDestination();
+            _browser.SetDestination(_engine.Find(_selectedLayer)!.Name);
             foreach (var row in _rowViews.Values) row.Refresh();
             var layer = _engine.Find(_selectedLayer)!;
             var clip = layer.Clips[_selectedSlot];
@@ -680,6 +687,7 @@ public sealed partial class MainWindow : Window
     private void RefreshVisibleThumbnails() => _thumbnails.SetVisible(_engine.Project.Layers
         .SelectMany(l => l.Clips.Skip(_firstVisibleSlot).Take(VisibleSlotCount)).OfType<ClipDefinition>()
         .Concat(_libraryWindow?.VisiblePosters ?? [])
+        .Concat(_browser.VisiblePosters)
         .Concat(_showWindow?.VisiblePosters ?? []));
 
     private void OnKeyDown(object? sender, KeyEventArgs args)
