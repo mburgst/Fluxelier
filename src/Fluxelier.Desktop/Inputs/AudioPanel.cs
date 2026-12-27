@@ -22,6 +22,7 @@ public sealed partial class MainWindow
     private AudioInputCapture? _audioCapture;
     private AudioBands _audioLevels;
     private double _audioPeak;
+    private readonly double[] _soundBands = new double[SoundLevels.Count];
     private long _audioTick;
     private bool _audioDrivesMacros, _listingAudio;
     private AudioSource[] _audioSources = [];
@@ -165,6 +166,8 @@ public sealed partial class MainWindow
         if (source is null)
         {
             _engine.SetMacroInputs(null);
+            _engine.SetSoundLevels(null);
+            Array.Clear(_soundBands);
             _audioDrivesMacros = false;
         }
         if (_settings.Audio.Tempo)
@@ -203,6 +206,14 @@ public sealed partial class MainWindow
         var target = sample is null ? default : new AudioBands(Level(sample.Levels.Bass), Level(sample.Levels.Mid), Level(sample.Levels.High));
         _audioLevels = _audioLevels.Smooth(target, elapsed, audio.AttackMilliseconds / 1000, audio.ReleaseMilliseconds / 1000);
         _audioPeak = Math.Max(sample?.Peak ?? 0, _audioPeak * Math.Exp(-elapsed / .25));
+        for (var band = 0; band < _soundBands.Length; band++)
+        {
+            var level = sample is null ? 0 : Level(sample.Bands[band]);
+            var speed = (level > _soundBands[band] ? audio.AttackMilliseconds : audio.ReleaseMilliseconds) / 1000;
+            _soundBands[band] = level + (_soundBands[band] - level) * Math.Exp(-elapsed / speed);
+        }
+        // Drivers of parameters hear every band. A set without such drivers does not need them.
+        _engine.SetSoundLevels(_engine.Project.Performance.Drivers.Any(driver => driver.Clock == ModulationClock.Sound) ? new([.. _soundBands]) : null);
 
         // Two bands on one macro count as the louder one.
         Dictionary<Guid, double>? inputs = null;

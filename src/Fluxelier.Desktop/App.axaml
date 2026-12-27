@@ -222,12 +222,22 @@
     <Style Selector="Button.strip.effects">
       <Setter Property="Foreground" Value="#ABC39E" />
     </Style>
-    <Style Selector="Button.strip.muted, Button.strip.muted:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.strip.muted">
       <Setter Property="Background" Value="#813D32" />
       <Setter Property="BorderBrush" Value="#F2A292" />
       <Setter Property="Foreground" Value="#FFE3DA" />
     </Style>
-    <Style Selector="Button.strip.solo, Button.strip.solo:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.strip.muted:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#813D32" />
+      <Setter Property="BorderBrush" Value="#F2A292" />
+      <Setter Property="Foreground" Value="#FFE3DA" />
+    </Style>
+    <Style Selector="Button.strip.solo">
+      <Setter Property="Background" Value="#D7AD73" />
+      <Setter Property="BorderBrush" Value="#D7AD73" />
+      <Setter Property="Foreground" Value="#181715" />
+    </Style>
+    <Style Selector="Button.strip.solo:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#D7AD73" />
       <Setter Property="BorderBrush" Value="#D7AD73" />
       <Setter Property="Foreground" Value="#181715" />

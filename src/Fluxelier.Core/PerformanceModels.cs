@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace Fluxelier.Core;
 
@@ -11,10 +12,27 @@ public sealed class PerformanceMacro
     public bool Enabled { get; set; }=true;
     public ImmutableArray<MacroBinding> Bindings { get; set; }=[];
 }
-public enum ModulationWave { Sine, Triangle, Saw, Square, Random, Drift }
-public enum ModulationClock { Beats, Seconds }
+/// <summary>Curve and Steps use the drawn shape of the driver.</summary>
+public enum ModulationWave { Sine, Triangle, Saw, Square, Random, Drift, Curve, Steps }
+/// <summary>What moves a driver: the beat, the time, the place in the running clip or the level of a sound.</summary>
+public enum ModulationClock { Beats, Seconds, Clip, Sound }
+/// <summary>Level is the whole sound. The narrow bands lie between the three wide ones.</summary>
+public enum SoundBand { Level, Bass, Mids, Highs, Sub, Kick, LowMids, Voice, HighMids, Presence, Air }
+/// <param name="Period">Length of one cycle in beats or seconds. In a clip, the share of the clip that one cycle takes.</param>
+/// <param name="Shape">The drawn shape, from the start to the end of a cycle.</param>
 public sealed record ParameterDriver(ControlTarget Target,double From=0,double To=1,ModulationWave Wave=ModulationWave.Sine,
-    ModulationClock Clock=ModulationClock.Beats,double Period=4,double Phase=0,bool Enabled=true);
+    ModulationClock Clock=ModulationClock.Beats,double Period=4,double Phase=0,bool Enabled=true,SoundBand Band=SoundBand.Bass,
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<double>? Shape=null)
+{
+    public const int ShapePoints=16;
+    public static ImmutableArray<double> Ramp { get; }=Enumerable.Range(0,ShapePoints).Select(point=>point/(ShapePoints-1d)).ToImmutableArray();
+}
+/// <summary>Levels of the sound input from 0 to 1, in the order of SoundBand.</summary>
+public sealed record SoundLevels(ImmutableArray<double> Values)
+{
+    public static int Count { get; }=Enum.GetValues<SoundBand>().Length;
+    public double At(SoundBand band)=>Values[(int)band];
+}
 public sealed record LookValue(ControlTarget Target,double Value);
 public sealed record LookSnapshot(Guid Id,string Name,ImmutableArray<LookValue> Values);
 public sealed record LookMorphSelection(Guid StartId, Guid EndId);
@@ -66,15 +84,27 @@ public static class PerformanceTargets
         ControlAction.MacroValue=>project.Performance.Macros.FirstOrDefault(m=>m.Id==t.MacroId), _=>Effect(project,t.EffectId) };
     public static bool Unit(double n)=>double.IsFinite(n) && n is >=0 and <=1;
     public static bool ValidDriver(ParameterDriver d)=>ValidShape(d.Target) && Unit(d.From) && Unit(d.To) && Enum.IsDefined(d.Wave) && Enum.IsDefined(d.Clock)
-        && double.IsFinite(d.Period) && d.Period is >=.125 and <=128 && Unit(d.Phase);
-    public static double Wave(ParameterDriver d,double beat,double seconds)
+        && double.IsFinite(d.Period) && d.Period is >=.0625 and <=128 && Unit(d.Phase) && Enum.IsDefined(d.Band)
+        && (d.Shape is { } shape ? !shape.IsDefault && shape.Length==ParameterDriver.ShapePoints && shape.All(Unit) : d.Wave is not (ModulationWave.Curve or ModulationWave.Steps));
+    public static double Wave(ParameterDriver d,double beat,double seconds)=>
+        d.From+(d.To-d.From)*Level(d,(d.Clock==ModulationClock.Beats ? beat : seconds)/d.Period);
+    /// <summary>The end of a clip belongs to its last cycle. Otherwise a rising shape would fall back for one picture.</summary>
+    internal static double ClipLevel(ParameterDriver d,double place)=>Level(d,Math.Clamp(place,0,1-1e-9)/d.Period);
+    /// <param name="turns">Cycles since the start.</param>
+    private static double Level(ParameterDriver d,double turns)
     {
-        var turns=(d.Clock==ModulationClock.Beats ? beat : seconds)/d.Period+d.Phase; var phase=turns-Math.Floor(turns);
+        turns+=d.Phase; var phase=turns-Math.Floor(turns);
         var step=(long)Math.Floor(turns);
-        var wave=d.Wave switch { ModulationWave.Sine=>(1-Math.Cos(phase*2*Math.PI))/2, ModulationWave.Triangle=>1-Math.Abs(2*phase-1), ModulationWave.Saw=>phase,
+        return d.Wave switch {
+            ModulationWave.Curve when d.Shape is { } shape=>Drawn(shape,phase*(shape.Length-1)),
+            ModulationWave.Steps when d.Shape is { } steps=>steps[Math.Min(steps.Length-1,(int)(phase*steps.Length))], ModulationWave.Sine=>(1-Math.Cos(phase*2*Math.PI))/2, ModulationWave.Triangle=>1-Math.Abs(2*phase-1), ModulationWave.Saw=>phase,
             ModulationWave.Random=>RandomStep(d.Target,step),
             ModulationWave.Drift=>double.Lerp(RandomStep(d.Target,step),RandomStep(d.Target,step+1),phase*phase*(3-2*phase)), _=>phase<.5 ? 1d : 0d };
-        return d.From+(d.To-d.From)*wave;
+    }
+    private static double Drawn(ImmutableArray<double> shape,double place)
+    {
+        var left=Math.Min(shape.Length-2,(int)place);
+        return double.Lerp(shape[left],shape[left+1],Math.Clamp(place-left,0,1));
     }
     /// <summary>The same step always has the same value, so the preview and every output agree. Each target has its own sequence.</summary>
     private static double RandomStep(ControlTarget target,long step)
