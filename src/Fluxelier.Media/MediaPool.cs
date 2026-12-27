@@ -87,7 +87,7 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         var now = project.Mode == SetMode.Presentation ? Stopwatch.GetTimestamp() : 0;
         foreach(var id in _prepared.Keys.ToArray())if(_prepared[id] is { Source:null } pending &&
             pending.Target.Clip.Kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif && FfmpegPath is not null && HasCleanupRoom &&
-            (project.Mode == SetMode.Vj || pending.Revision.Exists && TryReservePlaylistPreparation(id, now)))
+            (project.Mode == SetMode.Vj && !pending.Autopilot || pending.Revision.Exists && TryReservePlaylistPreparation(id, now)))
             _prepared[id]=pending with { Source=Create(pending.Target.Clip,project.Resolution,true,project.Mode, id) };
         _retiring.RemoveAll(r=>r.Completion.IsCompletedSuccessfully);
         SynchronizeLiveCaptures(project);
@@ -137,7 +137,10 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         foreach(var target in targets) {
             RemoveLoop(target.Layer.Id);
             if(_sources.TryGetValue(target.Layer.Id,out var live))live.Source.HoldLoopBoundary(false);
-            if(_prepared.TryGetValue(target.Layer.Id,out var old) && old.Current(project) && ReferenceEquals(old.Target.Clip,target.Clip))continue;
+            if(_prepared.TryGetValue(target.Layer.Id,out var old) && old.Current(project) && ReferenceEquals(old.Target.Clip,target.Clip)) {
+                _prepared[target.Layer.Id]=old with { Autopilot=false };
+                continue;
+            }
             RemovePrepared(target.Layer.Id);
             FfmpegFrameSource? source=null;
             if(target.Clip.Kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif && FfmpegPath is not null && HasCleanupRoom)source=Create(target.Clip,project.Resolution,true);
@@ -237,7 +240,7 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         foreach (var entry in _liveLayers.Values) entry.UpdatePause();
         AdvanceHandCutout(engine.Project);
         if(FfmpegPath is not null && (engine.Project.Layers.Any(l=>l.ActiveClip?.Kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif && !_sources.ContainsKey(l.Id)) ||
-            _prepared.Values.Any(p=>p.Source is null && p.Target.Clip.Kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif)))
+            _prepared.Values.Any(p=>p is { Source: null, Autopilot: false } && IsDecoded(p.Target.Clip.Kind))))
             Synchronize(engine.Project);
         AdvancePersonMatte(engine.Project);
         foreach(var entry in _sources.Values)
@@ -246,6 +249,7 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
         foreach (var outgoing in _outgoing.Values) ApplySpeedRamp(outgoing.Entry);
         foreach (var entry in _sources.Values.Where(e => e.Source.Ended && e.Clip.Playback.Mode == ClipPlayMode.OnceClear && !e.Layer.Paused).ToArray())
             engine.CompleteClipPlayback(entry.Layer.Id,entry.Clip.Id,entry.Revision);
+        AdvanceAutopilot(engine);
     }
 
     private static void ApplySpeedRamp(PlaybackSource entry)
@@ -349,6 +353,8 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     {
         private readonly SourceFileCheck? _files = Target.Clip.Kind == SourceKind.Generator ? null
             : new(Target.Clip.Source, Revision, Target.Clip.Source, Revision);
+        /// <summary>Prepared for the next automatic change. A cue that needs the decoder replaces it.</summary>
+        public bool Autopilot { get; init; }
         public bool AppearsCurrent(MixerProject project) => Target.IsCurrent(project) && _files?.HaveChanged() != true;
         public bool Current(MixerProject project) => Target.IsCurrent(project) && Revision==FileRevision.For(Target.Clip) &&
             (Source is null || Source.InputPath == DecodePath(project,Target.Clip));

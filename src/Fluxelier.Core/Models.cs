@@ -9,7 +9,7 @@ public enum SourceKind { Generator, Image, Video, Gif, Shader, LiveCapture, Spou
 public enum BlendMode { Normal, Add, Multiply, Screen, Darken, Lighten, Overlay, SoftLight, HardLight,
     ColorDodge, ColorBurn, LinearBurn, LinearLight, VividLight, PinLight, HardMix, Difference, Exclusion,
     Subtract, Divide, Hue, Saturation, Color, Luminosity }
-public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph }
+public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph, Autopilot, AutopilotNext }
 public enum MidiMessageKind { Note, ControlChange }
 public enum ChangeKind { Structure, Playback, Parameter, Mapping, Effects, Bank, Library, Transport, ClipPlayback, PlaybackCompleted, Presentation, Performance, ShowConfiguration, Preparation, OutputConfiguration, MatrixGroups, PlaylistConfiguration, PlaylistStatus, LookMorphValues }
 public enum MediaResolution { Preview360, HD720, FullHD1080, UltraHD2160 }
@@ -37,6 +37,9 @@ public sealed record ClipDefinition
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NodePatch? Patch { get; internal set; }
     public double? PosterSeconds { get; set; }
+    /// <summary>The autopilot never launches this clip by itself.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SkipAutopilot { get; set; }
     public List<EffectDefinition> Effects { get; set; } = [];
     public bool EffectsEnabled { get; set; } = true;
     public string? OriginUrl { get; set; }
@@ -58,6 +61,11 @@ public sealed class LayerState
     public Guid? GroupId { get; set; }
     public double TransitionSeconds { get; set; }
     public PlaylistSettings Playlist { get; set; } = new();
+    /// <summary>Without a plan of its own the layer follows the autopilot of the set.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AutopilotPlan? Autopilot { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SkipAutopilot { get; set; }
     [JsonIgnore] public ClipTransition? Transition { get; internal set; }
     public List<ClipDefinition?> Clips { get; set; } = [];
     public int? ActiveSlot { get; set; }
@@ -103,7 +111,7 @@ public sealed class LayerState
 
 public sealed class MixerProject
 {
-    public const int CurrentVersion = 45;
+    public const int CurrentVersion = 46;
     public const int SlotsPerBank = 8;
     public int Version { get; set; } = CurrentVersion;
     public string Name { get; set; } = "Untitled session";
@@ -124,6 +132,7 @@ public sealed class MixerProject
         ImmutableDictionary<string, LiveInputCorrection>.Empty;
     public PerformanceState Performance { get; set; } = new();
     public ShowState Show { get; set; } = new();
+    public AutopilotSettings Autopilot { get; set; } = AutopilotSettings.Default;
     public OutputConfiguration Outputs { get; set; } = new();
     public ImmutableArray<MatrixColumnGroup> MatrixGroups { get; set; } = [];
     public ImmutableArray<MatrixAreaGroup> MatrixAreaGroups { get; set; } = [];

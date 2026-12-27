@@ -88,6 +88,7 @@ public sealed class CueLaunchPlan(MixerProject project,ShowCue cue,ImmutableArra
     public ShowCue Cue { get; }=cue;
     public ImmutableArray<PreparedClipTarget> Clips { get; }=clips;
     public LookSnapshot? Look { get; }=look;
+    public bool Uses(LayerState layer)=>Clips.Any(target=>ReferenceEquals(target.Layer,layer));
     public bool IsCurrent(MixerEngine engine)=>ReferenceEquals(engine.Project,project) && project.Show.Cues.Any(c=>ReferenceEquals(c,Cue)) &&
         Clips.All(c=>c.IsCurrent(project)) && (Look is null || project.Performance.Looks.Any(l=>ReferenceEquals(l,Look)) &&
             Look.Values.All(v=>PerformanceTargets.Available(project,v.Target,true)));

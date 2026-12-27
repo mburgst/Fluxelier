@@ -94,7 +94,7 @@ public sealed partial class MixerEngine
                 return;
             case ControlAction.StopLayer when layer is not null && value > 0:
                 if (Project.Mode == SetMode.Presentation) { StopPlaylist(layer); return; }
-                CancelCue(); _queued.Remove(layer.Id); layer.ActiveSlot = null; layer.Transition=null; break;
+                CancelCue(); _queued.Remove(layer.Id); layer.ActiveSlot = null; layer.Transition=null; SuspendAutopilot(layer); break;
             case ControlAction.Crossfade: TakeManual(target); Project.Show.Crossfade=value; break;
             case ControlAction.LookMorph when target == LookMorphMidiTarget: SetLookMorphPosition(value); return;
             case ControlAction.StartLookMorph when value > 0 && IsGlobalMidiTarget(target): StartLookMorph(); return;
@@ -109,6 +109,8 @@ public sealed partial class MixerEngine
             case ControlAction.SyncBeat when value > 0: SynchronizeBeat(); return;
             case ControlAction.LaunchColumn when value > 0: LaunchColumn(target.Slot); return;
             case ControlAction.CancelQueued when value > 0: CancelQueuedLaunches(); return;
+            case ControlAction.Autopilot when value > 0: SetAutopilotRunning(!AutopilotRunning); return;
+            case ControlAction.AutopilotNext when value > 0: AdvanceAutopilotNow(); return;
             case ControlAction.PreviousBank when value > 0: SetSlotBank(Project.SlotBank-1); return;
             case ControlAction.NextBank when value > 0: SetSlotBank(Project.SlotBank+1); return;
             case ControlAction.LayerOpacity when layer is not null: TakeManual(target); layer.Opacity = value; break;
@@ -187,6 +189,7 @@ public sealed partial class MixerEngine
         StopGesture();
         ResetShow();
         _queued.Clear();
+        ResetAutopilot();
         _playlists.Clear();
         foreach (var layer in Project.Layers)
         {
@@ -239,7 +242,8 @@ public sealed partial class MixerEngine
         var value = binding.Minimum + normalized * (binding.Maximum - binding.Minimum);
         var beatPreset = IsSelectedClipBeatPreset(binding.Target.Action);
         if (startMorph || message.Kind == MidiMessageKind.ControlChange && (beatPreset || binding.Target.Action is
-            ControlAction.LaunchClip or ControlAction.StopLayer or ControlAction.Blackout or ControlAction.PauseLayer or ControlAction.EffectEnabled or ControlAction.TapTempo or ControlAction.LaunchColumn or ControlAction.CancelQueued or ControlAction.SyncBeat or ControlAction.PreviousBank or ControlAction.NextBank or ControlAction.CueGo or ControlAction.CueNext or ControlAction.CuePrevious))
+            ControlAction.LaunchClip or ControlAction.StopLayer or ControlAction.Blackout or ControlAction.PauseLayer or ControlAction.EffectEnabled or ControlAction.TapTempo or ControlAction.LaunchColumn or ControlAction.CancelQueued or ControlAction.SyncBeat or ControlAction.PreviousBank or ControlAction.NextBank or ControlAction.CueGo or ControlAction.CueNext or ControlAction.CuePrevious or
+            ControlAction.Autopilot or ControlAction.AutopilotNext))
         {
             // Button mappings fire once per press. Note velocity is independent of the CC threshold.
             var key = (message.Device, message.Kind, message.Channel, message.Number);
@@ -284,6 +288,7 @@ public sealed partial class MixerEngine
         StopGesture();
         ResetMidiInput();
         ResetTransport();
+        ResetAutopilot();
         RestoreLookMorphPair();
         ClearHistory();
         Changed?.Invoke(ChangeKind.Structure);

@@ -101,7 +101,9 @@ public sealed partial class MixerEngine
     private void MoveBeat(Action move)
     {
         if(_follow?.Action.Clock==CueFollowClock.Beats)CancelCue();
+        var before = Transport.Position;
         move();
+        MoveAutopilot(Transport.Position - before);
         var next = Transport.NextBoundary(Project.LaunchQuantization);
         foreach (var id in _queued.Keys.ToArray()) _queued[id] = _queued[id] with { Beat = next };
         if(_pendingCue is { } cue)_pendingCue=(cue.Plan,next);
@@ -124,6 +126,7 @@ public sealed partial class MixerEngine
             if (Project.LaunchQuantization == LaunchQuantization.Immediate)
             {
                 _queued.Remove(layer.Id); StartLayer(layer,clip,instant);
+                if (fromColumn) MarkColumn(layer.ActiveSlot!.Value);
             }
             else _queued[layer.Id] = new(layer.Id,clip.Id,next,fromColumn);
         }
@@ -143,6 +146,7 @@ public sealed partial class MixerEngine
             if (Find(pending.LayerId) is not { } layer) continue;
             var slot = layer.Clips.FindIndex(c => c?.Id == pending.ClipId); if (slot < 0) continue;
             StartLayer(layer,layer.Clips[slot]!,instant); launched = true;
+            if (pending.FromColumn) MarkColumn(slot);
         }
         if (launched) Changed?.Invoke(ChangeKind.Playback);
         else if (removed) Changed?.Invoke(ChangeKind.Transport);

@@ -117,6 +117,8 @@ public static class ProjectStorage
         {
             if (project.Version < 19) layer.Playlist = new();
             if (layer.Playlist is null || !layer.Playlist.IsValid) throw new InvalidDataException("Invalid playlist defaults.");
+            if (project.Version < 46) (layer.Autopilot, layer.SkipAutopilot) = (null, false);
+            else if (layer.Autopilot is { IsValid: false }) throw new InvalidDataException("Invalid layer autopilot.");
             if(project.Version<10) layer.IgnoreColumnLaunch=false;
             if (layer.Clips is null || layer.Clips.Count < limits.SlotsPerLayer) throw new InvalidDataException("Invalid clip count.");
             if (layer.Clips.Count > limits.MaxSlotsPerLayer)
@@ -145,6 +147,7 @@ public static class ProjectStorage
             foreach (var clip in layer.Clips.OfType<ClipDefinition>())
             {
                 if (project.Version < 19) clip.Slide = null;
+                if (project.Version < 46) clip.SkipAutopilot = false;
                 if (clip.Framing is { } framing && (project.Version < 28 || framing.Travel is not null && project.Version < 29 ||
                     !ClipFraming.Supports(clip.Kind) || !framing.IsValid))
                     throw new InvalidDataException("Invalid clip source framing.");
@@ -217,6 +220,8 @@ public static class ProjectStorage
             }
             layer.Blend = BlendMode.Normal;
         }
+        if (project.Version < 46) project.Autopilot = AutopilotSettings.Default;
+        else if (project.Autopilot is not { IsValid: true }) throw new InvalidDataException("Invalid autopilot settings.");
         if(project.Version<12) {
             project.Show=new();
             foreach(var layer in project.Layers) { layer.GroupId=null; layer.TransitionSeconds=0; }

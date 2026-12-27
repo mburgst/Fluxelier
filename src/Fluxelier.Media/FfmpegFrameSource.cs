@@ -13,7 +13,7 @@ public sealed class FfmpegFrameSource : IDisposable
     private CancellationTokenSource? _runStop;
     private Process? _process;
     private bool _disposed;
-    private volatile bool _paused, _ended, _holdLoopBoundary, _atLoopBoundary;
+    private volatile bool _paused, _ended, _holdLoopBoundary, _atLoopBoundary, _backwards;
     private long _passFrames, _completedLoopPasses, _preparedPasses;
     private MediaTimeline? _mediaTimeline;
     private sealed record BeatRun(BeatLoopClock Clock, long FirstPass);
@@ -28,6 +28,7 @@ public sealed class FfmpegFrameSource : IDisposable
     private long _framesDiscarded;
     private double _mediaPosition;
     private double _sourceSeconds = double.NaN;
+    private Task<double?>? _fileSeconds;
     public double MediaPositionSeconds=>Volatile.Read(ref _mediaPosition);
     internal double SourceSeconds => Volatile.Read(ref _sourceSeconds);
     internal void SetEffectiveSpeed(double speed) => Volatile.Write(ref _speed,speed);
@@ -79,6 +80,42 @@ public sealed class FfmpegFrameSource : IDisposable
         Completion=startAfter ?? Task.CompletedTask;
         StartRun();
     }
+    /// <summary>
+    /// Time until the running pass ends, at the present speed. Null before the first frame and as long as the length of a file
+    /// without an Out point is still being read.
+    /// </summary>
+    internal ClipPassTime? ReadPassTime()
+    {
+        var playback = Playback;
+        if (FramesPublished == 0) return null;
+        if (playback.LoopBeats is not null)
+        {
+            if (Volatile.Read(ref _beatRun) is not { } run) return null;
+            var (passes, rate) = run.Clock.Read();
+            return new((Math.Floor(passes) + 1 - passes) / rate, 1 / rate);
+        }
+        if ((playback.OutSeconds ?? FileSeconds()) is not { } end || end <= playback.InSeconds) return null;
+        var position = SourceSeconds;
+        // FFmpeg repeats a whole file in one run, which only counts the total time.
+        if (double.IsNaN(position)) position = MediaPositionSeconds % end;
+        var speed = Volatile.Read(ref _speed);
+        return new(Math.Max(0, _backwards ? position - playback.InSeconds : end - position) / speed, (end - playback.InSeconds) / speed);
+    }
+
+    private double? FileSeconds()
+    {
+        if (_fileSeconds is null)
+        {
+            var stop = _stop.Token;
+            _fileSeconds = Task.Run(async () =>
+            {
+                try { return (await MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), stop)).DurationSeconds; }
+                catch (Exception) { return null; } // Playback does not depend on the length.
+            });
+        }
+        return _fileSeconds.IsCompletedSuccessfully ? _fileSeconds.Result : null;
+    }
+
     public void SetPaused(bool paused)
     {
         if (_paused == paused) return;
@@ -451,6 +488,7 @@ public sealed class FfmpegFrameSource : IDisposable
                         var seconds = backwards ? Math.Max(startSeconds,stopSeconds!.Value-passFrames*frameInterval) :
                             startSeconds+(passFrames-1)*frameInterval;
                         Volatile.Write(ref _sourceSeconds,nativeLoop ? double.NaN : seconds);
+                        _backwards = backwards;
                         Interlocked.Exchange(ref _passFrames,passFrames);
                         Interlocked.Exchange(ref _framesPublished,published);
                         if(published==1) Interlocked.Exchange(ref _firstFrameTicks,Stopwatch.GetTimestamp()-requested);

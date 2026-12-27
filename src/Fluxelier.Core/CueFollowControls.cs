@@ -38,6 +38,7 @@ public sealed partial class MixerEngine
     {
         private readonly long[] _revisions=origin.Clips.Select(t=>t.Layer.PlaybackRevision).ToArray();
         public CueLaunchPlan Target { get; }=target;
+        public bool Uses(LayerState layer)=>origin.Uses(layer) || Target.Uses(layer);
         public CueFollow Action { get; }=action;
         public double Due { get; }=due;
         public bool IsCurrent(MixerEngine engine)=>origin.IsCurrent(engine) && Target.IsCurrent(engine) &&
