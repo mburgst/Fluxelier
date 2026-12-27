@@ -162,19 +162,19 @@ public sealed partial class MainWindow : Window
         Opened += (_, _) =>
         {
             if (Program.SmokeReport is not null) _ = RunSmokeTest(Program.SmokeReport);
-            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); else StartAudio();
+            else { RefreshMidi(); if (Program.NodeOptions is { } options) StartNodeInstance(options); else { StartAudio(); ApplyLeds(save: false); }
                 // A question about an old snapshot would stop the unattended start. The snapshots stay in Save ▾ → Recovery.
                 var unattended = _settings.Unattended.Enabled && Program.NodeOptions is null;
                 _ = InitializeRecovery(ask: !unattended);
                 if (unattended) _ = BeginUnattendedStart(); }
         };
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
-        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
+        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseLeds(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
         Closed += (_,_) => _performanceWindow?.Close();
         Closed += (_,_) => _showWindow?.Close();
         Closed += (_,_) => _oscWindow?.Close();
-        Closed += (_, _) => { _remoteWindow?.Close(); _unattendedWindow?.Close(); };
+        Closed += (_, _) => { _remoteWindow?.Close(); _unattendedWindow?.Close(); _ledWindow?.Close(); };
         Screens.Changed += (_, _) => PlaceMissingOutputs();
         Closed += (_,_) => _beatLooper?.Close();
         Closed += (_,_) => _playlistsWindow?.Close();

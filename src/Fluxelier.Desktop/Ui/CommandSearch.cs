@@ -184,6 +184,7 @@ public sealed partial class MainWindow
         Add("Output", "Close all outputs", CloseOutputs, when: OpenOutputs().Any());
         Add("Output", "Virtual camera output…", OpenVirtualCamera, words: "teams obs webcam");
         Add("Output", "Spout I/O…", OpenSpoutIo, words: "resolume touchdesigner texture");
+        Add("Output", "LED lamps…", OpenLeds, words: "wled ddp artnet art-net strip matrix pixels lights");
         Add("Output", "Program scopes…", OpenProgramScopes, words: "waveform histogram levels");
 
         Add("Set", "Save session", () => _ = SaveProject(), "Ctrl+S");

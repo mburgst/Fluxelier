@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -230,6 +232,40 @@ public sealed partial class MainWindow
         SmokeKey(_commandSearch.Query, Key.Escape);
         Check(!_commandSearch.IsVisible && _engine.Project.Blackout == blackout, "Esc closes the search and leaves the picture alone");
 
+        // Lamps: a controller on this computer receives what Program shows.
+        _engine.StopAll();
+        _engine.SetLayerTransition(bottom.Id, 0);
+        _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 0));
+        using var controller = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        _ledPortForTest = ((IPEndPoint)controller.Client.LocalEndPoint!).Port;
+        async Task<bool> Lamps(byte red, byte green, byte blue)
+        {
+            using var limit = new CancellationTokenSource(10000);
+            while (!limit.IsCancellationRequested)
+            {
+                var packet = (await controller.ReceiveAsync(limit.Token)).Buffer;
+                if (packet.Length == DdpPacket.HeaderBytes + 12 && packet[10..].Chunk(3).All(lamp => Math.Abs(lamp[0] - red) < 12 && Math.Abs(lamp[1] - green) < 12 && Math.Abs(lamp[2] - blue) < 12)) return true;
+            }
+            return false;
+        }
+        OpenLeds();
+        var lamps = _ledWindow!;
+        SmokeClick(lamps.Add);
+        Check(lamps.Problem?.Contains("IP address") == true, "The lamp window asks for an address first", lamps.Problem);
+        lamps.Address.Text = "127.0.0.1";
+        lamps.Columns.Value = 4;
+        lamps.EnabledBox.IsChecked = true;
+        Check(lamps.Problem == "" && LedOutput is not null && await Lamps(255, 0, 0), "Lamps show Program", lamps.Problem);
+        await SmokeCapture(lamps, Path.Combine(directory, "led-lamps.png"));
+        checks["Lamps screenshot"] = "led-lamps.png";
+        _engine.Execute(new(ControlAction.Blackout));
+        Check(await Lamps(0, 0, 0), "Blackout turns the lamps dark");
+        _engine.Execute(new(ControlAction.Blackout));
+        Check(await Lamps(255, 0, 0), "They come back after the blackout");
+        lamps.EnabledBox.IsChecked = false;
+        Check(LedOutput is null && await Lamps(0, 0, 0), "They go out when the output ends");
+        lamps.Close();
+        Leds.Fixtures.Clear();
         _engine.StopAll();
     }
 }

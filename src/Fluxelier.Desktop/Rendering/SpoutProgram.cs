@@ -11,10 +11,12 @@ public sealed partial class MixerSurface
     private (int Width, int Height) _programExportTargetSize;
     private (int Width, int Height) _programExportDrawSize;
 
-    private void RenderProgramExports(SpoutOutput? spout, VirtualCameraOutput? camera, ProgramRecorder? recorder, StillRequest? still,
+    private void RenderProgramExports(SpoutOutput? spout, VirtualCameraOutput? camera, ProgramRecorder? recorder, StillRequest? still, LedOutput? leds,
         uint canvas, int exportWidth, int exportHeight)
     {
-        if (recorder is null) ReleaseRecordingReadbacks();
+        if (recorder is null) ReleaseReadbacks(_recordingReadbacks);
+        if (leds is null) ReleaseReadbacks(_ledReadbacks);
+        else if (exportHeight < leds.Height) (exportWidth, exportHeight) = (leds.Width, leds.Height);
         if (exportHeight == 0)
         {
             ReleaseProgramExportTarget();
@@ -37,7 +39,8 @@ public sealed partial class MixerSurface
             camera.Sample(pixels => ReadProgramFrame(canvas, VirtualCameraOutput.Width, VirtualCameraOutput.Height,
                 exportWidth, exportHeight, pixels));
         }
-        if (recorder is not null) RecordProgram(recorder, canvas, exportWidth, exportHeight);
+        if (recorder is not null) ReadProgram(_recordingReadbacks, recorder, canvas, exportWidth, exportHeight);
+        if (leds is not null) ReadProgram(_ledReadbacks, leds, canvas, exportWidth, exportHeight);
         if (still is not null) CompleteStill(still, canvas, exportWidth, exportHeight);
     }
 
