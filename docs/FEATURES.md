@@ -42,6 +42,18 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 
 ## Feature overview
 
+- **Autopilot.** **Autopilot** below the matrix changes the clips of all layers by itself: after beats, after a time or at the end of a clip, in shuffled, random or fixed order, per layer or for whole columns. A launch by hand always wins. Each row counts down to its next clip. [Autopilot](AUTOPILOT.md)
+- **Schedule.** Slides and whole feeds can be limited to weekdays, times and dates. [Schedule](UNATTENDED.md#schedule-for-slides-and-feeds)
+- **Unattended start.** Fluxelier opens a set at every start, puts the outputs on their screens and plays. It can start with Windows and starts again after a crash. While an output is open, Windows keeps the screens on. [Running without an operator](UNATTENDED.md)
+- **Phone remote control.** A phone scans a code and controls clips, faders, cues and feeds in its browser, inside your network and with signed commands. [Phone remote control](REMOTE_CONTROL.md)
+- **LED lamps.** Strips and matrices with WLED or an Art-Net controller show a part of Program. [LED lamps](LED_LAMPS.md)
+- **Several feeds on one computer.** Every feed can have its own output window. **▾** next to **Open output** lists them. [Presentation mode](PRESENTATION.md)
+- **20 transitions** for the layers of a VJ set and for playlists: dissolves, wipes, movements and patterns. [Transitions](SHOW_PLAYBACK.md#transitions)
+- **Adjustment clips.** **New adjustment clip** in the menu of an empty tile creates a clip whose effects change everything below its layer. [Adjustment clips](EFFECTS.md#adjustment-clips)
+- **Start behavior and solo.** Clips play when launched, run while they are held, or start and stop with the same press. **S** shows single layers. [How a clip starts](CLIP_MATRIX.md#how-a-clip-starts)
+- **Keys as controllers.** **1** to **8** launch columns, the row below launches the clips of the selected layer, and every MIDI Learn accepts a key as well. [Keys](MIDI_CONTROL.md#keys-of-the-computer)
+- **Command search.** **Ctrl+K** finds commands, cues and recent sets by any part of their name, in any order.
+
 - **Spout input and output.** Under **Inputs ▾ → Spout I/O…**, place external senders as VJ clips or send Program with effects, master fader and blackout over Spout in 720p/1080p. [Usage and limits](SPOUT_DEPTH.md#spout-input-and-output-on-windows)
 - **Virtual camera.** Under **▾ next to Open output → Virtual camera output…**, provide the program mix as **Fluxelier (Windows Virtual Camera)** to Windows 11 applications such as Teams. The one-time approval of the integrated camera component is started from Fluxelier. [Usage and requirements](VIRTUAL_CAMERA.md)
 - **Depth Mask.** Under **Model depth**, softly cut out the foreground or background based on the relative depth map. The depth threshold, the transition and the side that stays visible are adjustable. [Depth mask](SPOUT_DEPTH.md#cutting-out-the-foreground-or-background)
@@ -73,7 +85,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 
 - **Photo looks and halation.** Golden Hour, Matte Editorial and Bleach Bypass are available as effects and as presets. One **Strength** control each blends in the complete look. Halation adds a red-orange fringe around bright edges and uses the same two reduced GPU targets as Bloom. [Effects and controls](EFFECTS.md#photo-looks-and-halation)
 
-- **Presentation.** With **Set → Mode → Presentation**, every matrix row becomes its own playlist. Images, videos and GIFs run from left to right and repeat the row. Slides change after a duration or at the end of the clip, with a cut, dissolve, wipe or push. During node deployment, each target instance is assigned a feed that keeps running locally after it starts. [Usage and node assignment](PRESENTATION.md)
+- **Presentation.** With **Set → Mode → Presentation**, every matrix row becomes its own playlist. Images, videos and GIFs run from left to right and repeat the row. Slides change after a duration or at the end of the clip, with one of 20 transitions. During node deployment, each target instance is assigned a feed that keeps running locally after it starts. [Usage and node assignment](PRESENTATION.md)
 - **Presentation performance.** Fluxelier staggers preloading by feed. With ANGLE on Windows, it distributes the regular presentation render jobs across groups of up to four output surfaces. For each surface, the next regular handoff waits until the previous Avalonia render pass has finished. On Windows, every active video or GIF decoder reads and paces its frames on its own thread. Simple media transitions blend both sources in one pass. On supported Windows graphics contexts, Fluxelier updates local video textures directly through Direct3D 11 and reuses matching textures after a clip change. The load test measures source frame and render intervals during playback, transitions and preloading for 1, 4 and 8 Full HD feeds. [Benchmark](PERFORMANCE_BENCHMARK.md#presentation)
 
 - **Hand cutout.** The webcam preset detects a hand locally and builds a filled shape mask from 21 hand landmarks. The rest of the camera clip stays transparent. The effect runs with bundled models and needs the Microsoft Visual C++ Redistributable for x64. [Effects](EFFECTS.md#hand-cutout)
@@ -124,7 +136,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 - **Bounded media preparation:** prepare the first frame at In in a separate paused decoder and take it over on Go without restarting the decoder. At most one additional prepared or outgoing source per layer; quick changes do not accumulate further fade branches. Shader Prepare only confirms the local source, not the GPU compilation. Loop crossfades for video/GIF and automatic cue follow actions in seconds or beats are available. Cue Prepare shares the extra decoder with the loop head; while a cue is prepared, only the normal loop stays active. [Usage, render order and limits](SHOW_PLAYBACK.md).
 
 - **Stage B – Perform:** eight named macros with fixed parameter targets and individual, invertible ranges, MIDI learn and an XY pad. **Perform** above the matrix or **Drive** on an effect control opens the new control surface.
-- **General numeric modulation:** sine, triangle, sawtooth and square in beats or seconds. Base values and effective values stay separate; manual takeover and **Resume driver** make it visible who is in control. Also for layer and master opacity, with preserved MIDI pickup and undo.
+- **General numeric modulation:** sine, triangle, sawtooth, square, random steps and a smooth random drift in beats or seconds. Base values and effective values stay separate; manual takeover and **Resume driver** make it visible who is in control. Also for layer and master opacity, with preserved MIDI pickup and undo.
 - **Selective looks and look morphing:** capture chosen values and recall them together. In the Perform tab, **Morph** blends the common values of two looks continuously with an on-screen or MIDI fader. The automatic transition from A to B over four beats can be started with a MIDI button, even while the Perform window is closed. The set stores the chosen pair and the mappings. [Usage](PERFORMANCE_CONTROLS.md#look-morphing).
 - **Gesture looper:** record a macro over 4/8/16 beats and repeat it from the next bar. [Usage and data format](PERFORMANCE_CONTROLS.md#gesture-looper).
 
@@ -203,13 +215,13 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 5. **Open output** opens the output. Move it to the desired monitor; **F11** toggles full screen, **Esc** leaves full screen there. In the main window, **F12** toggles blackout. **Esc** also toggles blackout there or first cancels a drag or cut in progress.
 6. **Save ▾ → Save session** and **Open ▾ → Open set or package…**, or **Ctrl+S/Ctrl+O**, save and load sessions. **Export portable package…** additionally copies all library media for transfer to other computers; open a `.mixpack` through **Open ▾** as well. Closing or replacing an edited session asks whether to save it.
 
-The interface is in English. The horizontal bar moves column headers and tiles together. The layers scroll vertically, the sidebar has its own scroll area. The program preview grows with the window height up to its maximum size.
+The interface is in English. The horizontal bar appears with more than eight slots and moves column headers and tiles together. The layers scroll vertically, the sidebar has its own scroll area. The program preview grows with the window height up to its maximum size.
 
 ## Beat and column launches
 
-The transport bar below the matrix keeps **BPM** (30–300), **Tap**, **Sync 1** and the launch grid on one line even at a window width of 1100 DIP. The number of queued launches is shown to the right of **Cancel queued**.
+The bar below the matrix holds **BPM** (30–300), **Tap**, **Sync 1**, the launch grid, the autopilot and the editing buttons, on one line at a window width of 1920 DIP. The number of queued launches is shown in **Cancel queued**.
 
-- **Immediate** starts at once; **Next beat** on the next beat; **Next bar · 4 beats** at the next start of a bar of four. The setting applies equally to clip clicks, columns and MIDI. Changing to Immediate launches clips that are already queued at once.
+- **Immediate** starts at once; **Next beat** on the next beat; **Next bar · 4 beats** at the next start of a bar of four. **Every 2 beats**, **Every 2 bars** and **Every 4 bars** are available as well. The setting applies equally to clip clicks, columns and MIDI. Changing to Immediate launches clips that are already queued at once.
 - **Tap** estimates the tempo from two to eight rhythmic presses and aligns the beat phase. **Sync 1** makes the current moment beat 1; running clips keep playing, queued launches wait for the next boundary of the chosen grid. The beat display also runs while clips are stopped.
 - **▶ 01 … ▶ 64** above the matrix launches the occupied cells of that column together. Empty cells let the clips already running there continue. A new column request replaces the previous queue.
 - At most one clip waits per layer. The tile shows **QUEUED** and an amber border; APC pads show the same status. The next requested clip replaces the queued one in this layer. **Cancel queued** discards all queued launches and leaves the current output unchanged.

@@ -57,12 +57,13 @@ public sealed partial class MainWindow
         var previous = clip.Framing;
         var source = clip.Source;
         var revision = _engine.PerformanceLockRevision;
-        var canvas = project.Outputs.FramingCanvasSize;
+        if (_engine.Find(layer) is not { } owner) return;
+        var canvas = project.FramingCanvas(owner);
         var dialog = new ClipFramingWindow(clip, canvas);
         AttachBlackoutShortcut(dialog);
         if (await dialog.ShowToolDialog<ClipFramingWindow.Edit?>(this) is not { } edit) return;
         var current = ReferenceEquals(project, _engine.Project) && CanEdit(revision) && clip.Source == source &&
-            clip.Framing == previous && project.Outputs.FramingCanvasSize == canvas;
+            clip.Framing == previous && project.FramingCanvas(owner) == canvas;
         SetStatus(current && _engine.SetClipFraming(layer, clip, edit.Framing)
             ? "Clip size and position applied" : "Clip, canvas or framing changed. Reopen Size & position.");
     }

@@ -151,6 +151,13 @@ public sealed class MixerProject
         return false;
     }
 
+    /// <summary>A feed for an upright screen. Output mapping brings its own canvas and decides the format while it is on.</summary>
+    public bool IsPortrait(LayerState layer) => Mode == SetMode.Presentation && !Outputs.Enabled && layer.Playlist.IsPortrait;
+
+    /// <summary>The canvas that the size, position and camera move of a clip on this layer refer to.</summary>
+    public (int Width, int Height) FramingCanvas(LayerState layer) =>
+        IsPortrait(layer) ? OutputConfiguration.ForScreen(layer.Playlist.Screen)!.FramingCanvasSize : Outputs.FramingCanvasSize;
+
     internal IEnumerable<EffectDefinition> EnumerateEffects() => MasterEffects.Concat(Show.A.Effects).Concat(Show.B.Effects)
         .Concat(Layers.SelectMany(layer => layer.Effects.Concat(layer.Clips.OfType<ClipDefinition>().SelectMany(clip => clip.Effects))));
 }

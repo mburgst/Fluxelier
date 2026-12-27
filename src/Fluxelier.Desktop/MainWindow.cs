@@ -363,7 +363,9 @@ public sealed partial class MainWindow : Window
             return;
         }
         MaintainOutputWindows();
-        if (kind is ChangeKind.Structure or ChangeKind.Playback or ChangeKind.ClipPlayback or ChangeKind.PlaybackCompleted) _media.Synchronize(_engine.Project);
+        // Output mapping and the screen of a feed decide between landscape and portrait pictures.
+        if (kind is ChangeKind.Structure or ChangeKind.Playback or ChangeKind.ClipPlayback or ChangeKind.PlaybackCompleted
+            or ChangeKind.PlaylistConfiguration or ChangeKind.OutputConfiguration) _media.Synchronize(_engine.Project);
         else if (kind == ChangeKind.Parameter) _media.SynchronizeClipTempo(_engine.Project);
         SynchronizeCuePreparation();
         if (kind is ChangeKind.ClipPlayback or ChangeKind.Presentation) RefreshVisibleThumbnails();
@@ -997,6 +999,7 @@ public sealed partial class MainWindow : Window
             }
             _clipNames[index].Foreground = clip is null ? TileSecondary : TileText;
             _clipGroupDrafts[index].IsVisible = look.Picked;
+            _clipGroupMarkers[index].Tag = look.Group;
             _clipGroupMarkers[index].IsVisible = look.Group is not null;
             if (look.Group is { } group)
             {

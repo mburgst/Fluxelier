@@ -116,7 +116,7 @@ public static class ProjectStorage
         foreach (var layer in project.Layers)
         {
             if (project.Version < 19) layer.Playlist = new();
-            else if (project.Version < 46 && layer.Playlist?.Schedule is not null) layer.Playlist = layer.Playlist with { Schedule = null };
+            else if (project.Version < 46 && layer.Playlist is { } saved) layer.Playlist = saved with { Schedule = null, Screen = FeedScreen.Landscape };
             if (layer.Playlist is null || !layer.Playlist.IsValid) throw new InvalidDataException("Invalid playlist defaults.");
             if (project.Version < 46) (layer.Autopilot, layer.SkipAutopilot, layer.Solo, layer.TransitionStyle) = (null, false, false, TransitionStyle.Dissolve);
             else if (layer.Autopilot is { IsValid: false } || !Enum.IsDefined(layer.TransitionStyle))

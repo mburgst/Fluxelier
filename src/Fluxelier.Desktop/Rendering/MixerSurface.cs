@@ -136,7 +136,15 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             var exportHeight = Math.Max(Math.Max(spout?.Height ?? 0, camera is null ? 0 : VirtualCameraOutput.Height),
                 Math.Max(recorder?.Height ?? 0, still is null ? 0 : StillHeight));
             var exportWidth = exportHeight * 16 / 9;
-            if(_outputConfig.Enabled) {
+            if (_portraitFeed)
+            {
+                // Drawn in the size of its window like a landscape picture.
+                var turned = _outputProfile is { } screen && screen.Width > screen.Height;
+                var (across, up) = exportHeight != 0 ? (exportWidth, exportHeight) : turned ? (fullHeight, fullWidth) : (fullWidth, fullHeight);
+                width = Math.Max(16, Math.Min(across, up * 9 / 16));
+                height = Math.Max(16, width * 16 / 9);
+            }
+            else if(_outputConfig.Enabled) {
                 var pixelLimit = Math.Max(RenderPixelLimit, exportWidth * exportHeight);
                 var factor=Math.Min(1,Math.Sqrt(pixelLimit/(double)(_outputConfig.CanvasWidth*_outputConfig.CanvasHeight)));
                 width=Math.Max(16,(int)Math.Round(_outputConfig.CanvasWidth*factor)); height=Math.Max(16,(int)Math.Round(_outputConfig.CanvasHeight*factor));
@@ -598,7 +606,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     {
         var project = engine.Project;
         var visible = ActivePlaylistFeed is { } feed ? engine.Find(feed) : null;
-        PresentationTextureScope? scope = visible is null ? null : new(project, visible.Id, project.Resolution);
+        PresentationTextureScope? scope = visible is null ? null : new(project, visible.Id, project.Resolution, project.IsPortrait(visible));
         var recycle = _presentationTextureScope == scope && _presentationResolver is not null && !project.Blackout &&
             visible is { ActiveClip.Kind: SourceKind.Video, Transition: null, Muted: false };
         _presentationTextureScope = scope;

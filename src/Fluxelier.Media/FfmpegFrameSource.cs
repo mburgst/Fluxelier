@@ -67,7 +67,9 @@ public sealed class FfmpegFrameSource : IDisposable
         bool measureFileFrames, double tempoBpm = 120)
     {
         _paused = paused; _settings = settings ?? new(640, 360);
-        if (_settings.Width is < 16 or > DecodeSettings.MaximumWidth || _settings.Height is < 16 or > DecodeSettings.MaximumHeight ||
+        // An upright feed swaps both sides.
+        var (shorter, longer) = _settings.Width < _settings.Height ? (_settings.Width, _settings.Height) : (_settings.Height, _settings.Width);
+        if (shorter is < 16 or > DecodeSettings.MaximumHeight || longer > DecodeSettings.MaximumWidth ||
             _settings.FramesPerSecond is < 1 or > 60)
             throw new ArgumentOutOfRangeException(nameof(settings));
         if (clip.Playback is null || !clip.Playback.IsValid) throw new ArgumentException("Invalid clip playback range.");

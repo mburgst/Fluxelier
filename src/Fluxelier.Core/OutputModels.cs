@@ -99,6 +99,15 @@ public sealed record OutputConfiguration
         }
         return true;
     }
+    private static readonly OutputConfiguration?[] Screens =
+        [null, ForPortrait(), ForPortrait(quarterTurns: 3), ForPortrait(quarterTurns: 1)];
+    private static OutputConfiguration ForPortrait(int quarterTurns = 0) => new()
+    {
+        Enabled = true, CanvasWidth = DefaultHeight, CanvasHeight = DefaultWidth,
+        Profiles = quarterTurns == 0 ? [new() { Width = DefaultHeight, Height = DefaultWidth }] : [new() { Slices = [new() { QuarterTurns = quarterTurns }] }]
+    };
+    /// <summary>The canvas of a feed for an upright screen. Its profile turns the picture if Windows treats the screen as landscape.</summary>
+    public static OutputConfiguration? ForScreen(FeedScreen screen) => Screens[(int)screen];
     public static OutputConfiguration ThreeScreens()=>new() { Enabled=true,CanvasWidth=5760,CanvasHeight=1080,
         Profiles=Enumerable.Range(0,3).Select(i=>new OutputProfile {
             Name=new[] { "Left","Center","Right" }[i],Width=i==1 ? 3840 : 1920,Height=i==1 ? 2160 : 1080,

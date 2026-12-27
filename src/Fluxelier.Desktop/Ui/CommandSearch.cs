@@ -44,7 +44,8 @@ internal sealed class CommandSearch : Border
         _results.ItemTemplate = new FuncDataTemplate<AppCommand>((command, _) => command is null ? null : Row(command));
         _empty.Margin = new Thickness(12, 8);
         Child = Ui.Stack(_query, new Panel { Children = { _results, _empty } });
-        _query.TextChanged += (_, _) => Filter();
+        // TextChanged arrives later. Enter could then still run a command of the previous list.
+        _query.PropertyChanged += (_, change) => { if (change.Property == TextBox.TextProperty) Filter(); };
         _results.PointerReleased += (_, args) => { if (args.InitialPressMouseButton == MouseButton.Left) RunSelected(); };
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, (_, args) => args.Handled |= IsVisible, RoutingStrategies.Bubble);

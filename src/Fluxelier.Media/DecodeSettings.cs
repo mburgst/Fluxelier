@@ -22,6 +22,9 @@ public sealed record DecodeSettings(int Width, int Height, int FramesPerSecond =
             { ScaleWholeSource = true };
     }
 
+    internal static DecodeSettings For(MediaResolution resolution, bool portrait) =>
+        For(resolution) is var settings && portrait ? settings with { Width = settings.Height, Height = settings.Width } : settings;
+
     public static DecodeSettings For(MediaResolution resolution) => resolution switch
     {
         MediaResolution.HD720 => new(1280, 720),

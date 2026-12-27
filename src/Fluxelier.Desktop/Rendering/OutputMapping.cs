@@ -43,6 +43,9 @@ public sealed partial class MixerSurface
         }
     }
     public int RenderPixelLimit { get; set; }=OutputConfiguration.MaxPixels;
+    /// <summary>This picture goes to a screen that can hang upright. Previews always show it the way the audience sees it.</summary>
+    internal bool FillsScreen { get; init; }
+    private bool _portraitFeed;
     private OutputConfiguration _outputConfig=new();
     private OutputProfile? _outputProfile;
     private bool _missingOutput;
@@ -64,10 +67,16 @@ public sealed partial class MixerSurface
     private void ReadOutputConfiguration()
     {
         _outputConfig = OutputOverride ?? engine.Project.Outputs;
+        var portrait = !_outputConfig.Enabled && ActivePlaylistFeed is { } feed && engine.Find(feed) is { } owner
+            ? OutputConfiguration.ForScreen(owner.Playlist.Screen) : null;
+        _portraitFeed = portrait is not null;
+        _outputConfig = portrait ?? _outputConfig;
         if (ReferenceEquals(_mappedConfiguration, _outputConfig) && _mappedProfile == OutputProfileId) return;
 
-        _outputProfile = _outputConfig.Enabled && OutputProfileId is { } id ? _outputConfig.Profiles.FirstOrDefault(p => p.Id == id) : null;
-        _missingOutput = _outputConfig.Enabled && OutputProfileId is not null && _outputProfile is null;
+        // Every upright canvas has one profile. It turns the picture, which only the window for the screen needs.
+        _outputProfile = _portraitFeed ? FillsScreen ? _outputConfig.Profiles[0] : null :
+            _outputConfig.Enabled && OutputProfileId is { } id ? _outputConfig.Profiles.FirstOrDefault(p => p.Id == id) : null;
+        _missingOutput = !_portraitFeed && _outputConfig.Enabled && OutputProfileId is not null && _outputProfile is null;
         _outputAspect = (_outputProfile?.Width ?? _outputConfig.CanvasWidth) / (double)(_outputProfile?.Height ?? _outputConfig.CanvasHeight);
         _calibration = _outputProfile?.Calibration ?? NeutralCalibration;
         _hasColorCorrection = _calibration.Red != 1 || _calibration.Green != 1 || _calibration.Blue != 1 || _calibration.Gamma != 1;

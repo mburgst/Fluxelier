@@ -12,6 +12,8 @@ internal sealed class PlaylistWindow : Window
     private readonly MixerProject _project;
     private readonly ComboBox _feeds = new() { Name = "PlaylistFeed", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ListBox _slides = new() { Name = "PlaylistSlides", MinHeight = 96, MaxHeight = 270 };
+    private readonly ComboBox _screen = new() { Name = "FeedScreen", ItemsSource = new[] { "Landscape", "Portrait", "Portrait · turned right", "Portrait · turned left" }, MinHeight = 40 };
+    private readonly TextBlock _screenHelp = Ui.Help("");
     private readonly ComboBox _advance = new() { Name = "SlideAdvance", MinHeight = 40 };
     private readonly ComboBox _fade = new() { Name = "FeedTransition", ItemsSource = TransitionNames, MinHeight = 40, MaxDropDownHeight = 420 };
     private readonly ComboBox _slideFade = new() { Name = "SlideTransition", ItemsSource = new[] { "Feed default" }.Concat(TransitionNames).ToArray(), MinHeight = 40, MaxDropDownHeight = 420 };
@@ -60,7 +62,7 @@ internal sealed class PlaylistWindow : Window
             Ui.Card(Ui.Stack(Field("Feed", _feeds), _runtime, Buttons(_play, _pause, _stop), Buttons(_output)), 12),
             Ui.Card(Ui.Stack(Ui.Text("Playlist order", 15, bold:true), Ui.Help("Arrange slides in the matrix from left to right."), _slides, Buttons(_playSlide)), 12));
         var settingsColumn = Ui.Stack(
-            Ui.Card(Ui.Stack(Ui.Text("Feed defaults", 15, bold:true), Field("Still duration (s)", _stillSeconds),
+            Ui.Card(Ui.Stack(Ui.Text("Feed defaults", 15, bold:true), Field("Screen", _screen), _screenHelp, Field("Still duration (s)", _stillSeconds),
                 Field("Transition", _fade), Field("Transition duration (s)", _fadeSeconds), _feedSchedule, Buttons(_applyFeed)), 12),
             Ui.Card(Ui.Stack(Ui.Text("Selected slide", 15, bold:true), Field("Advance", _advance), Field("Duration (s)", _slideSeconds),
                 Field("Transition into this slide", _slideFade), _overrideFadeLength, _slideFadeSeconds, _slideSchedule, Buttons(_applySlide)), 12));
@@ -75,6 +77,7 @@ internal sealed class PlaylistWindow : Window
         _feeds.SelectionChanged += (_, _) => { if (!_refreshing) RefreshSlides(); };
         _slides.SelectionChanged += (_, _) => { if (!_refreshing) ReadSlideFields(); };
         _advance.SelectionChanged += (_, _) => RefreshButtons();
+        _screen.SelectionChanged += (_, _) => RefreshScreenHelp();
         _overrideFadeLength.IsCheckedChanged += (_, _) => RefreshButtons();
         _engine.Changed += OnEngineChanged;
         _engine.PerformanceLockChanged += RefreshButtons;
@@ -135,11 +138,13 @@ internal sealed class PlaylistWindow : Window
         _slides.ItemsSource = clips;
         _slides.SelectedIndex = clips.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(clips, c => c.Clip.Id == selected));
         var defaults = feed?.Playlist ?? PlaylistSettings.Default;
+        _screen.SelectedIndex = (int)defaults.Screen;
         _stillSeconds.Value = (decimal)defaults.StillSeconds;
         _fade.SelectedIndex = StyleIndex(defaults.Transition);
         _fadeSeconds.Value = (decimal)defaults.TransitionSeconds;
         _feedSchedule.Show(defaults.Schedule);
         _refreshing = false;
+        RefreshScreenHelp();
         ReadSlideFields();
         RefreshRuntime();
     }
@@ -182,9 +187,22 @@ internal sealed class PlaylistWindow : Window
         _pause.Content = Feed?.Paused == true ? "Resume" : "Pause";
         _stop.IsEnabled = state.Phase != PlaylistPhase.Stopped;
         _applyFeed.IsEnabled = _stillSeconds.IsEnabled = _fade.IsEnabled = _fadeSeconds.IsEnabled = _feedSchedule.IsEnabled = editable;
+        _screen.IsEnabled = editable && !_project.Outputs.Enabled;
         _applySlide.IsEnabled = _advance.IsEnabled = _slideFade.IsEnabled = _overrideFadeLength.IsEnabled = _slideSchedule.IsEnabled = slideEditable;
         _slideSeconds.IsEnabled = slideEditable && _advance.SelectedIndex == (int)PlaylistAdvance.Timed;
         _slideFadeSeconds.IsEnabled = slideEditable && _overrideFadeLength.IsChecked == true;
+    }
+
+    private void RefreshScreenHelp()
+    {
+        _screenHelp.Text = _project.Outputs.Enabled ? "Output mapping is on. Its canvas and profiles decide the format." : (FeedScreen)_screen.SelectedIndex switch
+        {
+            FeedScreen.Portrait => "For a screen that Windows shows upright.",
+            FeedScreen.PortraitTurnedRight => "The screen hangs upright, turned clockwise. Windows still shows it as landscape.",
+            FeedScreen.PortraitTurnedLeft => "The screen hangs upright, turned counterclockwise. Windows still shows it as landscape.",
+            _ => ""
+        };
+        _screenHelp.IsVisible = _screenHelp.Text.Length > 0;
     }
 
     private void Play(Guid? clip)
@@ -201,7 +219,7 @@ internal sealed class PlaylistWindow : Window
     {
         if (!_feedSchedule.TryRead(out var schedule)) { _notice.Text = "Check the schedule of the feed."; return; }
         if (Feed is not { } feed || _stillSeconds.Value is not { } duration || _fadeSeconds.Value is not { } length ||
-            !_engine.SetPlaylistDefaults(feed.Id, new((double)duration, TransitionCatalog.All[_fade.SelectedIndex].Style, (double)length, schedule)))
+            !_engine.SetPlaylistDefaults(feed.Id, new((double)duration, TransitionCatalog.All[_fade.SelectedIndex].Style, (double)length, schedule, (FeedScreen)_screen.SelectedIndex)))
             _notice.Text = "Enter valid feed defaults.";
         else _notice.Text = "Feed defaults applied.";
     }
@@ -228,7 +246,7 @@ internal sealed class PlaylistWindow : Window
     {
         if (!ReferenceEquals(_engine.Project, _project) || _project.Mode != SetMode.Presentation) { Close(); return; }
         if (kind is ChangeKind.Structure) Select(Feed?.Id ?? Guid.Empty, Slide?.Id);
-        else if (kind is ChangeKind.PlaylistConfiguration) RefreshSlides(Slide?.Id);
+        else if (kind is ChangeKind.PlaylistConfiguration or ChangeKind.OutputConfiguration) RefreshSlides(Slide?.Id);
         else if (kind is ChangeKind.PlaylistStatus or ChangeKind.PlaybackCompleted or ChangeKind.Playback) RefreshRuntime();
     }
 }

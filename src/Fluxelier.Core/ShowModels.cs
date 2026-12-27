@@ -73,13 +73,14 @@ public sealed class PreparedClipTarget(MixerProject project,LayerState layer,Cli
     public Guid? Resource { get; }=clip.ResourceId;
     public ClipKeyframeTrack? SpeedRamp { get; }=clip.Automation?.Speed;
     public MediaResolution Resolution { get; }=project.Resolution;
+    private readonly bool _portrait = project.IsPortrait(layer);
     private readonly bool _nativeSize = clip.Framing is not null;
     public bool IsCurrent(MixerProject current)=>Clip.Playback==Range && Clip.Automation?.Speed == SpeedRamp && HasCurrentPlacement(current);
     public bool CanReuseBeatLoopHead(MixerProject current)=>
         Range.LoopBeats is not null && Range.HasSameDecodeRange(Clip.Playback) && HasCurrentPlacement(current);
 
     private bool HasCurrentPlacement(MixerProject current)=>ReferenceEquals(current,Project) && current.Layers.Any(l=>ReferenceEquals(l,Layer)) &&
-        Layer.Clips.Any(c=>ReferenceEquals(c,Clip)) && Clip.Source==Source && Clip.ResourceId==Resource && (_nativeSize || current.Resolution==Resolution) &&
+        Layer.Clips.Any(c=>ReferenceEquals(c,Clip)) && Clip.Source==Source && Clip.ResourceId==Resource && (_nativeSize || current.Resolution==Resolution && current.IsPortrait(Layer) == _portrait) &&
         (Clip.Framing is not null) == _nativeSize;
 }
 
