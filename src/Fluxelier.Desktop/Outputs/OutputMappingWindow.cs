@@ -13,10 +13,12 @@ namespace Fluxelier.Desktop;
 
 internal sealed class OutputMappingWindow : Window
 {
+    private const int SmallPreview = 512 * 288;
     private readonly MixerEngine _engine;
     private readonly Func<string[]> _displays;
     private readonly Func<Guid,int,bool,string> _open;
     private readonly Action<Guid,OutputTestPattern> _pattern;
+    private readonly Action<OutputConfiguration?> _showDraft;
     private readonly HashSet<Guid> _tested=[];
     private MixerProject _project;
     private OutputConfiguration _original;
@@ -34,6 +36,12 @@ internal sealed class OutputMappingWindow : Window
     private readonly NumericUpDown[] _corners=Enumerable.Range(0,8).Select(_=>Number(0,100,0,.1m)).ToArray();
     private readonly CheckBox _sliceEnabled=new() { Content="Slice visible",IsChecked=true,MinHeight=40 },_flipX=new() { Content="Flip X",MinHeight=40 },_flipY=new() { Content="Flip Y",MinHeight=40 };
     private readonly ComboBox _turns=new() { ItemsSource=new[] { "0°","90°","180°","270°" },SelectedIndex=0,MinHeight=40 };
+    // Two rows bend the upper and the lower edge of a pillar. More points follow domes and irregular shapes.
+    private static readonly (int Columns, int Rows)[] CurveSizes = [(3, 2), (2, 3), (3, 3), (5, 2), (2, 5), (5, 3), (5, 5), (9, 9)];
+    internal ComboBox Curve { get; } = new() { MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal CheckBox CurveSmooth { get; } = new() { Content = "Smooth", MinHeight = 40 };
+    internal CheckBox ShowOnOutputs { get; } = new() { Content = "Show draft on outputs", MinHeight = 40 };
+    internal ToggleButton LargePreview { get; } = new() { Content = "Large preview", Classes = { "booth" }, MinHeight = 40, FontWeight = Avalonia.Media.FontWeight.Normal };
     internal ComboBox SliceFit { get; }=new() { ItemsSource=new[] { "Stretch · fill slice","Fit · keep whole source","Fill · crop to slice" },SelectedIndex=0,MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch };
     internal NumericUpDown[] EdgeWidths { get; }=Enumerable.Range(0,4).Select(_=>Number(0,50,0,.5m)).ToArray();
     internal NumericUpDown[] ColorGains { get; }=Enumerable.Range(0,3).Select(_=>Number(0,200,100,1)).ToArray();
@@ -59,11 +67,11 @@ internal sealed class OutputMappingWindow : Window
         AutomationProperties.SetName(input, accessibleName ?? label);
         return Ui.Field(label, input);
     }
-    public OutputMappingWindow(MixerEngine engine,MediaPool media,Stopwatch clock,Func<string[]> displays,Func<Guid,int,bool,string> open,Action<Guid,OutputTestPattern> pattern)
+    public OutputMappingWindow(MixerEngine engine,MediaPool media,Stopwatch clock,Func<string[]> displays,Func<Guid,int,bool,string> open,Action<Guid,OutputTestPattern> pattern,Action<OutputConfiguration?> showDraft)
     {
-        _engine=engine; _project=engine.Project; _original=Draft=_project.Outputs; _displays=displays; _open=open; _pattern=pattern;
+        _engine=engine; _project=engine.Project; _original=Draft=_project.Outputs; _displays=displays; _open=open; _pattern=pattern; _showDraft=showDraft;
         Title="Fluxelier · Outputs & mapping"; Width=1180; Height=900; MinWidth=1000; MinHeight=620; WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        Preview=new(engine,media,clock) { RenderPixelLimit=512*288,TestPattern=OutputTestPattern.Grid };
+        Preview=new(engine,media,clock) { RenderPixelLimit=SmallPreview,TestPattern=OutputTestPattern.Grid };
         var preview=new Grid { Margin=new Thickness(14) }; preview.Children.Add(Preview); preview.Children.Add(Warp); preview.Children.Add(_polygon);
         var root=new Grid { Margin=new Thickness(20),RowDefinitions=new("Auto,*,Auto"),RowSpacing=10 };
         Ui.Place(root,Ui.Columns("*,Auto",Ui.Text("Outputs & mapping",25,bold:true),Button("Close",()=>Close())),0);
@@ -90,10 +98,23 @@ internal sealed class OutputMappingWindow : Window
         var right = new Grid { RowDefinitions = new RowDefinitions("2*,Auto,5*"), RowSpacing = 8 };
         right.RowDefinitions[0].MinHeight = 152;
         right.RowDefinitions[0].MaxHeight = 230;
+        LargePreview.IsCheckedChanged += (_, _) =>
+        {
+            // The form makes room, so the points of a curve can be placed exactly.
+            var large = LargePreview.IsChecked == true;
+            Tabs.IsVisible = !large;
+            right.RowDefinitions[0].MaxHeight = large ? double.PositiveInfinity : 230;
+            right.RowDefinitions[2].Height = large ? new GridLength(0) : new GridLength(5, GridUnitType.Star);
+            Preview.RenderPixelLimit = large ? 960 * 540 : SmallPreview;
+        };
         Ui.Place(right,new Border { Background=Ui.Brush(StudioColors.Recessed),Child=preview,CornerRadius=new CornerRadius(8) },0);
         AutomationProperties.SetName(_previewPattern, "Editor preview pattern");
-        var previewTip = Ui.Help("Drag the corners to warp the selected slice.");
-        Ui.Place(right,Ui.Columns("*,Auto",previewTip,_previewPattern),0,1);
+        const string warpTip = "Drag corners and curve points, or use the arrow keys.";
+        var previewTip = Ui.Help(warpTip);
+        ToolTip.SetTip(previewTip, "Arrow keys move the last corner or point by one pixel of the output, with Shift by ten.");
+        ToolTip.SetTip(LargePreview, "Hides the settings below");
+        ToolTip.SetTip(ShowOnOutputs, "Open outputs follow every change at once, so you can align a projector by eye. The set changes only with Apply outputs.");
+        Ui.Place(right,Ui.Columns("*,Auto,Auto,Auto",previewTip,ShowOnOutputs,LargePreview,_previewPattern),0,1);
         Tabs.ItemsSource = new[]
         {
             new TabItem { Header = "Slices & warp", Content = BuildSliceTab() },
@@ -107,7 +128,7 @@ internal sealed class OutputMappingWindow : Window
         {
             _polygon.IsVisible = Tabs.SelectedIndex == 4;
             Warp.IsVisible = !_polygon.IsVisible;
-            previewTip.Text = _polygon.IsVisible ? "Click to place vertices. Drag a vertex to adjust its position." : "Drag the corners to warp the selected slice.";
+            previewTip.Text = _polygon.IsVisible ? "Click to place vertices. Drag a vertex to adjust its position." : warpTip;
         };
         Ui.Place(right,Tabs,0,2); Ui.Place(body,right,1); Ui.Place(root,body,0,1);
         ApplyButton=Button("Apply outputs",Apply,"primary");
@@ -123,10 +144,15 @@ internal sealed class OutputMappingWindow : Window
         _name.TextChanged+=(_,_)=>Edit(); _sliceName.TextChanged+=(_,_)=>Edit();
         foreach(var c in new[] { Enabled,_sliceEnabled,_flipX,_flipY,_selectedLayers })c.IsCheckedChanged+=(_,_)=>Edit();
         _turns.SelectionChanged+=(_,_)=>Edit();
+        Curve.SelectionChanged += (_, _) => ChangeCurve();
+        CurveSmooth.IsCheckedChanged += (_, _) => { if (!_loading && Slice.Mesh is { } mesh) SetMesh(mesh with { Smooth = CurveSmooth.IsChecked == true }); };
+        ShowOnOutputs.IsCheckedChanged += (_, _) => { UpdateOutputs(); Collect(); };
+        Warp.MeshEdited += SetMesh;
         SliceFit.SelectionChanged+=(_,_)=>Edit();
         _previewPattern.SelectionChanged+=(_,_)=>Preview.TestPattern=_previewPattern.SelectedIndex switch { 0=>OutputTestPattern.Grid,1=>OutputTestPattern.ColorBars,3=>OutputTestPattern.SafeArea,_=>OutputTestPattern.Off };
         Warp.Edited+=quad=>SetWarp(quad); RefreshDisplays(); LoadConfiguration(); _engine.Changed+=Changed;
-        Closed+=(_,_)=> { _engine.Changed-=Changed; foreach(var id in _tested)_pattern(id,OutputTestPattern.Off); };
+        _engine.PerformanceLockChanged += UpdateOutputs;
+        Closed+=(_,_)=> { _engine.Changed-=Changed; _engine.PerformanceLockChanged -= UpdateOutputs; _showDraft(null); foreach(var id in _tested)_pattern(id,OutputTestPattern.Off); };
     }
 
     private Control BuildSliceTab()
@@ -147,7 +173,8 @@ internal sealed class OutputMappingWindow : Window
         var source = Ui.Stack(Ui.Text("Source on canvas · %", 12, StudioColors.Accent, true),
             Ui.Columns("*,*,*,*", Field("Left", _source[0], "Source left percent"), Field("Top", _source[1], "Source top percent"),
                 Field("Width", _source[2], "Source width percent"), Field("Height", _source[3], "Source height percent")));
-        var reset = Button("Reset warp", () => SetWarp(new()));
+        var reset = Button("Reset warp", () => { SetMesh(null); SetWarp(new()); ReadCurve(); });
+        ToolTip.SetTip(CurveSmooth, "Off: straight lines with a fold at each point, for the corner of a room or a step.");
         var framing = Ui.Columns("*,96,Auto,Auto,Auto", Field("Source framing", SliceFit), Field("Rotation", _turns), _flipX, _flipY, reset);
         _flipX.VerticalAlignment = _flipY.VerticalAlignment = reset.VerticalAlignment = VerticalAlignment.Bottom;
         var corners = Ui.Stack(Ui.Columns("*,*,*", Ui.Text("Destination corners · %", 12, StudioColors.Accent, true), Ui.Text("X", 11), Ui.Text("Y", 11)));
@@ -158,7 +185,9 @@ internal sealed class OutputMappingWindow : Window
             AutomationProperties.SetName(_corners[i * 2 + 1], labels[i] + " Y percent");
             corners.Children.Add(Ui.Columns("*,*,*", Ui.Text(labels[i]), _corners[i * 2], _corners[i * 2 + 1]));
         }
-        var form = Ui.Stack(Ui.Columns("*,Auto", _sliceName, _sliceEnabled), source, framing, corners,
+        var curve = Ui.Columns("*,Auto", Field("Curve · points across × down", Curve, "Curve points"), CurveSmooth);
+        CurveSmooth.VerticalAlignment = VerticalAlignment.Bottom;
+        var form = Ui.Stack(Ui.Columns("*,Auto", _sliceName, _sliceEnabled), source, framing, curve, corners,
             Ui.Help("Later slices cover earlier ones. Keep all four corners inside the output and the shape convex."));
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         Ui.Place(layout, selector, 0);
@@ -260,16 +289,56 @@ internal sealed class OutputMappingWindow : Window
             _slices.ItemsSource=profile.Slices.Select(s=>new Choice(s.Id,s.Name)).ToArray(); _slices.SelectedIndex=profile.Slices.IndexOf(nextSlice);
             _loading=false;
         }
-        Status.Text=IsCurrent ? (Draft==_original ? "Applied configuration · monitor selection stays local." : "Unapplied draft · live output is unchanged.") : "Project or output settings changed. Reload before applying.";
+        Status.Text=IsCurrent ? (Draft==_original ? "Applied configuration · monitor selection stays local." :
+            ShowsDraft ? "Open outputs show this draft · Apply outputs keeps it in the set." : "Unapplied draft · live output is unchanged.") : "Project or output settings changed. Reload before applying.";
         return true;
     }
     private bool IsCurrent=>ReferenceEquals(_project,_engine.Project) && ReferenceEquals(_original,_project.Outputs);
     private void UpdatePreview()
     {
         Preview.OutputOverride=Draft with { Enabled=true }; Preview.OutputProfileId=_profileId;
-        Warp.Quad=Slice.Destination; Warp.Aspect=Profile.Width/(double)Profile.Height; Warp.InvalidateVisual();
+        Warp.Quad=Slice.Destination; Warp.Mesh=Slice.Mesh; Warp.Aspect=Profile.Width/(double)Profile.Height; Warp.InvalidateVisual();
+        Warp.Step = new(1d / Profile.Width, 1d / Profile.Height);
         _polygon.Quad = Warp.Quad; _polygon.Aspect = Warp.Aspect; _polygon.InvalidateVisual();
+        UpdateOutputs();
     }
+
+    /// <summary>Open outputs draw the draft while this is on. It never changes the set.</summary>
+    private void UpdateOutputs() => _showDraft(ShowsDraft ? Draft with { Enabled = true } : null);
+    private bool ShowsDraft => ShowOnOutputs.IsChecked == true && IsCurrent && !_engine.PerformanceLocked;
+
+    private void ReadCurve()
+    {
+        var loading = _loading;
+        _loading = true;
+        var sizes = Slice.Mesh is { } mesh && !CurveSizes.Contains((mesh.Columns, mesh.Rows)) ? CurveSizes.Append((mesh.Columns, mesh.Rows)) : CurveSizes;
+        Curve.ItemsSource = new[] { "Flat" }.Concat(sizes.Select(size => $"{size.Columns} × {size.Rows}")).ToArray();
+        Curve.SelectedItem = Slice.Mesh is { } current ? $"{current.Columns} × {current.Rows}" : "Flat";
+        CurveSmooth.IsChecked = Slice.Mesh?.Smooth ?? true;
+        CurveSmooth.IsEnabled = Slice.Mesh is not null;
+        _loading = loading;
+    }
+
+    private void ChangeCurve()
+    {
+        if (_loading || Curve.SelectedItem is not string text) return;
+        if (Curve.SelectedIndex == 0) SetMesh(null);
+        else
+        {
+            var size = text.Split(" × ").Select(int.Parse).ToArray();
+            SetMesh((Slice.Mesh ?? OutputMesh.Flat(size[0], size[1])).Resample(size[0], size[1]));
+        }
+        CurveSmooth.IsEnabled = Slice.Mesh is not null;
+    }
+
+    private void SetMesh(OutputMesh? mesh)
+    {
+        var profile = Profile;
+        var next = profile with { Slices = profile.Slices.SetItem(profile.Slices.IndexOf(Slice), Slice with { Mesh = mesh }) };
+        Draft = Draft with { Profiles = Draft.Profiles.SetItem(Draft.Profiles.IndexOf(profile), next) };
+        Collect();
+    }
+
     private void LoadConfiguration()
     {
         _loading=true; Enabled.IsChecked=Draft.Enabled; CanvasWidth.Value=Draft.CanvasWidth; CanvasHeight.Value=Draft.CanvasHeight;
@@ -299,7 +368,7 @@ internal sealed class OutputMappingWindow : Window
         _sliceId=id; _loading=true; var s=Slice; _sliceName.Text=s.Name; _sliceEnabled.IsChecked=s.Enabled;
         double[] src=[s.Source.X,s.Source.Y,s.Source.Width,s.Source.Height]; for(var i=0;i<4;i++)_source[i].Value=(decimal)(src[i]*100);
         var points=s.Destination.Points(); for(var i=0;i<4;i++) { _corners[2*i].Value=(decimal)(points[i].X*100); _corners[2*i+1].Value=(decimal)(points[i].Y*100); }
-        _turns.SelectedIndex=s.QuarterTurns; _flipX.IsChecked=s.FlipX; _flipY.IsChecked=s.FlipY; SliceFit.SelectedIndex=(int)s.Fit; _loading=false; SelectSlice(); UpdatePreview();
+        _turns.SelectedIndex=s.QuarterTurns; _flipX.IsChecked=s.FlipX; _flipY.IsChecked=s.FlipY; SliceFit.SelectedIndex=(int)s.Fit; ReadCurve(); _loading=false; SelectSlice(); Warp.Deselect(); UpdatePreview();
         _polygon.Update(s.Mask?.Vertices ?? []);
     }
     private void ReplaceProfile(OutputProfile profile)
@@ -323,7 +392,7 @@ internal sealed class OutputMappingWindow : Window
     private void Reload() { foreach(var id in _tested)_pattern(id,OutputTestPattern.Off); _tested.Clear(); _project=_engine.Project; _original=Draft=_project.Outputs; Preview.IsVisible=true; LoadConfiguration(); ApplyButton.IsEnabled=true; Status.Text="Draft reloaded from current session."; }
     private void Changed(ChangeKind kind)
     {
-        if(!IsCurrent) { ApplyButton.IsEnabled=false; Status.Text="Project or output settings changed. Reload before applying."; if(!ReferenceEquals(_project,_engine.Project))Preview.IsVisible=false; }
+        if(!IsCurrent) { _showDraft(null); ApplyButton.IsEnabled=false; Status.Text="Project or output settings changed. Reload before applying."; if(!ReferenceEquals(_project,_engine.Project))Preview.IsVisible=false; }
     }
     private void RefreshDisplays() { _screen.ItemsSource=_displays(); _screen.SelectedIndex=0; }
     private void OpenApplied()

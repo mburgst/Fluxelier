@@ -46,6 +46,12 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
+            if (Program.SmokeScope == "curved-mapping")
+            {
+                await VerifyCurvedMapping(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "unattended")
             {
                 await VerifyUprightFeeds(checks, reportDirectory);
@@ -421,6 +427,7 @@ public sealed partial class MainWindow
             await VerifyNodePatches(checks, reportDirectory);
             await VerifyCameraMoveEditor(checks, reportDirectory);
             // These load sets of their own and close the outputs.
+            await VerifyCurvedMapping(checks, reportDirectory);
             await VerifyLiveOperation(checks, reportDirectory);
             await VerifyUprightFeeds(checks, reportDirectory);
             await VerifyUnattended(checks, reportDirectory);

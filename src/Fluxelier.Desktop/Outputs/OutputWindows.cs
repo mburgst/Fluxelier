@@ -30,6 +30,7 @@ public sealed partial class MainWindow
     {
         FillsScreen = true,
         OutputProfileId = profileId,
+        OutputOverride = _outputDraft,
         PlaylistFeedId = _engine.Find(_selectedLayer)?.Id,
         MediaSharing = _outputMediaSharing,
         PaceVjOutputHandoffs = true,
@@ -44,7 +45,7 @@ public sealed partial class MainWindow
     {
         if (!CanEdit()) return;
         if(_outputEditor is null) {
-            _outputEditor=new(_engine,_media,_clock,OutputDisplays,ShowProfileOutput,SetOutputPattern);
+            _outputEditor=new(_engine,_media,_clock,OutputDisplays,ShowProfileOutput,SetOutputPattern,ShowOutputDraft);
             _outputEditor.Closed+=(_,_)=>_outputEditor=null; _outputEditor.ShowTool(this);
         } else _outputEditor.Activate();
     }
@@ -214,6 +215,15 @@ public sealed partial class MainWindow
         if (_outputSurface?.OutputProfileId == id) _outputSurface.TestPattern = pattern;
         if (_additionalOutputs.TryGetValue(id, out var output)) output.Surface.TestPattern = pattern;
     }
+
+    // While the mapping editor shows its draft, every output draws it, also one that opens later.
+    private OutputConfiguration? _outputDraft;
+    private void ShowOutputDraft(OutputConfiguration? draft)
+    {
+        _outputDraft = draft;
+        foreach (var output in OpenOutputs()) output.Surface.OutputOverride = draft;
+    }
+
     private void CloseMappedOutputs()
     {
         _outputEditor?.Close();
