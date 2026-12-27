@@ -20,12 +20,13 @@ internal sealed partial class ShowWindow : Window
     private MixerProject _project;
     private bool _refreshing;
     private readonly DispatcherTimer _timer=new() { Interval=TimeSpan.FromMilliseconds(150) };
-    private readonly CheckBox _enabled=new() { Content="Enable A/B mixing",MinHeight=40 };
+    private readonly CheckBox _enabled=new() { Content="Mix with the A/B crossfader",MinHeight=40 };
     internal Slider Crossfader { get; }=new() { Minimum=0,Maximum=1 };
     private readonly TextBlock _mixValue=Ui.Help("");
     private readonly StackPanel _routing=new() { Spacing=6 },_cueRows=new() { Spacing=6 };
-    internal ListBox CueList { get; }=new() { MinHeight=100 };
+    internal ListBox CueList { get; }=new() { MinHeight=100,Background=Ui.Brush(StudioColors.Recessed),CornerRadius=new CornerRadius(6) };
     internal TabControl CueTabs { get; }=new();
+    internal TabControl Sections { get; }=new();
     internal TextBox CueName { get; }=new() { PlaceholderText="Cue name",MaxLength=64 };
     private readonly TextBox _note=new() { PlaceholderText="Operator note",MaxLength=512 };
     private readonly ComboBox _look=new() { HorizontalAlignment=HorizontalAlignment.Stretch };
@@ -33,7 +34,7 @@ internal sealed partial class ShowWindow : Window
     internal ComboBox FollowClock { get; }=new() { ItemsSource=new[] { "Seconds","Beats" },SelectedIndex=0,MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch };
     internal NumericUpDown FollowDelay { get; }=new() { Minimum=.1m,Maximum=86400,Increment=1,Value=4,FormatString="0.##",MinHeight=40 };
     private readonly ComboBox _followTarget=new() { MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch };
-    private readonly TextBlock _status=Ui.Help("Prepare holds the next first frames without changing live output.");
+    private readonly TextBlock _status=Ui.Help("Prepare loads the next cue without a change on the outputs. Go starts it.");
     private readonly TextBlock _readiness=Ui.Help("");
     private readonly Dictionary<Guid,ComboBox> _choices=[];
     private readonly Dictionary<Guid,Control> _missingRows=[];
@@ -54,7 +55,7 @@ internal sealed partial class ShowWindow : Window
         _engine=engine; _project=engine.Project; _media=media; _learn=learn; _selectedColumn=selectedColumn;
         _thumbnails = thumbnails;
         _refreshThumbnails = refreshThumbnails;
-        Title="Fluxelier · Show"; Width=1200; Height=900; MinWidth=1000; MinHeight=620; WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Title="Fluxelier · Show"; Width=1120; Height=780; MinWidth=900; MinHeight=600; WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var editControls = new List<Control> { _enabled, _routing };
         Button EditButton(string name, Action action, string? style = null)
         {
@@ -62,50 +63,80 @@ internal sealed partial class ShowWindow : Window
             editControls.Add(button);
             return button;
         }
-        var root=new Grid { Margin=new Thickness(20),RowDefinitions=new("Auto,*,Auto"),RowSpacing=14 };
-        var headerStatus = Ui.Help("");
-        Ui.Place(root,Ui.Columns("*,Auto",Ui.Stack(Ui.Text("Show",26,bold:true),headerStatus),Button("Close",()=>Close())),0);
-        var body=new Grid { ColumnDefinitions=new("*,560"),ColumnSpacing=20 };
-        _enabled.IsCheckedChanged+=(_,_)=> { if(!_refreshing)_engine.SetCrossfadeEnabled(_enabled.IsChecked==true); };
-        var names=new Expander { Header="Group names",HorizontalAlignment=HorizontalAlignment.Stretch,Content=Ui.Stack(
-            Ui.Columns("*,*",Ui.Field("A",_aName),Ui.Field("B",_bName)),EditButton("Apply group names",()=> { _engine.RenameGroup(_project.Show.A.Id,_aName.Text ?? ""); _engine.RenameGroup(_project.Show.B.Id,_bName.Text ?? ""); })) };
-        editControls.Add(names);
-        var left=Ui.Stack(Ui.Text("Two groups, one crossfader",20,bold:true),_enabled,names,
-            BuildCrossfade(editControls),
-            Ui.Help("Choose Group A or Group B in the Effects inspector to edit the mix before the crossfader. Outside layers sit above the A/B mix."),
-            Ui.Text("Layer routing & clip changes",18,bold:true),Ui.Columns("*,110,140",Ui.Text("LAYER",11),Ui.Text("GROUP",11),Ui.Text("FADE · SEC",11)),_routing,
-            Ui.Help("0 s = Cut. Fade uses the outgoing and incoming clips with their own effects and blend modes. Rapid starts replace the outgoing source; they never stack decoders."));
-        Ui.Place(body,Scroll(left),0);
-        var right=new Grid { RowDefinitions=new("Auto,*,Auto"),RowSpacing=10 };
-        Ui.Place(right,Ui.Stack(Ui.Text("Cue browser",20,bold:true),BuildCueSummary()),0);
-        var play=new Grid { RowDefinitions=new("*,Auto,Auto,Auto"),RowSpacing=8,Margin=new Thickness(0,10,0,0) };
-        Ui.Place(play,CueList,0);
-        Ui.Place(play,Ui.Row(Button("Previous",()=>_engine.StepCue(-1)),Button("Next",()=>_engine.StepCue(1)),EditButton("↑",()=>Move(-1)),EditButton("↓",()=>Move(1)),EditButton("Remove",()=> { if(SelectedId is { } id)_engine.RemoveCue(id); })),0,1);
-        var detailScroll=Scroll(_cueDetails); detailScroll.MaxHeight=120; Ui.Place(play,detailScroll,0,2);
-        Ui.Place(play,Ui.Row(EditButton("New cue",()=> { LoadDraft(null); CueTabs.SelectedIndex=1; }),EditButton("Edit selected",()=> { LoadDraft(SelectedCue); CueTabs.SelectedIndex=1; })),0,3);
+
+        // Cues: the list on the left stays in sight while the right side shows or edits one of them.
+        var newCue=Ui.WithIcon(EditButton("New cue",()=> { LoadDraft(null); CueTabs.SelectedIndex=1; }),IconKind.Add);
+        var list=new Grid { RowDefinitions=new("Auto,*,Auto"),RowSpacing=8 };
+        Ui.Place(list,Ui.Columns("*,Auto",Ui.Text("Cues",18,bold:true),newCue),0);
+        Ui.Place(list,CueList,0,1);
+        var up=EditButton("↑",()=>Move(-1)); var down=EditButton("↓",()=>Move(1));
+        ToolTip.SetTip(up,"Move the cue up"); ToolTip.SetTip(down,"Move the cue down");
+        Ui.Place(list,Ui.Row(Button("Previous",()=>_engine.StepCue(-1)),Button("Next",()=>_engine.StepCue(1)),up,down,EditButton("Remove",()=> { if(SelectedId is { } id)_engine.RemoveCue(id); })),0,2);
+
+        var play=new Grid { RowDefinitions=new("*,Auto"),RowSpacing=8,Margin=new Thickness(0,10,0,0) };
+        Ui.Place(play,Scroll(_cueDetails),0);
+        Ui.Place(play,Ui.Row(EditButton("Edit selected",()=> { LoadDraft(SelectedCue); CueTabs.SelectedIndex=1; })),0,1);
         var editor=new Grid { RowDefinitions=new("*,Auto"),RowSpacing=8,Margin=new Thickness(0,10,0,0) };
         SaveCueButton=EditButton("Save cue",SaveDraft,"primary");
         var follow=new Expander { Header="Automatic follow · after this cue starts",HorizontalAlignment=HorizontalAlignment.Stretch,Content=Ui.Stack(
             Ui.Columns("*,140,120",FollowMode,FollowDelay,FollowClock),_followTarget,
-            Ui.Help("Prepare the target automatically, then Go at the deadline. Missing / late media stops the sequence. Cancel or a manual launch stops automation.")) };
+            Ui.Help("The next cue is prepared in time and starts by itself. If its media are missing or late, the sequence stops. Cancel or a start by hand ends it, too.")) };
         FollowMode.SelectionChanged+=(_,_)=>RefreshFollowFields(); FollowClock.SelectionChanged+=(_,_)=>RefreshFollowFields();
         Ui.Place(editor,Scroll(Ui.Stack(Ui.Columns("*,Auto",CueName,Button("Reload selected",()=>LoadDraft(SelectedCue))),_note,
             Ui.Row(Button("Use live clips",()=>Fill(l=>l.ActiveClip?.Id)),Button("Use selected column",()=>Fill(l=>l.Clips.ElementAtOrDefault(_selectedColumn())?.Id))),
-            _cueRows,Ui.Field("OPTIONAL LOOK · APPLIED ON GO",_look),follow)),0);
-        Ui.Place(editor,Ui.Columns("*,Auto",Ui.Help("Choose one clip per included layer. Skip leaves that layer untouched."),SaveCueButton),0,1);
-        var editorTab = new TabItem { Header="Edit cue",Content=editor };
+            _cueRows,Ui.Field("Look, applied with Go",_look),follow)),0);
+        Ui.Place(editor,Ui.Columns("*,Auto",Ui.Help("One clip for every layer that the cue changes. Skip leaves a layer alone."),SaveCueButton),0,1);
+        var editorTab = new TabItem { Header="Edit",Content=editor };
         editControls.Add(editorTab);
-        CueTabs.ItemsSource=new[] { new TabItem { Header="Play",Content=play },editorTab }; Ui.Place(right,CueTabs,0,1);
+        CueTabs.ItemsSource=new[] { new TabItem { Header="Selected cue",Content=play },editorTab };
+        var right=new Grid { RowDefinitions=new("Auto,*"),RowSpacing=6 };
+        Ui.Place(right,BuildCueSummary(),0);
+        Ui.Place(right,CueTabs,0,1);
+
         PrepareButton=Button("Prepare",Prepare);
+        ToolTip.SetTip(PrepareButton,"Loads the first pictures of the selected cue. Nothing changes on the outputs.");
         GoButton=Button("Go",()=> { if (ReadySelection() is not null) _engine.GoCue(); RefreshLive(); },"primary");
+        GoButton.FontSize=18; GoButton.MinWidth=130;
+        ToolTip.SetTip(GoButton,"Starts the prepared cue");
         PreviewCueButton=Button("Preview still",OpenCuePreview);
         RehearseCueButton=Button("Rehearse…",OpenCueRehearsal);
         LoopExitButton=Button("Go after loop",SelectLoopExit);
-        ToolTip.SetTip(LoopExitButton,"Release the ready cue at the next wrap of a running trimmed loop that it replaces.");
-        var readinessScroll=Scroll(_readiness); readinessScroll.MaxHeight=60;
-        Ui.Place(right,Ui.Stack(readinessScroll,Ui.Row(PrepareButton,PreviewCueButton,GoButton,Button("Cancel",()=>_engine.CancelCue()),EditButton("Learn Go",()=>_learn(new(ControlAction.CueGo)))),
-            Ui.Row(RehearseCueButton,LoopExitButton)),0,2);
-        Ui.Place(body,right,1); Ui.Place(root,body,0,1); Ui.Place(root,_status,0,2); Content=root;
+        ToolTip.SetTip(LoopExitButton,"Starts the ready cue at the next repeat of a running loop that it replaces");
+        var cancel=Button("Cancel",()=>_engine.CancelCue());
+        foreach(var button in new[] { PrepareButton,GoButton,cancel,LoopExitButton,PreviewCueButton,RehearseCueButton })button.MinHeight=48;
+        _readiness.VerticalAlignment=VerticalAlignment.Center;
+        var live=Ui.Row(PrepareButton,GoButton,cancel,LoopExitButton);
+        var check=Ui.Row(PreviewCueButton,RehearseCueButton,EditButton("Learn Go",()=>_learn(new(ControlAction.CueGo))));
+        live.VerticalAlignment=check.VerticalAlignment=VerticalAlignment.Center;
+        var actions=new Grid { ColumnDefinitions=new("Auto,*,Auto"),ColumnSpacing=14 };
+        Ui.Place(actions,live,0); Ui.Place(actions,_readiness,1); Ui.Place(actions,check,2);
+
+        var columns=new Grid { ColumnDefinitions=new("5*,6*"),ColumnSpacing=20 };
+        Ui.Place(columns,list,0); Ui.Place(columns,right,1);
+        var cues=new Grid { RowDefinitions=new("*,Auto,Auto"),RowSpacing=10,Margin=new Thickness(0,12,0,0) };
+        Ui.Place(cues,columns,0); Ui.Place(cues,Ui.Card(actions,10),0,1); Ui.Place(cues,_status,0,2);
+
+        // A/B mix: the crossfader on the left, who belongs to which group on the right.
+        _enabled.IsCheckedChanged+=(_,_)=> { if(!_refreshing)_engine.SetCrossfadeEnabled(_enabled.IsChecked==true); };
+        var names=Ui.Stack(Ui.Columns("*,*",Ui.Field("Name of group A",_aName),Ui.Field("Name of group B",_bName)));
+        void Rename() { if(_refreshing || _engine.PerformanceLocked)return; _engine.RenameGroup(_project.Show.A.Id,_aName.Text ?? ""); _engine.RenameGroup(_project.Show.B.Id,_bName.Text ?? ""); }
+        foreach(var name in new[] { _aName,_bName }) {
+            name.LostFocus+=(_,_)=>Rename();
+            name.KeyDown+=(_,e)=> { if(e.Key==Key.Enter) { Rename(); e.Handled=true; } };
+        }
+        editControls.Add(names);
+        var fader=Ui.Stack(_enabled,Ui.Help("The crossfader mixes the layers of group A with those of group B. Layers outside lie above both. Each group has effects of its own in the Effects tab."),
+            BuildCrossfade(editControls),names);
+        fader.Spacing=12;
+        var layers=Ui.Stack(Ui.Columns("*,110,140",Ui.Text("Layer",12,StudioColors.Muted),Ui.Text("Group",12,StudioColors.Muted),Ui.Text("Fade between clips · s",12,StudioColors.Muted)),_routing);
+        var mix=new Grid { ColumnDefinitions=new("5*,6*"),ColumnSpacing=24,Margin=new Thickness(0,12,0,0) };
+        Ui.Place(mix,Scroll(fader),0); Ui.Place(mix,Scroll(layers),1);
+
+        Sections.ItemsSource=new[] { new TabItem { Header="Cues",Content=cues },new TabItem { Header="A/B mix",Content=mix } };
+        var headerStatus=Ui.Text("",12,StudioColors.Pending); headerStatus.VerticalAlignment=VerticalAlignment.Center;
+        var corner=Ui.Row(headerStatus,Button("Close",()=>Close()));
+        corner.HorizontalAlignment=HorizontalAlignment.Right; corner.VerticalAlignment=VerticalAlignment.Top;
+        Content=new Grid { Margin=new Thickness(20,12,20,14),Children={ Sections,corner } };
         CueList.SelectionChanged+=(_,_)=> { if(!_refreshing && SelectedId is { } id)_engine.SelectCue(id); };
         AddHandler(KeyUpEvent, (_, e) =>
         {
@@ -118,7 +149,7 @@ internal sealed partial class ShowWindow : Window
             var locked = _engine.PerformanceLocked;
             if (locked) CueTabs.SelectedIndex = 0;
             foreach (var control in editControls) control.IsEnabled = !locked;
-            headerStatus.Text = locked ? "PERFORMANCE LOCK · Cue playback and F12 available" : "Prepare your next clips · shape the change · release a cue";
+            headerStatus.Text = locked ? "Edits are locked · cues and F12 work" : "";
         }
         Rebuild(); _engine.Changed+=Changed; _timer.Tick+=(_,_)=>RefreshLive();
         _engine.PerformanceLockChanged += RefreshLock;
@@ -148,7 +179,7 @@ internal sealed partial class ShowWindow : Window
                 var project=_project;
                 group.SelectionChanged+=(_,_)=> { if(!_refreshing && ReferenceEquals(project,_engine.Project))_engine.SetLayerGroup(layer.Id,group.SelectedIndex==1 ? project.Show.A.Id : group.SelectedIndex==2 ? project.Show.B.Id : null); };
                 fade.ValueChanged+=(_,_)=> { if(!_refreshing && ReferenceEquals(project,_engine.Project) && fade.Value is { } value)_engine.SetLayerTransition(layer.Id,(double)value); };
-                _routing.Children.Add(Ui.Columns("*,110,140",Ui.Text(layer.Name),group,fade));
+                var name=Ui.Text(layer.Name); name.VerticalAlignment=VerticalAlignment.Center; _routing.Children.Add(Ui.Columns("*,110,140",name,group,fade));
                 _routingRefresh.Add(()=> { group.SelectedIndex=layer.GroupId==_project.Show.A.Id ? 1 : layer.GroupId==_project.Show.B.Id ? 2 : 0; if(!fade.IsKeyboardFocusWithin)fade.Value=(decimal)layer.TransitionSeconds; });
                 var options=new[] { new Choice(null,"Skip · keep current") }.Concat(layer.Clips.Select((c,i)=>(c,i)).Where(x=>x.c is not null).Select(x=>new Choice(x.c!.Id,$"{x.i+1:00} · {x.c.Name}"))).ToArray();
                 var choice=new ComboBox { ItemsSource=options,SelectedIndex=0,MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch }; _choices[layer.Id]=choice;
@@ -173,7 +204,7 @@ internal sealed partial class ShowWindow : Window
     private void LoadDraft(ShowCue? cue)
     {
         _draft=cue; PopulateDraft(cue);
-        _status.Text=cue is null ? "New cue · choose clips, give it a name, then Save cue." : "Editing "+cue.Name+" · changes remain a draft until Save cue.";
+        _status.Text=cue is null ? "New cue · choose the clips, give it a name and save it." : "Editing "+cue.Name+" · it changes when you save it.";
     }
     private void PopulateDraft(ShowCue? cue)
     {
@@ -219,6 +250,7 @@ internal sealed partial class ShowWindow : Window
     {
         if (_engine.PerformanceLocked) return;
         if (!HasPendingCueEdits) LoadDraft(null);
+        Sections.SelectedIndex = 0;
         CueTabs.SelectedIndex = 1;
         Dispatcher.UIThread.Post(() =>
         {

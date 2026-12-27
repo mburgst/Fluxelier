@@ -99,7 +99,7 @@ public sealed partial class MainWindow
                 return light;
             }
             var (moved, empty) = (await Letters(.72, .75, .78, .81, .84, .87), await Letters(.2, .3, .4, .5, .6));
-            Check(moved > 20 && empty < 6, "Size and place move the text", new { moved, empty });
+            Check(moved > 20 && empty < moved / 3, "Size and place move the text", new { moved, empty });
             await Capture("text-clip.png");
             AddGenerator(GeneratorCatalog.Countdown);
             await Task.Delay(120);

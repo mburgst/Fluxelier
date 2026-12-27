@@ -33,6 +33,7 @@ public sealed partial class MainWindow
     private ImmutableArray<ShowCue> _liveCueOptions;
     private bool _syncingLiveCueSelection;
     private long _nextLiveCueRefresh;
+    private string _reportedCueStatus = MixerEngine.CueHint;
 
     private Control BuildLiveCueSummary()
     {
@@ -145,8 +146,12 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_liveCueReadiness, detail);
         _liveCueReadiness.Text = label;
         _liveCueReadiness.Foreground = Ui.Brush(color);
-        // The general hint does not fit beside the state. Both controls show it as their tooltip.
-        _liveCueDetail.Text = follow ?? (detail == MixerEngine.CueHint ? "" : detail);
+        // Beside the state there is only room for a name or a time. Longer reasons go to the status line, and the tooltip keeps them.
+        _liveCueDetail.Text = follow ?? (_engine.PreparedCue is null ? "" : detail);
+        if (_reportedCueStatus == _engine.CueStatus) return;
+        _reportedCueStatus = _engine.CueStatus;
+        if (_engine.PreparedCue is null && _reportedCueStatus is not (MixerEngine.CueHint or MixerEngine.CueCancelled) && !_reportedCueStatus.StartsWith("Now · ", StringComparison.Ordinal))
+            SetStatus(_reportedCueStatus);
     }
 
     private (string Label, string Color, string Detail) LiveCueReadiness(ShowCue? selection, CueLaunchPlan? plan, bool ready)
