@@ -98,7 +98,7 @@ public sealed partial class MainWindow
             await Task.Delay(60);
             foreach (var anchor in new[] { Find(this,"Open ▾"), Find(this,"Save ▾"), Find(this,"Add ▾"),
                 NamedButton("Application menu"), NamedButton("Output menu"), _autopilotSettings,
-                _programActions, _matrixMenuButton, _clipActions, _liveClipMidiLearn })
+                _programActions, _matrixMenuButton, _clipActions })
             {
                 await CheckPopup(this,anchor);
             }
@@ -111,7 +111,7 @@ public sealed partial class MainWindow
             await CheckPopup(this,_effectRack.ChainActionsButton);
             _inspector.SelectedIndex = MidiTab;
             await Task.Delay(60);
-            await CheckPopup(this,Find(this,"Learn controls…"));
+            await CheckPopup(this,_midiCommands);
 
             await CheckToolPopup<ClipPlaybackWindow>(() => CreateClipExcerpts(),"Scene options…");
             await CheckToolPopup<PatchEditorWindow>(() => OpenPatchEditor(_selectedLayer,_selectedSlot),"+ Input","+ Effect");

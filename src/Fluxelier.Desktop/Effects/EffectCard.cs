@@ -59,6 +59,7 @@ internal sealed partial class EffectRack
             BorderThickness = new Thickness(1);
 
             AutomationProperties.SetName(_on, "Enable " + _descriptor.Name);
+            _on.Maps(Target(ControlAction.EffectEnabled, null));
             ToolTip.SetTip(_on, "Effect on or off");
             _on.IsCheckedChanged += (_, _) =>
             {
@@ -120,8 +121,7 @@ internal sealed partial class EffectRack
             Add("Copy", () => _rack.CopyEffect(_effect));
             Add("Reset", () => engine.ResetEffect(_effect.Id));
             menu.Items.Add(new Separator());
-            Add("Learn MIDI or key for on/off", () => _rack._learn(new(ControlAction.EffectEnabled,
-                _address.Scope == EffectScope.Master ? null : _address.LayerId, EffectId: _effect.Id)));
+            Add("Learn MIDI or key for on/off", () => _rack._learn(Target(ControlAction.EffectEnabled, null)));
             menu.Items.Add(new Separator());
             Add("Remove effect", () => engine.RemoveEffect(_address, _effect.Id));
             return menu;
@@ -138,7 +138,7 @@ internal sealed partial class EffectRack
             var value = bar = new ValueBar(label.Split(" · 50%")[0], format) { DefaultValue = fallback, Origin = origin };
             AutomationProperties.SetName(value, name);
             var animate = Ui.WithIcon(Ui.Button("Animate " + name, () => { }, "quiet"), IconKind.Wave, IconRoom.IconOnly, 14);
-            var mappings = Ui.WithIcon(Ui.Button("Show MIDI mappings for " + name, () => _rack.MidiMappingsRequested?.Invoke(target), "quiet"), IconKind.Keys, IconRoom.IconOnly, 13);
+            var mappings = Ui.WithIcon(Ui.Button("Show MIDI mappings for " + name, () => _rack.MidiMappingsRequested?.Invoke(PerformanceTargets.Canonical(target)), "quiet"), IconKind.Keys, IconRoom.IconOnly, 13);
             foreach (var button in new[] { animate, mappings }) (button.MinHeight, button.MinWidth, button.Width, button.Padding) = (30, 26, 26, default);
             mappings.IsVisible = false;
             ToolTip.SetTip(animate, "Let a wave, a curve, sound, the clip or a macro move this value");
@@ -157,6 +157,7 @@ internal sealed partial class EffectRack
             };
             ToolTip.SetTip(value, "Drag, or Shift+drag for fine steps. Double click: default value. Right click: exact value, MIDI and more.");
             ToolTip.SetShowDelay(value, 1200);
+            value.Maps(target);
             _editing.AddRange([value, animate]);
             _refresh.Add(state => value.Value = read(state));
             var row = Ui.Columns("*,Auto,Auto", value, mappings, animate);
@@ -186,6 +187,7 @@ internal sealed partial class EffectRack
                 args.Handled = true;
             };
             _refresh.Add(state => choice.SelectedIndex = (int)Math.Round(state.Parameter(parameter.Key) * (parameter.Choices!.Length - 1)));
+            choice.Maps(target);
             _editing.Add(choice);
             var label = Ui.Text(parameter.Label, 12, StudioColors.Muted);
             ToolTip.SetTip(label, parameter.Label);

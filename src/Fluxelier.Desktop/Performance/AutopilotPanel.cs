@@ -97,6 +97,8 @@ public sealed partial class MainWindow
         };
         _autopilotNext = Ui.WithIcon(Ui.Button("Next", () => _engine.AdvanceAutopilotNow()), IconKind.Next, IconRoom.DropsLabel, 11);
         _autopilotNext.MinHeight = 36;
+        _autopilotButton.Maps(new ControlTarget(ControlAction.Autopilot));
+        _autopilotNext.Maps(new ControlTarget(ControlAction.AutopilotNext));
         ToolTip.SetTip(_autopilotNext, "Make the next change now, on the launch grid");
         AutomationProperties.SetName(_autopilotNext, "Next autopilot change");
 

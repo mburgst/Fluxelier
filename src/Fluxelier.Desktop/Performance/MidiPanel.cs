@@ -10,6 +10,7 @@ public sealed partial class MainWindow
     private readonly CheckBox _midiPickupEnabled = new() { Content = "Pick up faders / knobs", MinHeight = 40 };
     private readonly TextBlock _midiFeedback = Ui.Text("No MIDI input yet",11,StudioColors.Muted);
     private MidiMappingsWindow? _midiMappingsWindow;
+    private Button _midiCommands = null!;
     private Control BuildMidiPanel()
     {
         _midiStatus.Bind(ToolTip.TipProperty, _midiStatus.GetObservable(TextBlock.TextProperty));
@@ -19,35 +20,17 @@ public sealed partial class MainWindow
         _midiFeedback.TextTrimming = TextTrimming.None;
         _midiPickupEnabled.IsCheckedChanged += (_,_) => { if (!_updating) _engine.SetMidiPickup(_midiPickupEnabled.IsChecked == true); };
         ToolTip.SetTip(_midiPickupEnabled,"Avoid jumps: move absolute CC controls to the current software value before taking control. Applies to learned controls and APC faders. Off = direct response.");
-        var refresh = Ui.Button("Refresh", RefreshMidi);
-        ToolTip.SetTip(refresh, "Reconnect MIDI devices and reset hardware pickup positions.");
-        var manage = Ui.Button("Manage mappings…", () => OpenMidiMappings());
-        var cancel = EditOnly(Ui.Button("Cancel learn", CancelMidiLearn, "small"));
-        cancel.MinHeight = 40;
-        var pickup = Ui.Columns("*,Auto", EditOnly(_midiPickupEnabled), cancel);
-
-        MenuItem LearnItem(string label, Func<ControlTarget> target) => EditOnly(Ui.MenuAction(label, () => Learn(target())));
-        var column = LearnItem("Learn column", () => new(ControlAction.LaunchColumn, Slot: _selectedSlot));
-        ToolTip.SetTip(column, "Learn the absolute column of the selected slot.");
-        var previousBank = LearnItem("Learn bank ‹", () => new(ControlAction.PreviousBank));
-        var nextBank = LearnItem("Learn bank ›", () => new(ControlAction.NextBank));
-        ToolTip.SetTip(previousBank, "Learn a control to go to the previous eight-slot APC bank.");
-        ToolTip.SetTip(nextBank, "Learn a control to go to the next eight-slot APC bank.");
-        var targets = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, Items = {
-            LearnItem("Learn tap", () => new(ControlAction.TapTempo)), LearnItem("Learn BPM", () => new(ControlAction.Tempo)),
-            LearnItem("Learn sync 1", () => new(ControlAction.SyncBeat)),
-            LearnItem("Learn autopilot on / off", () => new(ControlAction.Autopilot)), LearnItem("Learn next autopilot change", () => new(ControlAction.AutopilotNext)),
-            new Separator(),
-            LearnItem("Learn mute layer", () => new(ControlAction.MuteLayer, _selectedLayer)), LearnItem("Learn solo layer", () => new(ControlAction.SoloLayer, _selectedLayer)),
-            LearnItem("Learn stop layer", () => new(ControlAction.StopLayer, _selectedLayer)), new Separator(),
-            column, LearnItem("Learn cancel queued", () => new(ControlAction.CancelQueued)),
-            previousBank, nextBank } };
-        var learnControls = EditOnly(new Button { Content = "Learn controls…", Flyout = targets });
-        var learnFader = EditOnly(Ui.Button("Learn fader", () => Learn(new(ControlAction.LayerOpacity, _selectedLayer))));
-        var osc = Ui.Button("OSC…", OpenOscControl, "small");
-        refresh.MinHeight = manage.MinHeight = osc.MinHeight = 40;
-        var header = Ui.Stack(Ui.Columns("Auto,*,Auto", refresh, manage, osc), _midiStatus, pickup,
-            InspectorButtons(learnFader, learnControls), _learnStatus);
+        var manage = Ui.Button("Mappings…", () => OpenMidiMappings());
+        ToolTip.SetTip(manage, "All mappings of this set with their range and direction");
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, Items = {
+            EditOnly(Ui.MenuAction("Load mappings…", () => _ = ImportMidiMappings())), Ui.MenuAction("Save mappings…", () => _ = ExportMidiMappings()), new Separator(),
+            Ui.MenuAction("Reconnect devices", RefreshMidi), Ui.MenuAction("OSC…", OpenOscControl) } };
+        _midiCommands = Ui.WithIcon(new Button { Content = "MIDI commands", Flyout = menu, Classes = { "quiet" } }, IconKind.More, IconRoom.IconOnly);
+        EditOnly(_mapButton);
+        _mapButton.Classes.Remove("quiet");
+        _mapButton.Classes.Add("booth");
+        _mapButton.MinHeight = manage.MinHeight = _midiCommands.MinHeight = 40;
+        var header = Ui.Stack(Ui.Columns("*,Auto,Auto", _mapButton, manage, _midiCommands), _midiStatus, EditOnly(_midiPickupEnabled), _learnStatus);
         header.Spacing = 4;
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
@@ -74,6 +57,7 @@ public sealed partial class MainWindow
 
     private void CancelMidiLearn()
     {
+        if (_learnTarget is null) return;
         _learnTarget = null;
         _learnStatus.Text = "Learning cancelled.";
         SetStatus(_learnStatus.Text);

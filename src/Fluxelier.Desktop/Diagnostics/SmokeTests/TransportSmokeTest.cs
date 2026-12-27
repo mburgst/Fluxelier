@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         finally { _engine.Changed -= Observe; }
         Check(!first.Paused && (await _preview.ProbeAsync()).Fingerprint != before.Fingerprint && await _outputSurface!.ProbeBrightnessAsync() > 1 &&
             _preview.RenderError is null && _outputSurface.RenderError is null,"Quantized column change reaches both GPU outputs");
-        var led = ApcMiniProfile.Leds(_engine.Project,_engine.QueuedLaunches).Single(p => p.Note == ApcMiniProfile.NoteFor(0,1));
+        var led = ControllerProfile.ApcMini.Leds(_engine.Project,_engine.QueuedLaunches).Single(p => p.Note == ApcMiniProfile.NoteFor(0,1));
         Check(led.Color == first.Clips[1]!.PadColor && led.Channel == 6,"Released column restores configured APC color and live brightness");
 
         ChooseGrid(LaunchQuantization.Bar); Click(_slotHeaders[2]); _engine.StopAll();

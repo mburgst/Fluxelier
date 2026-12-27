@@ -28,12 +28,16 @@ public sealed partial class MainWindow
         _tap = Ui.Button("Tap",() => _engine.TapTempo()); _tap.MinHeight = 36;
         var sync = Ui.Button("Sync 1",() => _engine.SynchronizeBeat(),"small"); sync.MinHeight = 36;
         ToolTip.SetTip(sync,"Set this moment to beat 1 of the four-beat bar · queued clips move to the next grid boundary · playing clips keep running");
-        ToolTip.SetTip(_tap,"Tap on the beat · 2–8 taps estimate BPM · MIDI Learn is in the MIDI tab");
+        ToolTip.SetTip(_tap,"Tap on the beat · 2–8 taps estimate BPM");
         ToolTip.SetTip(_launchGrid,"Clip and column starts follow this grid. Immediate releases queued starts now.");
         ToolTip.SetShowOnDisabled(_tempo, true);
         AutomationProperties.SetName(_launchGrid, "Launch grid");
         _cancelQueued = Ui.WithIcon(Ui.Button("Cancel queued",() => _engine.CancelQueuedLaunches(),"small"),IconKind.Close,IconRoom.DropsLabel,11); _cancelQueued.MinHeight = 36;
         AutomationProperties.SetName(_cancelQueued, "Cancel queued starts");
+        _tempo.Maps(new ControlTarget(ControlAction.Tempo));
+        _tap.Maps(new ControlTarget(ControlAction.TapTempo));
+        sync.Maps(new ControlTarget(ControlAction.SyncBeat));
+        _cancelQueued.Maps(new ControlTarget(ControlAction.CancelQueued));
         var phase = Ui.Stack(_beatLabel,_beatPhase); phase.Spacing = 3;
         _transportGroups = [Ui.Row(Ui.Text("BPM", 11), _tempo, _tap, sync), Ui.Row(_launchGrid, phase, _cancelQueued), BuildAutopilotControls()];
         _transportPanel = new() { ItemSpacing = 8, LineSpacing = 6 };

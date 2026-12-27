@@ -36,7 +36,7 @@ internal sealed class ShortcutsWindow : Window
         ("Set", [
             ("Ctrl+S", "Save"), ("Ctrl+O", "Open"), ("Ctrl+N", "New empty set"), ("Ctrl+I", "Add media files at the selected slot"),
             ("Ctrl+Z", "Undo"), ("Ctrl+Y / Ctrl+Shift+Z", "Redo"),
-            ("Ctrl+K", "Search commands, cues and recent sets"), ("F1", "This overview")]),
+            ("Ctrl+K", "Search commands, cues and recent sets"), ("Ctrl+M", "Map controls to MIDI and keys"), ("F1", "This overview")]),
         ("Clip matrix", [
             ("Arrow keys", "Move the focus between tiles"),
             ("Ctrl+F", "Find clips"),

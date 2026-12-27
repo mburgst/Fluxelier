@@ -123,6 +123,7 @@ public sealed partial class MainWindow
             pad.HorizontalAlignment = HorizontalAlignment.Stretch;
             pad.ContextFlyout = CuePadMenu(point);
             AutomationProperties.SetName(pad, $"Cue point {index + 1}");
+            pad.Maps(new ControlTarget(ControlAction.SelectedClipCuePoint, Slot: index));
             Ui.Place(pads, pad, index);
         }
         var transport = Ui.Stack(_clipPosition, Ui.Columns("*,Auto", _clipPassed, _clipRemaining), pads);

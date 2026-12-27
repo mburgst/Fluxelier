@@ -17,7 +17,7 @@ public sealed partial class MainWindow
     };
     private readonly NumericUpDown _liveClipSpeed = LiveClipNumber(ClipPlayback.MinimumSpeed, ClipPlayback.MaximumSpeed, .05m);
     private readonly NumericUpDown _liveClipBeats = LiveClipNumber(ClipPlayback.MinimumLoopBeats, ClipPlayback.MaximumLoopBeats, 1);
-    private Button _liveClipFourBeats = null!, _liveClipEightBeats = null!, _liveClipMidiLearn = null!;
+    private Button _liveClipFourBeats = null!, _liveClipEightBeats = null!;
     private Border _liveClipTiming = null!;
     private ClipDefinition? _liveTimingClip;
     private ClipPlayback? _liveTimingPlayback;
@@ -46,13 +46,12 @@ public sealed partial class MainWindow
         var target = Ui.Stack(Ui.Text("Clip timing", 12, bold: true), _liveClipTimingTarget);
         target.Spacing = 0;
         var value = new Panel { Children = { _liveClipSpeed, _liveClipBeats } };
-        _liveClipFourBeats = LiveClipBeatPreset(4);
-        _liveClipEightBeats = LiveClipBeatPreset(8);
-        _liveClipMidiLearn = BuildLiveClipMidiLearn();
-        var row = Ui.Columns("*,112,126,56,56,88", target, _liveClipTimingMode, value, _liveClipFourBeats, _liveClipEightBeats, _liveClipMidiLearn);
+        _liveClipFourBeats = LiveClipBeatPreset(4).Maps(new ControlTarget(ControlAction.SelectedClipFourBeats));
+        _liveClipEightBeats = LiveClipBeatPreset(8).Maps(new ControlTarget(ControlAction.SelectedClipEightBeats));
+        var row = Ui.Columns("*,112,126,56,56", target, _liveClipTimingMode, value, _liveClipFourBeats, _liveClipEightBeats);
         row.ColumnSpacing = 6;
         _liveClipTiming = Ui.Card(row, 0);
-        _liveClipTiming.Width = 554;
+        _liveClipTiming.Width = 468;
         _liveClipTiming.Padding = new Thickness(10, 0);
         return _liveClipTiming;
     }
@@ -66,31 +65,6 @@ public sealed partial class MainWindow
         button.Padding = new Thickness(4);
         AutomationProperties.SetName(button, $"Set selected clip loop to {beats} beats");
         ToolTip.SetTip(button, $"Fit the selected loop to {beats} beats at the set tempo.");
-        return button;
-    }
-
-    private Button BuildLiveClipMidiLearn()
-    {
-        var menu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedRight };
-        MenuItem LearnPreset(string label, ControlAction action)
-        {
-            var item = new MenuItem { Header = label, MinHeight = 40 };
-            item.Click += (_, _) => { menu.Hide(); Learn(new(action)); };
-            return item;
-        }
-
-        var cancel = new MenuItem { Header = "Cancel learn", MinHeight = 40 };
-        cancel.Click += (_, _) => { menu.Hide(); CancelMidiLearn(); };
-        menu.Items.Add(LearnPreset("Learn 4 beats", ControlAction.SelectedClipFourBeats));
-        menu.Items.Add(LearnPreset("Learn 8 beats", ControlAction.SelectedClipEightBeats));
-        menu.Items.Add(cancel);
-        menu.Opened += (_, _) => cancel.IsEnabled = _learnTarget is not null;
-        var button = EditOnly(new Button
-        {
-            Content = "MIDI Learn…", Flyout = menu, MinHeight = 40,
-            HorizontalAlignment = HorizontalAlignment.Stretch, Classes = { "small" }
-        });
-        ToolTip.SetShowOnDisabled(button, true);
         return button;
     }
 
@@ -130,9 +104,6 @@ public sealed partial class MainWindow
                 : playback is null ? "Select a video or GIF."
                 : playback is not { Mode: ClipPlayMode.Loop, Direction: ClipDirection.Forward } ? "Beat length requires a forward loop. Change direction or playback mode in Trim…"
                 : "Beat length follows the set tempo and cuts back to In at the loop boundary.");
-            ToolTip.SetTip(_liveClipMidiLearn, _engine.PerformanceLocked
-                ? "Unlock edits to learn mappings. Learned beat presets work on beat-synced loops."
-                : "Assign a MIDI pad or button to a beat preset for the selected loop.");
         }
         finally { _syncingLiveClipTiming = false; }
     }

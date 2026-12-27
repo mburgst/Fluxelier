@@ -137,12 +137,12 @@ public class ClipArrangementTests
         var engine = new MixerEngine(); var layer = engine.Project.Layers[0];
         engine.InsertClips(layer.Id, 8, [Clip("Bank 2") with { PadColor = 53 }]); engine.SetSlotBank(1);
         var note = new MidiMessage("APC mini mk2", MidiMessageKind.Note, 0, 56, 127);
-        Assert.Equal(new(ControlAction.LaunchClip, layer.Id, 8), ApcMiniProfile.Resolve(note, engine.Project));
-        engine.Execute(ApcMiniProfile.Resolve(note, engine.Project)!);
-        var led = ApcMiniProfile.Leds(engine.Project).Single(x => x.Note == 56);
+        Assert.Equal(new(ControlAction.LaunchClip, layer.Id, 8), ControllerProfile.ApcMini.Resolve(note, engine.Project));
+        engine.Execute(ControllerProfile.ApcMini.Resolve(note, engine.Project)!);
+        var led = ControllerProfile.ApcMini.Leds(engine.Project).Single(x => x.Note == 56);
         Assert.Equal(53, led.Color); Assert.Equal(6, led.Channel);
         engine.SetSlotBank(0); Assert.Equal(8, layer.ActiveSlot);
-        Assert.Equal(0, ApcMiniProfile.Leds(engine.Project).Single(x => x.Note == 56).Color);
+        Assert.Equal(0, ControllerProfile.ApcMini.Leds(engine.Project).Single(x => x.Note == 56).Color);
     }
 
     [Fact]

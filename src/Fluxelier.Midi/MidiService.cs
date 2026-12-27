@@ -12,22 +12,42 @@ public sealed class MidiService : IDisposable
     static MidiService() => LibraryConfiguration.WindowsConfiguration.UseWindowsMidiServices = false;
 
     private readonly List<InputEndpoint> _inputs = [];
-    private readonly List<OutputEndpoint> _outputs = [];
-    private readonly Dictionary<(string Device, int Note), PadLed> _sent = [];
+    private readonly List<(OutputEndpoint Port, ControllerProfile Profile)> _outputs = [];
+    private readonly Dictionary<(string Device, int Note, bool IsControl), PadLed> _sent = [];
+    private string[]? _ports;
     public event Action<MidiMessage>? MessageReceived;
     /// <summary>Device, signal and song position in sixteenth notes. Raised on the driver's thread.</summary>
     public event Action<string, MidiClockSignal, int>? ClockReceived;
     public string Status { get; private set; } = "MIDI not connected";
     public IReadOnlyList<string> Devices => _inputs.Select(i => i.Name).ToArray();
+    /// <summary>Controllers whose lights show the set.</summary>
+    public IReadOnlyList<string> Controllers => _outputs.Select(output => output.Profile.Name).Distinct().ToArray();
+    public bool IsConnected => _ports is not null;
+
+    /// <summary>The names of all ports that exist now. Can take a moment, so it belongs outside the interface thread.</summary>
+    public static string[] FindPorts()
+    {
+        var names = new List<string>();
+        foreach (var input in InputEndpoint.GetAll()) using (input) names.Add("in " + input.Name);
+        foreach (var output in OutputEndpoint.GetAll()) using (output) names.Add("out " + output.Name);
+        return [.. names.Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>False after a device was plugged in or pulled out.</summary>
+    public bool Knows(string[] ports) => _ports?.SequenceEqual(ports) != false;
 
     public void Connect()
     {
         Disconnect();
+        _ports = null;
         var errors = new List<string>();
         try
         {
+            var ports = new List<string>();
             foreach (var input in InputEndpoint.GetAll())
             {
+                // A port that another program uses is also known. Otherwise it would look new again and again.
+                ports.Add("in " + input.Name);
                 try
                 {
                     input.EventReceived += OnReceived;
@@ -36,18 +56,20 @@ public sealed class MidiService : IDisposable
                 }
                 catch (Exception error) { errors.Add($"{input.Name}: {error.Message}"); input.Dispose(); }
             }
-            foreach (var output in OutputEndpoint.GetAll())
+            var outputs = OutputEndpoint.GetAll().ToArray();
+            var names = outputs.Select(output => output.Name).ToArray();
+            foreach (var output in outputs)
             {
-                if (!ApcMiniProfile.IsDevice(output.Name)) { output.Dispose(); continue; }
+                if (ControllerProfile.For(output.Name) is not { } profile || !profile.Prefers(output.Name, names)) { output.Dispose(); continue; }
                 try
                 {
                     output.PrepareForEventsSending();
-                    // SysEx data excludes F0 and includes F7. Official introduction handshake, app version 0.1.0.
-                    output.SendEvent(new NormalSysExEvent([0x47, 0x7F, 0x4F, 0x60, 0x00, 0x04, 0x00, 0x00, 0x01, 0x00, 0xF7]));
-                    _outputs.Add(output);
+                    foreach (var data in profile.Greeting) output.SendEvent(new NormalSysExEvent(data));
+                    _outputs.Add((output, profile));
                 }
                 catch (Exception error) { errors.Add($"{output.Name}: {error.Message}"); output.Dispose(); }
             }
+            _ports = [.. ports.Concat(names.Select(name => "out " + name)).Order(StringComparer.Ordinal)];
             Status = _inputs.Count == 0 ? "No MIDI input found · connect a controller and refresh" : string.Join(" · ", Devices);
             if (errors.Count > 0) Status += " | " + string.Join(" | ", errors);
         }
@@ -79,35 +101,44 @@ public sealed class MidiService : IDisposable
 
     public void UpdateLeds(MixerProject project, IReadOnlyList<QueuedLaunch>? queued = null)
     {
-        foreach (var output in _outputs.ToArray())
+        foreach (var (output, profile) in _outputs.ToArray())
         {
             try
             {
-                foreach (var led in ApcMiniProfile.Leds(project,queued))
+                foreach (var led in profile.Leds(project, queued))
                 {
-                    var key = (output.Name, led.Note);
+                    var key = (output.Name, led.Note, led.IsControl);
                     if (_sent.TryGetValue(key, out var previous) && previous == led) continue;
-                    output.SendEvent(new NoteOnEvent((SevenBitNumber)(byte)led.Note, (SevenBitNumber)(byte)led.Color)
-                        { Channel = (FourBitNumber)(byte)led.Channel });
+                    output.SendEvent(Message(led));
                     _sent[key] = led;
                 }
             }
             catch (Exception error)
             {
                 Status = "MIDI output disconnected: " + error.Message;
-                _outputs.Remove(output);
+                _outputs.Remove((output, profile));
                 output.Dispose();
             }
         }
     }
 
+    private static ChannelEvent Message(PadLed led)
+    {
+        var (number, color, channel) = ((SevenBitNumber)(byte)led.Note, (SevenBitNumber)(byte)led.Color, (FourBitNumber)(byte)led.Channel);
+        return led.IsControl ? new ControlChangeEvent(number, color) { Channel = channel } : new NoteOnEvent(number, color) { Channel = channel };
+    }
+
     private void Disconnect()
     {
         foreach (var input in _inputs) { input.EventReceived -= OnReceived; input.Dispose(); }
-        foreach (var output in _outputs)
+        foreach (var (output, profile) in _outputs)
         {
-            try { for (byte note = 0; note < 64; note++) output.SendEvent(new NoteOnEvent((SevenBitNumber)note, (SevenBitNumber)0)); }
-            catch { /* A disconnected controller cannot receive its final blackout. */ }
+            try
+            {
+                foreach (var (device, note, isControl) in _sent.Keys.Where(key => key.Device == output.Name).ToArray()) output.SendEvent(Message(new(note, 0, 0, isControl)));
+                foreach (var data in profile.Farewell) output.SendEvent(new NormalSysExEvent(data));
+            }
+            catch { /* A controller that was pulled out cannot turn its lights off. */ }
             output.Dispose();
         }
         _inputs.Clear();

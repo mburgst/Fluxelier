@@ -61,7 +61,7 @@ public sealed partial class MainWindow
     private Control BuildLiveCueActions()
     {
         _liveCuePrepare = Ui.Button("Prepare", PrepareLiveCue);
-        _liveCueGo = Ui.Button("Go", GoLiveCue, "primary");
+        _liveCueGo = Ui.Button("Go", GoLiveCue, "primary").Maps(new ControlTarget(ControlAction.CueGo));
         _liveCueCancel = Ui.Button("Cancel", () => { if (!IsPresentationSet && CanCancelLiveCue) _engine.CancelCue(); });
         ToolTip.SetTip(_liveCuePrepare, "Prepare the selected cue.");
         ToolTip.SetTip(_liveCueGo, "Start the selected, ready cue on the launch grid.");

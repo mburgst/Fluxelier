@@ -225,7 +225,11 @@ public sealed partial class MainWindow
         Add("Window", "Nodes", OpenNodes, words: "network remote computers cluster");
         Add("Window", "Phone remote control…", OpenRemoteControl, words: "tablet mobile qr browser");
         Add("Window", "Unattended start…", OpenUnattendedStart, words: "autostart signage kiosk boot windows");
-        Add("Window", "MIDI mappings…", () => OpenMidiMappings(), words: "controller keyboard keys learn");
+        Add("MIDI", "Map controls to MIDI and keys", () => SetMapping(true), "Ctrl+M", "learn assign controller keyboard", edit);
+        Add("MIDI", "MIDI mappings…", () => OpenMidiMappings(), words: "controller keyboard keys learn");
+        Add("MIDI", "Load mappings…", () => _ = ImportMidiMappings(), words: "controller file import", when: edit);
+        Add("MIDI", "Save mappings…", () => _ = ExportMidiMappings(), words: "controller file export");
+        Add("MIDI", "Reconnect MIDI devices", RefreshMidi, words: "controller refresh");
         Add("Window", "OSC…", OpenOscControl, words: "network control");
         Add("Window", "Show check & diagnostics…", OpenShowCheck, words: "performance fps test");
         Add("Window", "System info…", () => _ = OpenSystemInfo(), words: "gpu version driver");

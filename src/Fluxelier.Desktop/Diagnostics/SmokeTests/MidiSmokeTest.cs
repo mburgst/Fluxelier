@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
@@ -11,7 +12,7 @@ public sealed partial class MainWindow
 {
     private async Task VerifyMidiControls(Dictionary<string,object> checks,string directory)
     {
-        void Check(bool ok,string name) { if (!ok) throw new IOException("MIDI control test failed: "+name); checks[name] = true; }
+        void Check(bool ok,string name,string? detail=null) { if (!ok) throw new IOException($"MIDI control test failed: {name} {detail}"); checks[name] = true; }
         static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         static Button ButtonIn(Control control,string label) => control.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label);
         async Task Capture(Window window,string filename)
@@ -37,13 +38,29 @@ public sealed partial class MainWindow
         Check(_engine.Project.MasterOpacity == .4 && _engine.LastMidiFeedback?.State == MidiInputState.Waiting,"Mouse fader change rearms MIDI pickup in actual UI");
 
         var knob = new MidiMessage("LPD8 MK2",MidiMessageKind.ControlChange,0,7,0);
-        _selectedLayer = layer.Id; Click(ButtonIn(this,"Learn fader")); HandleMidi(knob);
-        Check(_learnTarget is null && _engine.Project.MidiBindings.Any(b => b.Number == 7 && b.Target.LayerId == layer.Id) && layer.Opacity == 1,
-            "Learn fader creates mapping without executing the learned movement");
+        var opacity = new ControlTarget(ControlAction.LayerOpacity,layer.Id); var masterTarget = new ControlTarget(ControlAction.MasterOpacity);
+        SmokeKey(this,Key.M,modifiers:KeyModifiers.Control); await Task.Delay(150);
+        Check(IsMapping && _mapButton.IsChecked == true && new[] { opacity,masterTarget,new(ControlAction.LaunchClip,layer.Id,2),new(ControlAction.LaunchColumn,Slot:3),new(ControlAction.Tempo),
+            new(ControlAction.Blackout),new(ControlAction.MuteLayer,layer.Id) }.All(_mapping!.Targets.Contains),"Ctrl+M marks every control that can be mapped",string.Join(", ",_mapping!.Targets.Select(t => t.Action).Distinct()));
+        Check(_mapping.AreaOf(opacity) is { } field && field.Contains(_rowViews[layer.Id].Container.GetVisualDescendants().OfType<ValueBar>().Single().TranslatePoint(new Point(20,8),this)!.Value),
+            "The field lies over its control");
+        PickMapping(opacity); HandleMidi(knob); _mapping.Refresh();
+        Check(_learnTarget is null && _engine.Project.MidiBindings.Any(b => b.Number == 7 && b.Target.LayerId == layer.Id) && layer.Opacity == 1 && _mapping.LabelOf(opacity) == "CC 7",
+            "Mapping a fader shows its name without executing the learned movement",_mapping.LabelOf(opacity));
+        PickMapping(new(ControlAction.Blackout)); SmokeKey(this,Key.B,PhysicalKey.B); SmokeKey(this,Key.B,PhysicalKey.B,down:false); _mapping.Refresh();
+        Check(!_engine.Project.Blackout && _mapping.LabelOf(new(ControlAction.Blackout)) == "B","A key is mapped in the same way",_mapping.LabelOf(new(ControlAction.Blackout)));
+        HandleMidi(knob with { Value = 5 });
+        Check(layer.Opacity == 1 && _mapping.Chosen == opacity,"A mapped knob only shows its control while mapping");
+        await Capture(this,"mapping-mode.png"); checks["Mapping mode screenshot"] = "mapping-mode.png";
+        ClearMapping(new(ControlAction.Blackout));
+        Check(_engine.Project.MidiBindings.All(b => b.Target.Action != ControlAction.Blackout) && _mapping.LabelOf(new(ControlAction.Blackout)) == "","A mapping can be removed at its control");
+        SmokeKey(this,Key.Escape);
+        Check(!IsMapping && !_mappingLayer.IsVisible && _mapButton.IsChecked == false && !_engine.Project.Blackout,"Esc ends mapping");
+        _engine.ResetMidiInput(); _engine.ClearHistory();
         for (var i = 0; i < 10; i++) _engine.Bind(new("Demo pads",MidiMessageKind.Note,0,20+i,127),new(ControlAction.LaunchColumn,Slot:i%8));
         var effect = _engine.AddEffect(new(EffectScope.Master),EffectKind.ChromaticAberration)!;
         _engine.Bind(new("LPD8 MK2",MidiMessageKind.ControlChange,0,8,0),new(ControlAction.EffectParameter,EffectId:effect.Id));
-        Click(ButtonIn(this,"Manage mappings…")); await Task.Delay(150);
+        Click(ButtonIn(this,"Mappings…")); await Task.Delay(150);
         var window = _midiMappingsWindow!;
         window.Width = 1100; window.Height = 720;
         await Task.Delay(80);
@@ -88,19 +105,8 @@ public sealed partial class MainWindow
         var windowState = WindowState; var width = Width; var height = Height;
         WindowState = WindowState.Normal; Width = 1100; Height = 720;
         await Task.Delay(100);
-        var learnControls = ButtonIn(this, "Learn controls…");
-        var targets = (MenuFlyout)learnControls.Flyout!;
-        targets.ShowAt(learnControls);
-        await Task.Delay(70);
-        var targetItems = targets.Items.OfType<MenuItem>().ToArray();
-        Check(targets.IsOpen && targetItems.Length == 12 && targetItems.All(item =>
-                item.GetVisualParent() is Control parent && item.Bounds.Height >= 40 && FitsIn(item, parent)),
-            "Compact MIDI target menu keeps all transport, autopilot, layer, column and bank actions reachable");
-
         _engine.AddClipBank(); _engine.SetSlotBank(0); _selectedSlot = 0;
-        targetItems.Single(item => Equals(item.Header, "Learn bank ›"))
-            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        targets.Hide();
+        Learn(new(ControlAction.NextBank));
         var bankPad = new MidiMessage("LPD8 MK2", MidiMessageKind.Note, 0, 44, 127);
         HandleMidi(bankPad); HandleMidi(bankPad);
         Check(_engine.Project.SlotBank == 1 && layer.Paused && layer.ActiveClip is not null,"Learned MIDI bank switch updates matrix without restarting playback");
@@ -110,25 +116,23 @@ public sealed partial class MainWindow
         Check(_midiPickupEnabled.IsChecked == true && _engine.LastMidiFeedback is null && _engine.Project.MidiBindings.Contains(edited),
             "Session roundtrip restores MIDI controls and clears physical position state");
         HandleMidi(message with { Value = 0 });
-        var manage = ButtonIn(this, "Manage mappings…");
-        var cancel = ButtonIn(this, "Cancel learn");
-        var controls = new Control[] { ButtonIn(this, "Refresh"), manage, _midiPickupEnabled, cancel, ButtonIn(this, "Learn fader"), learnControls };
-        var knownPosition = cancel.TranslatePoint(default, _inspector);
+        var controls = new Control[] { _mapButton, ButtonIn(this, "Mappings…"), _midiCommands, _midiPickupEnabled };
+        var knownPosition = _midiPickupEnabled.TranslatePoint(default, _inspector);
         var midiStatus = _midiStatus.Text;
         _midiStatus.Text = "APC mini mk2 · LPD8 MK2 · MIDI interface port 1 · MIDI interface port 2 · Additional input";
         Learn(new(ControlAction.Tempo));
         UpdateLayout();
         Check(Bounds is { Width: 1100, Height: 720 } && controls.All(control => control.Bounds.Height >= 40 && FitsIn(control, _inspector)) &&
-            cancel.TranslatePoint(default, _inspector) == knownPosition && Equals(ToolTip.GetTip(_midiStatus), _midiStatus.Text),
-            "Compact MIDI keeps refresh, mappings, pickup, learn and cancel visible with a long device status");
+            _midiPickupEnabled.TranslatePoint(default, _inspector) == knownPosition && Equals(ToolTip.GetTip(_midiStatus), _midiStatus.Text),
+            "Compact MIDI keeps mapping, mappings, commands and pickup visible with a long device status");
         var feedbackViewport = InspectorViewport(_midiFeedback.GetVisualAncestors().OfType<ScrollViewer>().First());
         Check(_midiFeedback.Text!.StartsWith("Pickup: move ↑") && FitsIn(_midiFeedback, feedbackViewport),
             "Compact MIDI feedback shows pickup direction, target and incoming control below the fixed actions");
         await Capture(this, "midi-tab-compact.png");
         var mappings = _engine.Project.MidiBindings.Count;
-        Click(cancel);
+        SmokeKey(this, Key.Escape);
         Check(_learnTarget is null && _learnStatus.Text == "Learning cancelled." && _engine.Project.MidiBindings.Count == mappings,
-            "Visible MIDI cancel clears the pending target without saving a binding");
+            "Esc clears the pending target without saving a binding");
         _midiStatus.Text = midiStatus;
         Width = width; Height = height; WindowState = windowState;
         await Capture(this,"midi-pickup.png");

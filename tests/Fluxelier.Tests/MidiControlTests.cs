@@ -75,7 +75,7 @@ public sealed class MidiControlTests
     public void DeviceProfileSharesPickupAndCustomOverrideRemovalRestoresProfileWithUndo()
     {
         var engine = Mixer(); var layer = engine.Project.Layers[0]; var apc = Knob(0,"APC mini mk2",48);
-        var profile = ApcMiniProfile.Resolve(apc,engine.Project)!;
+        var profile = ControllerProfile.ApcMini.Resolve(apc,engine.Project)!;
         engine.ApplyMidi(apc,profile); Assert.Equal(1,layer.Opacity); Assert.Equal(MidiInputState.Waiting,engine.LastMidiFeedback!.State);
         engine.ApplyMidi(apc with { Value = 127 },profile); engine.ApplyMidi(apc with { Value = 64 },profile); Assert.Equal(64/127d,layer.Opacity,8);
         engine.Bind(apc,new(ControlAction.MasterOpacity)); engine.ApplyMidi(apc with { Value = 10 },profile);

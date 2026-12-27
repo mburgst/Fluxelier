@@ -133,7 +133,7 @@ public sealed partial class MainWindow : Window
         _resolution.SelectionChanged += (_, _) => { if (!_updating && _resolution.SelectedIndex >= 0) _engine.SetResolution((MediaResolution)_resolution.SelectedIndex); };
         _blend.SelectionChanged += (_, _) => { if (!_updating && _blend.SelectedItem is BlendDescriptor blend && SelectedClip is { } clip) _engine.SetClipBlend(_selectedLayer, clip.Id, blend.Mode); };
         _color.SelectionChanged += (_, _) => { if (!_updating && _color.SelectedIndex >= 0) _engine.SetClipColor(_selectedLayer, _selectedSlot, PadColors.Choices[_color.SelectedIndex].Midi); };
-        Content = new Panel { Children = { BuildLayout(), _commandSearch } };
+        Content = new Panel { Children = { BuildLayout(), BuildMappingLayer(), _commandSearch } };
         _engine.HistoryChanged += RefreshHistory;
         _engine.PerformanceLockChanged += RefreshPerformanceLock;
         RefreshHistory();
@@ -295,6 +295,9 @@ public sealed partial class MainWindow : Window
         var stopAll = Ui.WithIcon(Ui.Button("Stop all", () => _engine.StopAll(), "strip"), IconKind.Stop, IconRoom.IconOnly, 13);
         ToolTip.SetTip(stopAll, "Stop playback on every layer and cancel queued starts");
         foreach (var button in new[] { _masterFx, stopAll, _blackout }) button.MinHeight = 44;
+        _master.Maps(new ControlTarget(ControlAction.MasterOpacity));
+        stopAll.Maps(new ControlTarget(ControlAction.StopAll));
+        _blackout.Maps(new ControlTarget(ControlAction.Blackout));
         _masterFx.MinWidth = stopAll.MinWidth = 42;
         _blackout.MinWidth = 88;
         var master = Ui.Columns("*,Auto,Auto,Auto", _master, _masterFx, stopAll, _blackout);
@@ -531,9 +534,17 @@ public sealed partial class MainWindow : Window
             _learnTarget = null;
             _learnStatus.Text = $"Mapped {MidiMappingsWindow.InputLabel(MidiControlKey.From(message))} → {_engine.DescribeMidiTarget(target)}";
             SetStatus(_learnStatus.Text);
+            _lastMapped = MidiControlKey.From(message);
+            if (IsMapping) ShowMappingHint(_learnStatus.Text + ". Click the next control.");
             return;
         }
-        _engine.ApplyMidi(message,ApcMiniProfile.Resolve(message,_engine.Project));
+        // The knob that was just mapped may move its control. All others only show what they would do.
+        if (IsMapping && _lastMapped != MidiControlKey.From(message))
+        {
+            ShowMappedControl(message);
+            return;
+        }
+        _engine.ApplyMidi(message, ControllerProfile.ResolveAny(message, _engine.Project));
         RefreshMidiFeedback();
     }
 
@@ -640,6 +651,7 @@ public sealed partial class MainWindow : Window
     private void Heartbeat()
     {
         _midiMappingsWindow?.RefreshPickup();
+        _ = WatchMidiPorts();
         RecoveryHeartbeat();
         DisplayAwake.Set(OpenOutputs().Any(output => output.Window.IsVisible && output.Window.WindowState != WindowState.Minimized));
         if (DateTime.UtcNow >= _nextThumbnailRefresh)
@@ -672,6 +684,8 @@ public sealed partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs args)
     {
+        if (HandleMappingKey(args)) return;
+        if (args.Key == Key.Escape && _learnTarget is not null && _directGroupKind is null) { CancelMidiLearn(); args.Handled = true; return; }
         if (args.Key == Key.Escape && _directGroupKind is not null)
         { CancelMatrixGrouping(); args.Handled = true; return; }
         if (FocusManager?.GetFocusedElement() is not TextBox && args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key is Key.Z or Key.Y)
@@ -683,6 +697,7 @@ public sealed partial class MainWindow : Window
         if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.N) { _ = OpenNewSet(demo: false); args.Handled = true; }
         if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.I) { _ = ImportMedia(); args.Handled = true; }
         if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.K) { OpenCommandSearch(); args.Handled = true; }
+        if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.M) { SetMapping(!IsMapping); args.Handled = true; }
         if (args.KeyModifiers != KeyModifiers.None) return;
         if (args.Key == Key.F1) { OpenShortcuts(); args.Handled = true; }
         if (args.Key == Key.F8) { _ = SaveStill(); args.Handled = true; }

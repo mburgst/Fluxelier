@@ -147,6 +147,9 @@ public sealed partial class MainWindow
             _fx = Strip(Ui.Button("FX", () => { host.Select(layer.Id, layer.ActiveSlot ?? 0, false); host.OpenEffectInspector(EffectScope.Layer); }), "Layer effects");
             AutomationProperties.SetName(_stop, $"Stop {layer.Name}");
             AutomationProperties.SetName(_fx, $"{layer.Name} effects");
+            _mute.Maps(new ControlTarget(ControlAction.MuteLayer, layer.Id));
+            _solo.Maps(new ControlTarget(ControlAction.SoloLayer, layer.Id));
+            _stop.Maps(new ControlTarget(ControlAction.StopLayer, layer.Id));
             // Feeds have screens of their own, so there is nothing to compare them with.
             var actions = host.IsPresentationSet ? Ui.Columns("*,*,*", _mute, _stop, _fx) : Ui.Columns("*,*,*,*", _mute, _solo, _stop, _fx);
             actions.ColumnSpacing = 3;
@@ -158,6 +161,7 @@ public sealed partial class MainWindow
             _opacity = new ValueBar("Opacity") { Value = layer.Opacity, DefaultValue = 1, Quiet = true };
             _opacity.PropertyChanged += (_, args) => { if (!host._updating && args.Property == Slider.ValueProperty) host._engine.Execute(new(ControlAction.LayerOpacity, layer.Id), _opacity.Value); };
             AutomationProperties.SetName(_opacity, layer.Name + " opacity");
+            _opacity.Maps(new ControlTarget(ControlAction.LayerOpacity, layer.Id));
             _notes = Ui.Row(_muted, _note);
             _notes.Spacing = 6;
             _head = Ui.Stack(_title, actions, _opacity, _notes);
@@ -183,6 +187,7 @@ public sealed partial class MainWindow
                     Content = view.Content
                 };
                 button.Classes.Add("clipTile");
+                button.Maps(() => button.Slot < layer.Clips.Count ? new(ControlAction.LaunchClip, layer.Id, button.Slot) : null);
                 host.WireDropTarget(button, layer.Id, () => button.Slot);
                 _clips[i] = button; _strip.Children.Add(button);
             }

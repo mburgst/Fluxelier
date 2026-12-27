@@ -27,6 +27,8 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(_crossfadeAuto, "Fade to the other group");
         _crossfadeAuto.ContextRequested += (_, args) => { CrossfadeMenu(_engine, Learn).ShowAt(_crossfadeAuto, true); args.Handled = true; };
         _crossfader.ContextRequested += (_, args) => { CrossfadeMenu(_engine, Learn).ShowAt(_crossfader, true); args.Handled = true; };
+        _crossfader.Maps(CrossfadeTarget);
+        _crossfadeAuto.Maps(new ControlTarget(ControlAction.CrossfadeAuto));
         return _crossfadeRow = Ui.Columns("Auto,*,Auto,Auto", _crossfadeA, _crossfader, _crossfadeB, _crossfadeAuto);
     }
 

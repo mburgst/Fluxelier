@@ -249,6 +249,7 @@ public sealed partial class MixerEngine
         if (message is { Kind: MidiMessageKind.ControlChange, Value: >= 64 } && (startMorph || IsSelectedClipBeatPreset(target.Action)) ||
             message is { Kind: MidiMessageKind.Note, Value: > 0 } && startMorph)
             _midiGates[(message.Device, message.Kind, message.Channel, message.Number)] = true;
+        WatchLearnedKnob(message, target);
         return true;
     }
 
@@ -271,6 +272,9 @@ public sealed partial class MixerEngine
             LastMidiFeedback = new(message, binding.Target, MidiInputState.Unavailable);
             return true;
         }
+        if (IsStillLearningKnob(message, ref binding)) return true;
+        if (binding.Encoding != MidiEncoding.Absolute && message.Kind == MidiMessageKind.ControlChange && IsContinuousMidiAction(binding.Target.Action))
+            return TurnEndlessKnob(message, binding);
         var normalized = Math.Clamp(message.Value / 127.0, 0, 1);
         if (binding.Inverted) normalized = 1 - normalized;
         var value = binding.Minimum + normalized * (binding.Maximum - binding.Minimum);

@@ -169,8 +169,9 @@ public sealed class MixerProject
 public sealed record MixerLimits(int MaxLayers = 8, int SlotsPerLayer = 8, int MaxSlotsPerLayer = 64);
 public sealed record MidiMessage(string Device, MidiMessageKind Kind, int Channel, int Number, int Value);
 public sealed record ControlTarget(ControlAction Action, Guid? LayerId = null, int Slot = 0, Guid? EffectId = null, string? ParameterKey = null, Guid? MacroId = null);
+/// <param name="Encoding">Only matters for a knob or fader with a continuous target.</param>
 public sealed record MidiBinding(string Device, MidiMessageKind Kind, int Channel, int Number,
-    ControlTarget Target, double Minimum = 0, double Maximum = 1, bool Inverted = false);
+    ControlTarget Target, double Minimum = 0, double Maximum = 1, bool Inverted = false, MidiEncoding Encoding = MidiEncoding.Absolute);
 
 public static class PadColors
 {

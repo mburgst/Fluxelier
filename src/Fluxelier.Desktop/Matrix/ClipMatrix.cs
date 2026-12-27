@@ -66,6 +66,7 @@ public sealed partial class MainWindow
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             AutomationProperties.SetName(button, $"Launch column {slot + 1:00}");
             ToolTip.SetTip(button, $"Launch column {slot + 1:00} · protected layers and empty cells keep playing · follows launch grid");
+            button.Maps(() => IsPresentationSet ? null : new(ControlAction.LaunchColumn, Slot: slot));
             _columnButtons.Add(button);
         }
         Ui.Place(captions, _matrixHeader, 1, 1);
@@ -85,6 +86,8 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(_nextColumns, "Scroll eight clip columns right");
         ToolTip.SetTip(_previousColumns, "Scroll eight clip columns left");
         ToolTip.SetTip(_nextColumns, "Scroll eight clip columns right");
+        _previousColumns.Maps(new ControlTarget(ControlAction.PreviousBank));
+        _nextColumns.Maps(new ControlTarget(ControlAction.NextBank));
         ToolTip.SetTip(_matrixRange, "Visible clip columns / total columns");
         AutomationProperties.SetHelpText(verticalScroll, "Arrow keys move clip focus. Enter or Space activates a slot. Drop onto a slot to insert to the right.");
         Ui.Place(scrollRow, Ui.Columns("*,Auto", _matrixRange, _previousColumns), 0);

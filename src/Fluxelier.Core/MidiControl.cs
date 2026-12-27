@@ -81,7 +81,7 @@ public sealed partial class MixerEngine
 
     public MidiInputState? MidiPickupState(MidiBinding binding, double effectiveValue)
     {
-        if (!Project.MidiPickupEnabled || binding.Kind != MidiMessageKind.ControlChange ||
+        if (!Project.MidiPickupEnabled || binding.Kind != MidiMessageKind.ControlChange || binding.Encoding != MidiEncoding.Absolute ||
             !IsContinuousMidiAction(binding.Target.Action)) return null;
         if (effectiveValue < Math.Min(binding.Minimum, binding.Maximum)-1e-9 ||
             effectiveValue > Math.Max(binding.Minimum, binding.Maximum)+1e-9)
@@ -134,6 +134,49 @@ public sealed partial class MixerEngine
         LastMidiFeedback = new(message,binding.Target,MidiInputState.Waiting,Math.Clamp(rawTarget,0,1)); return false;
     }
 
+    // Runtime only: the knob that was learned last and the values that tell what kind it is.
+    private (MidiControlKey Key, EndlessKnobDetector Detector)? _knobWatch;
+
+    private void WatchLearnedKnob(MidiMessage message, ControlTarget target)
+    {
+        var detector = new EndlessKnobDetector();
+        _knobWatch = message.Kind == MidiMessageKind.ControlChange && IsContinuousMidiAction(target.Action) && detector.Add(message.Value) is null
+            ? (MidiControlKey.From(message), detector) : null;
+    }
+
+    /// <summary>The first few values after learning only show whether the knob is endless. They must not move the target.</summary>
+    private bool IsStillLearningKnob(MidiMessage message, ref MidiBinding binding)
+    {
+        if (_knobWatch is not { } watch || watch.Key != MidiControlKey.From(message)) return false;
+        if (watch.Detector.Add(message.Value) is not { } encoding) return true;
+        _knobWatch = null;
+        if (encoding != MidiEncoding.Absolute) SetMidiEncoding(binding, encoding, out binding);
+        return false;
+    }
+
+    private bool TurnEndlessKnob(MidiMessage message, MidiBinding binding)
+    {
+        if (ReadMidiValue(binding.Target) is not { } current)
+        {
+            LastMidiFeedback = new(message, binding.Target, MidiInputState.Unavailable);
+            return true;
+        }
+        var steps = MidiSteps.Read(binding.Encoding, message.Value) * (binding.Inverted ? -1 : 1);
+        if (steps != 0) Execute(binding.Target, Math.Clamp(current + steps * MidiSteps.Size, binding.Minimum, binding.Maximum));
+        LastMidiFeedback = new(message, binding.Target, MidiInputState.Applied);
+        return true;
+    }
+
+    private bool SetMidiEncoding(MidiBinding expected, MidiEncoding encoding, out MidiBinding result)
+    {
+        result = expected with { Encoding = encoding };
+        var index = Project.MidiBindings.IndexOf(expected);
+        if (index < 0) { result = expected; return false; }
+        Project.MidiBindings[index] = result;
+        Changed?.Invoke(ChangeKind.Mapping);
+        return true;
+    }
+
     private bool TracksMovingMidiTarget(ControlTarget target) =>
         target.Action == ControlAction.LookMorph ? _automaticLookMorph is not null : IsDriven(target);
 
@@ -144,12 +187,23 @@ public sealed partial class MixerEngine
         var before = Project.MidiBindings.ToArray(); Project.MidiBindings.RemoveAt(index);
         RecordMidiEdit("Remove MIDI mapping",before); return true;
     }
-    public bool EditMidiBinding(MidiBinding expected,double minimum,double maximum,bool inverted)
+    /// <summary>Removes everything that moves a target, as one edit.</summary>
+    public int RemoveMidiBindings(ControlTarget target)
+    {
+        if (PerformanceLocked) return 0;
+        target = ResolveMidiTarget(target);
+        var before = Project.MidiBindings.ToArray();
+        var removed = Project.MidiBindings.RemoveAll(binding => ResolveMidiTarget(binding.Target) == target);
+        if (removed > 0) RecordMidiEdit("Remove MIDI mapping", before);
+        return removed;
+    }
+    public bool EditMidiBinding(MidiBinding expected,double minimum,double maximum,bool inverted,MidiEncoding? encoding=null)
     {
         if (PerformanceLocked) return false;
         var index = Project.MidiBindings.IndexOf(expected);
         if (index < 0 || !double.IsFinite(minimum) || !double.IsFinite(maximum) || minimum < 0 || maximum > 1 || minimum > maximum) return false;
-        var replacement = expected with { Minimum = minimum, Maximum = maximum, Inverted = inverted };
+        if (encoding is { } kind && !Enum.IsDefined(kind)) return false;
+        var replacement = expected with { Minimum = minimum, Maximum = maximum, Inverted = inverted, Encoding = encoding ?? expected.Encoding };
         if (replacement == expected) return true;
         var before = Project.MidiBindings.ToArray(); Project.MidiBindings[index] = replacement;
         RecordMidiEdit("Edit MIDI range",before); return true;

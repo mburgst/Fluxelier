@@ -93,10 +93,10 @@ public sealed partial class MainWindow
                 HandleMidi(new(profile, MidiMessageKind.ControlChange, 0, 56, 95));
                 Check(Math.Abs(layer.Opacity - 64d / 127) < .001 && Math.Abs(_engine.Project.MasterOpacity - 95d / 127) < .001,
                     "Injected APC mini mk2 faders 1 and 9 reach layer and master");
-                var activeLed = ApcMiniProfile.Leds(_engine.Project).Single(led => led.Note == ApcMiniProfile.NoteFor(0, 0));
+                var activeLed = ControllerProfile.ApcMini.Leds(_engine.Project).Single(led => led.Note == ApcMiniProfile.NoteFor(0, 0));
                 HandleMidi(new(profile, MidiMessageKind.Note, 0, 100, 127));
                 Check(layer.ActiveSlot is null && activeLed.Channel == 6 &&
-                    ApcMiniProfile.Leds(_engine.Project).Single(led => led.Note == activeLed.Note).Channel == 0,
+                    ControllerProfile.ApcMini.Leds(_engine.Project).Single(led => led.Note == activeLed.Note).Channel == 0,
                     "Injected APC stop button also updates the computed pad LED");
             }
             nodes.GetVisualDescendants().OfType<Expander>().Single(e => e.Header as string == "Find & pair a node").IsExpanded = true;

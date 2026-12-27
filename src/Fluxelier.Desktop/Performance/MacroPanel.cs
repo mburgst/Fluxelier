@@ -43,6 +43,7 @@ public sealed partial class MainWindow
             var finish = GestureSlider.Connect(_engine, bar, () => ReferenceEquals(project, _engine.Project) ? target : null, () => _updating || _showingMacros);
             var cell = new MacroCell(macro, target, bar, finish);
             bar.ContextFlyout = MacroMenu(cell);
+            bar.Maps(target);
             _macroCells.Add(cell);
             Ui.Place(_macroGrid, bar, index % 2, index / 2);
         }

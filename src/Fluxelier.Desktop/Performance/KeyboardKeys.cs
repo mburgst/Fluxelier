@@ -33,13 +33,13 @@ public sealed partial class MainWindow
     {
         if (ReservedKeys.Contains(args.Key) || args.Key > LastLearnedKey || _directGroupKind is not null || TakesText(FocusManager?.GetFocusedElement())) return false;
         var fixedFunction = IsFixedShortcut(args);
-        if (args.KeyModifiers.HasFlag(KeyModifiers.Meta) || fixedFunction && _learnTarget is null) return false;
+        if (args.KeyModifiers.HasFlag(KeyModifiers.Meta) || fixedFunction && (_learnTarget is null || args.KeyModifiers == KeyModifiers.Control && args.Key is Key.M or Key.Z or Key.Y)) return false;
         // The key repeats while it is down.
         if (_pressedKeys.ContainsKey(args.Key)) return args.Handled = true;
         var modifiers = args.KeyModifiers;
         var message = KeyboardControl.Message((int)args.Key, modifiers.HasFlag(KeyModifiers.Shift), modifiers.HasFlag(KeyModifiers.Control),
             modifiers.HasFlag(KeyModifiers.Alt), pressed: true);
-        if (_learnTarget is not null)
+        if (_learnTarget is not null || IsMapping)
         {
             if (fixedFunction)
             {
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
         void Press(ControlTarget? target)
         {
             _pressedKeys[args.Key] = message;
-            if (_learnTarget is not null) HandleMidi(message);
+            if (_learnTarget is not null || IsMapping) HandleMidi(message);
             else _engine.ApplyMidi(message, target);
         }
     }
@@ -76,7 +76,7 @@ public sealed partial class MainWindow
 
     private static bool IsFixedShortcut(KeyEventArgs args) => args.KeyModifiers switch
     {
-        KeyModifiers.Control => args.Key is Key.S or Key.O or Key.N or Key.Z or Key.Y or Key.F or Key.K or Key.A or Key.X or Key.C or Key.V,
+        KeyModifiers.Control => args.Key is Key.S or Key.O or Key.N or Key.Z or Key.Y or Key.F or Key.K or Key.M or Key.I or Key.A or Key.X or Key.C or Key.V,
         KeyModifiers.Control | KeyModifiers.Shift => args.Key is Key.Z,
         KeyModifiers.Alt => args.Key is >= Key.D1 and <= Key.D8,
         _ => false

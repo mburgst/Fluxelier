@@ -353,14 +353,14 @@ internal sealed partial class EffectRack : Grid
         if (_driven.Contains(parameter.Canonical)) Add("Stop animating", () => _engine.RemoveDriver(parameter.Target));
         menu.Items.Add(new Separator());
         Add("Learn MIDI or key", () => _learn(parameter.Target));
-        if (parameter.Mappings.IsVisible) Add("MIDI mappings…", () => MidiMappingsRequested?.Invoke(parameter.Target));
+        if (parameter.Mappings.IsVisible) Add("MIDI mappings…", () => MidiMappingsRequested?.Invoke(parameter.Canonical));
         menu.ShowAt(parameter.Bar, atPointer);
         return menu;
     }
 
     private void OpenChoiceMenu(Control anchor, ControlTarget target)
     {
-        var menu = new MenuFlyout { Items = { Ui.MenuAction("Learn MIDI or key", () => _learn(target)), Ui.MenuAction("MIDI mappings…", () => MidiMappingsRequested?.Invoke(target)) } };
+        var menu = new MenuFlyout { Items = { Ui.MenuAction("Learn MIDI or key", () => _learn(target)), Ui.MenuAction("MIDI mappings…", () => MidiMappingsRequested?.Invoke(PerformanceTargets.Canonical(target))) } };
         menu.ShowAt(anchor, true);
     }
 

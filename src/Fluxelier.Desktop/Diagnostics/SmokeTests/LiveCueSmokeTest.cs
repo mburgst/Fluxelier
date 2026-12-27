@@ -129,7 +129,7 @@ public sealed partial class MainWindow
                     .All(control => FitsIn(control, this)) &&
                 actions.All(button => button.Bounds is { Width: >= 44, Height: >= 44 } && FitsIn(button, this));
             bool PresetsFit() => FitsIn(_liveClipTiming, this) &&
-                presets.Append(_liveClipMidiLearn).All(button => button.Bounds is { Width: >= 44, Height: >= 40 } && FitsIn(button, _liveClipTiming));
+                presets.All(button => button.Bounds is { Width: >= 44, Height: >= 40 } && FitsIn(button, _liveClipTiming));
             Check(CuesFit() && FitsIn(_liveClipTimingMode, this) && FitsIn(_liveClipSpeed, this) && _liveClipSpeed.IsEnabled &&
                 !_liveClipTimingMode.IsEnabled, "Program, Now, Next, readiness, four touch-sized actions and one-shot speed fit at 1100 by 720");
             Check(PresetsFit() && presets.All(button => !button.IsEnabled), "Both beat presets fit at 1100 by 720 and are disabled for one-shots");
@@ -217,16 +217,8 @@ public sealed partial class MainWindow
             Click(_undoButton);
             Check(tempoClip.Playback.LoopBeats == 8 && _liveClipBeats.Value == 8, "Undo restores beat mode and its length in the main window");
 
-            var midiMenu = (MenuFlyout)_liveClipMidiLearn.Flyout!;
-            var midiItems = midiMenu.Items.OfType<MenuItem>().ToArray();
-            void PickMidiLearn(string label)
-            {
-                if (!midiMenu.IsOpen) midiMenu.ShowAt(_liveClipMidiLearn);
-                midiItems.Single(item => Equals(item.Header, label)).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            }
-            midiMenu.ShowAt(_liveClipMidiLearn);
-            await Wait(() => midiMenu.IsOpen && CuesFit() && PresetsFit(), "Clip timing opens MIDI Learn with the cue controls in view");
-            PickMidiLearn("Learn 4 beats");
+            Check(CuesFit() && PresetsFit(), "Clip timing keeps both beat presets beside the cue controls");
+            Learn(new(ControlAction.SelectedClipFourBeats));
             HandleMidi(fourPad with { Value = 0 });
             Check(_learnTarget?.Action == ControlAction.SelectedClipFourBeats && _engine.Project.MidiBindings.Count == 0,
                 "A Note release leaves four-beat learning armed");
@@ -236,7 +228,7 @@ public sealed partial class MainWindow
                 "Learning the four-beat pad creates a selection-wide mapping without changing the clip");
 
             Select(otherLayer.Id, 1, false);
-            PickMidiLearn("Learn 8 beats");
+            Learn(new(ControlAction.SelectedClipEightBeats));
             HandleMidi(eightReleased);
             Check(_learnTarget?.Action == ControlAction.SelectedClipEightBeats, "A low CC leaves eight-beat learning armed");
             HandleMidi(eightButton);
@@ -263,9 +255,9 @@ public sealed partial class MainWindow
             HandleMidi(eightButton);
             Check(tempoClip.Playback.LoopBeats == 8 && _liveClipEightBeats.Classes.Contains("primary"),
                 "Releasing and pressing the CC applies eight beats to the newly selected clip");
-            PickMidiLearn("Learn 4 beats");
-            PickMidiLearn("Cancel learn");
-            Check(_learnTarget is null && _engine.Project.MidiBindings.Count == 2, "The Clip timing menu cancels learning and keeps the existing mappings");
+            Learn(new(ControlAction.SelectedClipFourBeats));
+            CancelMidiLearn();
+            Check(_learnTarget is null && _engine.Project.MidiBindings.Count == 2, "Learning can be cancelled and keeps the existing mappings");
             Select(layer.Id, 0, false);
 
             OpenShow();
@@ -295,12 +287,12 @@ public sealed partial class MainWindow
                 "Go cannot launch a prepared cue different from Next");
 
             _liveCueNext.SelectedItem = first;
-            PickMidiLearn("Learn 4 beats");
+            Learn(new(ControlAction.SelectedClipFourBeats));
             Check(_learnTarget?.Action == ControlAction.SelectedClipFourBeats, "A new learn request is armed before locking edits");
             _engine.SetPerformanceLocked(true);
-            midiItems.Single(item => Equals(item.Header, "Learn 8 beats")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Learn(new(ControlAction.SelectedClipEightBeats));
             HandleMidi(fourPad with { Number = 90 });
-            Check(_learnTarget is null && !_liveClipMidiLearn.IsEnabled && _engine.Project.MidiBindings.Count == 2,
+            Check(_learnTarget is null && _engine.Project.MidiBindings.Count == 2,
                 "Edit lock cancels learning and blocks any new MIDI mapping");
             Click(_liveCueGo);
             Check(_liveCueNow.Text == first.Name && ReferenceEquals(_liveCueNext.SelectedItem, second) &&
@@ -322,7 +314,7 @@ public sealed partial class MainWindow
             var readyPlanWhileLocked = _engine.PreparedCue;
             var readyFrameWhileLocked = _media.PreparedFrame(layer.Id);
             HandleMidi(fourPad);
-            Check(presets.All(button => !button.IsEnabled) && !_liveClipMidiLearn.IsEnabled &&
+            Check(presets.All(button => !button.IsEnabled) &&
                 tempoClip.Playback.LoopBeats == 4 && _engine.LastMidiFeedback?.State == MidiInputState.Applied &&
                 _engine.UndoCount == historyWhileLocked && _engine.PerformanceLocked,
                 "A learned Note changes the beat length as a live action while editing stays locked");
@@ -417,7 +409,7 @@ public sealed partial class MainWindow
             Check(tempoClip.Playback.LoopBeats == 8 && !layer.Paused && layer.PlaybackRevision == revision &&
                 ReferenceEquals(layer.ActiveClip, tempoClip) && ReferenceEquals(loopFrame, _media.FrameFor(layer.Id)) &&
                 (ShowsLoopScene(loopFrame, 1) || ShowsLoopScene(loopFrame, 2)) && _liveClipEightBeats.Classes.Contains("primary") &&
-                _engine.PerformanceLocked && !_liveClipMidiLearn.IsEnabled && _engine.UndoCount == historyWhileLocked,
+                _engine.PerformanceLocked && _engine.UndoCount == historyWhileLocked,
                 "The learned eight-beat button continues from the same scene with editing still locked");
 
             _engine.SetPerformanceLocked(false);

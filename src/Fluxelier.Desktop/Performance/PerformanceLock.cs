@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         if (locked)
         {
             CancelMatrixGrouping();
-            _liveClipMidiLearn.Flyout?.Hide();
+            SetMapping(false);
             if (_learnTarget is not null) _learnStatus.Text = "MIDI Learn cancelled · performance lock is active.";
             _learnTarget = null;
             _cutClips = null;
