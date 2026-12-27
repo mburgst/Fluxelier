@@ -9,7 +9,7 @@ public enum SourceKind { Generator, Image, Video, Gif, Shader, LiveCapture, Spou
 public enum BlendMode { Normal, Add, Multiply, Screen, Darken, Lighten, Overlay, SoftLight, HardLight,
     ColorDodge, ColorBurn, LinearBurn, LinearLight, VividLight, PinLight, HardMix, Difference, Exclusion,
     Subtract, Divide, Hue, Saturation, Color, Luminosity }
-public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph, Autopilot, AutopilotNext }
+public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph, Autopilot, AutopilotNext, MuteLayer, SoloLayer }
 public enum MidiMessageKind { Note, ControlChange }
 public enum ChangeKind { Structure, Playback, Parameter, Mapping, Effects, Bank, Library, Transport, ClipPlayback, PlaybackCompleted, Presentation, Performance, ShowConfiguration, Preparation, OutputConfiguration, MatrixGroups, PlaylistConfiguration, PlaylistStatus, LookMorphValues }
 public enum MediaResolution { Preview360, HD720, FullHD1080, UltraHD2160 }
@@ -37,6 +37,8 @@ public sealed record ClipDefinition
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NodePatch? Patch { get; internal set; }
     public double? PosterSeconds { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ClipTrigger Trigger { get; set; }
     /// <summary>The autopilot never launches this clip by itself.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool SkipAutopilot { get; set; }
@@ -57,6 +59,8 @@ public sealed class LayerState
     // Read legacy layer-wide settings during schema 1–6 migration; new sessions store the mode on clips.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public BlendMode Blend { get; set; }
     public bool Muted { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Solo { get; set; }
     public bool IgnoreColumnLaunch { get; set; }
     public Guid? GroupId { get; set; }
     public double TransitionSeconds { get; set; }
@@ -137,6 +141,14 @@ public sealed class MixerProject
     public ImmutableArray<MatrixColumnGroup> MatrixGroups { get; set; } = [];
     public ImmutableArray<MatrixAreaGroup> MatrixAreaGroups { get; set; } = [];
     public ImmutableArray<MatrixClipGroup> MatrixClipGroups { get; set; } = [];
+
+    /// <summary>Muted, or left out because other layers are on solo.</summary>
+    public bool Hides(LayerState layer)
+    {
+        if (layer.Muted || Mode == SetMode.Presentation || layer.Solo) return layer.Muted;
+        foreach (var other in Layers) if (other.Solo) return true;
+        return false;
+    }
 
     internal IEnumerable<EffectDefinition> EnumerateEffects() => MasterEffects.Concat(Show.A.Effects).Concat(Show.B.Effects)
         .Concat(Layers.SelectMany(layer => layer.Effects.Concat(layer.Clips.OfType<ClipDefinition>().SelectMany(clip => clip.Effects))));

@@ -117,7 +117,7 @@ public static class ProjectStorage
         {
             if (project.Version < 19) layer.Playlist = new();
             if (layer.Playlist is null || !layer.Playlist.IsValid) throw new InvalidDataException("Invalid playlist defaults.");
-            if (project.Version < 46) (layer.Autopilot, layer.SkipAutopilot) = (null, false);
+            if (project.Version < 46) (layer.Autopilot, layer.SkipAutopilot, layer.Solo) = (null, false, false);
             else if (layer.Autopilot is { IsValid: false }) throw new InvalidDataException("Invalid layer autopilot.");
             if(project.Version<10) layer.IgnoreColumnLaunch=false;
             if (layer.Clips is null || layer.Clips.Count < limits.SlotsPerLayer) throw new InvalidDataException("Invalid clip count.");
@@ -147,7 +147,8 @@ public static class ProjectStorage
             foreach (var clip in layer.Clips.OfType<ClipDefinition>())
             {
                 if (project.Version < 19) clip.Slide = null;
-                if (project.Version < 46) clip.SkipAutopilot = false;
+                if (project.Version < 46) (clip.SkipAutopilot, clip.Trigger) = (false, ClipTrigger.Normal);
+                else if (!Enum.IsDefined(clip.Trigger)) throw new InvalidDataException("Invalid clip start.");
                 if (clip.Framing is { } framing && (project.Version < 28 || framing.Travel is not null && project.Version < 29 ||
                     !ClipFraming.Supports(clip.Kind) || !framing.IsValid))
                     throw new InvalidDataException("Invalid clip source framing.");

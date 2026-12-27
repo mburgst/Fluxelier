@@ -23,7 +23,7 @@ public sealed partial class MixerSurface
         for (var index = 0; index < layers.Count; index++)
         {
             var layer = layers[index];
-            if (layer.Muted || !IncludesLayer(layer) || layer.ActiveClip is not { } clip) continue;
+            if (engine.Project.Hides(layer) || !IncludesLayer(layer) || layer.ActiveClip is not { } clip) continue;
             var opacity = _performance.ReadOpacity(layer);
             if (opacity <= 0) continue;
             if (count == inputs.Length || clip.Kind != SourceKind.Video || layer.Transition is not null ||

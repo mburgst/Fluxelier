@@ -50,7 +50,7 @@ public static class ApcMiniProfile
                 var layer = column < project.Layers.Count ? project.Layers[column] : null;
                 var absoluteSlot = project.SlotBank*MixerProject.SlotsPerBank + slot;
                 var clip = layer is not null && absoluteSlot < layer.Clips.Count ? layer.Clips[absoluteSlot] : null;
-                var active = layer?.ActiveSlot == absoluteSlot && !layer.Muted && !project.Blackout;
+                var active = layer?.ActiveSlot == absoluteSlot && !project.Hides(layer) && !project.Blackout;
                 var pending = clip is not null && queued?.Any(q => q.LayerId == layer!.Id && q.ClipId == clip.Id) == true;
                 yield return new(NoteFor(column, slot), pending || active ? 6 : 0, pending ? 9 : clip?.PadColor ?? 0);
             }

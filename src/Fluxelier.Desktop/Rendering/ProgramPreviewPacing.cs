@@ -51,7 +51,7 @@ public sealed partial class MixerSurface
         var foundLayer = false;
         foreach (var layer in engine.Project.Layers)
         {
-            if (layer.ActiveClip is null || layer.Muted || !IncludesLayer(layer) ||
+            if (layer.ActiveClip is null || engine.Project.Hides(layer) || !IncludesLayer(layer) ||
                 _performance.ReadOpacity(layer) <= 0) continue;
             if (foundLayer) return true;
             foundLayer = true;

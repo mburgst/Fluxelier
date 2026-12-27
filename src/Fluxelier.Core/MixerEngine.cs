@@ -87,11 +87,14 @@ public sealed partial class MixerEngine
         var layer = target.LayerId is { } id ? Find(id) : null;
         switch (target.Action)
         {
-            case ControlAction.LaunchClip when layer is not null && value > 0:
+            case ControlAction.LaunchClip when layer is not null:
                 if (target.Slot < 0 || target.Slot >= layer.Clips.Count || layer.Clips[target.Slot] is not { } clip) return;
-                if (Project.Mode == SetMode.Presentation) StartPlaylist(layer.Id, clip.Id);
-                else RequestLaunches([(layer,clip)]);
+                if (value <= 0) ReleaseClip(layer, clip);
+                else if (Project.Mode == SetMode.Presentation) StartPlaylist(layer.Id, clip.Id);
+                else PressClip(layer, clip);
                 return;
+            case ControlAction.MuteLayer when layer is not null && value > 0: ToggleMute(layer.Id); return;
+            case ControlAction.SoloLayer when layer is not null && value > 0: ToggleSolo(layer.Id); return;
             case ControlAction.StopLayer when layer is not null && value > 0:
                 if (Project.Mode == SetMode.Presentation) { StopPlaylist(layer); return; }
                 CancelCue(); _queued.Remove(layer.Id); layer.ActiveSlot = null; layer.Transition=null; SuspendAutopilot(layer); break;
@@ -176,6 +179,14 @@ public sealed partial class MixerEngine
         Changed?.Invoke(ChangeKind.Parameter);
     }
 
+    /// <summary>Several layers can be on solo. All others disappear from the mix and keep playing.</summary>
+    public void ToggleSolo(Guid id)
+    {
+        if (Find(id) is not { } layer) return;
+        layer.Solo = !layer.Solo;
+        Changed?.Invoke(ChangeKind.Parameter);
+    }
+
     public void StopAll()
     {
         ClearPlayback();
@@ -228,6 +239,7 @@ public sealed partial class MixerEngine
         var binding = Project.MidiBindings.FirstOrDefault(b => Matches(b, message));
         if (binding is null && profileTarget is not null) binding = new(message.Device,message.Kind,message.Channel,message.Number,profileTarget);
         var startMorph = binding?.Target.Action == ControlAction.StartLookMorph;
+        if (message is { Kind: MidiMessageKind.Note, Value: 0 } && _heldClips.Remove(MidiControlKey.From(message), out var held)) Execute(held, 0);
         if (message is { Kind: MidiMessageKind.Note, Value: 0 } && !startMorph) return binding is not null;
         if (binding is null) { LastMidiFeedback = new(message,null,MidiInputState.Unmapped); return false; }
         if (!IsValidMidiTarget(binding.Target)) { LastMidiFeedback = new(message,binding.Target,MidiInputState.Unmapped); return true; }
@@ -243,13 +255,14 @@ public sealed partial class MixerEngine
         var beatPreset = IsSelectedClipBeatPreset(binding.Target.Action);
         if (startMorph || message.Kind == MidiMessageKind.ControlChange && (beatPreset || binding.Target.Action is
             ControlAction.LaunchClip or ControlAction.StopLayer or ControlAction.Blackout or ControlAction.PauseLayer or ControlAction.EffectEnabled or ControlAction.TapTempo or ControlAction.LaunchColumn or ControlAction.CancelQueued or ControlAction.SyncBeat or ControlAction.PreviousBank or ControlAction.NextBank or ControlAction.CueGo or ControlAction.CueNext or ControlAction.CuePrevious or
-            ControlAction.Autopilot or ControlAction.AutopilotNext))
+            ControlAction.Autopilot or ControlAction.AutopilotNext or ControlAction.MuteLayer or ControlAction.SoloLayer))
         {
             // Button mappings fire once per press. Note velocity is independent of the CC threshold.
             var key = (message.Device, message.Kind, message.Channel, message.Number);
             var high = message.Kind == MidiMessageKind.Note ? message.Value > 0 : value >= .5;
             var wasHigh = _midiGates.GetValueOrDefault(key);
             _midiGates[key] = high;
+            if (!high && _heldClips.Remove(MidiControlKey.From(message), out held)) Execute(held, 0);
             if (!high || wasHigh) return true;
             value = 1;
         }
@@ -262,6 +275,9 @@ public sealed partial class MixerEngine
             return true;
         }
         Execute(binding.Target, value);
+        if (binding.Target is { Action: ControlAction.LaunchClip, LayerId: { } layerId } launch &&
+            Find(layerId)?.Clips.ElementAtOrDefault(launch.Slot)?.Trigger == ClipTrigger.Hold)
+            _heldClips[MidiControlKey.From(message)] = launch;
         if (_midiPickup.TryGetValue(MidiControlKey.From(message),out var pickup)) pickup.Observed = ReadMidiValue(binding.Target);
         LastMidiFeedback = new(message,binding.Target,MidiInputState.Applied);
         return true;

@@ -38,7 +38,7 @@ public sealed partial class NodeSession : IDisposable
         return new(Id,Layout,Name,Short(project.Name),project.MasterOpacity,project.Blackout,
             _engine.SlotCount,project.LaunchQuantization.ToString(),project.Resolution switch {
                 MediaResolution.HD720 => "720p", MediaResolution.FullHD1080 => "1080p", MediaResolution.UltraHD2160 => "2160p", _ => "360p" },
-            rows.Select(l => new NodeLayer(l.Id,Short(l.Name),l.Opacity,l.ActiveClip?.Id,l.Paused,l.Muted,
+            rows.Select(l => new NodeLayer(l.Id,Short(l.Name),l.Opacity,l.ActiveClip?.Id,l.Paused,project.Hides(l),
                 l.Clips.Select(c => c is null || presentation && !PlaylistSettings.Supports(c.Kind)
                     ? null : new NodeClip(c.Id,Short(c.Name),c.Kind)).ToArray())).ToArray(),
             _output(),_engine.QueuedLaunches.Count,DeploymentCapability(),Revision,CueSnapshot(),new(),MediaTimeSnapshot(),MonitorCapability(),HealthReport(),

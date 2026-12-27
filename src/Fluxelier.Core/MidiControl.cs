@@ -41,7 +41,8 @@ public sealed partial class MixerEngine
         ControlAction.LaunchClip => Find(target.LayerId ?? Guid.Empty) is { } layer && target.Slot >= 0 && target.Slot < layer.Clips.Count,
         ControlAction.LaunchColumn => target.Slot >= 0 && target.Slot < SlotCount,
         ControlAction.MacroValue => target.MacroId is { } macro && FindMacro(macro) is not null,
-        ControlAction.LayerOpacity or ControlAction.StopLayer or ControlAction.PauseLayer or ControlAction.EffectAmount => Find(target.LayerId ?? Guid.Empty) is not null,
+        ControlAction.LayerOpacity or ControlAction.StopLayer or ControlAction.PauseLayer or ControlAction.MuteLayer or ControlAction.SoloLayer or
+            ControlAction.EffectAmount => Find(target.LayerId ?? Guid.Empty) is not null,
         ControlAction.EffectParameter or ControlAction.EffectMix or ControlAction.EffectEnabled => target.EffectId is { } id && FindEffect(id) is { } effect && EffectParameters.ValidTarget(effect,target),
         ControlAction.SelectedClipFourBeats or ControlAction.SelectedClipEightBeats => IsSelectedClipBeatTarget(target),
         ControlAction.LookMorph or ControlAction.StartLookMorph => IsGlobalMidiTarget(target),
@@ -73,7 +74,7 @@ public sealed partial class MixerEngine
         Project.MidiPickupEnabled = enabled; ResetMidiInput(); Changed?.Invoke(ChangeKind.Parameter);
     }
     /// <summary>Call after reconnect: physical positions and held switch states are no longer known.</summary>
-    public void ResetMidiInput() { _midiPickup.Clear(); _midiGates.Clear(); LastMidiFeedback = null; }
+    public void ResetMidiInput() { ReleaseHeldClips(); _midiPickup.Clear(); _midiGates.Clear(); LastMidiFeedback = null; }
 
     public MidiInputState? MidiPickupState(MidiBinding binding, double effectiveValue)
     {
@@ -188,6 +189,8 @@ public sealed partial class MixerEngine
             ControlAction.NextBank => "Next clip bank", ControlAction.PreviousBank => "Previous clip bank",
             ControlAction.SelectedClipFourBeats => "Selected loop · 4 beats",
             ControlAction.SelectedClipEightBeats => "Selected loop · 8 beats",
+            ControlAction.MuteLayer => $"{layer?.Name} · mute", ControlAction.SoloLayer => $"{layer?.Name} · solo",
+            ControlAction.Autopilot => "Autopilot on/off", ControlAction.AutopilotNext => "Autopilot · next now",
             ControlAction.CancelQueued => "Cancel queued starts", _ => target.Action.ToString()
         };
     }

@@ -6,7 +6,7 @@ public sealed class BeatClock
     public const double MinimumBpm = 30, MaximumBpm = 300;
     private readonly TimeProvider _time;
     private long _origin;
-    private double _anchorSeconds, _anchorBeat, _phaseOffset;
+    private double _anchorSeconds, _anchorBeat, _phaseOffset, _phraseBeat;
     private double? _lastTap;
     private readonly Queue<double> _tapIntervals = [];
     public double Bpm { get; private set; } = 120;
@@ -18,7 +18,7 @@ public sealed class BeatClock
     public BeatClock(TimeProvider? time = null) { _time = time ?? TimeProvider.System; Reset(120); }
     public void Reset(double bpm)
     {
-        Validate(bpm); Bpm = bpm; _origin = _time.GetTimestamp(); _anchorSeconds = _anchorBeat = _phaseOffset = 0;
+        Validate(bpm); Bpm = bpm; _origin = _time.GetTimestamp(); _anchorSeconds = _anchorBeat = _phaseOffset = _phraseBeat = 0;
         _lastTap = null; _tapIntervals.Clear();
     }
     public void SetTempo(double bpm)
@@ -47,13 +47,16 @@ public sealed class BeatClock
     public double NextBoundary(LaunchQuantization quantization)
     {
         var beat = Position;
-        var step = quantization switch { LaunchQuantization.Beat => 1, LaunchQuantization.Bar => 4, _ => 0 };
-        return step == 0 ? beat : (Math.Floor((beat+1e-9)/step)+1)*step;
+        var step = LaunchGrid.Beats(quantization);
+        return step == 0 ? beat : _phraseBeat + (Math.Floor((beat - _phraseBeat + 1e-9) / step) + 1) * step;
     }
+    /// <summary>The first multiple of a round at or after a beat. Rounds count from the last Sync 1.</summary>
+    internal double RoundAt(double beat, double length) => _phraseBeat + Math.Ceiling((beat - _phraseBeat) / length - 1e-9) * length;
     public void SynchronizeBar()
     {
         var now = Seconds;
-        AlignPhase(now, Math.Floor((_anchorBeat+(now-_anchorSeconds)*Bpm/60)/4)*4);
+        _phraseBeat = Math.Floor((_anchorBeat+(now-_anchorSeconds)*Bpm/60)/4)*4;
+        AlignPhase(now, _phraseBeat);
         _lastTap = null; _tapIntervals.Clear();
     }
     /// <summary>Moves the phase without changing the elapsed beats that running modulations use.</summary>

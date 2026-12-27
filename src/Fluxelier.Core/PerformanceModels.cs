@@ -11,7 +11,7 @@ public sealed class PerformanceMacro
     public bool Enabled { get; set; }=true;
     public ImmutableArray<MacroBinding> Bindings { get; set; }=[];
 }
-public enum ModulationWave { Sine, Triangle, Saw, Square }
+public enum ModulationWave { Sine, Triangle, Saw, Square, Random, Drift }
 public enum ModulationClock { Beats, Seconds }
 public sealed record ParameterDriver(ControlTarget Target,double From=0,double To=1,ModulationWave Wave=ModulationWave.Sine,
     ModulationClock Clock=ModulationClock.Beats,double Period=4,double Phase=0,bool Enabled=true);
@@ -70,8 +70,24 @@ public static class PerformanceTargets
     public static double Wave(ParameterDriver d,double beat,double seconds)
     {
         var turns=(d.Clock==ModulationClock.Beats ? beat : seconds)/d.Period+d.Phase; var phase=turns-Math.Floor(turns);
-        var wave=d.Wave switch { ModulationWave.Sine=>(1-Math.Cos(phase*2*Math.PI))/2, ModulationWave.Triangle=>1-Math.Abs(2*phase-1), ModulationWave.Saw=>phase, _=>phase<.5 ? 1d : 0d };
+        var step=(long)Math.Floor(turns);
+        var wave=d.Wave switch { ModulationWave.Sine=>(1-Math.Cos(phase*2*Math.PI))/2, ModulationWave.Triangle=>1-Math.Abs(2*phase-1), ModulationWave.Saw=>phase,
+            ModulationWave.Random=>RandomStep(d.Target,step),
+            ModulationWave.Drift=>double.Lerp(RandomStep(d.Target,step),RandomStep(d.Target,step+1),phase*phase*(3-2*phase)), _=>phase<.5 ? 1d : 0d };
         return d.From+(d.To-d.From)*wave;
+    }
+    /// <summary>The same step always has the same value, so the preview and every output agree. Each target has its own sequence.</summary>
+    private static double RandomStep(ControlTarget target,long step)
+    {
+        Span<byte> id=stackalloc byte[16];
+        (target.EffectId ?? target.LayerId ?? target.MacroId ?? Guid.Empty).TryWriteBytes(id);
+        var hash=14695981039346656037UL ^ (ulong)target.Action;
+        foreach(var part in id)hash=(hash ^ part)*1099511628211UL;
+        foreach(var letter in target.ParameterKey ?? "")hash=(hash ^ letter)*1099511628211UL;
+        hash+=(ulong)step*0x9E3779B97F4A7C15UL;
+        hash=(hash ^ hash>>30)*0xBF58476D1CE4E5B9UL;
+        hash=(hash ^ hash>>27)*0x94D049BB133111EBUL;
+        return (hash ^ hash>>31)/(double)ulong.MaxValue;
     }
     public static void Validate(MixerProject project)
     {

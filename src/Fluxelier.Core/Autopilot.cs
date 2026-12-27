@@ -209,7 +209,7 @@ public sealed partial class MixerEngine
         // Changes fall on multiples of the length, so layers with the same length change together, on the bar.
         // A clip launched by hand shortly before such a point stays for the round after it.
         var length = run.Plan.Length;
-        run.Due = run.Plan.Clock == AutopilotClock.Beats ? Math.Ceiling((beat + length / 2) / length - 1e-9) * length : seconds + length;
+        run.Due = run.Plan.Clock == AutopilotClock.Beats ? Transport.RoundAt(beat + length / 2, length) : seconds + length;
     }
 
     private long RevisionOf(AutopilotRun run) => run.Layer?.PlaybackRevision ?? _columnRevision;
@@ -245,6 +245,8 @@ public sealed partial class MixerEngine
         Func<LayerState, ClipPassTime?> passTime)
     {
         var (beat, seconds) = Transport.ReadTime();
+        // A one-shot that has cleared its layer, or a released clip, does not leave it empty until the end of the round.
+        if (run.Plan.Clock != AutopilotClock.ClipEnd && run.Layer is { ActiveClip: null }) run.LaunchBeat ??= Transport.NextBoundary(Project.LaunchQuantization);
         run.InBeats = run.LaunchBeat is not null || run.Plan.Clock == AutopilotClock.Beats;
         run.Remaining = run.LaunchBeat - beat ?? run.Plan.Clock switch
         {
@@ -364,16 +366,14 @@ public sealed partial class MixerEngine
         foreach (var run in _autopilot) if (ReferenceEquals(run.Layer, layer)) run.Suspended = true;
     }
 
-    /// <summary>Sync 1 and jumps of an external clock move the bar. Rounds in beats continue on the new grid.</summary>
-    private void MoveAutopilot(double beats)
+    /// <summary>The beat has moved. With Sync 1 a new phrase begins, and with it a new round.</summary>
+    private void MoveAutopilot(bool newPhrase)
     {
-        var beat = Transport.Position;
         foreach (var run in _autopilot)
         {
             if (run.LaunchBeat is not null) run.LaunchBeat = Transport.NextBoundary(Project.LaunchQuantization);
-            if (run.Plan.Clock != AutopilotClock.Beats) continue;
-            var length = run.Plan.Length;
-            run.Due = Math.Max(Math.Round((run.Due + beats) / length), Math.Floor(beat / length) + 1) * length;
+            else if (newPhrase && run.Plan.Clock == AutopilotClock.Beats)
+                run.Due = Transport.RoundAt(Transport.Position + run.Plan.Length / 2, run.Plan.Length);
         }
     }
 

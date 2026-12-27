@@ -86,7 +86,7 @@ public sealed partial class MixerSurface
     {
         if(!IncludesLayer(layer))return backdrop;
         var opacity=_performance.ReadOpacity(layer);
-        if(layer.Muted || opacity<=0 || layer.ActiveClip is not { } clip)return backdrop;
+        if(engine.Project.Hides(layer) || opacity<=0 || layer.ActiveClip is not { } clip)return backdrop;
         var transition = layer.Transition;
         var now = transition is null ? 0 : engine.Transport.ReadTime().Seconds;
         var progress=transition?.Progress(now) ?? 1;

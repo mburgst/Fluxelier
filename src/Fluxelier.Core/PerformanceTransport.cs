@@ -2,7 +2,21 @@ using System.Diagnostics;
 
 namespace Fluxelier.Core;
 
-public enum LaunchQuantization { Immediate, Beat, Bar }
+public enum LaunchQuantization { Immediate, Beat, Bar, TwoBeats, TwoBars, FourBars }
+/// <summary>The steps of the launch grid in musical order. Longer steps count from the last Sync 1.</summary>
+public static class LaunchGrid
+{
+    public static IReadOnlyList<(LaunchQuantization Value, string Name)> Choices { get; } =
+    [
+        (LaunchQuantization.Immediate, "Immediate"), (LaunchQuantization.Beat, "Next beat"), (LaunchQuantization.TwoBeats, "Every 2 beats"),
+        (LaunchQuantization.Bar, "Next bar · 4 beats"), (LaunchQuantization.TwoBars, "Every 2 bars"), (LaunchQuantization.FourBars, "Every 4 bars")
+    ];
+    public static int Beats(LaunchQuantization step) => step switch
+    {
+        LaunchQuantization.Beat => 1, LaunchQuantization.TwoBeats => 2, LaunchQuantization.Bar => 4,
+        LaunchQuantization.TwoBars => 8, LaunchQuantization.FourBars => 16, _ => 0
+    };
+}
 public sealed record QueuedLaunch(Guid LayerId,Guid ClipId,double Beat,bool FromColumn=false);
 
 public sealed partial class MixerEngine
@@ -96,14 +110,13 @@ public sealed partial class MixerEngine
     {
         BeatSynchronized?.Invoke();
         _clockPhase = null;
-        MoveBeat(Transport.SynchronizeBar);
+        MoveBeat(Transport.SynchronizeBar, newPhrase: true);
     }
-    private void MoveBeat(Action move)
+    private void MoveBeat(Action move, bool newPhrase = false)
     {
         if(_follow?.Action.Clock==CueFollowClock.Beats)CancelCue();
-        var before = Transport.Position;
         move();
-        MoveAutopilot(Transport.Position - before);
+        MoveAutopilot(newPhrase);
         var next = Transport.NextBoundary(Project.LaunchQuantization);
         foreach (var id in _queued.Keys.ToArray()) _queued[id] = _queued[id] with { Beat = next };
         if(_pendingCue is { } cue)_pendingCue=(cue.Plan,next);
@@ -117,20 +130,21 @@ public sealed partial class MixerEngine
         foreach(var layer in Project.Layers.Where(l => !l.IgnoreColumnLaunch)) _queued.Remove(layer.Id);
         RequestLaunches(clips,fromColumn:true);
     }
-    private void RequestLaunches(IEnumerable<(LayerState Layer,ClipDefinition Clip)> clips,bool fromColumn=false)
+    private void RequestLaunches(IEnumerable<(LayerState Layer,ClipDefinition Clip)> clips,bool fromColumn=false,bool immediate=false)
     {
+        immediate |= Project.LaunchQuantization == LaunchQuantization.Immediate;
         if(CueQueued || FollowActive)CancelCue();
         var next = Transport.NextBoundary(Project.LaunchQuantization); var instant = Stopwatch.GetTimestamp();
         foreach (var (layer,clip) in clips)
         {
-            if (Project.LaunchQuantization == LaunchQuantization.Immediate)
+            if (immediate)
             {
                 _queued.Remove(layer.Id); StartLayer(layer,clip,instant);
                 if (fromColumn) MarkColumn(layer.ActiveSlot!.Value);
             }
             else _queued[layer.Id] = new(layer.Id,clip.Id,next,fromColumn);
         }
-        Changed?.Invoke(Project.LaunchQuantization == LaunchQuantization.Immediate ? ChangeKind.Playback : ChangeKind.Transport);
+        Changed?.Invoke(immediate ? ChangeKind.Playback : ChangeKind.Transport);
     }
     public void CancelQueuedLaunches()
     { if(PreparedCue is not null || _pendingCue is not null || FollowActive)CancelCue(); if (_queued.Count == 0) return; _queued.Clear(); Changed?.Invoke(ChangeKind.Transport); }

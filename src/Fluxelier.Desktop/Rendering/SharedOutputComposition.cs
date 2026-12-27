@@ -44,7 +44,7 @@ public sealed partial class MixerSurface
         var layers = 0;
         foreach (var layer in project.Layers)
         {
-            if (layer.Muted || layer.Opacity <= 0 || layer.ActiveClip is not { } clip) continue;
+            if (project.Hides(layer) || layer.Opacity <= 0 || layer.ActiveClip is not { } clip) continue;
             if (layer.Transition is not null || !TryFindMediaCompositeStage(layer, clip, out _))
                 return 0;
             layers++;

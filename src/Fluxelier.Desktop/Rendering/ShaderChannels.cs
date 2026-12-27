@@ -59,7 +59,7 @@ public sealed partial class MixerSurface
     private bool IsShaderVisible(Guid id)
     {
         foreach (var layer in engine.Project.Layers)
-            if ((layer.ActiveClip?.Id == id || layer.Transition?.Clip.Id == id) && !layer.Muted && IncludesLayer(layer) &&
+            if ((layer.ActiveClip?.Id == id || layer.Transition?.Clip.Id == id) && !engine.Project.Hides(layer) && IncludesLayer(layer) &&
                 _performance.ReadOpacity(layer) > 0) return true;
         return false;
     }

@@ -82,7 +82,7 @@ public sealed partial class MediaPool
         if (!project.Blackout)
             foreach (var layer in project.Layers)
             {
-                if (layer.Muted || !_sources.TryGetValue(layer.Id, out var entry) ||
+                if (project.Hides(layer) || !_sources.TryGetValue(layer.Id, out var entry) ||
                     !ReferenceEquals(layer.ActiveClip, entry.Clip) || entry.Source.Error is not null ||
                     entry.Clip.Framing is not null && entry.Source.Frame.Version == 0 ||
                     PersonMatteEffectFor(entry.Clip, layer) is not { } effect) continue;

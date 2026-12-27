@@ -62,7 +62,7 @@ public sealed partial class MediaPool
         {
             foreach (var layer in project.Layers)
             {
-                if (layer.Muted || _liveLayers.GetValueOrDefault(layer.Id) is not { } input ||
+                if (project.Hides(layer) || _liveLayers.GetValueOrDefault(layer.Id) is not { } input ||
                     FindHandAnalysis(input.Clip, layer) is not { } effect || input.Frame is not { } frame) continue;
                 if (_handWorker is { } current && current.Matches(input, frame, effect.Id)) return;
 
