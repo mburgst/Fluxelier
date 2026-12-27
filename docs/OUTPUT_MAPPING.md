@@ -21,6 +21,8 @@ The preview adapts to the window height. Under **Slices & warp**, slice selectio
 
 Pillars, domes and the corner of a room need more than four corners. **Curve** under **Slices & warp** adds points to the slice:
 
+![A slice bent around a pillar, in the large preview](images/curved-mapping.webp)
+
 | Points across × down | For example |
 | --- | --- |
 | **3 × 2, 5 × 2** | A pillar. The upper and the lower edge bend. |

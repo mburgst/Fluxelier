@@ -23,6 +23,10 @@ Menu boards and information screens often hang upright. Choose the **Screen** of
 | **Portrait · turned right** | The screen hangs upright, turned clockwise, but Windows still treats it as landscape |
 | **Portrait · turned left** | The same, turned counterclockwise |
 
+![The three upright settings with what Windows shows and how the screen hangs](images/upright-screens.webp)
+
+Clockwise and counterclockwise are meant from the front. If the picture stands on its head, choose the other one.
+
 Each feed has its own setting, so an upright menu board and a landscape screen can run from one computer. The turned variants need no change in Windows and work with render nodes, too. They turn the output only. The preview shows the feed the way the audience sees it.
 
 Upright feeds decode their slides at 9:16, with the same number of pixels as a landscape feed: 1080 × 1920 at 1080p. A landscape slide gets black bars above and below. **Size & position** and **Camera move** use the upright canvas. Recording, the virtual camera, Spout and LED lamps keep their 16:9 picture with the feed in the middle. With [output mapping](OUTPUT_MAPPING.md) on, the canvas and the profiles decide instead, and the choice is locked.

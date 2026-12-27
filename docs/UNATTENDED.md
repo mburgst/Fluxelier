@@ -24,6 +24,8 @@ Times follow the clock of the computer that plays the feed, including daylight s
 
 The application menu (**Fluxelier ▾**) has **Unattended start…**. Prepare everything once by hand, then let Fluxelier remember it:
 
+![Setup of the unattended start](images/unattended.webp)
+
 1. Save the set and choose **Use the open set**.
 2. Open the outputs, move each window to its screen and press **F11** for full screen. Then choose **Remember open outputs**.
 3. Choose what plays: all feeds, the autopilot, column 1 or the first cue. A [cue list](SHOW_PLAYBACK.md) with **Follow** then runs by itself.

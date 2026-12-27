@@ -92,8 +92,11 @@ public sealed partial class MainWindow
             _outputWindow!.Close(); await Wait(()=>image.Source is null);
             await Wait(()=>nodes.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text=="Output closed"));
             Check(nodes.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text=="Output closed"),"Status monitoring distinguishes closed output from a healthy control connection");
-            OpenOutput(); await Task.Delay(1200); Check(image.Source is null,"Reopened output is not silently substituted for the closed instance");
-            var select=nodes.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="NodeMonitorOutput"); select.SelectedIndex=0; await Wait(()=>image.Source is not null);
+            var select=nodes.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="NodeMonitorOutput");
+            // The next status report lists the new output. On a busy computer it can take more than a second.
+            OpenOutput(); await Wait(()=>select.ItemCount==1); await Task.Delay(1200);
+            Check(select.SelectedIndex<0 && image.Source is null,"Reopened output is not silently substituted for the closed instance");
+            select.SelectedIndex=0; await Wait(()=>image.Source is not null);
             Click(nodes,"Disconnect"); await Wait(()=>!_nodeServer.ControllerConnected);
             Check(ReferenceEquals(live,_media.FrameFor(layer.Id)) && layer.PlaybackRevision==revision,"Disconnect releases monitor resources without stopping local video");
         } finally { nodes.Close(); await StopNodeHost(); _engine.StopAll(); }

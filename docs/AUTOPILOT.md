@@ -2,6 +2,8 @@
 
 The autopilot changes the clips by itself, in time with the music. Use it while you talk to someone, carry a case or run a bar without an operator. It works in VJ mode and only on the computer it was switched on.
 
+![Rows that count down to their next clip, and the plan of the autopilot](images/autopilot.webp)
+
 ## Switching it on
 
 **Autopilot** in the bar below the matrix starts and stops it. It needs a layer with at least two clips.
