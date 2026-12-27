@@ -114,13 +114,13 @@ public sealed partial class MixerSurface
             if (!presentation) EnsureShowTargets();
             _suppressCapture=true;
             try {
-                if(RenderSource(transition!.Clip,media?.OutgoingFrameFor(layer.Id),transition.Id,transition.Time(now),layer) is { } old) {
+                if(RenderSource(transition!.Clip,media?.OutgoingFrameFor(layer.Id),transition.Id,transition.Time(now),layer,below:backdrop) is { } old) {
                     BlendLayer(old,backdrop,outgoingTarget,transition.Clip.Blend,opacity,oldPlace); oldRendered=true;
                 }
             } finally { _suppressCapture=false; }
         }
         var source = clip.Kind == SourceKind.Patch ? RenderPatch(layer, clip) :
-            RenderSource(clip,frame,layer.Id,still?.Seconds ?? layer.TimeSeconds,layer);
+            RenderSource(clip,frame,layer.Id,still?.Seconds ?? layer.TimeSeconds,layer,below:backdrop);
         if(source is not { } incoming) {
             if (oldRendered && presentation) return outgoingTarget;
             if(oldRendered)MixTargets(4,4,backdrop,0);
@@ -157,7 +157,8 @@ public sealed partial class MixerSurface
     private void BindSourceView(GpuProgram program, System.Numerics.Vector4 view) =>
         _gl!.Uniform4(program.Uniform("uSourceView"), view.X, view.Y, view.Z, view.W);
 
-    private int? RenderSource(ClipDefinition clip,VideoFrame? frame,Guid textureId,double seconds,LayerState layer, bool patchInput = false)
+    /// <param name="below">The composition that an adjustment clip takes as its picture.</param>
+    private int? RenderSource(ClipDefinition clip,VideoFrame? frame,Guid textureId,double seconds,LayerState layer, bool patchInput = false, int? below = null)
     {
         var program=ProgramFor(clip); if(program is null)return null;
         if(clip.Kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif or SourceKind.LiveCapture or SourceKind.Spout &&
@@ -183,6 +184,11 @@ public sealed partial class MixerSurface
         if (!patchInput && HandCutoutEffect.Find(clip, layer) is { } handCutout)
         {
             frameVersion = RenderHandSource(textureId, frame!, _performance.Resolve(handCutout), layer.HoldsFrame);
+        }
+        else if (below is { } composition && GeneratorCatalog.IsAdjustment(clip))
+        {
+            MixTargets(composition, composition, 0, 0);
+            frameVersion = 0;
         }
         else
         {

@@ -100,7 +100,7 @@ internal sealed partial class PatchEditorWindow : Window
         _resources = resources.ToDictionary(resource => resource.Id);
         _sources = _resources.Values.Where(NodePatch.SupportsResource).OrderBy(resource => resource.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(resource => new Choice($"{resource.Name}  ·  {resource.Kind}", resource.Id, resource.Source))
-            .Concat(GeneratorCatalog.Names.Where(generator => !GeneratorCatalog.IsTitle(generator))
+            .Concat(GeneratorCatalog.Names.Where(GeneratorCatalog.IsPicture)
                 .Select(generator => new Choice($"{generator}  ·  Built-in", generator, "Generator"))).ToArray();
         _effects = EffectCatalog.All.Where(effect => NodePatch.SupportsEffect(effect.Kind)).OrderBy(effect => effect.Name)
             .Select(effect => new Choice(effect.Name, effect.Kind, effect.Description)).ToArray();

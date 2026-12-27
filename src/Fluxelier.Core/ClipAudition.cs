@@ -50,7 +50,9 @@ public sealed class ClipAudition
         if (_nativeCanvas is { } canvas)
             engine.Project.Outputs = engine.Project.Outputs with { Enabled = canvas.Enabled, CanvasWidth = canvas.CanvasWidth, CanvasHeight = canvas.CanvasHeight };
         // Audition shows a source on black; its live blend mode needs the actual lower layers.
-        engine.SetClip(layer.Id,0,MixerEngine.CopyClip(_template) with { ResourceId=null,Blend=BlendMode.Normal });
+        // Without other layers an adjustment clip would stay black. A generator shows what its effects do.
+        engine.SetClip(layer.Id,0,MixerEngine.CopyClip(_template) with { ResourceId=null,Blend=BlendMode.Normal,
+            Source=GeneratorCatalog.IsAdjustment(_template) ? GeneratorCatalog.StarterNames[0] : _template.Source });
         layer.Effects=_layerEffects.Select(e => e.Duplicate()).ToList(); layer.EffectsEnabled=_layerEnabled;
         engine.Project.MasterEffects=_masterEffects.Select(e => e.Duplicate()).ToList(); engine.Project.MasterEffectsEnabled=_masterEnabled;
         engine.SetTempo(_bpm); engine.ClearHistory(); return engine;

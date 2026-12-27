@@ -82,6 +82,22 @@ internal static class ShaderLibrary
                 if (color.a>0.0) color.rgb/=color.a;
             }
             """,
+        // Only previews draw this symbol. In the mix the clip shows the layers below it.
+        GeneratorCatalog.LayersBelow => """
+            float sheet(vec2 point, float height) {
+                vec2 place = (point-vec2(0.0,height))*vec2(1.0,2.0);
+                float distance = abs(place.x)+abs(place.y)-0.62;
+                return 1.0-smoothstep(-0.006,0.006,distance);
+            }
+            void mainImage(out vec4 color, in vec2 fragCoord) {
+                vec2 point = (fragCoord-0.5*iResolution.xy)/iResolution.y;
+                vec3 picture = vec3(0.05,0.05,0.06);
+                picture = mix(picture,vec3(0.22,0.25,0.30),sheet(point,-0.13));
+                picture = mix(picture,vec3(0.34,0.40,0.48),sheet(point,-0.02));
+                picture = mix(picture,vec3(0.90,0.67,0.36),sheet(point,0.09)*(0.55+0.45*step(0.5,fract((point.x+point.y)*9.0))));
+                color = vec4(picture,1.0);
+            }
+            """,
         GeneratorCatalog.HudScanner => """
             uniform float uHudBeat;
             const float TAU = 6.2831853;
