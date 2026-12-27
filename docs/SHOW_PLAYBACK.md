@@ -30,9 +30,22 @@ Choose **Group A** or **Group B** in the inspector's **Effects** tab. Each group
 
 Group effects apply in VJ mode while **Enable A/B mixing** is active. The renderer uses the existing A/B and effect targets for both groups. Time-based effects get their own bounded history per group and output context. Changes to group members or to their source or range reset the affected history. Bypass and blackout release it.
 
+## Transitions
+
+**Set → Transition** chooses how the clips of the selected layer follow each other, and **Seconds** how long it takes. Playlists have the same choice per feed and per slide.
+
+| Kind | Transitions |
+| --- | --- |
+| Simple | Cut, Dissolve, Dip (fades out, then in), Random |
+| Edges | Soft wipe, Wipe up, Diagonal wipe, Split, Iris, Clock, Blinds |
+| Movement | Push, Push up, Slide over, Zoom |
+| Patterns | Checkerboard, Tiles, Grain, Bright first, Glitch |
+
+**Random** takes another one for each change. The style belongs to the layer, so a clip that is launched later uses it as well. The transitions of the third group move the clips including their effects.
+
 ## Cut and fade when clips change
 
-**Fade · sec** per layer: 0 means a cut, positive values of up to ten seconds a linear fade. Launching a clip on an empty layer stays immediate. The existing launch grid determines the launch command; the fade duration is measured in seconds, independent of the BPM or of a source that is paused afterwards.
+**Seconds** in the **Set** tab and **Fade · sec** in the Show window are the same value: 0 means a cut, positive values of up to ten seconds a transition. Launching a clip on an empty layer stays immediate. The existing launch grid determines the launch command; the fade duration is measured in seconds, independent of the BPM or of a source that is paused afterwards.
 
 On a change, the previous clip and its decoder are kept during the fade. Its paused state and source time are carried over. The new clip starts normally at In. Both branches follow source → clip FX → layer FX → respective blend mode over the same unchanged background. Only these two results are blended with each other. Both endpoints are therefore correct even with different clip blends; the master chain runs once afterwards.
 

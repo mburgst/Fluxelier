@@ -2,7 +2,7 @@
 
 ## Spout input and output on Windows
 
-Open **Live inputs… → Spout I/O…** in the main window. Under **Spout input**, choose a sender from the list or enter its exact name. **Place clip** inserts it at the selected matrix position. A local launch opens the receiver. **Retry input** repeats a failed reception. Several running placements of the same sender use a shared receiver. Up to four senders can be active or fading out at the same time.
+Open **Inputs ▾ → Spout I/O…** in the main window. Under **Spout input**, choose a sender from the list or enter its exact name. **Place clip** inserts it at the selected matrix position. A local launch opens the receiver. **Retry input** repeats a failed reception. Several running placements of the same sender use a shared receiver. Up to four senders can be active or fading out at the same time.
 
 Under **Program output**, choose the sender name and 720p or 1080p and press **Start sending**. The stream contains the mixed Program canvas including master effects, master fader and blackout. The pixel resolution is independent of the size of the Program area. If the canvas has a different aspect ratio, black borders fill the 16:9 image. Projection profiles and their calibration apply to the respective mapped outputs. **Stop** removes the sender. A started sender stays active when the Spout dialog is closed and ends when the main window is closed.
 

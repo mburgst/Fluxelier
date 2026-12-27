@@ -4,7 +4,7 @@ A Shadertoy link can now be imported as a local shader source. A single **Image 
 
 ## Usage
 
-**Import link… → Shadertoy…** imports at the selected matrix position. **Media library → Shadertoy…** only registers a source. Dropping a text link on a tile, layer header or the library opens the same dialog with a prefilled target. Occupied slots move to the right; with 64 clips, the import is rejected completely without distributing to other layers. An import does not start the clip automatically.
+**Import link ▾ → Shadertoy…** imports at the selected matrix position. **Media library → Shadertoy…** only registers a source. Dropping a text link on a tile, layer header or the library opens the same dialog with a prefilled target. Occupied slots move to the right; with 64 clips, the import is rejected completely without distributing to other layers. An import does not start the clip automatically.
 
 **Manual source · no API key** is selected by default. The steps depend on whether Fluxelier has already imported the shader.
 

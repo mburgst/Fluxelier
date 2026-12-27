@@ -23,9 +23,44 @@ https://onnxruntime.ai/docs/install/#requirements
 
 COMPACT WINDOWS
 Scroll the form in the import, clip and group dialogs to reach more fields.
-Apply or Import and Cancel stay below the form. The arrows beside the matrix
-scrollbar move the visible clips by eight columns. Use the scrollbar for smaller
-steps. Blackout and Stop all have separate, larger buttons in the Master panel.
+Apply or Import and Cancel stay below the form. With more than eight slots, a
+scrollbar and two arrows appear below the matrix. The arrows move the visible clips
+by eight columns, the scrollbar in smaller steps. Blackout and Stop all have
+separate, larger buttons in the Master panel.
+
+FIND COMMANDS
+Press Ctrl+K and type any part of a command, cue or recent set. The same search is
+in the Fluxelier menu at the top left. F1 lists the keyboard shortcuts.
+
+AUTOPILOT
+Autopilot below the matrix changes the clips of all layers by itself: after beats,
+after a time or at the end of a clip. A launch by hand always wins. The three-dot
+button beside it opens the plan. Under Set, a layer gets its own plan or is left out.
+See docs/AUTOPILOT.md.
+
+RUNNING WITHOUT AN OPERATOR
+Fluxelier > Unattended start remembers a set, the open outputs and what should play.
+From then on every start opens the set, places the outputs on their screens and
+plays. A countdown leaves time to cancel. In Presentation sets, slides and feeds can
+be limited to weekdays, times and dates. See docs/UNATTENDED.md.
+
+PHONE REMOTE CONTROL
+Fluxelier > Phone remote control shows a code. Scan it with a phone in the same
+network to control clips, faders, cues and feeds in its browser. Commands are signed,
+but the connection is not encrypted, so use a private network. It is off until you
+start it. Windows may ask once whether Fluxelier may accept connections.
+See docs/REMOTE_CONTROL.md.
+
+LED LAMPS
+Open the arrow beside Open output, then LED lamps. Strips and matrices with WLED or an
+Art-Net controller show a part of Program. See docs/LED_LAMPS.md.
+
+STARTS, KEYS AND TRANSITIONS
+Clip > Start, pad color & MIDI lets a clip run while it is held, or start and stop with
+the same press. The keys 1 to 8 launch columns, the row below launches the clips of
+the selected layer, and MIDI Learn accepts keys as well. Set > Transition offers 20
+changes between the clips of a layer. New adjustment clip in the menu of an empty tile
+applies effects to everything below its layer.
 
 FIND CLIPS
 Choose Find clips below the matrix or press Ctrl+F. Search by clip, layer or group
@@ -44,23 +79,23 @@ such as #7996B5. Add group applies the group as one Undo step. Open Groups above
 the layer names to manage groups, including column strips. See docs/CLIP_MATRIX.md.
 
 LIVE INPUTS
-Choose Live inputs, then Windows video input. Select a device and choose Start
+Choose Inputs, then Windows video input. Select a device and choose Start
 preview. Place clip adds a tile. Launch the tile to open the device in the
 mixer. USB cameras, HDMI capture and OBS Virtual Camera use the local FFmpeg
 DirectShow backend. Sessions save the device binding and open its clips stopped.
 See docs/LIVE_INPUTS.md for signal handling and compatibility.
 
 VIRTUAL CAMERA OUTPUT (WINDOWS 11)
-In Fluxelier.exe, open Live inputs, then Virtual camera output. Choose
-Set up and start to register the bundled camera component with Windows.
-Windows asks for administrator approval during setup. Choose Start camera
-on subsequent uses. In Teams, open Settings, then Devices, and select
-Fluxelier (Windows Virtual Camera). Windows localizes the name suffix.
-The camera sends Program with effects, the master fader and Blackout.
-Choose Stop camera to end the output. See docs/VIRTUAL_CAMERA.md.
+In Fluxelier.exe, open the arrow beside Open output, then Virtual camera output.
+Choose Set up and start to register the bundled camera component with Windows.
+Windows asks for administrator approval during setup. Choose Start camera on
+subsequent uses. In Teams, open Settings, then Devices, and select Fluxelier
+(Windows Virtual Camera). Windows localizes the name suffix. The camera sends
+Program with effects, the master fader and Blackout. Choose Stop camera to end the
+output. See docs/VIRTUAL_CAMERA.md.
 
 SPOUT AND MODEL DEPTH
-Open Live inputs, then Spout I/O. Place a local sender as a clip or publish
+Open Inputs, then Spout I/O. Place a local sender as a clip or publish
 Program in 720p or 1080p with the master fader and Blackout applied. Spout uses
 Direct3D 11 sharing and requires an x64 system with SSSE3.
 Choose Model depth in Effects for Depth Fog, Depth Focus or Depth Map. The
@@ -68,7 +103,7 @@ included model estimates relative depth locally for clip, layer and master
 effects. See docs/SPOUT_DEPTH.md.
 
 CAMERA MATCHING
-Choose a device in Live inputs or open the source preview of a live clip.
+Choose a device under Inputs or open the source preview of a live clip.
 Temperature and Tint adjust white balance. Exposure adjusts the image in
 stops. Black point raises or deepens the blacks. Start preview to view the
 draft. Apply sets the match for every clip using that exact device in this
@@ -265,12 +300,14 @@ No automatic retry, resume, group activation or frame synchronization.
 Cache and backups: %LOCALAPPDATA%/VideoMixer/NodeDeployments. See docs/NODE_DEPLOYMENT.md.
 
 OUTPUTS
-Outputs & mapping is available in Save, Set and Nodes / Local output. It provides a
-shared canvas, eight profiles with up to eight slices each, source crops, rotation,
-flips and projective four-corner warp. Apply commits the draft with Undo. Local display
-selection opens up to four output windows; calibration tests respect master/blackout.
-Profiles travel with the session/package; monitors remain local. Deployment is separate; no
-cross-node frame synchronization is included. See docs/OUTPUT_MAPPING.md.
+Output profiles & mapping is available in the arrow menu beside Open output, under Set and
+in Nodes / Local output. It provides a shared canvas, eight profiles with up to eight
+slices each, source crops, rotation, flips and projective four-corner warp. Curve adds up
+to 9 x 9 points for pillars and domes. Show draft on outputs lets a projector follow while
+you align it. Apply commits the draft with Undo. Local display selection opens up to four
+output windows; calibration tests respect master/blackout. Profiles travel with the
+session/package; monitors remain local. Deployment is separate; no cross-node frame
+synchronization is included. See docs/OUTPUT_MAPPING.md.
 
 SCREEN MATCHING
 Output profiles now include Screen matching: four soft edges, blend gamma and RGB/color
@@ -357,8 +394,9 @@ uses the normal renderer and mixer UI; it is not a headless Windows service.
 
 PRESENTATION
 Choose Presentation under Set > Mode. Each matrix row plays images, video and
-GIFs in order, then starts the row again. Open Playlists to set durations and
-transitions or open a feed on the local output. When deploying a Presentation set,
+GIFs in order, then starts the row again. Open Playlists to set durations,
+transitions, a schedule and upright screens, or open a feed on the local output.
+Every feed can have its own window. When deploying a Presentation set,
 choose a feed on each node before activation, then use Play from slide to start it.
 See docs/PRESENTATION.md.
 
@@ -377,7 +415,7 @@ Open new sessions and portable packages with the same or a newer Fluxelier versi
 on the desktop and on receiving nodes. Use Save as to keep older originals.
 Save > Save session saves a .mix.json file. Save > Export portable package copies
 the full media library into a .mixpack. Open that package on another machine.
-Save > System info shows app/runtime versions, tool locations and GPU information.
+Fluxelier > System info shows app/runtime versions, tool locations and GPU information.
 
 UPDATES
 Extract each new version to a new folder; keep older releases until no session

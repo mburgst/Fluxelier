@@ -8,13 +8,24 @@ Every chain contains at most 16 `EffectDefinition` instances. The regular effect
 
 Clip, layer and group chains belong to their respective stable ID. Clip changes do not affect any layer/master chain. Editing an inactive clip does not start it. Changes to active chains take effect live. Copying duplicates parameters and order with new IDs. Removing a clip, layer or effect instance removes orphaned MIDI mappings.
 
+## Adjustment clips
+
+An adjustment clip has no picture of its own. Its source is everything below its layer, and its effects change that. Right-click an empty tile, choose **New adjustment clip** and add effects under **Effects → Clip**.
+
+- Launch and stop it like any other clip: a strobe over the whole picture while you hold a pad, or a black and white look for one song. With **Runs while held**, it becomes an effect button.
+- The layer opacity blends between the picture below with and without the effects. Transitions, blend modes and MIDI work as usual.
+- Layers above the adjustment clip stay unchanged. With A/B mixing, it works within its own group.
+- On the lowest layer there is nothing to change, so it stays black.
+
+A layer has one clip at a time. Use an empty layer above the ones you want to change.
+
 ## Responsibilities
 
 - `Fluxelier.Core/Effects.cs`: catalog, normalized model, effect addresses.
 - `Fluxelier.Core/MixerEffects.cs`: adding, removing, ordering, copying and chain bypass.
 - `Fluxelier.Core/EffectPresets.cs` contains the built-in recipes. Preset file format 2 also reads version 1 and supports validated loading/saving and atomic application.
 - `Fluxelier.Core/EditHistory.cs`: undo/redo with preserved IDs and MIDI mappings; manual parameters through `EditEffect`, live/MIDI changes through `Execute`.
-- `Fluxelier.Core/ProjectStorage.cs` validates and stores schema 25 and migrates schemas 1–24. Named effect parameters were introduced in schema 9. Beat pulse and Beat motion use the session beat clock.
+- `Fluxelier.Core/ProjectStorage.cs` validates and stores and migrates the schemas. Named effect parameters were introduced in schema 9. Beat pulse and Beat motion use the session beat clock.
 - `Fluxelier.Desktop/Effects/EffectRack.cs`: editor for exactly one selected chain. The other chains stay active.
 - `Fluxelier.Desktop/Rendering/EffectShaders.cs`: original GLSL implementations, no third-party shaders.
 - `Fluxelier.Desktop/Rendering/MixerSurface.cs`: execution and life cycle of the GPU resources.

@@ -1,8 +1,18 @@
 # Fluxelier – implementation plan
 
-As of December 26, 2026 · latest local release 0.73.0. Fluxelier is a Windows mixer for VJ sets, prepared shows and multi-screen presentations.
+As of December 27, 2026 · latest local release 0.73.0. Fluxelier is a Windows mixer for VJ sets, prepared shows and multi-screen presentations.
 
 ## Status and next work
+
+- **Runs on its own** is in the development build. The autopilot changes clips in time with the music, slides and feeds follow a schedule, and a computer can open its set, place its outputs and play without an operator. Schema 46 stores the plans. Open: a longer run on a real installation with several screens and the sign-in to Windows. [Autopilot](AUTOPILOT.md) · [Running without an operator](UNATTENDED.md)
+
+- **Screens of a venue** are in the development build. Every feed can have its own output window and can be upright, LED strips and matrices show Program, and slices can be curved. Open: tests with WLED boards, Art-Net nodes, upright monitors and projectors. [Presentation mode](PRESENTATION.md#upright-screens) · [LED lamps](LED_LAMPS.md) · [Curved surfaces](OUTPUT_MAPPING.md#curved-surfaces)
+
+- **Phone remote control** is in the development build. It was tested over loopback and in a desktop browser of phone size. Open: tests with real phones, their networks and the Windows firewall. [Phone remote control](REMOTE_CONTROL.md)
+
+- **Transitions, adjustment clips, start behavior and keys** are in the development build. [Transitions](SHOW_PLAYBACK.md#transitions) · [Adjustment clips](EFFECTS.md#adjustment-clips) · [Starts](CLIP_MATRIX.md#how-a-clip-starts) · [Keys](MIDI_CONTROL.md#keys-of-the-computer)
+
+- **Next candidate.** Decoding of HAP and DXV on the graphics card. It needs measurements on real graphics cards. [Comparison](ALTERNATIVES_UPDATE_2026_12.md#what-we-take-from-it-as-an-idea)
 
 - **Sound input** is in the development build. Inputs and the sound of the computer drive macros, the tempo can follow music, and recordings can contain sound. Open: detecting the first beat of a bar, single channels of an interface, and tests with real sound cards. [Sound input](AUDIO.md)
 

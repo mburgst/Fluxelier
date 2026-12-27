@@ -8,7 +8,7 @@ Since 0.11, the starter template contains every generator and each of the 24 dem
 
 Older sessions with more than 64 slots are only trimmed if neither clips nor launch mappings use the removed area. Otherwise, loading fails with an explanation without changing the file or the current session.
 
-Tiles are 104 logical pixels high, and 74 with **Compact tiles**. **Select** allows multi-selection by tapping without a launch; for a tile that is already marked, deselecting is delayed until release so that a group drag stays possible. In play mode, a swipe scrolls the matrix. Cut/Move here can also be used without dragging. Native touch operation still needs to be validated on a device.
+Tiles are 104 logical pixels high, and 74 with **Compact**. **Select** allows multi-selection by tapping without a launch; for a tile that is already marked, deselecting is delayed until release so that a group drag stays possible. In play mode, a swipe scrolls the matrix. Cut/Move here can also be used without dragging. Native touch operation still needs to be validated on a device.
 
 The arrow keys move the focus to the neighboring tile. When a tile outside the view is reached, the matrix makes it visible. In play mode, **Enter** or **Space** launch the focused tile on the chosen grid; in selection mode they change its mark. A right-click, **Shift+F10** or the **menu key** opens the menu of a tile if editing is unlocked. For a clip it offers launch, preview, trim, size and position, effects, MIDI learn, rename and the clipboard, for an empty slot import, media library, a new node patch and paste. **Esc** closes the menu and returns the focus to the tile. The focus frame, selection check and labeled playback status are visible independently. **Booth view** in the main window dims the tile images. **F12** toggles blackout.
 
@@ -18,7 +18,23 @@ After the mutation, active slots are resolved by the clip ID that was running be
 
 Custom launch mappings on occupied slots are moved to the new location by the previous clip ID after a rearrangement. Mappings on slots that were empty before stay bound to their position. Clip effect mappings keep the effect ID and receive the new layer ID. The APC default profile and the pad LEDs use the eight positions of the chosen APC bank. The visible slots and the APC bank are displayed separately.
 
-The column headers are launch buttons for all occupied cells of an absolute column; empty cells leave running clips unchanged. Clip and column launches follow the global beat/bar grid. Queued clips show QUEUED and an amber border. When a clip moves within the same layer, the queued launch follows its ID; when it is deleted or changes layers, the launch is dropped permanently. At a window width of 1100 DIP, tempo, grid and queue fit on one line. [Transport controls](TRANSPORT.md)
+The column headers are launch buttons for all occupied cells of an absolute column; empty cells leave running clips unchanged. Clip and column launches follow the global beat/bar grid. Queued clips show QUEUED and an amber border. When a clip moves within the same layer, the queued launch follows its ID; when it is deleted or changes layers, the launch is dropped permanently. The toolbar below the matrix fits on one line at 1920 DIP and on two at 1100 DIP. The scroll bar and the bank buttons only appear once a layer has more than eight slots. [Transport controls](TRANSPORT.md)
+
+## How a clip starts
+
+**Clip → Start, pad color & MIDI → Start** and the menu of a tile (**Start ▸**) offer three ways. The tile menu applies the choice to all selected clips.
+
+| Start | Behavior |
+| --- | --- |
+| **Plays when launched** | The normal launch. A second click starts the clip from the beginning. |
+| **Runs while held** | The clip runs as long as the mouse button, finger, key or pad is down. It starts and stops at once, without the launch grid. The tile says **HOLD**. |
+| **Press on, press off** | A second press stops the clip. The tile says **ON/OFF**. |
+
+The choice applies to clicks, keys, MIDI pads and the phone. Columns, cues and the autopilot always start the clip normally. A held clip cannot be dragged, so that a finger that slips does not move it. Use **Select** or the clipboard for that.
+
+## Solo
+
+**S** on a layer hides all layers without solo. Several layers can be in solo together. Hidden layers keep running, their tiles say **HIDDEN**, and the picture returns when the last solo ends. **M** still mutes a single layer. Solo is available in VJ mode and can be mapped with **Learn solo layer**.
 
 ## Finding clips
 
@@ -84,5 +100,5 @@ The media library with its own resource IDs, source metadata, search and shared 
 Undo/redo for whole arrangement operations, copy/paste, group deletion and library drops are implemented. The bank arrows, keyboard, drag hover or learned MIDI buttons choose the APC bank and jump to its group of eight. The free scroll position belongs to the view. The number of slots and the APC bank belong to the session. Further steps are Ctrl-drag to duplicate and vertical navigation when dragging to the edge of the matrix.
 ## Compact operation
 
-**Compact tiles** shows lower clip tiles. Clip names can wrap to two lines at word boundaries. The tooltip shows the full name. **Hide inspector** puts Program and the cue controls above the matrix so that the clip columns use the full width. While the Clip tab is hidden, the name and slot of the current tile are shown below the set name. **View** shows the visible columns. **APC** shows the bank range of the controller.
+**Compact** shows lower clip tiles. Clip names can wrap to two lines at word boundaries. The tooltip shows the full name. **Hide inspector** puts Program and the cue controls above the matrix so that the clip columns use the full width. While the Clip tab is hidden, the name and slot of the current tile are shown below the set name. **View** shows the visible columns. **APC** shows the bank range of the controller.
 

@@ -4,8 +4,8 @@ Since version 0.73.0, the Windows x64 release includes the virtual camera. On Wi
 
 ## Using an Elgato Facecam in Teams
 
-1. In Fluxelier, open **Live inputs… → Windows video input…**, place the **Elgato Facecam MK.2** as a clip and launch it in the matrix. Add the effects you want. The Windows live inputs use the FFmpeg that is already set up for Fluxelier. [Live inputs](LIVE_INPUTS.md)
-2. Choose **Live inputs… → Virtual camera output… → Set up and start…**. Windows asks for administrator approval once. After that, **Start camera** is enough. The interface uses the camera component shipped with Fluxelier and Windows Media Foundation. [Virtual cameras in Windows](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-mfcreatevirtualcamera)
+1. In Fluxelier, open **Inputs ▾ → Windows video input…**, place the **Elgato Facecam MK.2** as a clip and launch it in the matrix. Add the effects you want. The Windows live inputs use the FFmpeg that is already set up for Fluxelier. [Live inputs](LIVE_INPUTS.md)
+2. Choose **▾ next to Open output → Virtual camera output… → Set up and start…**. Windows asks for administrator approval once. After that, **Start camera** is enough. The interface uses the camera component shipped with Fluxelier and Windows Media Foundation. [Virtual cameras in Windows](https://learn.microsoft.com/en-us/windows/win32/api/mfvirtualcamera/nf-mfvirtualcamera-mfcreatevirtualcamera)
 3. In the Teams desktop app, open **Settings → Devices → Camera** and select **Fluxelier (Windows Virtual Camera)**. The suffix of the name depends on the Windows language. Check the result in the preview and choose the microphone separately. [Teams device settings](https://support.microsoft.com/de-de/teams/notifications-settings/manage-your-device-settings-in-microsoft-teams)
 
 The DirectShow input currently processes the camera at 640 × 360 and up to 30 fps. The 720p mix that is sent can contain titles and other sources at a higher resolution. The detail of the camera image stays limited by the input raster.

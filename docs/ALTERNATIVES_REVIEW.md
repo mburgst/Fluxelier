@@ -1,5 +1,7 @@
 # Alternatives and common direction
 
+**Update December 27, 2026:** [What makes Fluxelier different, a detailed look at Ultimate VJ and what has been built since](ALTERNATIVES_UPDATE_2026_12.md).
+
 **Continuation of November 10, comparison against 0.38:** [Further tools, public user requests and prioritized work packages](ALTERNATIVES_WORKFLOWS_AND_REQUESTS.md). The original assessment below remains historical; current capabilities are in the README and implementation plan.
 
 As of November 9, 2026. The starting point is the [shared research](https://chatgpt.com/share/6af19e15-9fd0-83eb-8e55-bb39b50d4e6e); the following statements about functions were checked against public manufacturer/project documentation. Free, open-source and commercial tools are equally relevant as sources of ideas. **No direct code migration, no third-party shaders, templates or assets.** Fluxelier implements suitable concepts independently in its existing C#/Avalonia/GL architecture.

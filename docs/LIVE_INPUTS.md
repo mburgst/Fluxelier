@@ -1,8 +1,8 @@
 # Live video inputs · from Fluxelier 0.42
 
-**Live inputs…** at the top of the main window opens the Windows device list. Video sources that the locally installed FFmpeg lists through DirectShow are supported. This covers suitable USB webcams and HDMI capture devices. For OBS, first choose **Start Virtual Camera** in OBS and then refresh the device list in Fluxelier. [FFmpeg DirectShow](https://ffmpeg.org/ffmpeg-devices.html#dshow) · [OBS Virtual Camera](https://obsproject.com/kb/virtual-camera-guide)
+**Inputs ▾ → Windows video input…** at the top of the main window opens the Windows device list. Video sources that the locally installed FFmpeg lists through DirectShow are supported. This covers suitable USB webcams and HDMI capture devices. For OBS, first choose **Start Virtual Camera** in OBS and then refresh the device list in Fluxelier. [FFmpeg DirectShow](https://ffmpeg.org/ffmpeg-devices.html#dshow) · [OBS Virtual Camera](https://obsproject.com/kb/virtual-camera-guide)
 
-1. Choose the target layer and tile and open **Live inputs…**.
+1. Choose the target layer and tile and open **Inputs ▾ → Windows video input…**.
 2. Select a device. If several devices have the same name, the list distinguishes them by number. **Start preview** opens the device and shows the source image in the dialog.
 3. **Place clip** inserts a tile at the selected position. Occupied slots move to the right in the same layer, as with other sources. Placement and undo use the shared editing history.
 4. Launch the tile to mix the live image. Clip effects, blend mode, layer opacity, effect chains, master and blackout use the existing GPU signal chain. **Clip → Preview…** and the preview in the media library can share a device that is already running.
@@ -11,7 +11,7 @@ Relinking a folder or file only applies to file-based sources. For another devic
 
 ## Camera matching per input
 
-From 0.60.0, open the matching controls through **Live inputs…** or through **Clip → Preview…** on a live clip. Choose the input and use **Start preview** to judge the correction in the source image. These controls are available under **Camera matching**.
+From 0.60.0, open the matching controls through **Inputs ▾ → Windows video input…** or through **Clip → Preview…** on a live clip. Choose the input and use **Start preview** to judge the correction in the source image. These controls are available under **Camera matching**.
 
 | Control | Effect |
 | --- | --- |
@@ -28,7 +28,7 @@ Set schema 20 stores the matching under the exact DirectShow device ID. Sessions
 
 ## Automatic camera matching
 
-From 0.61.0, open **Auto match…** in **Live inputs…** or in the source preview of a live clip. Point the cameras at the same scene in the same light. Neutral surfaces with visible shadows and midtones are well suited for the comparison.
+From 0.61.0, open **Auto match…** in **Inputs ▾ → Windows video input…** or in the source preview of a live clip. Point the cameras at the same scene in the same light. Neutral surfaces with visible shadows and midtones are well suited for the comparison.
 
 1. Choose the **Reference camera**. The other devices are preselected and can be deselected individually.
 2. Click **Measure**. The measurement reads three current images per device. It shares captures that are already running and opens stopped devices one after another for the sample. **Cancel measurement** cancels and releases the input that was opened for the measurement.
@@ -39,7 +39,7 @@ The matching compares brightness and color distributions in the decoded SDR imag
 
 ## Reusable camera profiles
 
-From 0.62.0, **Profiles…** is available in **Live inputs…** and in the source preview of a live clip. Choose the input and set temperature, tint, exposure and black point. Open **Profiles…**, enter a name and click **Save profile**. The dialog uses the four values that the controls had when it was opened, including a preview draft.
+From 0.62.0, **Profiles…** is available in **Inputs ▾ → Windows video input…** and in the source preview of a live clip. Choose the input and set temperature, tint, exposure and black point. Open **Profiles…**, enter a name and click **Save profile**. The dialog uses the four values that the controls had when it was opened, including a preview draft.
 
 With automatic matching, choose the desired target camera under **Review target** after **Measure**. **Save profile…** opens the library with its current suggestion. You can therefore save the suggestion directly and continue reviewing the measurement.
 
@@ -77,7 +77,7 @@ New packages use format 2. A source ID per camera allows reuse even with a diffe
 
 ### Managing camera assignments
 
-From 0.66.0, open **Live inputs… → Assignments…** to view assignments independently of a package. The list shows the source and the stored local input. For older entries without a source name, it shows a short excerpt of the source ID. **Source name** gives such an entry its own display name. **Local input** chooses the target for future imports, **Save** stores the change.
+From 0.66.0, open **Inputs ▾ → Windows video input… → Assignments…** to view assignments independently of a package. The list shows the source and the stored local input. For older entries without a source name, it shows a short excerpt of the source ID. **Source name** gives such an entry its own display name. **Local input** chooses the target for future imports, **Save** stores the change.
 
 **Delete…** opens the confirmation for the selected assignment. This source group then needs a target choice again on the next import. A stored input without a current device is marked as **unavailable**. The assignment can still be named or deleted. **Reload** reads the library and the local device list again.
 

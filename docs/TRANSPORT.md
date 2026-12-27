@@ -4,7 +4,7 @@
 
 The global tempo is between 30 and 300 BPM, with a default of 120. A tempo change keeps the current beat phase. Tap measures up to seven intervals from eight presses, averages them and aligns the phase to a whole beat. Two taps are enough for the first estimate. Very short double impulses are ignored; a pause of more than 2.2 seconds begins a new series. `Sync 1` makes the moment the start of a bar of four and reschedules waiting launches to the next grid boundary.
 
-The grid is Immediate, next beat or next bar of four. The beat clock runs permanently, independent of active clips, pause and blackout. There is no selectable time signature yet. Tempo and grid are global session values and not undo steps. The phase itself is not stored.
+The grid is Immediate, the next beat, every 2 beats, the next bar of four, or every 2 or 4 bars. The steps are counted from `Sync 1`, so a launch on every 4 bars lands on the beginning of a phrase. The beat clock runs permanently, independent of active clips, pause and blackout. There is no selectable time signature yet. Tempo and grid are global session values and not undo steps. The phase itself is not stored.
 
 Column buttons above the matrix launch all occupied cells of the respective absolute column. Empty cells let clips that are already running continue. The buttons scroll together with their tiles. Learned MIDI column targets address the respective absolute slot number. Completely empty columns cause no change.
 

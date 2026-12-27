@@ -4,7 +4,7 @@ In addition to the Image/Common code, the manual Shadertoy import supports up to
 
 ## Usage
 
-1. Open **Import link… → Shadertoy…** and enter the origin link in the mode **Manual source · no API key**. Take over the passes with **Copy from Chrome…** or paste the GLSL code into the fields **Image** and optionally **Common**.
+1. Open **Import link ▾ → Shadertoy…** and enter the origin link in the mode **Manual source · no API key**. Take over the passes with **Copy from Chrome…** or paste the GLSL code into the fields **Image** and optionally **Common**.
 2. Expand **Textures · iChannel0–3** and choose a local PNG, JPEG, BMP or WebP file for each channel used in the code. The channel number stays visible even when a path is filled in. **Clear** removes the respective choice.
 3. Adjust the settings to the original shader: with **Nearest** on, the closest texel is chosen, with it off, linear interpolation. **Repeat** repeats the image; with it off, the edge is continued (clamp to edge). **Flip Y** mirrors the vertical orientation. Default: linear, Repeat, Flip Y. Names and author/license notes can be added per image.
 4. **Import shader** prepares the images, validates the assignment and compiles the GLSL code on the GPU. Only then is the package published and inserted into the library or matrix. No automatic start; existing clips only move to the right within the chosen layer.

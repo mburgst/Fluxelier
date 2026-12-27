@@ -37,7 +37,7 @@ Delivery stays local. There are no saved source snapshots of earlier development
 
 ## Diagnostics and verification
 
-**Save ▾ → System info…** shows the app/runtime version, architecture, GPU, detected media tools and log path. The text can be checked before copying; no sessions, API keys, node invitations or complete environment variables are included. Paths can contain user names. Changes to tools require an app restart.
+**Fluxelier ▾ → System info…** shows the app/runtime version, architecture, GPU, detected media tools and log path. The text can be checked before copying; no sessions, API keys, node invitations or complete environment variables are included. Paths can contain user names. Changes to tools require an app restart.
 
 For headless startup diagnostics without GPU/MIDI initialization:
 
