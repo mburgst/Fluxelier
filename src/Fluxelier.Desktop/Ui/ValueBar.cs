@@ -19,7 +19,8 @@ internal sealed class ValueBar : Slider
 {
     private const double Inset = 8, Edge = 2, TouchThreshold = 8, FineSpeed = .1;
     private static readonly IBrush Field = Ui.Brush(StudioColors.Recessed), Filled = Ui.Brush("#4B3D29"), Handle = Ui.Brush(StudioColors.Accent),
-        Moving = Ui.Brush("#3B4934"), MovingHandle = Ui.Brush(StudioColors.Live), Name = Ui.Brush(StudioColors.Text), Off = Ui.Brush("#857A6B");
+        QuietFill = Ui.Brush("#35312B"), QuietHandle = Ui.Brush("#A39786"), Moving = Ui.Brush("#3B4934"), MovingHandle = Ui.Brush(StudioColors.Live),
+        Letters = Ui.Brush(StudioColors.Text), Off = Ui.Brush("#857A6B");
     private static readonly IPen Outline = Line(StudioColors.Border), Hovered = Line("#857A6B"), Focused = Line(StudioColors.Focus, 1.5);
     private enum Grip { None, Waiting, Dragging }
 
@@ -35,6 +36,8 @@ internal sealed class ValueBar : Slider
     internal double? DefaultValue { get; init; }
     /// <summary>Values in the middle of a range that has a neutral point fill the bar from there.</summary>
     internal double Origin { get; init; }
+    /// <summary>A bar that repeats in every row of a list stays in the background until somebody uses it.</summary>
+    internal bool Quiet { get; init; }
     /// <summary>A pointer gesture or a typed value is complete, so it can become one undo step.</summary>
     internal event Action? Finished;
 
@@ -84,6 +87,11 @@ internal sealed class ValueBar : Slider
         var area = new Rect(Bounds.Size);
         if (area.Width < 12) return;
         var enabled = IsEffectivelyEnabled;
+        var quiet = Quiet && !IsPointerOver && !IsFocused;
+        var number = Text(ref _numberText, _format(_live ?? Value), area.Width - 2 * Inset, !enabled ? Off : _live is null ? Letters : MovingHandle);
+        var numberWidth = number.WidthIncludingTrailingWhitespace;
+        var room = area.Width - 3 * Inset - numberWidth;
+        var name = room < 12 ? null : Text(ref _nameText, _label, room, enabled ? Letters : Off);
         using (context.PushClip(new RoundedRect(area.Deflate(.5), 4)))
         {
             context.FillRectangle(Field, area);
@@ -93,28 +101,32 @@ internal sealed class ValueBar : Slider
                 var (from, to) = (X(Origin), X(value));
                 context.FillRectangle(brush, new Rect(Origin == 0 ? 0 : Math.Min(from, to), 0, Origin == 0 ? to : Math.Abs(to - from), area.Height));
             }
+            // The line would cross the letters, so it stops above and goes on below them.
+            void Mark(double value, IBrush brush, bool ends = false)
+            {
+                var x = X(value) - 1;
+                var crosses = x > area.Width - Inset - numberWidth - 3 && x < area.Width - Inset + 1 || name is not null && x > Inset - 3 && x < Inset + name.WidthIncludingTrailingWhitespace + 1;
+                if (!crosses && !ends) { context.FillRectangle(brush, new Rect(x, 0, 2, area.Height)); return; }
+                var part = ends ? 4 : Math.Max(3, (area.Height - number.Height) / 2);
+                context.FillRectangle(brush, new Rect(x, 0, 2, part));
+                context.FillRectangle(brush, new Rect(x, area.Height - part, 2, part));
+            }
             if (_live is { } live)
             {
                 Fill(live, Moving);
-                context.FillRectangle(MovingHandle, new Rect(X(live) - 1, 0, 2, area.Height));
+                Mark(live, MovingHandle);
                 // The stored value stays visible as two small marks.
-                context.FillRectangle(Handle, new Rect(X(Value) - 1, 0, 2, 4));
-                context.FillRectangle(Handle, new Rect(X(Value) - 1, area.Height - 4, 2, 4));
+                Mark(Value, Handle, ends: true);
             }
             else
             {
-                Fill(Value, Filled);
-                context.FillRectangle(enabled ? Handle : Off, new Rect(X(Value) - 1, 0, 2, area.Height));
+                Fill(Value, quiet ? QuietFill : Filled);
+                Mark(Value, !enabled ? Off : quiet ? QuietHandle : Handle);
             }
         }
         context.DrawRectangle(null, IsFocused ? Focused : IsPointerOver && enabled ? Hovered : Outline, area.Deflate(IsFocused ? .75 : .5), 4, 4);
-        var number = Text(ref _numberText, _format(_live ?? Value), area.Width - 2 * Inset, enabled ? _live is null ? Name : MovingHandle : Off);
-        var numberWidth = number.WidthIncludingTrailingWhitespace;
         context.DrawText(number, new Point(area.Width - Inset - numberWidth, (area.Height - number.Height) / 2));
-        var room = area.Width - 3 * Inset - numberWidth;
-        if (room < 12) return;
-        var name = Text(ref _nameText, _label, room, enabled ? Name : Off);
-        context.DrawText(name, new Point(Inset, (area.Height - name.Height) / 2));
+        if (name is not null) context.DrawText(name, new Point(Inset, (area.Height - name.Height) / 2));
     }
 
     private static ImmutablePen Line(string color, double width = 1) => new(Color.Parse(color).ToUInt32(), width);

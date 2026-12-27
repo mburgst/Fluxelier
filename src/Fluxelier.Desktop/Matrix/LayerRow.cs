@@ -155,7 +155,7 @@ public sealed partial class MainWindow
             _title.Background = Brushes.Transparent;
             _title.ColumnSpacing = 4;
             host.WireLayerDrag(_title, layer.Id);
-            _opacity = new ValueBar("Opacity") { Value = layer.Opacity, DefaultValue = 1 };
+            _opacity = new ValueBar("Opacity") { Value = layer.Opacity, DefaultValue = 1, Quiet = true };
             _opacity.PropertyChanged += (_, args) => { if (!host._updating && args.Property == Slider.ValueProperty) host._engine.Execute(new(ControlAction.LayerOpacity, layer.Id), _opacity.Value); };
             AutomationProperties.SetName(_opacity, layer.Name + " opacity");
             _notes = Ui.Row(_muted, _note);
