@@ -102,7 +102,7 @@ public sealed partial class MainWindow
     {
         if (_fileDialogOpen || _confirmingClose || !CanEdit()) return false;
         if (!_importing) return true;
-        LibraryStatus("Finish or cancel the current media operation before opening a session.");
+        SetStatus("Finish or cancel the current media operation before opening a session.");
         return false;
     }
 }

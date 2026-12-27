@@ -25,30 +25,33 @@ internal sealed class MediaPanel : Grid
     private readonly FilmStrips _strips;
     private readonly UserSettings _settings;
     private readonly SegmentBar _places = new("Files", "Generators", "This set");
-    private readonly Button _up, _folders, _add, _manage, _retry;
+    private readonly Button _up, _folders, _add, _manage, _retry, _findMissing;
     private readonly ToggleButton _pin = new();
     private readonly Grid _path;
     private readonly TextBox _search = new() { PlaceholderText = "Search here and in the folders below…", MinHeight = 34 };
     private readonly MediaGrid _grid;
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _notice;
-    private readonly TextBlock _message = Ui.Help(""), _count = Ui.Text("", 12, StudioColors.Muted);
+    private readonly Grid _missingNotice;
+    private readonly TextBlock _message = Ui.Help(""), _count = Ui.Text("", 12, StudioColors.Muted), _missingCount = Ui.Text("", 12, StudioColors.Danger);
     private readonly DispatcherTimer _typing = new() { Interval = TimeSpan.FromMilliseconds(250) };
-    private HashSet<string> _known = [];
+    private HashSet<string> _known = [], _missing = [];
     private MixerProject? _project;
     private MediaFolderPage? _page;
     private CancellationTokenSource? _reading;
     private IDisposable? _posterWish;
     private string? _folder;
-    private bool _filling, _retryChooses;
+    private bool _filling, _retryChooses, _checkingFiles;
 
     /// <summary>The chosen sources shall become clips.</summary>
     internal event Action<IReadOnlyList<MediaTile>>? Added;
     internal event Action<PointerPressedEventArgs, IReadOnlyList<MediaTile>>? Dragged;
     internal event Action<MediaTile>? Previewed;
-    internal event Action? PostersNeeded, ManageRequested, SettingsChanged;
-    /// <summary>Further commands for a source of the set.</summary>
-    internal Func<MediaTile, IEnumerable<Control>>? Commands { get; init; }
+    internal event Action? PostersNeeded, FindMissingRequested, SettingsChanged;
+    /// <summary>Further commands for sources of the set.</summary>
+    internal required Func<IReadOnlyList<MediaTile>, IEnumerable<Control>> Commands { get; init; }
+    /// <summary>What can be done with all sources of the set.</summary>
+    internal required Func<IEnumerable<Control>> SetCommands { get; init; }
 
     public MediaPanel(MixerEngine engine, ThumbnailCache posters, FilmStrips strips, UserSettings settings)
     {
@@ -56,8 +59,8 @@ internal sealed class MediaPanel : Grid
         RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto");
         RowSpacing = 6;
 
-        _manage = Ui.Button("Manage…", () => ManageRequested?.Invoke(), "small");
-        ToolTip.SetTip(_manage, "Details, relinking, missing files and proxies of the sources in this set");
+        _manage = Ui.Button("Manage ▾", OpenSetMenu, "small");
+        ToolTip.SetTip(_manage, "Add sources, find missing files, clean up and make playback copies");
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         Ui.Place(head, _places, 0);
         Ui.Place(head, _manage, 2);
@@ -84,6 +87,7 @@ internal sealed class MediaPanel : Grid
             Poster = tile => tile.Clip is { } clip ? _posters.Get(clip.Id) : null,
             Length = tile => tile.Clip is { } clip ? _posters.LengthOf(clip.Id) : null,
             Moments = tile => tile.Clip is { Kind: SourceKind.Video } clip ? _strips.Get(clip.Source) : null,
+            Describe = Describe, Badge = BadgeOf,
             InSet = tile => tile.Resource is null && tile.Clip is { } clip && clip.Kind != SourceKind.Generator && _known.Contains(clip.Source)
         };
         AutomationProperties.SetName(_grid, "Sources");
@@ -94,8 +98,17 @@ internal sealed class MediaPanel : Grid
         _notice.VerticalAlignment = VerticalAlignment.Top;
         _notice.Margin = new Thickness(4, 10, 4, 0);
         _notice.IsVisible = false;
-        Ui.Place(this, _scroll, 0, 3);
-        Ui.Place(this, _notice, 0, 3);
+        _findMissing = Ui.Button("Find them…", () => FindMissingRequested?.Invoke(), "small");
+        ToolTip.SetTip(_findMissing, "Search a folder for these files. You see what was found before anything changes.");
+        _missingCount.VerticalAlignment = VerticalAlignment.Center;
+        _missingNotice = Ui.Columns("*,Auto", _missingCount, _findMissing);
+        _missingNotice.Margin = new Thickness(2, 0, 0, 0);
+        _missingNotice.IsVisible = false;
+        var sources = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
+        Ui.Place(sources, _missingNotice, 0);
+        Ui.Place(sources, _scroll, 0, 1);
+        Ui.Place(sources, _notice, 0, 1);
+        Ui.Place(this, sources, 0, 3);
 
         _add = Ui.WithIcon(Ui.Button("Add", AddSelection, "primary"), IconKind.Add);
         _add.MinHeight = 36;
@@ -133,12 +146,15 @@ internal sealed class MediaPanel : Grid
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, (_, args) =>
         {
+            // The main window takes what is dropped onto the sources of the set.
+            if (Current == Place.Set) return;
             // Only a folder from outside makes sense here. What comes from the list itself belongs into the matrix.
             args.DragEffects = args.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Link : DragDropEffects.None;
             args.Handled = true;
         });
         AddHandler(DragDrop.DropEvent, (_, args) =>
         {
+            if (Current == Place.Set) return;
             args.Handled = true;
             if (args.DataTransfer.TryGetFiles()?.Select(item => item.TryGetLocalPath()).OfType<string>().FirstOrDefault() is { } path) _ = OpenPlaceOf(path);
         });
@@ -149,6 +165,8 @@ internal sealed class MediaPanel : Grid
     internal MediaGrid Sources => _grid;
     internal TextBox SearchBox => _search;
     internal Button AddButton => _add;
+    internal Button ManageButton => _manage;
+    internal string? MissingNotice => _missingNotice.IsVisible ? _missingCount.Text : null;
     internal string? Folder => _folder;
     internal bool IsReading => _reading is not null || _typing.IsEnabled;
     internal string? Notice => _notice.IsVisible ? _message.Text : null;
@@ -166,6 +184,7 @@ internal sealed class MediaPanel : Grid
         _search.PlaceholderText = Current switch { Place.Files => "Search here and in the folders below…", Place.Generators => "Search generators…", _ => "Search the sources of this set…" };
         _path.IsVisible = Current == Place.Files;
         _manage.IsVisible = Current == Place.Set;
+        _missingNotice.IsVisible = false;
         _grid.ClearSelection();
         _ = Read();
     }
@@ -209,7 +228,8 @@ internal sealed class MediaPanel : Grid
             _page = null;
             var fits = (string name) => words.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => name.Contains(word, StringComparison.CurrentCultureIgnoreCase));
             Show([.. (Current == Place.Generators ? Generators() : SetSources()).Where(tile => fits(tile.Name))]);
-            Tell(_grid.Tiles.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "This set has no sources yet. Drag files into the matrix to begin.");
+            Tell(_grid.Tiles.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "This set has no sources yet. Drag files here to collect them, or into the matrix to use them at once.");
+            if (Current == Place.Set) { ShowMissing(); _ = CheckFiles(); }
             return;
         }
         if (_folder is not { } folder) return;
@@ -223,8 +243,8 @@ internal sealed class MediaPanel : Grid
             if (_reading != reading) return;
             _page = page;
             Show([.. page.Entries.Select(entry => entry.Kind is { } kind
-                ? new MediaTile { Name = entry.Name, Tip = entry.Path, Clip = new() { Name = entry.Name, Kind = kind, Source = entry.Path } }
-                : new MediaTile { Name = entry.Name, Tip = entry.Path, Folder = entry.Path })]);
+                ? new MediaTile { Name = entry.Name, Clip = new() { Name = entry.Name, Kind = kind, Source = entry.Path } }
+                : new MediaTile { Name = entry.Name, Folder = entry.Path })]);
             Tell(page.Entries.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "No folders and no videos, images, GIFs or shaders here.", page.Entries.Count == 0 && words.Length == 0 ? "Choose a folder…" : null);
         }
         catch (OperationCanceledException) { return; }
@@ -258,15 +278,66 @@ internal sealed class MediaPanel : Grid
 
     private static IEnumerable<MediaTile> Generators() => GeneratorCatalog.Names.Select(name => new MediaTile
     {
-        Name = name, Tip = GeneratorCatalog.IsPicture(name) ? "Generator" : GeneratorCatalog.IsTitle(name) ? "Text" : "Its effects change everything below its layer",
-        Clip = new() { Name = name, Source = name, Kind = SourceKind.Generator, PadColor = 49 }
+        Name = name, Clip = new() { Name = name, Source = name, Kind = SourceKind.Generator, PadColor = 49 }
     });
 
-    private IEnumerable<MediaTile> SetSources() => _engine.Project.Resources.Select(resource => new MediaTile
+    /// <summary>Missing files come first, because they need somebody.</summary>
+    private IEnumerable<MediaTile> SetSources() => _engine.Project.Resources.OrderBy(resource => IsMissing(resource) ? 0 : 1).Select(resource => new MediaTile
     {
-        Name = resource.Name, Resource = resource.Id, Clip = resource.CreateClip() with { Id = resource.Id },
-        Tip = resource.Kind == SourceKind.LiveCapture ? "Windows video device" : resource.Source + (resource.Attribution is { } attribution ? "\n" + attribution : "")
+        Name = resource.Name, Resource = resource.Id, Clip = resource.CreateClip() with { Id = resource.Id }
     });
+
+    private bool IsMissing(MediaResource resource) => resource.Kind.IsFileBacked() && _missing.Contains(resource.Source);
+    private MediaResource? ResourceOf(MediaTile tile) => tile.Resource is { } id ? _engine.Project.Resources.FirstOrDefault(resource => resource.Id == id) : null;
+
+    private (string, bool)? BadgeOf(MediaTile tile) => tile.Clip is not { } clip ? null
+        : ResourceOf(tile) is { } resource && IsMissing(resource) ? ("Missing", true)
+        : _posters.IsHap(clip.Id) ? ("Hap", false)
+        : ResourceOf(tile)?.Proxy is { } copy ? (copy.FullSize ? "Hap copy" : "Small copy", false) : null;
+
+    private string? Describe(MediaTile tile)
+    {
+        if (tile.Folder is { } folder) return folder;
+        if (tile.Clip is not { } clip) return null;
+        if (clip.Kind == SourceKind.Generator)
+            return GeneratorCatalog.IsPicture(clip.Source) ? "Generator" : GeneratorCatalog.IsTitle(clip.Source) ? "Text" : "Its effects change everything below its layer";
+        var lines = new List<string?> { clip.Kind == SourceKind.LiveCapture ? "Windows video device" : clip.Source, _posters.DetailsOf(clip.Id) };
+        if (ResourceOf(tile) is { } resource)
+        {
+            var uses = ResourceCatalog.EnumerateUses(_engine.Project).Where(use => use.ResourceId == resource.Id).ToArray();
+            lines.Add("In this set: " + ClipPresentation.ResourceUsage(uses.Count(use => use.Clip.Patch is null), uses.Count(use => use.Clip.Patch is not null)));
+            lines.Add(resource.Attribution);
+        }
+        return string.Join('\n', lines.Where(line => !string.IsNullOrEmpty(line)));
+    }
+
+    /// <summary>Asks the drives in the background. A share that is gone can take many seconds to say so.</summary>
+    private async Task CheckFiles()
+    {
+        if (_checkingFiles) return;
+        _checkingFiles = true;
+        var paths = _engine.Project.Resources.Where(resource => resource.Kind.IsFileBacked()).Select(resource => resource.Source).Distinct().ToArray();
+        var missing = await Task.Run(() => paths.Where(path => !File.Exists(path)).ToHashSet());
+        _checkingFiles = false;
+        if (_missing.SetEquals(missing)) return;
+        _missing = missing;
+        if (Current == Place.Set) _ = Read();
+    }
+
+    private void ShowMissing()
+    {
+        var count = _engine.Project.Resources.Count(IsMissing);
+        _missingCount.Text = count == 1 ? "1 file is missing." : $"{count} files are missing.";
+        _missingNotice.IsVisible = count > 0;
+        _findMissing.IsEnabled = !_engine.PerformanceLocked;
+    }
+
+    /// <summary>Shows these sources of the set and selects them.</summary>
+    internal void Select(IEnumerable<Guid> resources)
+    {
+        ShowPlace(Place.Set);
+        _grid.Select(resources.Select(id => id.ToString()));
+    }
 
     private void RememberSet()
     {
@@ -373,16 +444,23 @@ internal sealed class MediaPanel : Grid
             if (tiles is [{ Clip: { } clip } tile])
             {
                 if (!GeneratorCatalog.IsAdjustment(clip)) menu.Items.Add(Ui.MenuAction("Preview…", () => Previewed?.Invoke(tile)));
-                if (tile.Resource is not null && Commands is not null)
-                {
-                    menu.Items.Add(new Separator());
-                    foreach (var command in Commands(tile)) menu.Items.Add(command);
-                }
-                else if (tile.Resource is null && clip.Kind.IsFileBacked()) menu.Items.Add(Ui.MenuAction("Show in Explorer", () => _ = ShowInExplorer(clip.Source)));
+                if (clip.Kind.IsFileBacked()) menu.Items.Add(Ui.MenuAction("Show in Explorer", () => _ = ShowInExplorer(clip.Source)));
+            }
+            if (tiles.All(tile => tile.Resource is not null) && Commands(tiles).ToArray() is { Length: > 0 } commands)
+            {
+                menu.Items.Add(new Separator());
+                foreach (var command in commands) menu.Items.Add(command);
             }
         }
         menu.ShowAt(_grid, showAtPointer: true);
         return true;
+    }
+
+    private void OpenSetMenu()
+    {
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        foreach (var command in SetCommands()) menu.Items.Add(command);
+        menu.ShowAt(_manage);
     }
 
     private async Task ShowInExplorer(string path)

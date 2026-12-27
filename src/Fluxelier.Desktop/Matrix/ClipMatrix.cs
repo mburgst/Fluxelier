@@ -586,7 +586,7 @@ public sealed partial class MainWindow
             var result = _engine.InsertClips(layerId, slot, batch.Clips);
             if (!result.Success) { SetStatus(result.Error!); return; }
             SelectPlaced(layerId, slot, result.ClipIds);
-            LibraryStatus($"Imported {batch.Clips.Count} clip(s) from slot {slot+1}."+ImportWarnings(batch));
+            SetStatus($"Imported {batch.Clips.Count} clip(s) from slot {slot+1}."+ImportWarnings(batch));
             if (batch.Clips is [{ Effects.Count: > 0 }]) OpenEffectInspector(EffectScope.Clip);
     });
 

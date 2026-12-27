@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Fluxelier.Core;
+using Fluxelier.Media;
 
 namespace Fluxelier.Desktop;
 
@@ -210,8 +211,10 @@ public sealed partial class MainWindow
         Add("Add", "Missing demo media", () => _ = ImportDemoMedia(), words: "examples", when: edit);
         Add("Media", "Browse files", () => OpenBrowser(MediaPanel.Place.Files), words: "folders videos images drag");
         Add("Media", "Browse generators", () => OpenBrowser(MediaPanel.Place.Generators), words: "sources text", when: vj);
-        Add("Media", "Sources of this set", () => OpenBrowser(MediaPanel.Place.Set), words: "library");
-        Add("Media", "Media library…", OpenLibrary, words: "files sources proxies relink missing manage");
+        Add("Media", "Sources of this set", OpenSetSources, words: "library media manage files relink unused");
+        Add("Media", "Find missing files…", () => _ = FindMissingResources([]), words: "relink moved offline", when: edit);
+        Add("Media", "Make Hap copies of all videos", () => _ = MakeCopies([.. VideosAmong().Select(video => video.Id)], VideoCopyKind.Hap), words: "proxy optimize convert performance faster gpu", when: edit);
+        Add("Media", "Delete all playback copies…", () => _ = DeleteCopies(), words: "proxy hap space disk clean", when: edit);
         Add("Add", "Camera or video input…", () => _ = AddLiveInput(), words: "windows webcam capture grabber hdmi", when: edit);
         Add("Media", "Find clips…", () => _ = FindMatrixClip(), "Ctrl+F", "search");
 

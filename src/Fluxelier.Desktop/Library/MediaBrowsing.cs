@@ -24,13 +24,14 @@ public sealed partial class MainWindow
     {
         var strips = new FilmStrips(_media.FfmpegPath);
         Closed += (_, _) => strips.Dispose();
-        _browser = new(_engine, _thumbnails, strips, _settings) { Commands = LibraryCommands };
+        _browser = new(_engine, _thumbnails, strips, _settings) { Commands = SourceCommands, SetCommands = SetCommands };
         _browser.PostersNeeded += RefreshVisibleThumbnails;
         _browser.SettingsChanged += SaveSettings;
-        _browser.ManageRequested += OpenLibrary;
+        _browser.FindMissingRequested += () => _ = FindMissingResources([]);
         _browser.Previewed += tile => _ = PreviewSource(tile);
         _browser.Added += tiles => _ = AddFromBrowser(tiles);
         _browser.Dragged += (press, tiles) => _ = DragFromBrowser(press, tiles);
+        WireSourceDrop(_browser);
         return _browser;
     }
 
@@ -38,21 +39,6 @@ public sealed partial class MainWindow
     {
         ShowInspector(MediaTab);
         _browser.ShowPlace(place);
-    }
-
-    private IEnumerable<Control> LibraryCommands(MediaTile tile)
-    {
-        var id = tile.Resource!.Value;
-        if (tile.Clip is not { } clip || clip.Kind.IsLiveInput()) yield break;
-        yield return Ui.MenuAction("Details…", () => _ = InspectResource(id));
-        if (clip.Kind.IsFileBacked()) yield return EditOnlyNow(Ui.MenuAction("Relink…", () => _ = RelinkResource(id)));
-        var remove = EditOnlyNow(Ui.MenuAction("Remove from this set", () =>
-        {
-            var result = _engine.RemoveResources([id]);
-            SetStatus(result.Success ? $"{tile.Name} removed from the set · the file stays where it is · Undo available" : result.Error!);
-        }));
-        remove.IsEnabled &= ResourceCatalog.EnumerateUses(_engine.Project).All(use => use.ResourceId != id);
-        yield return remove;
     }
 
     private MenuItem EditOnlyNow(MenuItem item)

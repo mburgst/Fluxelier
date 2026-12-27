@@ -163,9 +163,11 @@ public sealed partial class MainWindow
         });
         await Step("library", async () =>
         {
-            OpenLibrary();
-            await Shot(_libraryWindow!, "library", 2500);
-            _libraryWindow!.Close();
+            OpenSetSources();
+            await Shot(this, "library", 2500);
+            _browser.ManageButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Shot(this, "r-manage", 600);
+            ShowInspector(ClipTab);
         });
         await Step("show", async () =>
         {

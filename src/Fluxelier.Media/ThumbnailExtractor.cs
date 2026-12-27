@@ -9,6 +9,9 @@ public sealed record ThumbnailPixels(int Width, int Height, byte[] Rgba, bool Pr
 {
     /// <summary>Length of the file, or null for a still image and where the decoder does not know it.</summary>
     public double? Seconds { get; init; }
+    /// <summary>Size, frame rate and codec of the file in a few words.</summary>
+    public string? Details { get; init; }
+    public bool IsHap { get; init; }
 }
 
 /// <summary>One bounded, short-lived decoder. No preview files or long-running video loops.</summary>
@@ -94,7 +97,7 @@ public static partial class ThumbnailExtractor
             await process.WaitForExitAsync(timeout.Token);
             var log = await errors;
             if (process.ExitCode != 0) throw new IOException(log.Errors);
-            return new(width, height, pixels, false) { Seconds = log.Seconds };
+            return new(width, height, pixels, false) { Seconds = log.Seconds, Details = log.Details, IsHap = log.Codec == "hap" };
         }
         catch (EndOfStreamException)
         {
@@ -112,21 +115,42 @@ public static partial class ThumbnailExtractor
         }
     }
 
-    /// <summary>The decoder names the length of the file beside its own messages, so nobody has to ask for it a second time.</summary>
-    private static async Task<(string Errors, double? Seconds)> ReadLog(StreamReader reader)
+    private sealed record Log(string Errors, double? Seconds, string? Codec, string? Details);
+
+    /// <summary>The decoder describes the file beside its own messages, so nobody has to ask for that a second time.</summary>
+    private static async Task<Log> ReadLog(StreamReader reader)
     {
         var tail = "";
         double? seconds = null;
+        (string Codec, string Details)? picture = null;
         while (await reader.ReadLineAsync() is { } line)
         {
+            picture ??= Describe(line);
             if (seconds is null && LengthLine().Match(line) is { Success: true } length &&
                 TimeSpan.TryParse(length.Groups[1].Value, CultureInfo.InvariantCulture, out var time)) seconds = time.TotalSeconds;
             if (!line.Contains("[error]") && !line.Contains("[fatal]")) continue;
             tail += line + '\n';
             if (tail.Length > 2048) tail = tail[^2048..];
         }
-        return (tail.Trim(), seconds);
+        return new(tail.Trim(), seconds, picture?.Codec, picture?.Details);
     }
+
+    /// <summary>Reads the line about the picture of the input, for example: Stream #0:0: Video: h264 (High), yuv420p, 1920x1080, 30 fps</summary>
+    internal static (string Codec, string Details)? Describe(string line)
+    {
+        if (PictureLine().Match(line) is not { Success: true } match) return null;
+        var codec = match.Groups["codec"].Value;
+        var name = codec switch
+        {
+            "h264" => "H.264", "hevc" => "H.265", "av1" => "AV1", "vp8" => "VP8", "vp9" => "VP9", "hap" => "Hap", "dxv" => "DXV", "prores" => "ProRes", "mpeg4" => "MPEG-4",
+            "mjpeg" => "JPEG", "ffv1" => "FFV1", _ => codec.ToUpperInvariant()
+        };
+        var rate = match.Groups["rate"] is { Success: true } fps && codec is not ("mjpeg" or "png" or "webp" or "bmp" or "tiff") ? $" · {fps.Value} fps" : "";
+        return (codec, $"{match.Groups["width"].Value} × {match.Groups["height"].Value}{rate} · {name}");
+    }
+
+    [GeneratedRegex(@"Stream #\d+:\d+.*?: Video: (?<codec>\w+).*?, (?<width>\d{1,5})x(?<height>\d{1,5})\b(?:.*?, (?<rate>[\d.]+) fps)?")]
+    private static partial Regex PictureLine();
 
     [GeneratedRegex(@"Duration: (\d+:\d\d:\d\d(?:\.\d+)?)")]
     private static partial Regex LengthLine();

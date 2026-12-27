@@ -19,11 +19,12 @@ public static class VideoProxyInspector
         return proxy;
     }
 
-    internal static void ValidateMatch(MediaMetadata source, MediaMetadata alternate)
+    /// <param name="frames">By how much the lengths may differ. An even frame rate can cost or add a picture at both ends.</param>
+    internal static void ValidateMatch(MediaMetadata source, MediaMetadata alternate, int frames = 1)
     {
         if (source.DurationSeconds is not { } length || alternate.DurationSeconds is not { } proxyLength ||
             source.FrameRate is not { } rate || alternate.FrameRate is not { } proxyRate ||
-            Math.Abs(length-proxyLength) > 1/Math.Min(rate,proxyRate)+.001 || Math.Abs(rate-proxyRate) > .05 ||
+            Math.Abs(length-proxyLength) > frames/Math.Min(rate,proxyRate)+.001 || Math.Abs(rate-proxyRate) > .05 ||
             source.Width is not > 0 || source.Height is not > 0 || alternate.Width is not > 0 || alternate.Height is not > 0 ||
             Math.Abs(source.Width.Value/(double)source.Height.Value-alternate.Width.Value/(double)alternate.Height.Value) > .02)
             throw new InvalidDataException("The proxy needs the same duration, frame rate and aspect ratio as its original.");

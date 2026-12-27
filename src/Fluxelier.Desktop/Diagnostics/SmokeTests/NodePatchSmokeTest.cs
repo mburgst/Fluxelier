@@ -488,20 +488,13 @@ public sealed partial class MainWindow
         Check(layer.Clips[0]?.Patch?.Nodes.Count(node => node.Kind == PatchNodeKind.Input) == 2, "Apply inserts a patch into the matrix");
 
         var redResource = fixture.Project.Resources.Single(resource => resource.Name == "red");
-        OpenLibrary();
-        var library = _libraryWindow!;
-        try
-        {
-            library.SetSearch("red");
-            library.SelectResources([redResource.Id]);
-            await Wait(() => library.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text?.Contains("1 node patch") == true),
-                "The library did not show the patch-only use.");
-            Check(!ButtonIn(library, "Remove unused").IsEnabled, "A file used only by a patch shows its use and stays protected in the library");
-            library.SetSearch("offline");
-            library.SelectResources([fixture.Project.Resources.Single(resource => resource.Name == "offline").Id]);
-            Check(ButtonIn(library, "Remove unused").IsEnabled, "An unused library source can still be removed");
-        }
-        finally { library.Close(); }
+        OpenSetSources();
+        _browser.Select([redResource.Id]);
+        Check(_browser.Sources.Describe(_browser.Selection.Single())!.Contains("1 node patch") && !SmokeCommand(SourceCommands(_browser.Selection), "Remove from this set").IsEnabled,
+            "A file that only a patch uses says so and stays in the set");
+        _browser.Select([fixture.Project.Resources.Single(resource => resource.Name == "offline").Id]);
+        Check(SmokeCommand(SourceCommands(_browser.Selection), "Remove from this set").IsEnabled, "An unused source can still be removed");
+        ShowInspector(ClipTab);
 
         Check(TryLaunchPatchShortcut(new KeyEventArgs { Key = Key.D1, KeyModifiers = KeyModifiers.Alt }),
             "Assigned keyboard shortcut launches the patch");

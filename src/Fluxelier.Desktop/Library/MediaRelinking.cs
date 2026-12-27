@@ -12,27 +12,27 @@ public sealed partial class MainWindow
         var job = _importCancellation;
         return new Progress<RelinkProgress>(p => {
             if (!_closing && ReferenceEquals(job,_importCancellation))
-                LibraryStatus($"{label} · {p.Processed}"+(p.Total > 0 ? $"/{p.Total}" : " files")+" · "+p.Name);
+                SetStatus($"{label} · {p.Processed}"+(p.Total > 0 ? $"/{p.Total}" : " files")+" · "+p.Name);
         });
     }
     private async Task<bool> PrepareMediaJob<T>(string label, Func<CancellationToken,Task<T>> prepare, Action<T> commit, bool editsSet = true)
     {
         if (editsSet && !CanEdit()) return false;
-        if (_importing) { LibraryStatus("A media operation is already running."); return false; }
+        if (_importing) { SetStatus("A media operation is already running."); return false; }
         var project = _engine.Project;
         using var cancellation = new CancellationTokenSource(); _importCancellation = cancellation;
-        _importing = true; _editingMediaJob = editsSet; _cancelImport.IsVisible = true; _libraryWindow?.SetBusy(true);
+        _importing = true; _editingMediaJob = editsSet; _cancelImport.IsVisible = true;
         try
         {
-            LibraryStatus(label+"…");
+            SetStatus(label+"…");
             var result = await prepare(cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
-            if (_closing || !ReferenceEquals(project,_engine.Project)) { LibraryStatus("Session changed; operation cancelled."); return false; }
+            if (_closing || !ReferenceEquals(project,_engine.Project)) { SetStatus("Session changed; operation cancelled."); return false; }
             commit(result); return true;
         }
-        catch (OperationCanceledException) { LibraryStatus("Media operation cancelled · session unchanged."); return false; }
-        catch (Exception error) { AppLog.Write(error.ToString()); LibraryStatus(error.Message+" · session unchanged."); return false; }
-        finally { _importCancellation = null; _importing = _editingMediaJob = false; _cancelImport.IsVisible = false; _libraryWindow?.SetBusy(false); }
+        catch (OperationCanceledException) { SetStatus("Media operation cancelled · session unchanged."); return false; }
+        catch (Exception error) { AppLog.Write(error.ToString()); SetStatus(error.Message+" · session unchanged."); return false; }
+        finally { _importCancellation = null; _importing = _editingMediaJob = false; _cancelImport.IsVisible = false; }
     }
 
     private async Task InspectResource(Guid id, Window? owner = null)
@@ -48,9 +48,8 @@ public sealed partial class MainWindow
                 catch (Exception error) when (error is not OperationCanceledException) { return (Metadata:(MediaMetadata?)null,Error:(string?)error.Message); }
             }, result => { metadata = result.Metadata; failure = result.Error; }, editsSet: false);
             if (!accepted) return;
-            _libraryWindow?.RefreshAvailability();
-            LibraryStatus(metadata is null ? failure! : resource.Name+" · "+metadata.Summary);
-            await new MediaInspectionWindow(resource,metadata,failure).ShowToolDialog(owner ?? _libraryWindow ?? (Window)this);
+            SetStatus(metadata is null ? failure! : resource.Name+" · "+metadata.Summary);
+            await new MediaInspectionWindow(resource,metadata,failure).ShowToolDialog(owner ?? this);
         }
         catch (Exception error) { ShowError(error); }
         finally { _fileDialogOpen = false; }
@@ -63,7 +62,7 @@ public sealed partial class MainWindow
         var project = _engine.Project; _fileDialogOpen = true;
         try
         {
-            var files = await (owner?.StorageProvider ?? _libraryWindow?.StorageProvider ?? StorageProvider).OpenFilePickerAsync(new FilePickerOpenOptions {
+            var files = await (owner?.StorageProvider ?? StorageProvider).OpenFilePickerAsync(new FilePickerOpenOptions {
                 Title = "Replacement for "+resource.Name+" · same media type", AllowMultiple = false,
                 FileTypeFilter = [new FilePickerFileType("Visual media") { Patterns = MediaImport.Extensions.Select(e => "*"+e).ToArray() }] });
             if (files.FirstOrDefault()?.TryGetLocalPath() is { } path && CanEdit(editRevision))
@@ -79,11 +78,11 @@ public sealed partial class MainWindow
         var editRevision = _engine.PerformanceLockRevision;
         var project = _engine.Project; var all = project.Resources.ToArray(); var ids = selected.ToHashSet();
         var missing = all.Where(r => r.Kind.IsFileBacked() && (ids.Count == 0 || ids.Contains(r.Id)) && !File.Exists(r.Source)).ToArray();
-        if (missing.Length == 0) { LibraryStatus("No missing files in this selection. Clear selection to search for all missing sources."); return; }
+        if (missing.Length == 0) { SetStatus("No missing files in this selection. Clear selection to search for all missing sources."); return; }
         _fileDialogOpen = true;
         try
         {
-            var folders = await (_libraryWindow?.StorageProvider ?? StorageProvider).OpenFolderPickerAsync(new FolderPickerOpenOptions {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions {
                 Title = $"Find {missing.Length} missing source(s) in a folder", AllowMultiple = false });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } folder || !ReferenceEquals(project,_engine.Project) || !CanEdit(editRevision)) return;
             RelinkPlan? plan = null;
@@ -92,10 +91,10 @@ public sealed partial class MainWindow
                 return Task.Run(() => RelinkPlanner.Search(folder,missing,all,token,progress),token);
             }, result => plan = result);
             if (!prepared || plan is null) return;
-            LibraryStatus($"Search complete · {plan.FilesScanned:N0} files · review proposed paths.");
-            var chosen = await new RelinkReviewWindow(plan).ShowToolDialog<IReadOnlyList<RelinkCandidate>?>(_libraryWindow ?? (Window)this);
+            SetStatus($"Search complete · {plan.FilesScanned:N0} files · review proposed paths.");
+            var chosen = await new RelinkReviewWindow(plan).ShowToolDialog<IReadOnlyList<RelinkCandidate>?>(this);
             if (chosen is { Count: > 0 } && CanEdit(editRevision)) await ApplyRelinkCandidates(project,chosen);
-            else LibraryStatus("Relinking cancelled · no source paths changed.");
+            else SetStatus("Relinking cancelled · no source paths changed.");
         }
         catch (Exception error) { ShowError(error); }
         finally { _fileDialogOpen = false; }
@@ -103,7 +102,7 @@ public sealed partial class MainWindow
 
     private async Task ApplyRelinkCandidates(MixerProject project, IReadOnlyList<RelinkCandidate> candidates)
     {
-        if (!ReferenceEquals(project,_engine.Project)) { LibraryStatus("Session changed; no sources relinked."); return; }
+        if (!ReferenceEquals(project,_engine.Project)) { SetStatus("Session changed; no sources relinked."); return; }
         await PrepareMediaJob("Checking replacements",token => RelinkValidation.PrepareAsync(candidates,_probes,token,MediaProgress("Checking")), paths => {
             // Recheck source identity after dialogs/async work, then commit on the single UI owner.
             if (candidates.Any(c => project.Resources.FirstOrDefault(r => r.Id == c.Resource.Id) is not { } current ||
@@ -111,8 +110,8 @@ public sealed partial class MainWindow
                 throw new InvalidOperationException("The source selection changed. Retry relinking.");
             var result = _engine.RelinkResources(paths);
             if (!result.Success) throw new InvalidDataException(result.Error);
-            _libraryWindow?.RefreshCatalog(); RefreshVisibleThumbnails();
-            LibraryStatus(result.Resources == 0 ? "Source paths are unchanged. Click an active clip again to restart its decoder." :
+            RefreshVisibleThumbnails();
+            SetStatus(result.Resources == 0 ? "Source paths are unchanged. Click an active clip again to restart its decoder." :
                 $"Relinked {result.Resources} {(result.Resources == 1 ? "source" : "sources")} · {ClipPresentation.ResourceUsage(result.Clips, result.Patches)}" +
                 (result.Patches > 0 ? " · Launch the affected patches again to play the new media." : "") + " · Undo available");
         });

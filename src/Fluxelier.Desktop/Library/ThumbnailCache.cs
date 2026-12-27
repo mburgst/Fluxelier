@@ -30,6 +30,8 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         public CancellationTokenSource Cancel { get; } = CancellationTokenSource.CreateLinkedTokenSource(parent);
         public Bitmap? Image;
         public double? Seconds;
+        public string? Details;
+        public bool IsHap;
         public string? Error;
         public bool Complete;
         public long Access;
@@ -135,10 +137,13 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         if (changed) FilesChanged?.Invoke();
     }
 
-    public Bitmap? Get(Guid clipId) => _visible.TryGetValue(clipId, out var key) && _entries.TryGetValue(key, out var entry) ? entry.Image : null;
+    public Bitmap? Get(Guid clipId) => Find(clipId)?.Image;
     /// <summary>The length of the file, once its poster is there.</summary>
-    public double? LengthOf(Guid clipId) => _visible.TryGetValue(clipId, out var key) && _entries.TryGetValue(key, out var entry) ? entry.Seconds : null;
-    public string? ErrorFor(Guid clipId) => _visible.TryGetValue(clipId, out var key) && _entries.TryGetValue(key, out var entry) ? entry.Error : null;
+    public double? LengthOf(Guid clipId) => Find(clipId)?.Seconds;
+    public string? DetailsOf(Guid clipId) => Find(clipId)?.Details;
+    public bool IsHap(Guid clipId) => Find(clipId)?.IsHap == true;
+    public string? ErrorFor(Guid clipId) => Find(clipId)?.Error;
+    private Entry? Find(Guid clipId) => _visible.TryGetValue(clipId, out var key) ? _entries.GetValueOrDefault(key) : null;
 
     private const string MissingFile = "missing";
     private static string FileState(string path)
@@ -168,7 +173,7 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
             {
                 entry.Error = error; entry.Complete = true;
                 if (pixels is not null)
-                    try { (entry.Image, entry.Seconds) = (Ui.BitmapFromPixels(pixels), pixels.Seconds); } catch (Exception failure) { entry.Error = failure.Message; }
+                    try { (entry.Image, entry.Seconds, entry.Details, entry.IsHap) = (Ui.BitmapFromPixels(pixels), pixels.Seconds, pixels.Details, pixels.IsHap); } catch (Exception failure) { entry.Error = failure.Message; }
                 // Each notification refreshes the matrix, library and cue browser.
                 _posterNotification ??= DispatcherTimer.RunOnce(PublishChanges, TimeSpan.FromMilliseconds(50));
             }

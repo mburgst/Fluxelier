@@ -20,9 +20,9 @@ public sealed partial class MainWindow
         _fileDialogOpen = true;
         try
         {
-            var target = library ? "Destination: Media library · no automatic placement" : $"Destination: {_engine.Find(layerId!.Value)?.Name} · slot {slot+1:00} · insert right";
+            var target = library ? "Goes to the sources of this set" : $"Destination: {_engine.Find(layerId!.Value)?.Name} · slot {slot+1:00} · insert right";
             request = await new ShadertoyImportWindow(target, url, importer.HasLocalCopyAsync)
-                .ShowToolDialog<ShadertoyImportOptions?>(library ? _libraryWindow ?? (Window)this : this);
+                .ShowToolDialog<ShadertoyImportOptions?>(this);
         }
         catch (Exception error) { ShowError(error); }
         finally { _fileDialogOpen = false; }
@@ -31,17 +31,17 @@ public sealed partial class MainWindow
     private async Task ImportShadertoy(MixerProject project,Guid? layerId,int slot,ShadertoyImportOptions request,ShadertoyImporter? importer = null)
     {
         if (!CanEdit()) return;
-        if (!ReferenceEquals(project,_engine.Project) || _closing) { LibraryStatus("Session changed; shader import cancelled."); return; }
+        if (!ReferenceEquals(project,_engine.Project) || _closing) { SetStatus("Session changed; shader import cancelled."); return; }
         if (project.Resources.Count >= ResourceCatalog.Maximum && !project.Resources.Any(r => r.OriginUrl == request.Url && r.Kind == SourceKind.Shader))
-        { LibraryStatus("Media library is full. Remove unused sources before importing another shader."); return; }
+        { SetStatus("This set cannot hold more sources. Remove unused sources before importing another shader."); return; }
         if (layerId is { } target)
         {
             var plan = _engine.InsertClips(target,slot,[ShadertoyPlaceholder(request.Url)],preview:true);
-            if (!plan.Success) { LibraryStatus(plan.Error!); return; }
+            if (!plan.Success) { SetStatus(plan.Error!); return; }
         }
         await PrepareMediaJob("Preparing Shadertoy import",async token => {
             var job = _importCancellation;
-            var progress = new Progress<string>(message => { if (!_closing && ReferenceEquals(job,_importCancellation)) LibraryStatus(message); });
+            var progress = new Progress<string>(message => { if (!_closing && ReferenceEquals(job,_importCancellation)) SetStatus(message); });
             importer ??= new(new ShadertoyApiSource(),ShadertoyImporter.DefaultDirectory);
             return await importer.ImportAsync(request,_preview.ValidateShaderAsync,token,progress);
         },result => {
@@ -56,9 +56,9 @@ public sealed partial class MainWindow
             {
                 var added = _engine.AddResources([result.Clip]);
                 if (!added.Success) throw new InvalidOperationException(added.Error+" The local shader is kept for retry.");
-                _libraryWindow?.SelectResources(added.ResourceIds);
+                _browser.Select(added.ResourceIds);
             }
-            LibraryStatus((result.Reused ? "Reused local shader" : "Shadertoy shader imported")+" · "+result.Clip.Name+" · Undo available · no automatic launch");
+            SetStatus((result.Reused ? "Reused local shader" : "Shadertoy shader imported")+" · "+result.Clip.Name+" · Undo available · no automatic launch");
         });
     }
 }

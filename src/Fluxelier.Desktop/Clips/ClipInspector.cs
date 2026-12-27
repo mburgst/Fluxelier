@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     private Button _cameraMove = null!;
     private MenuItem _cameraMoveAction = null!;
     private MenuItem _cuePoints = null!, _beatLooperAction = null!;
-    private MenuItem _chooseProxy = null!, _removeProxy = null!, _keyframes = null!;
+    private MenuItem _copies = null!, _keyframes = null!;
     private MenuItem _newPatchFromClip = null!;
     private Grid _clipAppearance = null!;
     private Expander _padSettings = null!;
@@ -63,13 +63,12 @@ public sealed partial class MainWindow
         _cameraMoveAction = EditOnly(Ui.MenuAction("Camera move…", () => _ = EditCameraMove()));
         _cuePoints = Ui.MenuAction("Cue points…", () => _ = OpenClipCuePoints());
         _beatLooperAction = Ui.MenuAction("Beat Looper…", OpenBeatLooper);
-        _chooseProxy = Ui.MenuAction("Choose video proxy…", () => _ = ChooseVideoProxy());
-        _removeProxy = Ui.MenuAction("Remove proxy link", RemoveVideoProxy);
+        _copies = CopyMenu("Playback copy", () => SelectedVideoResource() is { } video ? [video] : []);
         _keyframes = Ui.MenuAction("Clip keyframes…", () => _ = EditClipKeyframes());
         _newPatchFromClip = Ui.MenuAction("New node patch…", () => _ = OpenPatchEditor(_selectedLayer, _selectedSlot));
         var actions = new MenuFlyout { Items = {
             _trimClipAction, _excerptClipAction, _sizeAndPositionAction, _cameraMoveAction, _cuePoints, _beatLooperAction,
-            _chooseProxy, _removeProxy, _keyframes, _newPatchFromClip,
+            _copies, _keyframes, _newPatchFromClip,
             Ui.MenuAction("Rename clip…", () => _ = RenameSelection(false)),
             Ui.MenuAction("Learn launch pad", () => Learn(new(ControlAction.LaunchClip, _selectedLayer, _selectedSlot))),
             new Separator(), Ui.MenuAction("Clear clip", ClearSelected) } };
@@ -242,12 +241,9 @@ public sealed partial class MainWindow
         RefreshGeneratorCards(clip);
         _cuePoints.IsVisible = !IsPresentationSet && clip is not null && ClipPlayback.Supports(clip.Kind);
         _beatLooperAction.IsVisible = !IsPresentationSet && clip?.Playback.LoopBeats is not null;
-        var video = SelectedVideoResource();
-        _chooseProxy.IsVisible = video is not null;
-        _removeProxy.IsVisible = video?.Proxy is not null;
+        _copies.IsVisible = SelectedVideoResource() is not null;
         _keyframes.IsVisible = !IsPresentationSet && clip is not null && !clip.Kind.IsLiveInput() &&
             (ClipPlayback.Supports(clip.Kind) || clip.Effects.Count > 0 || clip.Automation is not null);
-        ToolTip.SetTip(_chooseProxy, video?.Proxy is { } proxy ? Path.GetFileName(proxy.Path) : "Choose an alternate local decode file for this video.");
         ColumnProtection.IsVisible = !IsPresentationSet;
         if (IsPresentationSet)
         {

@@ -6,50 +6,81 @@ using Fluxelier.Media;
 
 namespace Fluxelier.Desktop;
 
+internal sealed record ResourceDrag(MixerProject Project, Guid[] ResourceIds, long EditRevision);
+internal static class ResourceTransfer
+{
+    internal static readonly DataFormat<ResourceDrag> Format = DataFormat.CreateInProcessFormat<ResourceDrag>("videomixer-resources");
+}
+
 public sealed partial class MainWindow
 {
-    private MediaLibraryWindow? _libraryWindow;
     private CancellationTokenSource? _importCancellation;
     private Button _cancelImport = null!;
     private readonly MediaProbeCache _probes = new(FfmpegLocator.FindProbe());
 
-    private void OpenLibrary()
+    private void OpenSetSources() => OpenBrowser(MediaPanel.Place.Set);
+
+    /// <summary>What can be done with some sources of the set, beside putting them into the matrix.</summary>
+    private IEnumerable<Control> SourceCommands(IReadOnlyList<MediaTile> tiles)
     {
-        if (_libraryWindow is not null) { _libraryWindow.Activate(); return; }
-        var window = new MediaLibraryWindow(_engine,_thumbnails,_probes);
-        _libraryWindow = window;
-        window.VisibleResourcesChanged += RefreshVisibleThumbnails;
-        window.ImportRequested += () => _ = ImportLibraryFiles();
-        window.YoutubeRequested += () => _ = OpenYoutubeImport(library:true);
-        window.ShadertoyRequested += () => _ = OpenShadertoyImport(library:true);
-        window.CancelImportRequested += () => _importCancellation?.Cancel();
-        window.CreateProxiesRequested += ids => _ = CreateLibraryProxies(window, ids);
-        window.InspectRequested += id => _ = InspectResource(id);
-        window.PreviewRequested += id => _ = PreviewResource(id);
-        window.RelinkRequested += id => _ = RelinkResource(id);
-        window.FindMissingRequested += ids => _ = FindMissingResources(ids);
-        window.InsertRequested += ids => InsertLibraryResources(new(_engine.Project,ids.ToArray(),_engine.PerformanceLockRevision),_selectedLayer,_selectedSlot);
-        window.RemoveRequested += ids => {
-            var result = _engine.RemoveResources(ids);
-            LibraryStatus(result.Success ? "Removed unused library references · source files kept · Undo available" : result.Error!);
-        };
-        window.DraggingChanged += active => _dragInProgress = active;
-        WireLibraryDrop(window);
-        window.Closed += (_,_) => { _libraryWindow = null; RefreshVisibleThumbnails(); };
-        window.ShowTool(this); RefreshLibraryDestination(); RefreshVisibleThumbnails(); window.SetBusy(_importing);
+        var chosen = tiles.Select(tile => tile.Resource).ToHashSet();
+        var sources = _engine.Project.Resources.Where(resource => chosen.Contains(resource.Id)).ToArray();
+        if (sources.Length == 0) yield break;
+        if (sources is [{ } single] && !single.Kind.IsLiveInput())
+        {
+            yield return Ui.MenuAction("Details…", () => _ = InspectResource(single.Id));
+            if (single.Kind.IsFileBacked()) yield return EditOnlyNow(Ui.MenuAction("Relink…", () => _ = RelinkResource(single.Id)));
+        }
+        if (sources.Any(source => source.Kind == SourceKind.Video)) yield return CopyMenu("Playback copy", () => VideosAmong(chosen));
+        var used = ResourceCatalog.EnumerateUses(_engine.Project).Any(use => chosen.Contains(use.ResourceId));
+        var remove = EditOnlyNow(Ui.MenuAction(used ? "Remove from this set · in use" : "Remove from this set", () => RemoveSources([.. sources.Select(source => source.Id)])));
+        remove.IsEnabled &= !used;
+        yield return remove;
     }
-    private void RefreshLibraryDestination() => _libraryWindow?.SetDestination(_engine.Find(_selectedLayer)?.Name ?? "Layer",_selectedSlot);
-    private void LibraryStatus(string text) { SetStatus(text); _libraryWindow?.SetStatus(text); }
+
+    private MediaResource[] VideosAmong(HashSet<Guid?>? ids = null) =>
+        [.. _engine.Project.Resources.Where(resource => resource.Kind == SourceKind.Video && (ids is null || ids.Contains(resource.Id)))];
+
+    private Guid[] UnusedSources()
+    {
+        var used = ResourceCatalog.EnumerateUses(_engine.Project).Select(use => use.ResourceId).ToHashSet();
+        return [.. _engine.Project.Resources.Where(resource => !used.Contains(resource.Id)).Select(resource => resource.Id)];
+    }
+
+    private void RemoveSources(IReadOnlyList<Guid> ids)
+    {
+        if (ids.Count == 0) { SetStatus("Every source of this set is in use."); return; }
+        var result = _engine.RemoveResources(ids);
+        SetStatus(result.Success ? $"Removed {(ids.Count == 1 ? "1 source" : $"{ids.Count} sources")} from the set · the files stay where they are · Undo available" : result.Error!);
+    }
+
+    private IEnumerable<Control> SetCommands()
+    {
+        yield return EditOnlyNow(Ui.MenuAction("Add files…", () => _ = ImportLibraryFiles()));
+        yield return EditOnlyNow(Ui.MenuAction("Add from YouTube…", () => _ = OpenYoutubeImport(library: true)));
+        yield return EditOnlyNow(Ui.MenuAction("Add from Shadertoy…", () => _ = OpenShadertoyImport(library: true)));
+        yield return new Separator();
+        yield return EditOnlyNow(Ui.MenuAction("Find missing files…", () => _ = FindMissingResources([])));
+        var unused = UnusedSources();
+        var show = Ui.MenuAction($"Select {unused.Length} unused", () => _browser.Select(unused));
+        var remove = EditOnlyNow(Ui.MenuAction($"Remove {unused.Length} unused", () => RemoveSources(unused)));
+        show.IsEnabled = unused.Length > 0;
+        remove.IsEnabled &= unused.Length > 0;
+        yield return show;
+        yield return remove;
+        yield return new Separator();
+        yield return CopyMenu("Playback copies of all videos", () => VideosAmong());
+    }
 
     private void InsertLibraryResources(ResourceDrag drag, Guid layerId, int slot)
     {
         if (!CanEdit(drag.EditRevision)) return;
-        if (_importing || !ReferenceEquals(drag.Project,_engine.Project)) { LibraryStatus("Import busy or session changed; nothing inserted."); return; }
+        if (_importing || !ReferenceEquals(drag.Project,_engine.Project)) { SetStatus("Import busy or session changed; nothing inserted."); return; }
         _learnTarget = null;
         var result = _engine.PlaceResources(drag.ResourceIds,layerId,slot);
-        if (!result.Success) { LibraryStatus(result.Error!); return; }
+        if (!result.Success) { SetStatus(result.Error!); return; }
         SelectPlaced(layerId,slot,result.ClipIds);
-        LibraryStatus($"Inserted {result.ClipIds.Count} new clip instance(s) into {_engine.Find(layerId)!.Name} · no automatic launch");
+        SetStatus($"Added {(result.ClipIds.Count == 1 ? "1 clip" : $"{result.ClipIds.Count} clips")} to {_engine.Find(layerId)!.Name}");
     }
     private async Task ImportLibraryFiles()
     {
@@ -58,8 +89,7 @@ public sealed partial class MainWindow
         _fileDialogOpen = true;
         try
         {
-            var provider = _libraryWindow?.StorageProvider ?? StorageProvider;
-            var files = await provider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Add sources to media library", AllowMultiple = true,
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Add sources to this set", AllowMultiple = true,
                 FileTypeFilter = [new FilePickerFileType("Visual media") { Patterns = MediaImport.Extensions.Select(e => "*"+e).ToArray() }] });
             if (files.Count > 0 && CanEdit(editRevision)) await ImportLibraryPaths(files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray());
         }
@@ -70,11 +100,11 @@ public sealed partial class MainWindow
     {
         // An ISF shader belongs to its clip and has no file that the library could keep.
         var files = batch.Clips.Where(clip => clip.Kind != SourceKind.Generator).ToArray();
-        if (files.Length == 0) { LibraryStatus("Drop ISF shaders into the matrix. They become clips of their own."); return; }
+        if (files.Length == 0) { SetStatus("Drop ISF shaders into the matrix. They become clips of their own."); return; }
         var result = _engine.AddResources(files);
-        if (!result.Success) { LibraryStatus(result.Error!); return; }
-        _libraryWindow?.SelectResources(result.ResourceIds);
-        LibraryStatus($"Library: {result.Added} new sources, {result.ResourceIds.Count-result.Added} already present."+ImportWarnings(batch));
+        if (!result.Success) { SetStatus(result.Error!); return; }
+        _browser.Select(result.ResourceIds);
+        SetStatus((result.Added == 1 ? "1 new source" : $"{result.Added} new sources") + (result.ResourceIds.Count > result.Added ? $", {result.ResourceIds.Count - result.Added} already there" : "") + " · drag them into the matrix to use them." + ImportWarnings(batch));
     });
     private static string ImportWarnings(MediaImport.Batch batch) => batch.Errors.Count == 0 ? "" :
         $" Skipped {batch.Errors.Count}: "+string.Join(" · ",batch.Errors.Take(3));
@@ -82,27 +112,27 @@ public sealed partial class MainWindow
     private async Task PrepareImport(string[] paths, int maximum, Action<MediaImport.Batch> commit)
     {
         if (!CanEdit()) return;
-        if (_importing) { LibraryStatus("An import is already running."); return; }
-        if (paths.Length > maximum) { LibraryStatus($"Import at most {maximum} files in this operation. Nothing changed."); return; }
+        if (_importing) { SetStatus("An import is already running."); return; }
+        if (paths.Length > maximum) { SetStatus($"Import at most {maximum} files in this operation. Nothing changed."); return; }
         var project = _engine.Project;
         using var cancellation = new CancellationTokenSource(); _importCancellation = cancellation;
-        _importing = _editingMediaJob = true; _cancelImport.IsVisible = true; _libraryWindow?.SetBusy(true);
+        _importing = _editingMediaJob = true; _cancelImport.IsVisible = true;
         try
         {
-            LibraryStatus($"Checking {paths.Length} file(s)…");
+            SetStatus($"Checking {paths.Length} file(s)…");
             var progress = new Progress<MediaImport.Progress>(p => {
-                if (!_closing && ReferenceEquals(_importCancellation,cancellation)) LibraryStatus($"Checking {p.Processed}/{p.Total} · {p.FileName}");
+                if (!_closing && ReferenceEquals(_importCancellation,cancellation)) SetStatus($"Checking {p.Processed}/{p.Total} · {p.FileName}");
             });
             var batch = await Task.Run(() => MediaImport.PrepareBatch(paths,cancellation.Token,progress),cancellation.Token);
             batch = await CheckShaders(batch,cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
-            if (_closing || !ReferenceEquals(project,_engine.Project)) { LibraryStatus("Session changed; import cancelled."); return; }
-            if (batch.Clips.Count == 0) { LibraryStatus("No supported files."+ImportWarnings(batch)); return; }
+            if (_closing || !ReferenceEquals(project,_engine.Project)) { SetStatus("Session changed; import cancelled."); return; }
+            if (batch.Clips.Count == 0) { SetStatus("No supported files."+ImportWarnings(batch)); return; }
             commit(batch); // Single-owner commit only after the complete preparation succeeded.
         }
-        catch (OperationCanceledException) { LibraryStatus("Import cancelled · no clips or library sources were added."); }
-        catch (Exception error) { ShowError(error); _libraryWindow?.SetStatus(error.Message); }
-        finally { _importCancellation = null; _importing = _editingMediaJob = false; _cancelImport.IsVisible = false; _libraryWindow?.SetBusy(false); }
+        catch (OperationCanceledException) { SetStatus("Import cancelled · nothing was added."); }
+        catch (Exception error) { ShowError(error); }
+        finally { _importCancellation = null; _importing = _editingMediaJob = false; _cancelImport.IsVisible = false; }
     }
 
     /// <summary>Leaves out the ISF shaders that this graphics card cannot run, before they reach the matrix.</summary>
@@ -122,10 +152,12 @@ public sealed partial class MainWindow
         return new(clips, errors);
     }
 
-    private void WireLibraryDrop(Control target)
+    /// <summary>Files, clips and links that are dropped onto the sources of the set join them without a place in the matrix.</summary>
+    private void WireSourceDrop(Control target)
     {
         DragDrop.SetAllowDrop(target,true);
         target.AddHandler(DragDrop.DragOverEvent,(_,e) => {
+            if (_browser.Current != MediaPanel.Place.Set) return;
             e.Handled = true; e.DragEffects = DragDropEffects.None;
             if (_importing || _engine.PerformanceLocked) return;
             if (e.DataTransfer.Contains(DataFormat.File) || e.DataTransfer.TryGetValue(ClipDragFormat) is { } clips && ReferenceEquals(clips.Project,_engine.Project) && clips.EditRevision == _engine.PerformanceLockRevision)
@@ -133,6 +165,7 @@ public sealed partial class MainWindow
             else if (IsYoutubeLink(e.DataTransfer.TryGetText()) || IsShadertoyLink(e.DataTransfer.TryGetText())) e.DragEffects = DragDropEffects.Copy;
         });
         target.AddHandler(DragDrop.DropEvent,async (_,e) => {
+            if (_browser.Current != MediaPanel.Place.Set) return;
             e.Handled = true; e.DragEffects = DragDropEffects.None;
             if (_importing || _engine.PerformanceLocked) return;
             try
@@ -145,9 +178,9 @@ public sealed partial class MainWindow
                 else if (e.DataTransfer.TryGetValue(ClipDragFormat) is { } drag && ReferenceEquals(drag.Project,_engine.Project) && drag.EditRevision == _engine.PerformanceLockRevision)
                 {
                     var sources = _engine.CopyClips(drag.LayerId,drag.Ids); var result = _engine.AddResources(sources);
-                    if (!result.Success) { LibraryStatus(result.Error!); return; }
-                    e.DragEffects = DragDropEffects.Copy; _libraryWindow?.SelectResources(result.ResourceIds);
-                    LibraryStatus("Clip sources selected in library · matrix clips kept; effect chains belong to the placements.");
+                    if (!result.Success) { SetStatus(result.Error!); return; }
+                    e.DragEffects = DragDropEffects.Copy; _browser.Select(result.ResourceIds);
+                    SetStatus("These are the sources of the clips.");
                 }
                 else if (e.DataTransfer.TryGetText() is { } link && IsYoutubeLink(link))
                 { e.DragEffects = DragDropEffects.Copy; await OpenYoutubeImport(link,library:true); }

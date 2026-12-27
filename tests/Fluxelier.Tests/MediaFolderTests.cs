@@ -67,4 +67,16 @@ public sealed class MediaFolderTests : IDisposable
         Assert.All(MediaImport.Extensions, ending => Assert.NotNull(MediaImport.KindOf("clip" + ending.ToUpperInvariant())));
         Assert.Null(MediaImport.KindOf("clip.txt"));
     }
+
+    [Theory]
+    [InlineData("[info]   Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 4993 kb/s, 29.97 fps, 30 tbr, 15360 tbn (default)", "h264", "1920 × 1080 · 29.97 fps · H.264")]
+    [InlineData("  Stream #0:0[0x1]: Video: hap (Hap1 / 0x31706148), rgb0(progressive), 3840x2160, 45950 kb/s, SAR 1:1 DAR 16:9, 60 fps, 60 tbr, 15360 tbn (default)", "hap", "3840 × 2160 · 60 fps · Hap")]
+    [InlineData("  Stream #0:0: Video: png, rgba(pc, gbr/unknown/unknown), 1254x700, 25 fps, 25 tbr, 25 tbn", "png", "1254 × 700 · PNG")]
+    [InlineData("  Stream #0:1(eng): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 128 kb/s (default)", null, null)]
+    public void TheDecoderLogDescribesAFile(string line, string? codec, string? details)
+    {
+        var found = ThumbnailExtractor.Describe(line);
+        Assert.Equal(codec, found?.Codec);
+        Assert.Equal(details, found?.Details);
+    }
 }

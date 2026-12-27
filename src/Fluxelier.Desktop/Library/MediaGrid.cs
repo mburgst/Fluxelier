@@ -20,7 +20,6 @@ internal sealed class MediaTile
     internal string? Folder { get; init; }
     /// <summary>The entry in the library of the set, if the tile comes from there.</summary>
     internal Guid? Resource { get; init; }
-    internal string Tip { get; init; } = "";
     internal (FormattedText Text, double Width)? Caption;
 
     internal string Key => Folder ?? Resource?.ToString() ?? Clip!.Kind + ":" + Clip.Source;
@@ -33,7 +32,7 @@ internal sealed class MediaTile
 internal sealed class MediaGrid : DrawnControl
 {
     private const double Gap = 6, CaptionHeight = 21, NarrowestTile = 98, DragDistance = 7;
-    private static readonly IBrush Empty = Ui.Brush(StudioColors.Recessed), Letters = Ui.Brush(StudioColors.Text), Quiet = Ui.Brush(StudioColors.Muted),
+    private static readonly IBrush Empty = Ui.Brush(StudioColors.Recessed), Letters = Ui.Brush(StudioColors.Text), Quiet = Ui.Brush(StudioColors.Muted), Bad = Ui.Brush(StudioColors.Danger),
         Plate = Ui.Brush("#D0141311"), Chosen = Ui.Brush("#33B5C7D9"), Mark = Ui.Brush(StudioColors.Accent);
     private static readonly IPen Outline = Line(StudioColors.Border), Hovered = Line("#857A6B"), Selected = Line(StudioColors.Selection, 2), Focused = Line(StudioColors.Focus, 1);
     private readonly HashSet<string> _selected = [];
@@ -54,6 +53,10 @@ internal sealed class MediaGrid : DrawnControl
 
     internal required Func<MediaTile, Bitmap?> Poster { get; init; }
     internal required Func<MediaTile, double?> Length { get; init; }
+    /// <summary>What the pointer gets to read.</summary>
+    internal required Func<MediaTile, string?> Describe { get; init; }
+    /// <summary>One word in the corner of the picture, and whether it is about a problem.</summary>
+    internal required Func<MediaTile, (string Word, bool Bad)?> Badge { get; init; }
     /// <summary>Whether the set already uses it.</summary>
     internal required Func<MediaTile, bool> InSet { get; init; }
     /// <summary>Some moments of a video, one above the other in one picture, or null while nobody has read them.</summary>
@@ -98,6 +101,16 @@ internal sealed class MediaGrid : DrawnControl
         InvalidateVisual();
         ReportSelection();
         ViewChanged?.Invoke();
+    }
+
+    internal void Select(IEnumerable<string> keys)
+    {
+        _selected.Clear();
+        _selected.UnionWith(keys);
+        _selected.IntersectWith(_tiles.Select(tile => tile.Key));
+        _cursor = _anchor = _tiles.TakeWhile(tile => !_selected.Contains(tile.Key)).Count() is var place && place < _tiles.Count ? place : -1;
+        if (_cursor >= 0) this.BringIntoView(AreaOf(_cursor));
+        ReportSelection();
     }
 
     internal void ClearSelection()
@@ -174,13 +187,8 @@ internal sealed class MediaGrid : DrawnControl
         {
             var label = clip.Kind == SourceKind.Video ? Length(tile) is { } seconds ? Duration(seconds) : null
                 : clip.Kind switch { SourceKind.Gif => "GIF", SourceKind.Image => "Image", SourceKind.Shader => "Shader", SourceKind.LiveCapture => "Live", SourceKind.Spout => "Spout", _ => null };
-            if (label is not null)
-            {
-                var text = new FormattedText(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10.5, Letters);
-                var plate = new Rect(picture.Right - text.Width - 9, picture.Bottom - 18, text.Width + 7, 15);
-                context.DrawRectangle(Plate, null, plate, 2, 2);
-                context.DrawText(text, new Point(plate.X + 3.5, plate.Center.Y - text.Height / 2));
-            }
+            if (label is not null) DrawWord(context, label, Letters, picture, right: true);
+            if (Badge(tile) is { } badge) DrawWord(context, badge.Word, badge.Bad ? Bad : Letters, picture, right: false);
             if (InSet(tile)) context.DrawEllipse(Mark, Line(StudioColors.Recessed, 1.5), new Point(picture.Right - 8, picture.Y + 8), 4, 4);
         }
         context.DrawRectangle(null, _selected.Contains(tile.Key) ? Selected : hovered ? Hovered : Outline, picture.Deflate(_selected.Contains(tile.Key) ? 1 : .5), 3, 3);
@@ -192,6 +200,14 @@ internal sealed class MediaGrid : DrawnControl
             tile.Caption = caption = (text, area.Width);
         }
         context.DrawText(caption.Text, new Point(area.X + 1, picture.Bottom + (CaptionHeight - caption.Text.Height) / 2));
+    }
+
+    private static void DrawWord(DrawingContext context, string word, IBrush brush, Rect picture, bool right)
+    {
+        var text = new FormattedText(word, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10.5, brush);
+        var plate = new Rect(right ? picture.Right - text.Width - 9 : picture.X + 2, picture.Bottom - 18, text.Width + 7, 15);
+        context.DrawRectangle(Plate, null, plate, 2, 2);
+        context.DrawText(text, new Point(plate.X + 3.5, plate.Center.Y - text.Height / 2));
     }
 
     internal static string Duration(double seconds)
@@ -300,7 +316,7 @@ internal sealed class MediaGrid : DrawnControl
             return;
         }
         (_hovered, _hoverPlace) = (index, place);
-        ToolTip.SetTip(this, index < 0 || _tiles[index].Tip.Length == 0 ? null : _tiles[index].Tip);
+        ToolTip.SetTip(this, index < 0 ? null : Describe(_tiles[index]));
         _rest?.Stop();
         if (index >= 0 && _tiles[index].Clip is { Kind: SourceKind.Video })
         {

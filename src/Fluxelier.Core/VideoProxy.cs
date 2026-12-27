@@ -1,6 +1,10 @@
+using System.Text.Json.Serialization;
+
 namespace Fluxelier.Core;
 
-public sealed record VideoProxy(string Path, long OriginalBytes, long OriginalTicks, long ProxyBytes, long ProxyTicks)
+/// <param name="FullSize">The copy is as large as its original, so sets in every resolution can use it.</param>
+public sealed record VideoProxy(string Path, long OriginalBytes, long OriginalTicks, long ProxyBytes, long ProxyTicks,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool FullSize = false)
 {
     public bool IsValidFor(MediaResource resource) =>
         resource.Kind == SourceKind.Video && ResourceCatalog.ValidSource(SourceKind.Video,Path) &&

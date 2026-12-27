@@ -18,8 +18,8 @@ public sealed partial class MainWindow
         var project = _engine.Project; YoutubeImportRequest? request = null; _fileDialogOpen = true;
         try
         {
-            var target = library ? "Destination: Media library · no automatic placement" : $"Destination: {_engine.Find(layerId!.Value)?.Name} · slot {slot+1:00} · insert right";
-            request = await new YoutubeImportWindow(target,url).ShowToolDialog<YoutubeImportRequest?>(library ? _libraryWindow ?? (Window)this : this);
+            var target = library ? "Goes to the sources of this set" : $"Destination: {_engine.Find(layerId!.Value)?.Name} · slot {slot+1:00} · insert right";
+            request = await new YoutubeImportWindow(target,url).ShowToolDialog<YoutubeImportRequest?>(this);
         }
         catch (Exception error) { ShowError(error); }
         finally { _fileDialogOpen = false; }
@@ -28,19 +28,19 @@ public sealed partial class MainWindow
     private async Task ImportYoutube(MixerProject project,Guid? layerId,int slot,YoutubeImportRequest request,YoutubeImporter? importer = null)
     {
         if (!CanEdit()) return;
-        if (!ReferenceEquals(project,_engine.Project) || _closing) { LibraryStatus("Session changed; YouTube import cancelled."); return; }
+        if (!ReferenceEquals(project,_engine.Project) || _closing) { SetStatus("Session changed; YouTube import cancelled."); return; }
         if (project.Resources.Count >= ResourceCatalog.Maximum && !project.Resources.Any(r => r.OriginUrl == request.Url))
-        { LibraryStatus("Media library is full. Remove unused sources before downloading another video."); return; }
+        { SetStatus("This set cannot hold more sources. Remove unused sources before downloading another video."); return; }
         if (layerId is { } target)
         {
             var plan = _engine.InsertClips(target,slot,[YoutubePlaceholder(request.Url)],preview:true);
-            if (!plan.Success) { LibraryStatus(plan.Error!); return; }
+            if (!plan.Success) { SetStatus(plan.Error!); return; }
         }
         await PrepareMediaJob("Preparing YouTube import",async token => {
             var job = _importCancellation;
             var progress = new Progress<YoutubeProgress>(p => {
                 if (!_closing && ReferenceEquals(job,_importCancellation))
-                    LibraryStatus(p.Stage+(p.Fraction is { } fraction ? $" · {fraction:P0}" : "")+" · "+p.Detail);
+                    SetStatus(p.Stage+(p.Fraction is { } fraction ? $" · {fraction:P0}" : "")+" · "+p.Detail);
             });
             if (importer is null)
             {
@@ -60,9 +60,9 @@ public sealed partial class MainWindow
             {
                 var added = _engine.AddResources([result.Clip]);
                 if (!added.Success) throw new InvalidOperationException(added.Error+" The completed local video is kept for a retry.");
-                _libraryWindow?.SelectResources(added.ResourceIds);
+                _browser.Select(added.ResourceIds);
             }
-            LibraryStatus((result.Reused ? "Reused local YouTube copy" : "YouTube video imported")+" · "+result.Clip.Name+" · Undo available · no automatic launch");
+            SetStatus((result.Reused ? "Reused local YouTube copy" : "YouTube video imported")+" · "+result.Clip.Name+" · Undo available · no automatic launch");
         });
     }
 }

@@ -92,8 +92,14 @@ public sealed partial class MainWindow
             Check(_preview.TitleDrawings - drawings <= 10, "Moving letters are not drawn again and again", _preview.TitleDrawings - drawings);
             Change(text.TitleGraphic! with { Motion = TitleMotion.Still, Look = TitleLook.Box, X = .3, Size = .5 });
             await Task.Delay(80);
-            var (moved, empty) = (await _preview.ProbeAtAsync(.8, .5), await _preview.ProbeAtAsync(.3, .5));
-            Check(moved.Red + moved.Green + moved.Blue > 20 && empty.Red + empty.Green + empty.Blue < 6, "Size and place move the text", new { moved, empty });
+            async Task<double> Letters(params double[] places)
+            {
+                var light = 0d;
+                foreach (var place in places) light += (await _preview.ProbeAtAsync(place, .455)).Brightness;
+                return light;
+            }
+            var (moved, empty) = (await Letters(.72, .75, .78, .81, .84, .87), await Letters(.2, .3, .4, .5, .6));
+            Check(moved > 20 && empty < 6, "Size and place move the text", new { moved, empty });
             await Capture("text-clip.png");
             AddGenerator(GeneratorCatalog.Countdown);
             await Task.Delay(120);

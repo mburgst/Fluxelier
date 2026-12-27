@@ -99,8 +99,7 @@ public sealed partial class MainWindow : Window
             RenderPixelLimit = 960 * 540, OptimizeProgramPreview = true, OutputNeedsRenderTime = OutputNeedsRenderTime
         };
         _thumbnails = new(_preview, _media.FfmpegPath);
-        _thumbnails.FilesChanged += () => _libraryWindow?.RefreshAvailability();
-        _thumbnails.Changed += () => { foreach (var row in _rowViews.Values) row.RefreshThumbnails(); _libraryWindow?.RefreshPosters(); _browser.RefreshPosters(); _showWindow?.RefreshPosters(); RefreshInspectorPreview(); };
+        _thumbnails.Changed += () => { foreach (var row in _rowViews.Values) row.RefreshThumbnails(); _browser.RefreshPosters(); _showWindow?.RefreshPosters(); RefreshInspectorPreview(); };
         _blackout = Ui.Button("Blackout", () => _engine.Execute(new(ControlAction.Blackout)), "blackout");
         _blackout.HorizontalAlignment = HorizontalAlignment.Stretch;
         ToolTip.SetTip(_blackout, "Toggle blackout in the mixer (F12).");
@@ -165,7 +164,7 @@ public sealed partial class MainWindow : Window
                 if (unattended) _ = BeginUnattendedStart(); }
         };
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
-        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseLeds(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _libraryWindow?.Close(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
+        Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseLeds(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
         FaultGuard.Kept += ShowFault;
         Closed += (_, _) => FaultGuard.Kept -= ShowFault;
@@ -375,7 +374,6 @@ public sealed partial class MainWindow : Window
             ScrollMatrixTo(BankOffset);
             if (retainFocus) FocusSelectedTile();
         }
-        if (kind is ChangeKind.Structure or ChangeKind.Library) _libraryWindow?.RefreshCatalog();
         Refresh();
         if (kind is ChangeKind.Structure or ChangeKind.ShowConfiguration or ChangeKind.Preparation or ChangeKind.Transport or
             ChangeKind.Playback or ChangeKind.Performance or ChangeKind.ClipPlayback or ChangeKind.Effects)
@@ -437,7 +435,6 @@ public sealed partial class MainWindow : Window
             RefreshMacroPanel();
             RefreshMidiFeedback();
             RefreshAudioChoices();
-            RefreshLibraryDestination();
             _browser.SetDestination(_engine.Find(_selectedLayer)!.Name);
             foreach (var row in _rowViews.Values) row.Refresh();
             var layer = _engine.Find(_selectedLayer)!;
@@ -589,7 +586,7 @@ public sealed partial class MainWindow : Window
     private async Task LoadProject()
     {
         if (_fileDialogOpen || _confirmingClose || !CanEdit()) return;
-        if (_importing) { LibraryStatus("Finish or cancel the current media operation before opening a session."); return; }
+        if (_importing) { SetStatus("Finish or cancel the current media operation before opening a session."); return; }
         var editRevision = _engine.PerformanceLockRevision;
         try
         {
@@ -664,7 +661,7 @@ public sealed partial class MainWindow : Window
         RecoveryHeartbeat();
         DisplayAwake.Set(OpenOutputs().Any(output => output.Window.IsVisible && output.Window.WindowState != WindowState.Minimized));
         if (DateTime.UtcNow >= _nextThumbnailRefresh)
-        { _nextThumbnailRefresh = DateTime.UtcNow.AddSeconds(2); _libraryWindow?.RefreshMetadata(); RefreshVisibleThumbnails(); _thumbnails.CheckFiles(); }
+        { _nextThumbnailRefresh = DateTime.UtcNow.AddSeconds(2); RefreshVisibleThumbnails(); _thumbnails.CheckFiles(); }
         var live = _engine.Project.Layers.Count(l => l.ActiveClip is not null && !_engine.Project.Hides(l));
         _fps.Text = $"{_preview.FramesPerSecond:0} FPS · {live} live";
         var previewPacing = _preview.IsPreviewPaced ? "\nPreview target 30 FPS while output is under load" : "";
@@ -688,7 +685,6 @@ public sealed partial class MainWindow : Window
 
     private void RefreshVisibleThumbnails() => _thumbnails.SetVisible(_engine.Project.Layers
         .SelectMany(l => l.Clips.Skip(_firstVisibleSlot).Take(VisibleSlotCount)).OfType<ClipDefinition>()
-        .Concat(_libraryWindow?.VisiblePosters ?? [])
         .Concat(_browser.VisiblePosters)
         .Concat(_showWindow?.VisiblePosters ?? []));
 

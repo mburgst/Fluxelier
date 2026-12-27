@@ -312,7 +312,6 @@ public sealed partial class MainWindow
             (OpenShow, () => _showWindow, ["Close", "Prepare", "Go", "Rehearse…"]),
             (() => OpenPerformance(), () => _performanceWindow, ["Sound input…", "Close"]),
             (OpenOutputMapping, () => _outputEditor, ["Close", "Apply outputs"]),
-            (OpenLibrary, () => _libraryWindow, ["Add files…", "Insert selected"]),
             (OpenNodes, () => _nodesWindow, ["Connect"]),
             (OpenShowCheck, () => _showCheck, ["Close", "Check media now"])
         };

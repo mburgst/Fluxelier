@@ -119,8 +119,9 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     }
 
     private static string DecodePath(MixerProject? project, ClipDefinition clip) =>
-        clip.Kind == SourceKind.Video && clip.Framing is null && project is { Resolution: not MediaResolution.UltraHD2160 } &&
+        clip.Kind == SourceKind.Video && clip.Framing is null && project is not null &&
         project.Resources.FirstOrDefault(resource => resource.Id == clip.ResourceId) is { Proxy: { } proxy } resource &&
+        (proxy.FullSize || project.Resolution != MediaResolution.UltraHD2160) &&
         VideoProxyInspector.IsCurrent(resource,proxy) ? proxy.Path : clip.Source;
 
     public bool UsesProxy(Guid layerId) => _sources.TryGetValue(layerId,out var source) && source.Source.InputPath != source.Clip.Source;
