@@ -300,6 +300,8 @@ public sealed partial class MainWindow
             Select(feeds[0].Id, 1, false);
             for (var row = 0; row < 3; row++) _engine.StartPlaylist(feeds[row].Id);
             await Shot(this, "presentation", 4000);
+            _engine.SetPlaylistItem(feeds[0].Id, feeds[0].Clips[1]!.Id, new(Schedule: new(Days: ScheduleDays.Weekdays, Start: new(17, 0), End: new(19, 0))));
+            _engine.SetPlaylistItem(feeds[0].Id, feeds[0].Clips[2]!.Id, new(Schedule: new(Days: ScheduleDays.Weekend)));
             OpenPlaylists(feeds[0].Clips[1]!.Id);
             await Shot(_playlistsWindow!, "playlists", 2000);
             _playlistsWindow!.Close();
@@ -327,6 +329,62 @@ public sealed partial class MainWindow
         Select(layers[1].Id, 1, false);
         _inspector.SelectedIndex = 0;
         await Task.Delay(1500);
+        await step("measure-refresh", async () =>
+        {
+            foreach (var layer in _engine.Project.Layers) _engine.Execute(new(ControlAction.LaunchClip, layer.Id, 1));
+            await Task.Delay(1500);
+            Refresh();
+            double Time(int count, Action work) { var w = System.Diagnostics.Stopwatch.StartNew(); for (var i = 0; i < count; i++) work(); return Math.Round(w.Elapsed.TotalMilliseconds / count, 3); }
+            var results = new Dictionary<string, object>();
+            for (var round = 0; round < 2; round++)
+            {
+                results["refresh all " + round] = Time(100, Refresh);
+                results["rows " + round] = Time(100, () => { foreach (var row in _rowViews.Values) row.Refresh(); });
+                results["rows without cache " + round] = Time(100, () => { foreach (var row in _rowViews.Values) { row.ForgetLooks(); row.Refresh(); } });
+                results["toolbar " + round] = Time(100, RefreshMatrixToolbar);
+                results["transport " + round] = Time(100, RefreshTransportPanel);
+                results["inspector " + round] = Time(100, () => RefreshClipInspector(_engine.Find(_selectedLayer)!, SelectedClip));
+                results["effect rack " + round] = Time(100, () => _effectRack.Refresh(_selectedLayer, SelectedClip?.Id));
+                results["thumbnails " + round] = Time(100, RefreshVisibleThumbnails);
+                results["leds " + round] = Time(100, () => _midi.UpdateLeds(_engine.Project, _engine.QueuedLaunches));
+                results["fader change " + round] = Time(100, () => _engine.Execute(new(ControlAction.LayerOpacity, layers[1].Id), Random.Shared.NextDouble()));
+                results["library " + round] = Time(100, RefreshLibraryDestination);
+                results["readouts " + round] = Time(100, RefreshPerformanceReadouts);
+                results["presentation " + round] = Time(100, () => RefreshPresentationMode(_engine.Find(_selectedLayer)!));
+            }
+            _engine.Execute(new(ControlAction.LayerOpacity, layers[1].Id), 1);
+            checks["matrix timings (ms)"] = results;
+            await Task.Delay(300);
+        });
+        await step("r-app-menu", async () =>
+        {
+            var menu = this.GetVisualDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Application menu");
+            menu.Flyout!.ShowAt(menu); await shot(this, "r-app-menu", 700); menu.Flyout.Hide(); await Task.Delay(200);
+            menu = this.GetVisualDescendants().OfType<Button>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Output menu");
+            menu.Flyout!.ShowAt(menu); await shot(this, "r-output-menu", 700); menu.Flyout.Hide(); await Task.Delay(200);
+        });
+        await step("r-autopilot", async () =>
+        {
+            _engine.SetTempo(124);
+            _engine.SetLayerAutopilot(layers[2].Id, new(AutopilotOrder.Random, AutopilotClock.Beats, 32));
+            _engine.ToggleLayerAutopilot(layers[3].Id);
+            _engine.SetClipTrigger(layers[0].Id, [layers[0].Clips[2]!.Id], ClipTrigger.Hold);
+            _engine.SetClipTrigger(layers[0].Id, [layers[0].Clips[3]!.Id], ClipTrigger.Toggle);
+            _engine.SetAutopilotRunning(true);
+            await Task.Delay(2500);
+            await shot(this, "r-autopilot", 500);
+            _autopilotSettings.Flyout!.ShowAt(_autopilotSettings); await shot(this, "r-autopilot-settings", 700); _autopilotSettings.Flyout.Hide(); await Task.Delay(200);
+            OpenCommandSearch(); _commandSearch.Query.Text = "out"; await shot(this, "r-command-search", 500); _commandSearch.Close();
+            _engine.SetAutopilotRunning(false);
+            WindowState = WindowState.Normal; Width = 1100; Height = 720;
+            await shot(this, "r-compact", 1200);
+            WindowState = WindowState.Maximized; await Task.Delay(1000);
+            _padSettings.IsExpanded = true; await shot(this, "r-start", 600); _padSettings.IsExpanded = false;
+        });
+        await Pop("remote", () => { OpenRemoteControl(); _remoteWindow!.Toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }, 1500);
+        await StopRemote();
+        await Pop("unattended", OpenUnattendedStart);
+        await Pop("shortcuts", OpenShortcuts);
         for (var tab = 0; tab < 5; tab++) { _inspector.SelectedIndex = tab; await step("r-tab" + tab, () => shot(this, "r-tab" + tab, 1500)); }
         _inspector.SelectedIndex = 0;
     }

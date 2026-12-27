@@ -963,6 +963,8 @@ public sealed partial class MainWindow : Window
             RefreshThumbnails();
         }
 
+        internal void ForgetLooks() => Array.Clear(_looks); // TEMPORARY measurement
+
         private void RefreshTile(int index, TileLook look, ClipDefinition? clip)
         {
             if (_looks[index] == look) return;

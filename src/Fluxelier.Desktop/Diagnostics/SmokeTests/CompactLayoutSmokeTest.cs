@@ -210,7 +210,8 @@ public sealed partial class MainWindow
                 if (flyout is MenuFlyout menu)
                 {
                     var entries = menu.Items.OfType<MenuItem>().Where(item => item.IsVisible && item.IsEffectivelyEnabled).ToArray();
-                    Check(entries.Length > 0 && entries.All(item => FitsIn(item,root)), name + " menu items fit the popup");
+                    Check(entries.Length > 0 && entries.All(item => FitsIn(item,root)), name + " menu items fit the popup",
+                        root.Bounds + " · " + string.Join("; ", entries.Select(item => $"{item.Header} {item.TranslatePoint(default,root)} {item.Bounds.Size}")));
                     Check(entries[0].Focus(NavigationMethod.Tab), name + " menu accepts keyboard focus");
                     if (entries.Length > 1)
                     {

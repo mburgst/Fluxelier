@@ -161,31 +161,39 @@ public sealed partial class MainWindow
     private Button BuildOutputMenu()
     {
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        menu.Opening += (_, _) =>
+        var program = Ui.MenuAction("Program output", OpenOutput);
+        menu.Items.Add(program);
+        var feeds = new List<MenuItem>();
+        for (var i = 0; i < _engine.Limits.MaxLayers; i++)
         {
-            menu.Items.Clear();
-            if (IsPresentationSet)
-                foreach (var feed in _engine.Project.Layers.Where(layer => _engine.CanPlayPlaylist(layer.Id)))
-                {
-                    var item = new MenuItem { Header = new TextBlock { Text = feed.Name, MaxWidth = 280, TextTrimming = TextTrimming.CharacterEllipsis } };
-                    item.ToggleType = MenuItemToggleType.CheckBox;
-                    item.IsChecked = OpenOutputs().Any(output => output.Surface.ActivePlaylistFeed == feed.Id);
-                    item.Click += (_, _) => ShowPlaylistOutput(feed.Id);
-                    menu.Items.Add(item);
-                }
-            else menu.Items.Add(Ui.MenuAction("Program output", OpenOutput));
-            var close = Ui.MenuAction("Close all outputs", CloseOutputs);
+            var row = i;
+            var item = Ui.MenuAction("", () => { if (_engine.Project.Layers.ElementAtOrDefault(row) is { } feed) ShowPlaylistOutput(feed.Id); });
+            item.ToggleType = MenuItemToggleType.CheckBox;
+            feeds.Add(item);
+            menu.Items.Add(item);
+        }
+        var close = Ui.MenuAction("Close all outputs", CloseOutputs);
+        menu.Items.Add(close);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(EditOnly(Ui.MenuAction("Output profiles & mapping…", OpenOutputMapping)));
+        menu.Items.Add(Ui.MenuAction("Virtual camera output…", OpenVirtualCamera));
+        menu.Items.Add(Ui.MenuAction("Spout I/O…", OpenSpoutIo));
+        void RefreshMenu()
+        {
+            program.IsVisible = !IsPresentationSet;
+            for (var i = 0; i < feeds.Count; i++)
+            {
+                var feed = IsPresentationSet ? _engine.Project.Layers.ElementAtOrDefault(i) : null;
+                feeds[i].IsVisible = feed is not null && _engine.CanPlayPlaylist(feed.Id);
+                if (feed is null) continue;
+                // A string header would read an underscore in the name as an access key.
+                feeds[i].Header = new TextBlock { Text = feed.Name, MaxWidth = 280, TextTrimming = TextTrimming.CharacterEllipsis };
+                feeds[i].IsChecked = OpenOutputs().Any(output => output.Surface.ActivePlaylistFeed == feed.Id);
+            }
             close.IsEnabled = OpenOutputs().Any();
-            menu.Items.Add(close);
-            menu.Items.Add(new Separator());
-            var mapping = Ui.MenuAction("Output profiles & mapping…", OpenOutputMapping);
-            mapping.IsEnabled = !_engine.PerformanceLocked;
-            menu.Items.Add(mapping);
-            menu.Items.Add(Ui.MenuAction("Virtual camera output…", OpenVirtualCamera));
-            menu.Items.Add(Ui.MenuAction("Spout I/O…", OpenSpoutIo));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Ui.MenuAction("Unattended start…", OpenUnattendedStart));
-        };
+        }
+        RefreshMenu();
+        menu.Opening += (_, _) => RefreshMenu();
         var button = new Button { Content = "▾", Flyout = menu, Width = 32, Padding = new Thickness(0), HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
         AutomationProperties.SetName(button, "Output menu");
         ToolTip.SetTip(button, "Outputs, mapping, virtual camera and Spout");

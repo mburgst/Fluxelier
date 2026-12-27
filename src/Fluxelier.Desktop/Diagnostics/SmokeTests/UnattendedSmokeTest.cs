@@ -49,6 +49,7 @@ public sealed partial class MainWindow
         fixture.SetProjectMode(SetMode.Presentation);
         _engine.Load(fixture.Project);
         await ProjectStorage.SaveAsync(path, _engine.Project);
+        _dirty = false; // Opening asks about unsaved changes otherwise.
         await OpenSessionPath(path, PackageCacheDirectory);
         counter = _engine.Find(counter.Id)!;
         entrance = _engine.Find(entrance.Id)!;
@@ -102,6 +103,7 @@ public sealed partial class MainWindow
         checks["Unattended screenshot"] = "unattended.png";
         window.Close();
         CloseOutputs();
+        _dirty = false;
         await OpenNewSet(demo: false);
         Check(!IsPresentationSet && !OpenOutputs().Any(), "Another set replaces it");
 
@@ -154,6 +156,7 @@ public sealed partial class MainWindow
     /// <summary>A phone in the shape of a WebSocket client, only on this computer.</summary>
     private async Task VerifyRemoteControl(Action<bool, string, object?> check, Func<Func<bool>, string, int, Task> wait, string directory)
     {
+        _dirty = false;
         await OpenNewSet(demo: false);
         _engine.SetClip(_engine.Project.Layers[0].Id, 0, new() { Name = "Aurora", Source = "Aurora", Kind = SourceKind.Generator });
         var layer = _engine.Project.Layers[0];

@@ -76,7 +76,7 @@ public sealed partial class MainWindow
         // Transitions: both pictures are visible halfway, each at the place its style gives it.
         foreach (var (style, x, y, oldX, oldY) in new[]
         {
-            (TransitionStyle.Wipe, .1, .5, .9, .5), (TransitionStyle.Push, .9, .5, .1, .5), (TransitionStyle.PushUp, .5, .1, .5, .9),
+            (TransitionStyle.Wipe, .1, .5, .9, .5), (TransitionStyle.Push, .9, .5, .1, .5), (TransitionStyle.PushUp, .5, .9, .5, .1),
             (TransitionStyle.Iris, .5, .5, .03, .06), (TransitionStyle.Split, .5, .5, .03, .5), (TransitionStyle.Slide, .9, .5, .1, .5)
         })
         {
