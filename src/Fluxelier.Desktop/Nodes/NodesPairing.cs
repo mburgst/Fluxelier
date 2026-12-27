@@ -1,81 +1,128 @@
-using Avalonia.Controls;
-using Avalonia.Layout;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
 using Fluxelier.Network;
 
 namespace Fluxelier.Desktop;
 
 internal sealed partial class NodesWindow
 {
-    private readonly TextBox _address = new() { Name = "NodeAddress", PlaceholderText = "IPv4 address or hostname", MaxLength = 253 };
+    private const string InvitationScheme = "vmix://";
+    private readonly Control _pairing;
+    private readonly TextBox _invitation = new() { Name = "NodeInvitation", PlaceholderText = "Paste the invitation or the pairing code here", PasswordChar = '●', MaxLength = 1024 };
+    private readonly TextBox _address = new() { Name = "NodeAddress", PlaceholderText = "Address or computer name", MaxLength = 253 };
     private readonly NumericUpDown _port = new() { Value = 45777, Minimum = 1, Maximum = 65535, FormatString = "0", Increment = 1 };
-    private readonly ComboBox _discovered = new() { PlaceholderText = "Searching for nearby nodes…", HorizontalAlignment = HorizontalAlignment.Stretch, MaxDropDownHeight = 240 };
-    private readonly CheckBox _autoDiscover = new() { Content = "Search LAN automatically", IsChecked = Program.SmokeReport is null };
-    private readonly TextBlock _discoveryStatus = Ui.Help("Discovery lists names and addresses. Copy a pairing code from the node to connect.");
-    private Button? _scanButton;
-    private DateTime _nextScan;
-    private bool _scanning, _changingDiscovery;
+    private readonly ComboBox _found = new() { Name = "FoundNodes", PlaceholderText = "Searching…", MaxDropDownHeight = 240 };
+    private readonly CheckBox _search = new() { Content = "Keep searching this network", IsChecked = Program.SmokeReport is null };
     private readonly Dictionary<(Guid, string, int), (DiscoveredNode Node, DateTime Seen)> _nearby = [];
+    private Button _connect = null!;
+    private DateTime _nextScan;
+    private bool _scanning, _filling;
 
     private Control BuildPairing()
     {
-        _scanButton = Ui.Button("Refresh", () => _ = Scan());
-        _discovered.SelectionChanged += (_,_) => {
-            if (_changingDiscovery || _discovered.SelectedItem is not DiscoveredNode node) return;
-            _changingDiscovery = true;
+        _connect = Ui.Button("Connect", () => _ = Connect(), "primary");
+        _invitation.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter || !_connect.IsEnabled) return;
+            e.Handled = true;
+            _ = Connect();
+        };
+        _found.SelectionChanged += (_, _) =>
+        {
+            if (_filling || _found.SelectedItem is not DiscoveredNode node) return;
+            _filling = true;
             try
             {
                 if (_address.Text != node.Address || _port.Value != node.Port) _invitation.Text = "";
-                _address.Text = node.Address; _port.Value = node.Port;
-                ToolTip.SetTip(_discovered,node.ToString());
+                _address.Text = node.Address;
+                _port.Value = node.Port;
             }
-            finally { _changingDiscovery = false; }
+            finally { _filling = false; }
         };
-        void ManualAddressChanged()
+        void AddressTyped()
         {
-            if (_changingDiscovery) return;
-            if (_discovered.SelectedItem is DiscoveredNode node && _address.Text == node.Address && _port.Value == node.Port) return;
-            _discovered.SelectedItem = null; ToolTip.SetTip(_discovered,null);
+            if (_filling || _found.SelectedItem is DiscoveredNode node && _address.Text == node.Address && _port.Value == node.Port) return;
+            _found.SelectedItem = null;
         }
-        _address.PropertyChanged += (_,change) => { if (change.Property == TextBox.TextProperty) ManualAddressChanged(); };
-        _port.ValueChanged += (_,_) => ManualAddressChanged();
-        _autoDiscover.IsCheckedChanged += (_,_) => { if (_autoDiscover.IsChecked == true) _ = Scan(); };
-        return Ui.Stack(Ui.Columns("*,Auto",_discovered,_scanButton),_autoDiscover,_discoveryStatus,
-            Ui.Columns("*,140",Ui.Field("NODE ADDRESS · discovered or entered manually",_address),Ui.Field("TCP PORT",_port)),
-            Ui.Field("PAIRING CODE · copied from Host & output on the node",_invitation),
-            Ui.Columns("*,Auto",Ui.Help("You can also paste a full invitation; it includes the address and port."),_connect));
+        _address.PropertyChanged += (_, change) => { if (change.Property == TextBox.TextProperty) AddressTyped(); };
+        _port.ValueChanged += (_, _) => AddressTyped();
+        _search.IsCheckedChanged += (_, _) => { if (_search.IsChecked == true) _ = Scan(); };
+
+        var steps = Ui.Help("On the other computer, open Fluxelier → Nodes → This computer and choose Start. Copy the invitation there and paste it here. It holds the address and the key.");
+        var code = Ui.Columns("*,Auto", Ui.Field("Invitation, or pairing code", _invitation), _connect);
+        _connect.VerticalAlignment = VerticalAlignment.Bottom;
+        var address = Ui.Columns("*,*,130", Ui.Field("Found in this network", _found), Ui.Field("Address", _address), Ui.Field("Port", _port));
+        var body = Ui.Stack(Ui.Text("Add a node", 18, bold: true), steps, code,
+            Ui.Help("A pairing code needs the address, too. Choose the computer or type it:"), address, _search);
+        body.Spacing = 10;
+        return Ui.Card(body);
     }
+
+    private void ShowPairing(bool show)
+    {
+        _pairing.IsVisible = show || _cards.Count == 0;
+        if (_pairing.IsVisible && _search.IsChecked == true && IsVisible) _ = Scan();
+    }
+
+    private async Task Connect()
+    {
+        _connect.IsEnabled = false;
+        try
+        {
+            NodeInvitation invitation;
+            try
+            {
+                var text = (_invitation.Text ?? "").Trim();
+                invitation = text.StartsWith(InvitationScheme, StringComparison.OrdinalIgnoreCase) ? NodeInvitation.Parse(text)
+                    : NodeInvitation.Pair(_address.Text ?? "", (int)(_port.Value ?? 45777), text);
+            }
+            catch (FormatException error) { Say(error.Message, problem: true); return; }
+            if (await Open(invitation)) _invitation.Text = "";
+        }
+        finally { _connect.IsEnabled = true; }
+    }
+
+    /// <summary>Asks the network once which computers offer themselves. The answers hold a name and an address, never a key.</summary>
     internal async Task Scan(IPEndPoint? endpoint = null)
     {
         if (_scanning || _closed) return;
-        _scanning = true; _scanButton!.IsEnabled = false;
+        _scanning = true;
         try
         {
-            var found = await NodeDiscovery.ScanAsync(_stop.Token,endpoint);
+            var answers = await NodeDiscovery.ScanAsync(_stop.Token, endpoint);
             if (_closed) return;
             var now = DateTime.UtcNow;
-            foreach (var key in _nearby.Where(p => now - p.Value.Seen > TimeSpan.FromSeconds(15)).Select(p => p.Key).ToArray()) _nearby.Remove(key);
-            foreach (var node in found)
+            foreach (var key in _nearby.Where(entry => now - entry.Value.Seen > TimeSpan.FromSeconds(15)).Select(entry => entry.Key).ToArray()) _nearby.Remove(key);
+            foreach (var node in answers)
             {
-                var key = (node.Id,node.Address,node.Port);
-                if (_nearby.Count < 64 || _nearby.ContainsKey(key)) _nearby[key] = (node,now);
+                var key = (node.Id, node.Address, node.Port);
+                if (_nearby.Count < 64 || _nearby.ContainsKey(key)) _nearby[key] = (node, now);
             }
-            var selected = _discovered.SelectedItem as DiscoveredNode;
-            var nodes = _nearby.Values.Select(p => p.Node).OrderBy(n => n.Name).ThenBy(n => n.Address).ToArray();
-            _changingDiscovery = true;
+            var selected = _found.SelectedItem as DiscoveredNode;
+            var nodes = _nearby.Values.Select(entry => entry.Node).OrderBy(node => node.Name).ThenBy(node => node.Address).ToArray();
+            _filling = true;
             try
             {
-                _discovered.ItemsSource = nodes;
-                _discovered.SelectedItem = nodes.FirstOrDefault(n => n.Id == selected?.Id && n.Address == selected.Address && n.Port == selected.Port);
+                _found.ItemsSource = nodes;
+                _found.SelectedItem = nodes.FirstOrDefault(node => node.Id == selected?.Id && node.Address == selected.Address && node.Port == selected.Port);
             }
-            finally { _changingDiscovery = false; }
-            _discovered.PlaceholderText = nodes.Length == 0 ? "No nodes found · enter an address below" : "Choose a node to fill its address";
-            _discoveryStatus.Text = nodes.Length == 0 ? "No reply yet. Check that hosting and LAN discovery are enabled, or enter the node IP manually." :
-                $"{nodes.Length} address(es) found · pairing is required · entries expire after 15 seconds without a reply";
+            finally { _filling = false; }
+            _found.PlaceholderText = nodes.Length switch { 0 => "None found yet", 1 => "1 computer found", var count => $"{count} computers found" };
         }
         catch (OperationCanceledException) { }
-        catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException or System.Net.NetworkInformation.NetworkInformationException)
-        { _discoveryStatus.Text = "Discovery unavailable. Enter an address manually. " + error.Message; }
-        finally { _scanning = false; _nextScan = DateTime.UtcNow.AddSeconds(5); if (!_closed) _scanButton.IsEnabled = true; }
+        catch (Exception error) when (error is IOException or SocketException or NetworkInformationException)
+        {
+            _found.PlaceholderText = "The search does not work here";
+            ToolTip.SetTip(_found, error.Message);
+        }
+        finally
+        {
+            _scanning = false;
+            _nextScan = DateTime.UtcNow.AddSeconds(5);
+        }
     }
 }

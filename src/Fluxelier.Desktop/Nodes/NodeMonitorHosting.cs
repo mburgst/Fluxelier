@@ -27,10 +27,10 @@ public sealed partial class MainWindow
     {
         return await await Dispatcher.UIThread.InvokeAsync(async ()=> {
             token.ThrowIfCancellationRequested();
-            if(_closing || !ReferenceEquals(_nodeSession,session) || !AllowNodeMonitor)return new NodeMonitorReply(request.Sequence,false,"Host preview permission is off.");
-            if(request.Layout!=session.Layout)return new NodeMonitorReply(request.Sequence,false,"Node layout changed; request a new image.");
+            if(_closing || !ReferenceEquals(_nodeSession,session) || !AllowNodeMonitor)return new NodeMonitorReply(request.Sequence,false,"The node does not share its picture.");
+            if(request.Layout!=session.Layout)return new NodeMonitorReply(request.Sequence,false,"The set changed on the node.");
             var output=NodeOutputs().FirstOrDefault(o=>o.Surface.OutputInstanceId==request.Output);
-            if(output.Surface is null)return new NodeMonitorReply(request.Sequence,false,"Output was closed; choose an available output.");
+            if(output.Surface is null)return new NodeMonitorReply(request.Sequence,false,"This output was closed.");
             var permission=_monitorPermission; var project=_engine.Project; var config=project.Outputs; var profile=output.Surface.OutputProfileId;
             var feed = output.Surface.ActivePlaylistFeed;
             try {
@@ -38,9 +38,9 @@ public sealed partial class MainWindow
                 token.ThrowIfCancellationRequested();
                 if(_closing || !ReferenceEquals(_nodeSession,session) || !AllowNodeMonitor || permission!=_monitorPermission || request.Layout!=session.Layout ||
                     !ReferenceEquals(project,_engine.Project) || !ReferenceEquals(config,project.Outputs) || profile!=output.Surface.OutputProfileId || feed!=output.Surface.ActivePlaylistFeed ||
-                    !NodeOutputs().Any(o=>ReferenceEquals(o.Surface,output.Surface)))return new NodeMonitorReply(request.Sequence,false,"Output changed; old image discarded.");
+                    !NodeOutputs().Any(o=>ReferenceEquals(o.Surface,output.Surface)))return new NodeMonitorReply(request.Sequence,false,"The output changed.");
                 return new NodeMonitorReply(request.Sequence,true,null,new(session.Id,request.Layout,request.Output,pixels.Frame,pixels.Width,pixels.Height,pixels.Rgb));
-            } catch(OperationCanceledException) when(!token.IsCancellationRequested) { return new(request.Sequence,false,"No rendered frame within 750 ms; output may be stalled."); }
+            } catch(OperationCanceledException) when(!token.IsCancellationRequested) { return new(request.Sequence,false,"The output shows no new picture."); }
             catch(IOException e) { return new(request.Sequence,false,ShortHealth(e.Message)); }
             catch(InvalidOperationException e) { return new(request.Sequence,false,ShortHealth(e.Message)); }
         },DispatcherPriority.Background,token);

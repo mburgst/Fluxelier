@@ -13,20 +13,20 @@ public sealed partial class NodeCueGroup
         if(!double.IsFinite(leadMilliseconds) || leadMilliseconds is <2000 or >5000)throw new ArgumentOutOfRangeException(nameof(leadMilliseconds));
         Busy=true;
         try {
-            if(!TimingSupported) { await Abort("Timed starts require compatible 0.36+ nodes. No immediate fallback."); return; }
-            if(sharedMediaTime && !MediaTimeSupported) { await Abort("Shared media time requires compatible 0.37+ nodes. No unsynchronized fallback."); return; }
+            if(!TimingSupported) { await Abort("Not every node can start at a set time. Nothing started."); return; }
+            if(sharedMediaTime && !MediaTimeSupported) { await Abort("Not every node can keep media in step. Nothing started."); return; }
             await Check(cancellation);
             if(Finished || Participants.Any(p=>p.Result!=NodeCueResult.Ready))return;
             await Task.WhenAll(Participants.Select(async p=> {
                 try {
                     p.ClockEstimate=await p.Client.MeasureClockAsync(cancellation);
-                    if(p.ClockEstimate is null) { p.Result=NodeCueResult.Rejected; p.Detail="Clock samples are inconsistent or too uncertain. Nothing scheduled."; }
-                } catch(Exception e) when(IsConnectionError(e)) { p.Result=NodeCueResult.Rejected; p.Detail="Clock measurement failed. Nothing scheduled."; }
+                    if(p.ClockEstimate is null) { p.Result=NodeCueResult.Rejected; p.Detail="The network is too unsteady to compare the clocks. Nothing starts."; }
+                } catch(Exception e) when(IsConnectionError(e)) { p.Result=NodeCueResult.Rejected; p.Detail="The clocks could not be compared. Nothing starts."; }
             }));
-            if(Participants.Any(p=>p.Result==NodeCueResult.Rejected)) { await Abort("Clock measurement failed on a participant; no schedule."); return; }
+            if(Participants.Any(p=>p.Result==NodeCueResult.Rejected)) { await Abort("The clock of another node could not be compared. Nothing starts."); return; }
             var due=NodeTiming.Now(_clock)+leadMilliseconds;
             if(cancellation.IsCancellationRequested || Participants.Any(p=>p.ClockEstimate is not { } estimate || estimate.NodeId!=p.NodeId || !estimate.Usable(due))) {
-                await Abort("Clock estimate expired or exceeded its uncertainty budget. Measure again."); return;
+                await Abort("The clocks could not be compared well enough. Try again."); return;
             }
             ControllerStartAtMs=due; Timed=true; SharedMediaTimeRequested=sharedMediaTime;
             foreach(var p in Participants) {
@@ -64,13 +64,13 @@ public sealed partial class NodeCueGroup
             NodeReply reply;
             if(action is NodeAction.CueArm or NodeAction.CueCommit) {
                 var budget=p.Schedule!.StartAtMs-(p.Client.ClockNowMs+p.ClockEstimate!.OffsetMs)-500;
-                if(budget<=0) { p.Result=NodeCueResult.Rejected; p.Detail="Insufficient reply/cancellation margin before the deadline."; return; }
+                if(budget<=0) { p.Result=NodeCueResult.Rejected; p.Detail="There was not enough time before the start."; return; }
                 reply=await p.Client.ScheduledCueAsync(action,request,p.Layout,budget,cancellation);
             } else reply=await p.Client.CueAsync(action,request,p.Layout,cancellation);
             var state=reply.State?.Cues?.Preparation;
             if(!reply.Accepted || state is null || state.Ticket!=p.Request.Ticket || state.CueId!=p.Request.CueId) {
                 p.Result=action==NodeAction.CueCancel ? NodeCueResult.Unconfirmed : NodeCueResult.Rejected;
-                p.Detail=reply.Error??"Scheduled cue state unavailable. Inspect the node."; return;
+                p.Detail=reply.Error??"The node does not say what it does. Look at it."; return;
             }
             p.TimingResult=state;
             p.Result=state.Phase switch {
@@ -79,7 +79,7 @@ public sealed partial class NodeCueGroup
             };
             p.Detail=state.Detail;
         } catch(Exception e) when(IsConnectionError(e)) {
-            p.Result=NodeCueResult.Unconfirmed; p.Detail="Timed command / cancellation unconfirmed. Inspect this node; no replay.";
+            p.Result=NodeCueResult.Unconfirmed; p.Detail="It is not known whether it starts. Look at the node.";
         }
     }
 }

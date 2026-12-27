@@ -349,6 +349,8 @@ internal sealed class MediaPanel : Grid
     internal void RefreshSet()
     {
         if (_project is null || !IsEffectivelyVisible) return;
+        // Another set may hold the same sources. What was selected before has no meaning in it.
+        if (!ReferenceEquals(_project, _engine.Project)) _grid.ClearSelection();
         _places[(int)Place.Generators].IsEnabled = _engine.Project.Mode == SetMode.Vj;
         if (Current == Place.Set) { _ = Read(); return; }
         if (Current == Place.Generators && _engine.Project.Mode != SetMode.Vj) { ShowPlace(Place.Files); return; }

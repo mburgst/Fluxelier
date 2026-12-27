@@ -122,7 +122,7 @@ public sealed partial class MainWindow
             await ImportPaths([.. new[] { "Halves.fs", "Broken.fs" }.Select(name => Path.Combine(folder, name))], layer.Id, 4);
             var halves = layer.Clips[4]!;
             Check(halves.Name == "Halves" && layer.Clips.ElementAtOrDefault(5) is null && _status.Text!.Contains("Broken", StringComparison.Ordinal), "An ISF shader becomes a clip, a broken one is left out", _status.Text);
-            Check(_inspector.SelectedIndex == EffectsTab && _effectRack.GetVisualDescendants().OfType<ValueBar>().Any(bar => bar.Label == "edge · X"), "Its controls open in the Effects tab");
+            await Wait(() => _inspector.SelectedIndex == EffectsTab && _effectRack.GetVisualDescendants().OfType<ValueBar>().Any(bar => bar.Label == "edge · X"), "Its controls open in the Effects tab");
             await Wait(() => _thumbnails.Get(halves.Id) is not null, "The shader has a picture in the matrix");
             Launch(layer, 4);
             var (left, right) = (await _preview.ProbeAtAsync(.25, .5), await _preview.ProbeAtAsync(.75, .5));

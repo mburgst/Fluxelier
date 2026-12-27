@@ -12,11 +12,11 @@ public sealed partial class NodeClient
     }
     public async Task<NodeDeploymentState> UploadAsync(string path,IProgress<NodeTransferProgress>? progress=null,CancellationToken cancellation=default)
     {
-        if(State.Deployment is not { Version:1,Allowed:true })throw new IOException("Node does not allow deployment version 1. Enable it on a compatible node.");
+        if(State.Deployment is not { Version:1,Allowed:true })throw new IOException("This node does not take sets. That is turned on there, under “This computer”.");
         await using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,NodeDeploymentReceiver.ChunkBytes,true);
         var length=input.Length;
-        if(length is <1 or >NodeDeploymentReceiver.MaximumArchiveBytes)throw new IOException("Deployment package must be at most 2 GiB.");
-        progress?.Report(new(0,length,"Hashing package"));
+        if(length is <1 or >NodeDeploymentReceiver.MaximumArchiveBytes)throw new IOException("The set and its media are larger than 2 GB. Copy them to the node by hand.");
+        progress?.Report(new(0,length,"Preparing"));
         var hash=Convert.ToHexString(await SHA256.HashDataAsync(input,cancellation)); input.Position=0;
         var id=Guid.NewGuid(); var started=false;
         async Task<NodeDeploymentState?> Send(NodeAction action,NodeDeploymentRequest request) {
@@ -28,18 +28,18 @@ public sealed partial class NodeClient
             var buffer=new byte[NodeDeploymentReceiver.ChunkBytes]; long offset=0;
             while(offset<length) {
                 var count=await input.ReadAsync(buffer.AsMemory(0,(int)Math.Min(buffer.Length,length-offset)),cancellation);
-                if(count==0)throw new IOException("Package changed during transfer.");
+                if(count==0)throw new IOException("The package changed while it was sent.");
                 await Send(NodeAction.DeployChunk,new(id,Offset:offset,Data:buffer.AsSpan(0,count).ToArray())); offset+=count;
-                progress?.Report(new(offset,length,"Transferring"));
+                progress?.Report(new(offset,length,"Sending"));
             }
             var state=await Send(NodeAction.DeployVerify,new(id));
             using var validation=CancellationTokenSource.CreateLinkedTokenSource(cancellation); validation.CancelAfter(TimeSpan.FromMinutes(10));
             while(state?.Phase=="Validating") {
-                progress?.Report(new(length,length,"Validating on node · current output continues"));
+                progress?.Report(new(length,length,"The node checks it"));
                 await Task.Delay(250,validation.Token); state=await Send(NodeAction.DeployStatus,new(id));
             }
-            if(state?.Phase!="Ready")throw new IOException("Node did not confirm a ready package.");
-            progress?.Report(new(length,length,"Ready · activation is separate")); return state;
+            if(state?.Phase!="Ready")throw new IOException("The node did not confirm the set.");
+            progress?.Report(new(length,length,"Ready")); return state;
         }
         catch {
             // No retries, especially after an uncertain acknowledgement. Clean only a confirmed live connection.

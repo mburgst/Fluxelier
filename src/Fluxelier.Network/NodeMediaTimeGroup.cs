@@ -19,20 +19,20 @@ public sealed partial class NodeCueGroup
                     if(!p.Client.Connected || p.Client.State.NodeId!=p.NodeId)throw new IOException("Disconnected");
                     var state=p.Client.State.MediaTime?.Run;
                     if(state is null || state.Ticket!=p.Request.Ticket || state.CueId!=p.Request.CueId || state.Phase==NodeMediaTimePhase.Local) {
-                        p.MediaTimeEnded=true; p.MediaTimeDetail="Shared run ended or changed; local playback continues."; return;
+                        p.MediaTimeEnded=true; p.MediaTimeDetail="It goes on by itself."; return;
                     }
                     var estimate=await p.Client.MeasureClockAsync(cancellation); var now=NodeTiming.Now(_clock);
                     if(estimate is null || estimate.NodeId!=p.NodeId || !estimate.Usable(now)) {
-                        p.MediaTimeDetail="No usable measurement · bounded holdover on node"; return;
+                        p.MediaTimeDetail="No clock comparison just now."; return;
                     }
                     p.ClockEstimate=estimate;
                     var reply=await p.Client.MediaTimeAsync(new(p.Request.Ticket,p.Request.CueId,estimate.SampleId,
                         ControllerStartAtMs!.Value+estimate.OffsetMs,estimate.UncertaintyAt(now)),p.Layout,cancellation:cancellation);
-                    p.MediaTimeDetail=reply.Accepted ? "Fresh media-time correction acknowledged" : reply.Error??"Correction rejected";
+                    p.MediaTimeDetail=reply.Accepted ? "In step." : reply.Error??"Correction rejected";
                     // Rejection never becomes a retry or a reattachment, even if a later undo restores the old layout.
                     if(!reply.Accepted)p.MediaTimeEnded=true;
                 } catch(Exception e) when(IsConnectionError(e)) {
-                    p.MediaTimeEnded=true; p.MediaTimeDetail="Connection lost · local playback continues; no replay"; p.Client.Dispose();
+                    p.MediaTimeEnded=true; p.MediaTimeDetail="The connection is lost. The node goes on by itself."; p.Client.Dispose();
                 }
             }));
         } finally { _nextMediaMeasurement=NodeTiming.Now(_clock)+2000; Busy=false; }
@@ -47,8 +47,8 @@ public sealed partial class NodeCueGroup
                 try {
                     if(!p.Client.Connected)throw new IOException("Disconnected");
                     var reply=await p.Client.MediaTimeAsync(new(p.Request.Ticket,p.Request.CueId,Guid.Empty),p.Layout,release:true);
-                    p.MediaTimeDetail=reply.Accepted ? "Shared time released · local playback continues" : reply.Error??"Run already changed";
-                } catch(Exception e) when(IsConnectionError(e)) { p.Client.Dispose(); p.MediaTimeDetail="Release unconfirmed · connection closed; inspect node"; }
+                    p.MediaTimeDetail=reply.Accepted ? "It goes on by itself." : reply.Error??"It goes on by itself.";
+                } catch(Exception e) when(IsConnectionError(e)) { p.Client.Dispose(); p.MediaTimeDetail="The node did not answer."; }
             }));
         } finally { Busy=false; }
     }

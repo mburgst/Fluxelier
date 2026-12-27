@@ -185,7 +185,7 @@ internal sealed partial class ShowWindow : Window
                 var choice=new ComboBox { ItemsSource=options,SelectedIndex=0,MinHeight=40,HorizontalAlignment=HorizontalAlignment.Stretch }; _choices[layer.Id]=choice;
                 _cueRows.Children.Add(Ui.Columns("120,*",Ui.Text(layer.Name),choice));
             }
-            RefreshList(); LoadDraft(_draft);
+            RefreshList(); PopulateDraft(_draft);
         } finally { _refreshing=false; }
     }
     private void RefreshList()

@@ -317,25 +317,26 @@ public sealed partial class MainWindow
         var nodes = _nodesWindow!;
         try
         {
-            nodes.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText?.StartsWith("Paste a vmix://") == true).Text =
-                _nodeServer!.Invitation("127.0.0.1").ToString();
-            Click(FindButton(nodes,"Connect"));
-            await Wait(() => nodes.GetVisualDescendants().OfType<Button>().Any(b => Equals(b.Content,"Disconnect")), "paired loopback node");
-            await nodes.DeploySelected();
-            var activate = FindButton(nodes,"Activate staged set");
-            Check(nodes.ReadyDeployments == 1 && !activate.IsEnabled, "Presentation deployment requires an explicit feed choice");
+            var card = await PairNode(nodes);
+            nodes.Open(NodesPage.SendSet);
+            await Task.Delay(50);
+            await nodes.SendSet();
+            var activate = FindButton(nodes,"Open on this node");
+            Check(nodes.ReadySets == 1 && !activate.IsEnabled, "Presentation deployment requires an explicit feed choice");
             Named<ComboBox>(nodes,"DeploymentFeed").SelectedIndex = 1;
             Click(activate);
-            await Wait(() => nodes.ReadyDeployments == 0 && _engine.AssignedPlaylistFeed == schedule.Id, "schedule feed activated");
+            await Wait(() => nodes.ReadySets == 0 && _engine.AssignedPlaylistFeed == schedule.Id, "schedule feed activated");
             Check(_engine.Project.Layers.All(l => l.ActiveClip is null) && _outputSurface.ActivePlaylistFeed == schedule.Id,
                 "Node activation pins the assigned feed and opens the staged set stopped");
-            Click(FindButton(nodes,"Play from slide"));
+            nodes.Open(NodesPage.Play);
+            await Task.Delay(50);
+            Click(SmokeButton(card,"Play"));
             await Wait(() => _engine.Find(schedule.Id)?.ActiveClip?.Name == "Blue", "remote feed playing");
             Check((await _outputSurface.ProbeAsync()).Blue > 240 && _engine.Find(menu.Id)?.ActiveClip is null,
                 "Remote Play renders the assigned slide without starting another feed");
-            Click(FindButton(nodes,"Disconnect"));
+            SmokeClick(SmokeCommand(card.Commands(),"Disconnect"));
             await Wait(() => _engine.Find(schedule.Id)?.ActiveClip?.Name == "Green", "autonomous advance after disconnect");
-            Check(!_nodeServer.ControllerConnected && (await _outputSurface.ProbeAsync()).Green > 240,
+            Check(!_nodeServer!.ControllerConnected && (await _outputSurface.ProbeAsync()).Green > 240,
                 "Assigned feed advances locally after the controller disconnects");
         }
         finally

@@ -17,23 +17,26 @@ public sealed record NodeMonitorRequest(long Sequence,Guid Layout,Guid Output,in
 public sealed record NodeMonitorFrame(Guid NodeId,Guid Layout,Guid Output,long RenderFrame,int Width,int Height,byte[] Rgb);
 public sealed record NodeMonitorReply(long Sequence,bool Accepted,string? Error,NodeMonitorFrame? Frame=null);
 
+public enum NodeCondition { Running,Blackout,Slow,MediaTime,Stalled,Error,NoOutput,NoAnswer,Offline }
+
 public static class NodeMonitoring
 {
     public const int MaximumMessageBytes=256*1024;
     public static bool ValidFrame(NodeMonitorFrame? frame,Guid node,NodeMonitorRequest request)=>frame is not null &&
         frame.NodeId==node && frame.Layout==request.Layout && frame.Output==request.Output && frame.RenderFrame>0 &&
         frame.Width==request.Width && frame.Height==request.Height && frame.Rgb is { } rgb && rgb.Length==request.Width*request.Height*3;
-    public static string Health(NodeState state,bool connected,double ageMs)
+    /// <summary>The one thing that somebody at the controls should know first.</summary>
+    public static NodeCondition Condition(NodeState state,bool connected,double ageMs)
     {
-        if(!connected)return "Offline · last state is stale";
-        if(!double.IsFinite(ageMs) || ageMs>3000)return "Status stale · waiting for control reply";
-        if(state.Health?.Outputs is { Length:0 } || !state.Output.Open && state.Health is null)return "Output closed";
-        if(state.Output.Error is not null || state.Health?.Outputs.Any(o=>o.Error is not null)==true || state.Health?.Decoders.Any(d=>d.Error is not null)==true)return "Attention · renderer or decoder error";
-        if(state.Health?.Outputs.Any(o=>o.Frames==0 || o.FrameAgeMs>2000)==true)return "Attention · output frames stalled";
-        if(state.MediaTime?.Run?.Phase==NodeMediaTimePhase.Holdover)return "Attention · media clock in holdover";
-        if(state.MediaTime?.Run is { Phase:NodeMediaTimePhase.Tracking } run && (Math.Abs(run.PhaseErrorSeconds)>.1 || run.FrameErrorSeconds is { } gap && Math.Abs(gap)>.25))return "Attention · media clock / decoded frame gap";
-        if(state.Health?.Outputs.Any(o=>o.Frames>10 && o.Fps is >0 and <20)==true)return "Attention · output below 20 FPS";
-        return state.Blackout ? "Connected · blackout active" : "Connected · output reporting";
+        if(!connected)return NodeCondition.Offline;
+        if(!double.IsFinite(ageMs) || ageMs>3000)return NodeCondition.NoAnswer;
+        if(state.Health?.Outputs is { Length:0 } || !state.Output.Open && state.Health is null)return NodeCondition.NoOutput;
+        if(state.Output.Error is not null || state.Health?.Outputs.Any(o=>o.Error is not null)==true || state.Health?.Decoders.Any(d=>d.Error is not null)==true)return NodeCondition.Error;
+        if(state.Health?.Outputs.Any(o=>o.Frames==0 || o.FrameAgeMs>2000)==true)return NodeCondition.Stalled;
+        if(state.MediaTime?.Run?.Phase==NodeMediaTimePhase.Holdover)return NodeCondition.MediaTime;
+        if(state.MediaTime?.Run is { Phase:NodeMediaTimePhase.Tracking } run && (Math.Abs(run.PhaseErrorSeconds)>.1 || run.FrameErrorSeconds is { } gap && Math.Abs(gap)>.25))return NodeCondition.MediaTime;
+        if(state.Health?.Outputs.Any(o=>o.Frames>10 && o.Fps is >0 and <20)==true)return NodeCondition.Slow;
+        return state.Blackout ? NodeCondition.Blackout : NodeCondition.Running;
     }
 }
 
@@ -60,7 +63,7 @@ public sealed class NodeMonitorClient : IDisposable
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost=invitation.Host,EnabledSslProtocols=SslProtocols.Tls12|SslProtocols.Tls13 },deadline.Token);
             await NodeWire.Write(tls,new NodeHello(1,invitation.Key,ticket),deadline.Token);
             var reply=await NodeWire.Read<NodeMonitorReply>(tls,deadline.Token,4096);
-            if(!reply.Accepted || reply.Sequence!=0)throw new IOException("Monitor connection rejected. Review host permission and pair explicitly.");
+            if(!reply.Accepted || reply.Sequence!=0)throw new IOException("The node refused the picture.");
             return new(socket,tls,owner,stop);
         } catch { tls?.Dispose(); socket.Dispose(); throw; }
     }

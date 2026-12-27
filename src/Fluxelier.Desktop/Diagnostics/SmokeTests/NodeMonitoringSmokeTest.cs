@@ -19,12 +19,6 @@ public sealed partial class MainWindow
         async Task Wait(Func<bool> done) { for(var i=0;i<400 && !done();i++)await Task.Delay(25); if(!done())throw new IOException("Node monitoring wait expired."); }
         void Click(Window w,string text)=>w.GetVisualDescendants().OfType<Button>().Single(b=>b.Content as string==text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         async Task Capture(Window w,string name) { await Task.Delay(100); using var bitmap=new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width,(int)w.Bounds.Height),new Vector(96,96)); bitmap.Render(w); bitmap.Save(Path.Combine(directory,name),PngBitmapEncoderOptions.Default); checks[name]=name; }
-        async Task ShowMonitor(Control target) {
-            await Task.Delay(100);
-            var scroll=target.GetVisualAncestors().OfType<ScrollViewer>().First();
-            var position=target.TranslatePoint(default,(Visual)scroll.Content!);
-            scroll.Offset=new Vector(0,Math.Max(0,(position?.Y??0)-50)); await Task.Delay(50);
-        }
         static (byte R,byte G,byte B) Pixel(OutputMonitorPixels pixels,double x=.5,double y=.5) {
             var i=(Math.Clamp((int)(pixels.Height*y),0,pixels.Height-1)*pixels.Width+Math.Clamp((int)(pixels.Width*x),0,pixels.Width-1))*3;
             return(pixels.Rgb[i],pixels.Rgb[i+1],pixels.Rgb[i+2]);
@@ -66,38 +60,35 @@ public sealed partial class MainWindow
             var allow=nodes.GetVisualDescendants().OfType<CheckBox>().Single(c=>c.Name=="AllowNodeMonitor");
             Check(allow.IsChecked!=true && !AllowNodeMonitor,"Host starts with preview image permission off"); allow.IsChecked=true;
             tabs.SelectedIndex=0; await Task.Delay(50);
-            nodes.GetVisualDescendants().OfType<TextBox>().Single(t=>t.PlaceholderText?.StartsWith("Paste a vmix://")==true).Text=_nodeServer!.Invitation("127.0.0.1").ToString(); Click(nodes,"Connect");
-            await Wait(()=>nodes.GetVisualDescendants().OfType<CheckBox>().Any(c=>c.Name=="NodeMonitorImages" && c.IsEnabled));
-            var toggle=nodes.GetVisualDescendants().OfType<CheckBox>().Single(c=>c.Name=="NodeMonitorImages"); var image=nodes.GetVisualDescendants().OfType<Image>().Single(i=>i.Name=="NodeMonitorImage");
-            toggle.IsChecked=true; await Wait(()=>image.Source is Bitmap);
-            Check(((Bitmap)image.Source!).PixelSize==new PixelSize(160,90),"Real UI receives a bounded low quality image over the pinned monitor channel");
-            Check(ReferenceEquals(live,_media.FrameFor(layer.Id)) && layer.PlaybackRevision==revision && layer.Paused && _engine.UndoCount==0,"Node monitoring preserves paused native decoder identity and session history");
-            var original=image.Source; nodes.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="NodeMonitorQuality").SelectedIndex=1;
+            var card=await PairNode(nodes); var image=card.GetVisualDescendants().OfType<Image>().Single(i=>i.Name=="NodeMonitorImage");
             await Wait(()=>image.Source is Bitmap bitmap && bitmap.PixelSize==new PixelSize(320,180));
-            Check(!ReferenceEquals(original,image.Source),"Preview quality changes replace owned UI bitmaps without a new decoder");
-            await ShowMonitor(toggle); await Capture(nodes,"node-monitoring.png"); nodes.Width=820; nodes.Height=600; await ShowMonitor(toggle); await Capture(nodes,"node-monitoring-compact.png");
-            var quality=nodes.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="NodeMonitorQuality"); var pos=quality.TranslatePoint(default,nodes);
-            Check(pos is { } point && point.X>=0 && point.X+quality.Bounds.Width<=nodes.Bounds.Width,"Node monitoring controls fit compact window with reserved scrollbar space");
-            var picture=image.TranslatePoint(default,nodes);
-            Check(picture is { } p && p.Y>=0 && p.Y+image.Bounds.Height<=nodes.Bounds.Height,"Compact node card keeps preview image fully visible");
-            tabs.SelectedIndex=1; await Task.Delay(3500);
+            Check(true,"The picture of a node comes by itself as soon as the host allows it, over the pinned monitor channel");
+            Check(ReferenceEquals(live,_media.FrameFor(layer.Id)) && layer.PlaybackRevision==revision && layer.Paused && _engine.UndoCount==0,"Node monitoring preserves paused native decoder identity and session history");
+            var original=image.Source; SmokeClick(SmokeCommand(card.Commands(),"Small picture"));
+            await Wait(()=>image.Source is Bitmap bitmap && bitmap.PixelSize==new PixelSize(160,90));
+            Check(!ReferenceEquals(original,image.Source),"The small picture replaces the large one without a new decoder");
+            card.SmallPicture=false; card.ShowsDetails=true; await Wait(()=>image.Source is Bitmap bitmap && bitmap.PixelSize==new PixelSize(320,180));
+            Check(card.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text?.Contains("Monitoring green: paused")==true),"The details name the decoder of the running clip");
+            await Capture(nodes,"node-monitoring.png"); nodes.Width=820; nodes.Height=600; await Task.Delay(100); await Capture(nodes,"node-monitoring-compact.png");
+            Check(FitsIn(image,nodes) && FitsIn(SmokeButton(card,"Play"),nodes) && FitsIn(SmokeButton(nodes,"Blackout"),nodes),"The picture, the controls of a card and the group stay in view in the smallest window");
+            card.ShowsDetails=false; tabs.SelectedIndex=1; await Task.Delay(3500);
             Check(image.Source is not null && image.Opacity<.5,"Pausing hidden preview polling visibly marks the retained image stale");
             original=image.Source; tabs.SelectedIndex=0; await Wait(()=>image.Source is not null && !ReferenceEquals(image.Source,original));
             original=image.Source; Click(nodes,"Blackout"); await Wait(()=>_engine.Project.Blackout && image.Source is not null && !ReferenceEquals(image.Source,original));
-            Check((await _outputSurface!.ProbeAsync()).Brightness<2,"Live control remains available while node previews are polling"); Click(nodes,"Show"); await Wait(()=>!_engine.Project.Blackout);
-            allow.IsChecked=false; await Wait(()=>image.Source is null && !toggle.IsEnabled);
+            Check((await _outputSurface!.ProbeAsync()).Brightness<2,"Live control remains available while node previews are polling");
+            await Wait(()=>SmokeButton(nodes,"Blackout").Classes.Contains("active")); Click(nodes,"Blackout"); await Wait(()=>!_engine.Project.Blackout);
+            allow.IsChecked=false; await Wait(()=>image.Source is null);
             Check(ReferenceEquals(live,_media.FrameFor(layer.Id)) && layer.Paused,"Revoking host permission clears remote images and keeps native playback");
-            allow.IsChecked=true; await Wait(()=>toggle.IsEnabled); Check(toggle.IsChecked!=true,"Restoring host permission does not silently re-enable images");
-            toggle.IsChecked=true; await Wait(()=>image.Source is not null);
-            _outputWindow!.Close(); await Wait(()=>image.Source is null);
-            await Wait(()=>nodes.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text=="Output closed"));
-            Check(nodes.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text=="Output closed"),"Status monitoring distinguishes closed output from a healthy control connection");
-            var select=nodes.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="NodeMonitorOutput");
+            allow.IsChecked=true; await Wait(()=>image.Source is not null); Check(true,"The picture returns when the host allows it again");
+            SmokeClick(SmokeCommand(card.Commands(),"Show its picture")); Check(image.Source is null && !card.ShowsPicture,"The picture can be turned off on the card"); await Task.Delay(1200); Check(image.Source is null,"It stays off");
+            card.ShowsPicture=true; await Wait(()=>image.Source is not null);
+            _outputWindow!.Close(); await Wait(()=>image.Source is null || image.Opacity<.5);
+            await Wait(()=>card.GetVisualDescendants().OfType<TextBlock>().Count(t=>t.Text=="No output open" && t.IsEffectivelyVisible)>1);
+            Check(card.Client.Connected,"Status monitoring distinguishes closed output from a healthy control connection");
             // The next status report lists the new output. On a busy computer it can take more than a second.
-            OpenOutput(); await Wait(()=>select.ItemCount==1); await Task.Delay(1200);
-            Check(select.SelectedIndex<0 && image.Source is null,"Reopened output is not silently substituted for the closed instance");
-            select.SelectedIndex=0; await Wait(()=>image.Source is not null);
-            Click(nodes,"Disconnect"); await Wait(()=>!_nodeServer.ControllerConnected);
+            OpenOutput(); await Wait(()=>image.Source is not null && image.Opacity==1);
+            Check(true,"The picture follows an output that is opened again");
+            SmokeClick(SmokeCommand(card.Commands(),"Disconnect")); await Wait(()=>!_nodeServer!.ControllerConnected);
             Check(ReferenceEquals(live,_media.FrameFor(layer.Id)) && layer.PlaybackRevision==revision,"Disconnect releases monitor resources without stopping local video");
         } finally { nodes.Close(); await StopNodeHost(); _engine.StopAll(); }
         checks["Node monitoring limits"]="Generated fixtures and pinned loopback; bounded reduced-resolution presentation preview, not physical display capture or measured GPU/display latency. No physical LAN or 4K load claim.";

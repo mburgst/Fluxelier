@@ -161,12 +161,24 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
-            if (Program.SmokeScope == "node-media-time")
+            if (Program.SmokeScope == "nodes")
             {
-                var executable = _media.FfmpegPath ?? throw new IOException("Shared media time needs FFmpeg for the synthetic video.");
+                var executable = _media.FfmpegPath ?? throw new IOException("The nodes need FFmpeg for the synthetic video.");
                 await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
                 OpenOutput();
+                await VerifyNodes(checks, reportDirectory);
+                await VerifyNodeCues(checks, reportDirectory);
+                await VerifyNodeTiming(checks, reportDirectory);
                 await VerifyNodeMediaTime(checks, reportDirectory);
+                await VerifyNodeMonitoring(checks, reportDirectory);
+                await VerifyNodeDeployment(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "presentation")
+            {
+                OpenOutput();
+                await VerifyPresentation(checks, reportDirectory);
                 await WriteSuccess();
                 return;
             }

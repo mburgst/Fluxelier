@@ -222,7 +222,7 @@ public sealed partial class MainWindow
         _engine.RemoveDriver(target); _engine.EditEffect(target,.6); window.Tabs.SelectedIndex=2; window.ChooseLookTargets("Green stage",target); Click(window.CaptureLookButton);
         _engine.EditEffect(target,.2); _engine.Execute(new(ControlAction.MasterOpacity),.4); _engine.ClearHistory(); Click(window.RecallLookButton);
         Check(brightness.Amount==.6 && _engine.Project.MasterOpacity==.4 && _engine.UndoCount==1,"Look UI recalls only checked values as a single edit"); await Capture(window,"performance-looks.png");
-        Check(window.CaptureLookButton.TranslatePoint(new Point(0,window.CaptureLookButton.Bounds.Height),window)!.Value.Y<window.Bounds.Height-60,"Look capture footer remains visible without scrolling");
+        Check(FitsIn(window.CaptureLookButton,window),"Look capture footer remains visible without scrolling");
         window.Tabs.SelectedIndex=3; Click(window.RecordGestureButton); Check(_engine.IsRecordingGesture,"Gesture UI arms recording without starting a clip"); _engine.StopGesture(); await Capture(window,"performance-gesture.png");
         window.Width=960; window.Height=660; window.Tabs.SelectedIndex=0; await Capture(window,"performance-compact.png");
         Check(window.Pad.Bounds.Width>=300 && window.MacroSliders.All(s=>s.Bounds.Height>=36),"Compact performance window retains usable XY and macro faders");

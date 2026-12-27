@@ -276,32 +276,28 @@ public sealed partial class MainWindow
                 }
                 OpenNodes();
                 var nodes = _nodesWindow!;
-                nodes.Width = 1080;
-                nodes.Height = 860;
                 await Task.Delay(500);
+                await Shot(nodes, "nodes-start", 300);
                 foreach (var server in hosts.Select(h => h.Server).Prepend(_nodeServer!))
                 {
-                    var box = nodes.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.PlaceholderText?.StartsWith("Paste a vmix://") == true);
-                    if (box is null)
-                    {
-                        nodes.GetVisualDescendants().OfType<Expander>().Single(e => e.Header as string == "Find & pair a node").IsExpanded = true;
-                        await Task.Delay(400);
-                        box = nodes.GetVisualDescendants().OfType<TextBox>().First(t => t.PlaceholderText?.StartsWith("Paste a vmix://") == true);
-                    }
+                    var box = nodes.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "NodeInvitation");
+                    if (!box.IsEffectivelyVisible) Press(nodes, "Add a node");
+                    await Task.Delay(200);
                     box.Text = server.Invitation("127.0.0.1").ToString();
                     Press(nodes, "Connect");
                     await Task.Delay(1500);
                 }
-                var images = nodes.GetVisualDescendants().OfType<CheckBox>().First(c => c.Name == "NodeMonitorImages");
-                images.IsChecked = true;
-                nodes.GetVisualDescendants().OfType<ComboBox>().First(c => c.Name == "NodeMonitorQuality").SelectedIndex = 1;
-                nodes.GetVisualDescendants().OfType<ComboBox>().First(c => c.Name == "NodeCueChoice").SelectedIndex = 2;
-                await Shot(nodes, "nodes-top", 9000);
-                var disconnect = nodes.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, "Disconnect"));
-                disconnect.BringIntoView();
-                var scroll = disconnect.GetVisualAncestors().OfType<ScrollViewer>().First();
-                scroll.Offset = new Vector(0, scroll.Offset.Y + 600);
-                await Shot(nodes, "nodes-cards", 1500);
+                await Shot(nodes, "nodes", 5000);
+                nodes.Cards[0].ShowsDetails = true;
+                await Shot(nodes, "nodes-details", 1500);
+                nodes.Cards[0].ShowsDetails = false;
+                nodes.Open(NodesPage.Cues);
+                await Task.Delay(300);
+                foreach (var cue in nodes.GetVisualDescendants().OfType<ComboBox>().Where(c => c.Name == "NodeCueChoice")) cue.SelectedIndex = Math.Min(2, cue.ItemCount - 1);
+                nodes.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "NodeCueStart").SelectedIndex = 2;
+                await Shot(nodes, "nodes-cues", 800);
+                nodes.Open(NodesPage.SendSet);
+                await Shot(nodes, "nodes-set", 800);
                 nodes.GetVisualDescendants().OfType<TabControl>().Single().SelectedIndex = 1;
                 await Shot(nodes, "nodes-host", 2500);
                 _nodesWindow!.Close();

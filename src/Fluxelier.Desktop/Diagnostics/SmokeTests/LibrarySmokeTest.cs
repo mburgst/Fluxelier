@@ -111,7 +111,8 @@ public sealed partial class MainWindow
         await ProjectStorage.SaveAsync(session, _engine.Project);
         _engine.Load(await ProjectStorage.LoadAsync(session, _engine.Limits));
         await WaitPosters();
-        Check(_engine.Project.Resources.Count == count && _browser.Sources.Tiles.Count == count && _browser.Selection.Count == 0, "A saved set brings its sources");
+        Check(_engine.Project.Resources.Count == count && _browser.Sources.Tiles.Count == count && _browser.Selection.Count == 0, "A saved set brings its sources",
+            new { count, set = _engine.Project.Resources.Count, shown = _browser.Sources.Tiles.Count, selected = _browser.Selection.Count });
         await SmokeCapture(this, Path.Combine(directory, "media-library.png"));
         checks["Media library screenshot"] = "media-library.png";
         await VerifyRelinking(checks, directory);
