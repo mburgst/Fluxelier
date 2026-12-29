@@ -176,7 +176,9 @@ xUnit 2.9.3 and the VS adapter 4.0.1: Apache-2.0; Microsoft.NET.Test.Sdk 18.11.0
 
 ## FFmpeg
 
-FFmpeg is used as a separate local tool, not embedded or shipped in the Git repository. `scripts/Install-Ffmpeg.ps1` obtains the Windows LGPL build of the release line 9.0 from https://github.com/BtbN/FFmpeg-Builds. SHA256 and build options are checked; the exact origin of the binary and license information are stored in `tools/ffmpeg/`.
+FFmpeg runs as a separate local tool. The Git repository contains no FFmpeg binaries. By default, `scripts/Install-Ffmpeg.ps1` selects the newest stable Windows x64 LGPL branch listed under [BtbN's named latest tag](https://github.com/BtbN/FFmpeg-Builds/releases/tag/latest). The installer checks the archive SHA-256, build options and license output, and records the exact origin and license information in `tools/ffmpeg/`. An existing local installation stays in place.
+
+A clean installation on December 29, 2026 selected `n9.1-68-g08fe207199-20261228` and passed the installer checks. Its archive SHA-256 was `d4edabbfdedf4f8b4afa8c154f8d13412aa635e16302e4958db63e3f53b6cb92`. The named tag changes as new builds are published.
 
 The checked local build is `n9.0.2-47-gb204e94e90-20261104`, with `--enable-version3`, without `--enable-gpl` or `--enable-nonfree`: **LGPLv3 or later**. The license is independent of the MIT license of our code. BtbN build scripts and FFmpeg binaries do not have identical licenses.
 

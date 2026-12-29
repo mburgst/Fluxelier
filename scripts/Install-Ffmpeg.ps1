@@ -4,8 +4,9 @@ $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 $toolRoot = Join-Path $taskRoot 'tools/ffmpeg'
 if (Test-Path -LiteralPath (Join-Path $toolRoot 'bin/ffmpeg.exe')) { Write-Output 'Local FFmpeg already installed.'; exit 0 }
-# The files of the latest release have fixed addresses. The GitHub API is not needed, so its rate limit does not apply.
-$source = 'https://github.com/BtbN/FFmpeg-Builds/releases/latest/download'
+# Use BtbN's named tag. GitHub's latest-release redirect can temporarily point to
+# a dated autobuild whose filenames do not match the stable branch manifest.
+$source = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest'
 function Get-Download([string]$Name, [string]$OutFile) {
     for ($attempt = 1; ; $attempt++) {
         try { return Invoke-WebRequest "$source/$Name" -UseBasicParsing -OutFile $OutFile }

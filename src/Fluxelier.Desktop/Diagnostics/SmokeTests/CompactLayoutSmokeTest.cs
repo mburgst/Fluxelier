@@ -33,12 +33,16 @@ public sealed partial class MainWindow
                 throw new IOException($"Native compact layout audit requires a secondary monitor set to {percent}%.");
             var screen = nativeScreen ?? Screens.Primary ?? throw new IOException("The compact layout audit needs a display.");
             simulate = nativeScreen is null;
+            // Windows applies the initial maximize after MainWindow.Opened. Let the native
+            // window settle before sizing the test surface, as in the workspace audit.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             WindowState = WindowState.Normal;
             Position = screen.WorkingArea.TopLeft + new PixelPoint(24, 24);
-            await Task.Delay(100);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             Width = 1100;
             Height = 720;
-            await Task.Delay(100);
+            for (var attempt = 0; attempt < 60 && ClientSize != new Size(1100, 720); attempt++)
+                await Task.Delay(50);
             if (simulate) SetAuditDpi(this,scale);
             for (var attempt = 0; attempt < 30 && (RenderScaling != scale || ClientSize != new Size(1100,720)); attempt++)
                 await Task.Delay(50);
@@ -313,6 +317,7 @@ public sealed partial class MainWindow
             (() => OpenPerformance(), () => _performanceWindow, ["Sound input…", "Close"]),
             (OpenOutputMapping, () => _outputEditor, ["Close", "Apply outputs"]),
             (OpenNodes, () => _nodesWindow, ["Connect"]),
+            (OpenReadiness, () => _showCheck, ["View report", "Output mapping…", "Open nodes", "Close", "Check media now"]),
             (OpenShowCheck, () => _showCheck, ["Close", "Check media now"])
         };
         foreach (var item in cases)
@@ -348,19 +353,28 @@ public sealed partial class MainWindow
                         throw new IOException("Tab must reach all eight macro faders.");
                     checks["All eight macro faders are visible and reachable by Tab at " + scaleLabel] = true;
                 }
-                checks[$"{window.Title} keeps its actions visible and focusable at {scaleLabel}"] = true;
+                var page = window is ShowCheckWindow show ? show.CurrentPage == 0 ? " · Overview" : " · Media" : "";
+                checks[$"{window.Title}{page} keeps its actions visible and focusable at {scaleLabel}"] = true;
             }
             finally { window.Close(); }
         }
     }
 
-    private static async Task EnsureCompactSize(Window window)
+    private async Task EnsureCompactSize(Window window)
     {
-        await Task.Delay(100);
-        if (window.ClientSize is { Width: <= 1100, Height: <= 720 }) return;
-        window.Width = Math.Min(window.ClientSize.Width,1080);
-        window.Height = Math.Min(window.ClientSize.Height,700);
-        await Task.Delay(100);
+        // BeginCompactAudit posts the scaling and sizing steps at Loaded and Background.
+        // On a busy machine the old fixed delay could expire before either ran.
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        if (window.ClientSize.Width > 1100 || window.ClientSize.Height > 720)
+        {
+            window.Width = Math.Min(window.ClientSize.Width, 1080);
+            window.Height = Math.Min(window.ClientSize.Height, 700);
+        }
+        for (var attempt = 0; attempt < 60 && (window.RenderScaling != RenderScaling ||
+            window.ClientSize.Width > 1100 || window.ClientSize.Height > 720); attempt++)
+            await Task.Delay(50);
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
     }
 
     private async Task VerifyCompactMatrixPlaybackLabel(Dictionary<string,object> checks)
