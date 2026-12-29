@@ -23,7 +23,7 @@ internal sealed class ProgramScopesWindow : Window
     private WriteableBitmap? _bitmap;
     private bool _sampling;
 
-    internal ProgramScopesWindow(MixerSurface source, Action blackout)
+    internal ProgramScopesWindow(MixerSurface source)
     {
         _source = source;
         Title = "Program scopes";
@@ -41,12 +41,6 @@ internal sealed class ProgramScopesWindow : Window
         _status.Text = "Waiting for Program…";
         Ui.Place(layout, _status, 0, 2);
         Content = layout;
-        AddHandler(KeyUpEvent, (_, e) =>
-        {
-            if (e.Key != Key.F12 || e.KeyModifiers != KeyModifiers.None) return;
-            blackout();
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
         Opened += (_, _) => { _timer.Start(); _ = Sample(); };
         _timer.Tick += (_, _) => _ = Sample();
         Closed += (_, _) =>
@@ -159,7 +153,7 @@ public sealed partial class MainWindow
     private void OpenProgramScopes()
     {
         if (_programScopes is not null) { _programScopes.Activate(); return; }
-        var window = new ProgramScopesWindow(_preview, () => _engine.Execute(new(Fluxelier.Core.ControlAction.Blackout)));
+        var window = new ProgramScopesWindow(_preview);
         window.Closed += (_, _) => _programScopes = null;
         _programScopes = window;
         window.ShowTool(this);

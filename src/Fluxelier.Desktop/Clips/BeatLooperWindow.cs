@@ -60,7 +60,6 @@ public sealed partial class MainWindow
             if (ReferenceEquals(_engine.Project,project)) _media.ReleaseBeatSlice(layer);
             _beatLooper = null;
         };
-        AttachBlackoutShortcut(window);
         _beatLooper = window;
         window.ShowTool(this);
     }

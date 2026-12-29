@@ -90,17 +90,18 @@ public sealed partial class MainWindow
     private void RefreshPerformanceReadouts()
     {
         var frame=_engine.SamplePerformance(); var target=new ControlTarget(ControlAction.MasterOpacity);
-        _masterReadout.Text=_engine.IsDriven(target) ? $"{_engine.Project.MasterOpacity:P0} → {frame.Read(target,_engine.Project.MasterOpacity):P0}" : _engine.Project.MasterOpacity.ToString("P0");
-        ToolTip.SetTip(_masterReadout,"Manual base → effective · "+_engine.DriverStatus(target));
+        _master.ShowLive(_engine.IsDriven(target) ? frame.Read(target,_engine.Project.MasterOpacity) : null);
         foreach(var row in _rowViews.Values)row.RefreshDrivenOpacity(frame);
+        RefreshMacroValues(frame);
     }
     private PerformanceWindow? _performanceWindow;
-    private void OpenPerformance(ControlTarget? target=null)
+    private void OpenPerformance(ControlTarget? target=null,Guid? macro=null)
     {
         if(_performanceWindow is null) {
-            _performanceWindow=new(_engine,Learn,ShowAudioTab); AttachBlackoutShortcut(_performanceWindow);
-            _performanceWindow.Closed+=(_,_)=>_performanceWindow=null; _performanceWindow.ShowTool(this);
+            _performanceWindow=new(_engine,Learn,ShowAudioTab);
+            _performanceWindow.Closed+=(_,_)=>_performanceWindow=null; _performanceWindow.ShowTool(this, undo: true);
         } else _performanceWindow.Activate();
         if(target is not null)_performanceWindow.SelectTarget(target);
+        if(macro is { } id)_performanceWindow.SelectMacro(id);
     }
 }

@@ -1,3 +1,5 @@
+using Fluxelier.Core;
+
 namespace Fluxelier.Media;
 
 public readonly record struct AudioBands(double Bass, double Mid, double High)
@@ -11,27 +13,39 @@ public readonly record struct AudioBands(double Bass, double Mid, double High)
     }
 }
 
-/// <summary>Measures the level of three frequency ranges in one block of mono samples.</summary>
+/// <summary>Measures the level of frequency ranges in one block of mono samples.</summary>
 public sealed class InputSpectrum
 {
     public const int WindowSize = 2048;
+    /// <summary>Limits in hertz, in the order of SoundBand.</summary>
+    private static readonly (double Low, double High)[] Limits =
+    [
+        (40, 12000), (40, 240), (240, 2600), (2600, 12000),
+        (20, 60), (60, 120), (120, 350), (350, 1200), (1200, 3000), (3000, 6500), (6500, 16000)
+    ];
     private readonly PowerSpectrum _spectrum = new(WindowSize);
 
     public AudioBands Measure(ReadOnlySpan<float> samples, int sampleRate)
     {
-        if (samples.Length != WindowSize || sampleRate < 8000) throw new ArgumentOutOfRangeException(nameof(samples));
+        Span<double> levels = stackalloc double[Limits.Length];
+        Measure(samples, sampleRate, levels);
+        return Wide(levels);
+    }
+
+    public void Measure(ReadOnlySpan<float> samples, int sampleRate, Span<double> levels)
+    {
+        if (samples.Length != WindowSize || sampleRate < 8000 || levels.Length != Limits.Length) throw new ArgumentOutOfRangeException(nameof(samples));
         _spectrum.Transform(samples);
-        double bass = 0, mid = 0, highBand = 0;
+        levels.Clear();
         for (var bin = 1; bin < WindowSize / 2; bin++)
         {
             var hz = bin * sampleRate / (double)WindowSize;
-            if (hz is < 40 or > 12000) continue;
-            var energy = _spectrum[bin];
-            if (hz < 240) bass += energy;
-            else if (hz < 2600) mid += energy;
-            else highBand += energy;
+            for (var band = 0; band < Limits.Length; band++)
+                if (hz >= Limits[band].Low && hz < Limits[band].High) levels[band] += _spectrum[bin];
         }
-        static double Level(double sum) => Math.Clamp(Math.Sqrt(sum) * 3.266 / WindowSize, 0, 1);
-        return new(Level(bass), Level(mid), Level(highBand));
+        foreach (ref var level in levels) level = Math.Clamp(Math.Sqrt(level) * 3.266 / WindowSize, 0, 1);
     }
+
+    internal static AudioBands Wide(ReadOnlySpan<double> levels) =>
+        new(levels[(int)SoundBand.Bass], levels[(int)SoundBand.Mids], levels[(int)SoundBand.Highs]);
 }

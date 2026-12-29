@@ -184,7 +184,7 @@ public sealed partial class MainWindow
         async Task<MatrixGroupsWindow> OpenEditor(MatrixGroupKind groupKind)
         {
             await AwaitGroupLayout(() => _matrixGroupsWindow is null, "the previous group editor to close");
-            Click(_matrixGroupsButton);
+            _matrixGroupsButton.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await AwaitGroupLayout(() => _matrixGroupsWindow is { IsVisible: true }, "the group editor");
             var editor = _matrixGroupsWindow!;
             editor.GroupType.SelectedIndex = (int)groupKind;

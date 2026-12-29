@@ -16,16 +16,11 @@ public sealed partial class MainWindow
     private ImmutableArray<MatrixColumnGroup> _displayedColumnGroups;
     private MatrixAreaOverlay _matrixAreaOverlay = null!;
     private MatrixBody _matrixBody = null!;
-    private Button _matrixGroupsButton = null!;
+    private MenuItem _matrixGroupsButton = null!;
     private MatrixGroupsWindow? _matrixGroupsWindow;
 
     private void BuildMatrixGroups(Grid captions)
     {
-        _matrixGroupsButton = EditOnly(Ui.Button("Groups…", () => _ = OpenMatrixGroups(), "small"));
-        _matrixGroupsButton.HorizontalAlignment = HorizontalAlignment.Left;
-        AutomationProperties.SetName(_matrixGroupsButton, "Edit matrix color groups");
-        ToolTip.SetTip(_matrixGroupsButton, "Name and color columns, rectangular areas or individual clips");
-        Ui.Place(captions, _matrixGroupsButton, 0);
         Ui.Place(captions, _matrixGroupsBand, 1);
         BuildMatrixGroupTools(captions);
     }
@@ -116,6 +111,7 @@ public sealed partial class MainWindow
             _matrixGroupsBand.Children.Add(marker);
         }
         _matrixGroupsBand.UpdateVisibility();
+        _matrixGroupsBand.IsVisible = !groups.IsDefaultOrEmpty && _directGroupKind is null;
     }
 
     private async Task OpenMatrixGroups(Guid? groupId = null, MatrixGroupKind kind = MatrixGroupKind.Columns, IMatrixGroup? draft = null)
@@ -130,7 +126,6 @@ public sealed partial class MainWindow
         var preferredRow = Math.Max(0, project.Layers.FindIndex(layer => layer.Id == _selectedLayer));
         var window = new MatrixGroupsWindow(project, _engine.SlotCount, _selectedSlot, preferredRow, kind, groupId, Commit, draft);
         _matrixGroupsWindow = window;
-        AttachBlackoutShortcut(window);
         try { await window.ShowToolDialog(this); }
         finally { _matrixGroupsWindow = null; }
 

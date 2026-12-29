@@ -34,7 +34,7 @@ internal sealed partial class ShowWindow
 
     private Grid BuildCueSummary() => Ui.Columns("*,*",
         Ui.Card(Ui.Stack(Ui.Text("NOW", 11, StudioColors.Live, bold: true), _now), padding: 10),
-        Ui.Card(Ui.Stack(Ui.Text("NEXT · SELECTED", 11, StudioColors.Pending, bold: true), _next), padding: 10));
+        Ui.Card(Ui.Stack(Ui.Text("NEXT", 11, StudioColors.Pending, bold: true), _next), padding: 10));
 
     private void RefreshCueRows()
     {
@@ -57,7 +57,6 @@ internal sealed partial class ShowWindow
                 HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
                 Content = Ui.Columns("*,Auto", text, state)
             };
-            item.Classes.Add("studioSelection");
             ToolTip.SetTip(item, string.IsNullOrWhiteSpace(cue.Note) ? cue.Name : cue.Note);
             _cueBrowserRows.Add(new(cue, item, state));
         }
@@ -90,16 +89,16 @@ internal sealed partial class ShowWindow
         _detailTargets = targets;
         _posters.Clear();
         _cueDetails.Children.Clear();
-        if (cue is null) _cueDetails.Children.Add(Ui.Help("Select a cue or create one in Edit cue."));
+        if (cue is null) _cueDetails.Children.Add(Ui.Help("A cue starts clips on several layers together. New cue makes the first one."));
         if (look is not null) _cueDetails.Children.Add(Ui.Help("Look · " + look));
         foreach (var target in targets)
         {
-            var image = new Image { Width = 72, Height = 40, Stretch = Stretch.Uniform };
+            var image = new Image { Width = 112, Height = 63, Stretch = Stretch.Uniform };
             var poster = new Border { Background = Ui.Brush(StudioColors.Recessed), CornerRadius = new CornerRadius(4), Child = image };
             var state = Ui.Text("", 11, StudioColors.Muted);
             var text = Ui.Stack(Ui.Text(target.LayerName + " · " + (target.ClipName ?? "Missing clip"), bold: true), state);
-            text.Spacing = 2;
-            _cueDetails.Children.Add(Ui.Card(Ui.Columns("72,*", poster, text), padding: 5));
+            (text.Spacing, text.VerticalAlignment) = (2, Avalonia.Layout.VerticalAlignment.Center);
+            _cueDetails.Children.Add(Ui.Card(Ui.Columns("112,*", poster, text), padding: 6));
             _posters.Add(new(target, image, state));
         }
         if (cue is not null && !string.IsNullOrWhiteSpace(cue.Note)) _cueDetails.Children.Add(Ui.Help(cue.Note));
@@ -146,7 +145,7 @@ internal sealed partial class ShowWindow
         }
         _readiness.Text = (ready is not null && !_engine.CueQueued ? $"Ready · {ready.Cue.Name}" : _engine.CueStatus) +
             (_engine.FollowActive ? "\n" + _engine.FollowStatus : "") +
-            (plan is not null && plan.Cue.Id != selected ? $"\nArmed · {plan.Cue.Name} · select it to use Go here." : "");
+            (plan is not null && plan.Cue.Id != selected ? $"\n{plan.Cue.Name} is prepared · select it for Go." : "");
         GoButton.IsEnabled = ready is not null && !_engine.CueQueued && !_engine.IsRecordingGesture;
         PreviewCueButton.IsEnabled = ready is not null;
         RehearseCueButton.IsEnabled = (ready is not null && _rehearsalCleanup.IsCompleted) || _rehearsal is not null;

@@ -81,6 +81,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         {
             _gl = GL.GetApi(gl.GetProcAddress); _es = _renderVersion.Type == GlProfileType.OpenGLES;
             _gl.GetInteger(GetPName.MaxTextureSize, out _maxTextureSize);
+            FindPackedTextures();
             if (_es && OperatingSystem.IsWindows() && !ForceGlPresentationUploads) _presentationResolver = gl.GetProcAddress;
             _vao = _gl.GenVertexArray();
             for (var i = 0; i < _targets.Length; i++) _targets[i] = (_gl.GenFramebuffer(), _gl.GenTexture());
@@ -279,7 +280,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             && !BeatModulation.Supports(effect.Kind);
     }
 
-    private readonly record struct SourceDetailInput(uint Texture, System.Numerics.Vector4 View, uint LoopHead = 0, float LoopMix = 0);
+    private readonly record struct SourceDetailInput(uint Texture, SourceView View, uint LoopHead = 0, float LoopMix = 0);
 
     private int ApplyChain(int source, IReadOnlyList<EffectDefinition> chain, double seconds, bool enabled, TemporalInput input,
         ClipAutomation? automation = null, double? sourceSeconds = null, SourceDetailInput? sourceDetail = null)
@@ -420,12 +421,13 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     }
     private void Draw() => _gl!.DrawArrays(PrimitiveType.Triangles, 0, 3);
 
-    private void BindGeneratorInputs(ClipDefinition clip, GpuProgram program, Guid branch, double beat, double seconds)
+    private void BindGeneratorInputs(ClipDefinition clip, GpuProgram program, Guid branch, double beat, double seconds, bool still = false)
     {
         if (clip.Kind != SourceKind.Generator) return;
         if (clip.Source == GeneratorCatalog.HudScanner)
             _gl!.Uniform1(program.Uniform("uHudBeat"), (float)(beat % 8));
-        else if (TitleGraphic.Supports(clip)) BindTitle(clip, branch, seconds);
+        else if (TitleGraphic.Supports(clip)) BindTitle(clip, branch, program, seconds, beat, still);
+        else if (ColorFill.Supports(clip)) BindFill(clip, program);
     }
 
     private void BindInput(uint texture) { _gl!.ActiveTexture(TextureUnit.Texture0); _gl.BindTexture(TextureTarget.Texture2D, texture); }
@@ -493,6 +495,19 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             var pixels = frame.Pixels;
             var width = frame.Width;
             var packedRgb = false;
+            if (frame.Format != FrameFormat.Rgba)
+            {
+                if (ReadsPackedTextures && Math.Max(frame.Width, frame.Height) <= _maxTextureSize)
+                {
+                    UploadPackedTexture(state, frame);
+                    (state.Version, state.Frame, state.Width, state.Height) = (frame.Version, frame, frame.Width, frame.Height);
+                    (state.Format, state.KeepsFileSize, state.PackedRgb, state.PackingPermitted) = (frame.Format, true, false, allowPackedRgb);
+                    BenchmarkSamples?.RecordUpload(uploadStarted, locked, pixels.Length, locked);
+                    return state.Version;
+                }
+                pixels = UnpackPixels(frame);
+                allowPackedRgb = countLocalMedia = false;
+            }
             if (allowPackedRgb && frame.TryGetOpaqueRgb24(out var packed))
             {
                 packedRgb = true;
@@ -505,7 +520,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
                 BindInput(state.Texture);
                 return state.Version;
             }
-            var changesStorage = state.Width != width || state.Height != frame.Height;
+            var changesStorage = state.Width != width || state.Height != frame.Height || state.Format != FrameFormat.Rgba;
             var nativeStarted = BenchmarkSamples is null ? 0 : Stopwatch.GetTimestamp();
             if (!countLocalMedia || !TryUploadLocalVideo(state, width, frame.Height, pixels, ref changesStorage))
             {
@@ -531,6 +546,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             }
             state.Version = frame.Version; state.Frame = frame; state.Width = width; state.Height = frame.Height; state.PackedRgb = packedRgb;
             state.PackingPermitted = allowPackedRgb;
+            (state.Format, state.KeepsFileSize) = (FrameFormat.Rgba, frame.Format != FrameFormat.Rgba);
             BenchmarkSamples?.RecordUpload(uploadStarted, locked, (long)width * frame.Height * 4, nativeStarted, changesStorage);
             if (countLocalMedia) MediaSharing?.RecordLocalUpload();
             return state.Version;
@@ -736,6 +752,9 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         public long Version = -1;
         public VideoFrame? Frame;
         public int Width, Height;
+        public FrameFormat Format;
+        // The texture of a Hap video still has to be fitted into the canvas.
+        public bool KeepsFileSize;
         public bool PackedRgb;
         public bool PackingPermitted;
         public D3d11Texture? Native;

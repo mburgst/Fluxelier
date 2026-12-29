@@ -112,11 +112,11 @@ public sealed class TransportTests
         engine.ApplyMappedMidi(control); time.Advance(.5); engine.ApplyMappedMidi(control); Assert.Equal(1,engine.Transport.TapCount);
         engine.ApplyMappedMidi(control with { Value = 0 }); engine.ApplyMappedMidi(control); Assert.Equal(2,engine.Transport.TapCount);
         engine.SetLaunchQuantization(LaunchQuantization.Beat);
-        var pad = ApcMiniProfile.Resolve(new("APC mini mk2",MidiMessageKind.Note,0,ApcMiniProfile.NoteFor(0,1),127),engine.Project)!;
+        var pad = ControllerProfile.ApcMini.Resolve(new("APC mini mk2",MidiMessageKind.Note,0,ApcMiniProfile.NoteFor(0,1),127),engine.Project)!;
         var color = layer.Clips[1]!.PadColor; engine.Execute(pad);
-        var led = ApcMiniProfile.Leds(engine.Project,engine.QueuedLaunches).Single(l => l.Note == ApcMiniProfile.NoteFor(0,1));
+        var led = ControllerProfile.ApcMini.Leds(engine.Project,engine.QueuedLaunches).Single(l => l.Note == ApcMiniProfile.NoteFor(0,1));
         Assert.Equal(9,led.Color); Assert.Equal(6,led.Channel); Assert.Equal(color,layer.Clips[1]!.PadColor);
-        engine.CancelQueuedLaunches(); Assert.Equal(color,ApcMiniProfile.Leds(engine.Project,engine.QueuedLaunches).Single(l => l.Note == led.Note).Color);
+        engine.CancelQueuedLaunches(); Assert.Equal(color,ControllerProfile.ApcMini.Leds(engine.Project,engine.QueuedLaunches).Single(l => l.Note == led.Note).Color);
         engine.Execute(new(ControlAction.Tempo),.5); Assert.Equal(165,engine.Project.TempoBpm);
     }
     [Fact]

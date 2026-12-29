@@ -17,7 +17,7 @@ public sealed partial class MixerSurface
         int backdrop, double opacity, ref bool needsBlackBackdrop, out int destination)
     {
         destination = backdrop;
-        if (!TryFindMediaCompositeStage(layer, clip, out var stage)) return false;
+        if (frame is { Format: not FrameFormat.Rgba } || !TryFindMediaCompositeStage(layer, clip, out var stage)) return false;
         if (frame is null || frame.Version == 0) return true;
         destination = needsBlackBackdrop ? backdrop : backdrop == 2 ? 3 : 2;
         CompositeMedia(layer.Id, clip.Kind, frame, backdrop, destination, opacity, stage,
@@ -39,6 +39,7 @@ public sealed partial class MixerSurface
             !TryFindMediaCompositeStage(layer, clip, out var incomingStage)) return false;
 
         var outgoing = media?.OutgoingFrameFor(layer.Id);
+        if (frame is { Format: not FrameFormat.Rgba } || outgoing is { Format: not FrameFormat.Rgba }) return false;
         var hasOutgoing = outgoing is { Version: > 0 };
         var hasIncoming = frame is { Version: > 0 };
         if (!hasOutgoing && !hasIncoming) return true;

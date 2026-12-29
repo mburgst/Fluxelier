@@ -7,7 +7,7 @@ using Fluxelier.Core;
 
 namespace Fluxelier.Desktop;
 
-internal sealed class CurveEditor : Control
+internal sealed class CurveEditor : DrawnControl
 {
     private readonly double[] _values = new double[ColorCurves.PointCount];
     private int _point = -1;
@@ -32,7 +32,7 @@ internal sealed class CurveEditor : Control
 
     private Point Position(int index) => new(Area.X + index*Area.Width/4, Area.Bottom - _values[index]*Area.Height);
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         var area = Area;
         var grid = new Pen(Ui.Brush(StudioColors.ControlBorder), 1);

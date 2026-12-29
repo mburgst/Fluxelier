@@ -69,11 +69,11 @@ public sealed partial class MainWindow
                 return session.Apply(command);
             },DispatcherPriority.Normal,token),()=>CreateNodeDeployment(session),async ()=>await Dispatcher.UIThread.InvokeAsync(session.ReleaseControllerCues),
                 (request,token)=>CaptureNodeMonitor(session,request,token));
-            _nodeSession = session; if (_nodesButton is not null) _nodesButton.Content = "Nodes · hosting";
+            _nodeSession = session; if (_nodesButton is not null) _nodesButton.Content = "Nodes •";
             RenameNode(name);
             // Tests bind loopback explicitly and never announce themselves on the LAN.
             if (discoverable && listenAddress is null) _ = SetNodeDiscovery(true);
-            SetStatus("Node control enabled · use Nodes to pair or stop hosting");
+            SetStatus("A control laptop can connect to this computer now");
         }
         catch { session.Dispose(); throw; }
     }
@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         if (server is not null)
         {
             await server.DisposeAsync();
-            if (!_closing) SetStatus("Node hosting stopped · local playback continues");
+            if (!_closing) SetStatus("Nobody can control this computer any more");
         }
     }
     internal string[] OutputDisplays() => Screens.All.Select((s,i) => $"{i+1:00} · {s.Bounds.Width} × {s.Bounds.Height}"+(s.IsPrimary ? " · primary" : "")).ToArray();

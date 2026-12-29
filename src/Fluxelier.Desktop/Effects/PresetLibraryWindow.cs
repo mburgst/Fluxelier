@@ -155,7 +155,7 @@ internal sealed class PresetLibraryWindow : Window
                 Ui.Text((p.BuiltIn ? "Included" : "Personal")+" · "+(p.Preset.Effects.Count == 1 ? "1 stage" : p.Preset.Effects.Count+" stages"),11,StudioColors.Muted));
             caption.Spacing=3;
             var row=new ListBoxItem { Tag=p,MinHeight=54,Padding=new Thickness(10,6),Content=caption,
-                HorizontalContentAlignment=HorizontalAlignment.Stretch,Classes={ "studioSelection" } };
+                HorizontalContentAlignment=HorizontalAlignment.Stretch };
             ToolTip.SetTip(row,p.Preset.Name);
             return row;
         }).ToArray();

@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using Fluxelier.Core;
 using Fluxelier.Desktop.Rendering;
@@ -31,6 +29,9 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         public ClipDefinition Clip { get; } = clip with { }; // A queued poster belongs to the path used for its cache key.
         public CancellationTokenSource Cancel { get; } = CancellationTokenSource.CreateLinkedTokenSource(parent);
         public Bitmap? Image;
+        public double? Seconds;
+        public string? Details;
+        public bool IsHap;
         public string? Error;
         public bool Complete;
         public long Access;
@@ -49,8 +50,29 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
     /// <summary>False until the first background check has finished.</summary>
     public bool IsMissing(string path) => _files.GetValueOrDefault(path) == MissingFile;
 
+    // Settings of text and color clips change with every letter and every move of the pointer.
+    private readonly Dictionary<Guid, (string Key, long Since)> _unsettled = [];
+    private const int SettlingMilliseconds = 350;
+    private bool _settling;
+
+    /// <summary>The new key once it stayed the same for a moment, and the old one until then.</summary>
+    private string Settled(Guid clip, string key, string? shown)
+    {
+        if (shown is null || shown == key) { _unsettled.Remove(clip); return key; }
+        var now = Environment.TickCount64;
+        if (!_unsettled.TryGetValue(clip, out var waiting) || waiting.Key != key) _unsettled[clip] = waiting = (key, now);
+        if (now - waiting.Since >= SettlingMilliseconds) { _unsettled.Remove(clip); return key; }
+        if (!_settling)
+        {
+            _settling = true;
+            DispatcherTimer.RunOnce(() => { _settling = false; if (!_disposed) Refresh(); }, TimeSpan.FromMilliseconds(SettlingMilliseconds + 20));
+        }
+        return shown;
+    }
+
     private void Refresh()
     {
+        var shown = _visible.ToDictionary();
         _visible.Clear();
         // All visible excerpts of the same file use one revision per refresh.
         var sourceKeys = new Dictionary<(SourceKind Kind, string Path), string>();
@@ -68,11 +90,10 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
             var key = ClipPlayback.Supports(clip.Kind)
                 ? sourceKey + FormattableString.Invariant($":{clip.Playback.InSeconds:R}:{clip.Playback.OutSeconds:R}:{clip.PosterSeconds:R}")
                 : sourceKey;
-            if (TitleGraphic.Supports(clip))
-            {
-                var title = TitleGraphic.For(clip);
-                key += $":{title.Seconds}:{title.Color}:{title.Alignment}:{title.Text.Length}:{title.Text}{title.Subtitle}";
-            }
+            if (TitleGraphic.Supports(clip)) key += ":" + TitleGraphic.For(clip);
+            else if (GeneratorCatalog.DrawnBy(clip)?.Isf is { } drawing) key += $":isf:{drawing.Name}:{drawing.Code.GetHashCode()}";
+            else if (ColorFill.Supports(clip)) key += ":" + ColorFill.For(clip);
+            if (clip.Kind == SourceKind.Generator && GeneratorCatalog.HasSettings(clip.Source)) key = Settled(clip.Id, key, shown.GetValueOrDefault(clip.Id));
             _visible[clip.Id] = key;
             if (!_entries.TryGetValue(key, out var entry))
             {
@@ -84,8 +105,8 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         var pinned = _visible.Values.ToHashSet();
         foreach (var (key, entry) in _entries.Where(e => !e.Value.Complete && !pinned.Contains(e.Key)).ToArray())
         { entry.Cancel.Cancel(); _entries.Remove(key); }
-        // At most 128 posters (~7 MiB RGBA), including 64 matrix tiles and 16 library rows.
-        var extra = _entries.Count - 128;
+        // About 11 MiB. That is enough to scroll back in the media browser without reading the files again.
+        var extra = _entries.Count - 192;
         if (extra > 0)
         {
             foreach (var (key, entry) in _entries.Where(e => !pinned.Contains(e.Key)).OrderBy(e => e.Value.Access).Take(extra).ToArray())
@@ -116,8 +137,13 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         if (changed) FilesChanged?.Invoke();
     }
 
-    public Bitmap? Get(Guid clipId) => _visible.TryGetValue(clipId, out var key) && _entries.TryGetValue(key, out var entry) ? entry.Image : null;
-    public string? ErrorFor(Guid clipId) => _visible.TryGetValue(clipId, out var key) && _entries.TryGetValue(key, out var entry) ? entry.Error : null;
+    public Bitmap? Get(Guid clipId) => Find(clipId)?.Image;
+    /// <summary>The length of the file, once its poster is there.</summary>
+    public double? LengthOf(Guid clipId) => Find(clipId)?.Seconds;
+    public string? DetailsOf(Guid clipId) => Find(clipId)?.Details;
+    public bool IsHap(Guid clipId) => Find(clipId)?.IsHap == true;
+    public string? ErrorFor(Guid clipId) => Find(clipId)?.Error;
+    private Entry? Find(Guid clipId) => _visible.TryGetValue(clipId, out var key) ? _entries.GetValueOrDefault(key) : null;
 
     private const string MissingFile = "missing";
     private static string FileState(string path)
@@ -147,7 +173,7 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
             {
                 entry.Error = error; entry.Complete = true;
                 if (pixels is not null)
-                    try { entry.Image = ToBitmap(pixels); } catch (Exception failure) { entry.Error = failure.Message; }
+                    try { (entry.Image, entry.Seconds, entry.Details, entry.IsHap) = (Ui.BitmapFromPixels(pixels), pixels.Seconds, pixels.Details, pixels.IsHap); } catch (Exception failure) { entry.Error = failure.Message; }
                 // Each notification refreshes the matrix, library and cue browser.
                 _posterNotification ??= DispatcherTimer.RunOnce(PublishChanges, TimeSpan.FromMilliseconds(50));
             }
@@ -160,13 +186,6 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         _posterNotification?.Dispose();
         _posterNotification = null;
         if (!_disposed) Changed?.Invoke();
-    }
-
-    private static unsafe Bitmap ToBitmap(ThumbnailPixels pixels)
-    {
-        fixed (byte* data = pixels.Rgba)
-            return new Bitmap(PixelFormat.Rgba8888, pixels.Premultiplied ? AlphaFormat.Premul : AlphaFormat.Unpremul,
-                (IntPtr)data, new PixelSize(pixels.Width, pixels.Height), new Vector(96,96), pixels.Width*4);
     }
 
     public void Dispose()

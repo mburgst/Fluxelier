@@ -99,7 +99,7 @@ public sealed class ClipTriggerTests
         engine.AddClipBank();
         engine.SetSlotBank(0);
         var pad = new MidiMessage("APC mini mk2", MidiMessageKind.Note, 0, ApcMiniProfile.NoteFor(0, 0), 127);
-        engine.ApplyMidi(pad, ApcMiniProfile.Resolve(pad, engine.Project));
+        engine.ApplyMidi(pad, ControllerProfile.ApcMini.Resolve(pad, engine.Project));
         Assert.Same(clips[0], layer.ActiveClip);
         engine.SetSlotBank(1);
         engine.ApplyMappedMidi(pad with { Value = 0 });

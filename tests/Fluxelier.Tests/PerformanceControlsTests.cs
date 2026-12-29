@@ -153,7 +153,7 @@ public sealed class PerformanceControlsTests
         var (e,_,_,_)=Fixture(); var fx=e.AddEffect(new(EffectScope.Master),EffectKind.ChromaKey)!;
         var red=new ControlTarget(ControlAction.EffectParameter,EffectId:fx.Id,ParameterKey:"red"); var softness=red with { ParameterKey="softness" };
         e.AssignDriver(red,lfo:new(red)); e.AssignDriver(softness,lfo:new(softness)); e.ClearHistory();
-        e.SetChromaColor(fx.Id,new(255,0,0)); Assert.True(e.IsManual(red)); Assert.False(e.IsManual(softness)); Assert.Equal(1,e.UndoCount);
+        e.SetEffectColor(fx.Id,EffectColors.For(fx)[0],new(255,0,0)); Assert.True(e.IsManual(red)); Assert.False(e.IsManual(softness)); Assert.Equal(1,e.UndoCount);
         e.Undo(); Assert.False(e.IsManual(red)); Assert.False(e.IsManual(softness)); e.ResetEffect(fx.Id);
         Assert.True(e.IsManual(red)); Assert.True(e.IsManual(softness)); e.Undo(); Assert.False(e.IsManual(red)); Assert.False(e.IsManual(softness));
     }
@@ -198,5 +198,85 @@ public sealed class PerformanceControlsTests
         }
         Assert.Throws<InvalidDataException>(()=>ProjectStorage.Validate(e.Project,e.Limits));
     }
-}
 
+    [Fact]
+    public void ADrawnShapeRunsAsACurveOrInSteps()
+    {
+        var target = new ControlTarget(ControlAction.MasterOpacity);
+        var points = Enumerable.Range(0, ParameterDriver.ShapePoints).Select(point => point % 2 == 0 ? .25 : .75).ToImmutableArray();
+        var curve = new ParameterDriver(target, Wave: ModulationWave.Curve, Period: 15, Shape: points);
+        Assert.Equal(.25, PerformanceTargets.Wave(curve, 0, 0), 9);
+        Assert.Equal(.75, PerformanceTargets.Wave(curve, 1, 0), 9);
+        Assert.Equal(.5, PerformanceTargets.Wave(curve, 2.5, 0), 9);
+        Assert.Equal(.25, PerformanceTargets.Wave(curve, 15, 0), 9);
+        var steps = curve with { Wave = ModulationWave.Steps, Period = 16 };
+        Assert.Equal((.25, .25, .75), (PerformanceTargets.Wave(steps, 0, 0), PerformanceTargets.Wave(steps, .99, 0), PerformanceTargets.Wave(steps, 1.01, 0)));
+
+        var engine = new MixerEngine();
+        Assert.True(engine.AssignDriver(target, lfo: steps));
+        Assert.False(engine.AssignDriver(target, lfo: steps with { Shape = null }));
+        Assert.False(engine.AssignDriver(target, lfo: steps with { Shape = [.5, 2] }));
+        var copy = ProjectStorage.CreateSnapshot(engine.Project);
+        Assert.True(copy.Performance.Drivers.Single().Shape!.Value.SequenceEqual(points));
+        Assert.Equal(ModulationWave.Steps, copy.Performance.Drivers.Single().Wave);
+    }
+
+    [Fact]
+    public void SoundMovesAParameterOnlyWhileItIsHeard()
+    {
+        var engine = new MixerEngine();
+        var target = new ControlTarget(ControlAction.MasterOpacity);
+        engine.Execute(target, .9);
+        Assert.True(engine.AssignDriver(target, lfo: new(target, .2, .6, Clock: ModulationClock.Sound, Band: SoundBand.Kick)));
+        Assert.Equal(.9, engine.SamplePerformance().ReadMasterOpacity(engine.Project));
+        Assert.StartsWith("Sound · Kick", engine.DriverStatus(target));
+        var levels = new double[SoundLevels.Count];
+        levels[(int)SoundBand.Kick] = .5;
+        levels[(int)SoundBand.Bass] = 1;
+        engine.SetSoundLevels(new([.. levels]));
+        Assert.True(engine.HearsSound);
+        Assert.Equal(.4, engine.SamplePerformance().ReadMasterOpacity(engine.Project), 9);
+        engine.EditPerformanceValue(target, .3);
+        Assert.Equal(.3, engine.SamplePerformance().ReadMasterOpacity(engine.Project));
+        engine.ResumeDriver(target);
+        engine.SetSoundLevels(null);
+        Assert.Equal(.3, engine.SamplePerformance().ReadMasterOpacity(engine.Project));
+        Assert.Equal(SoundBand.Kick, ProjectStorage.CreateSnapshot(engine.Project).Performance.Drivers.Single().Band);
+    }
+
+    [Fact]
+    public void TheClipPositionMovesParametersOfItsOwnLayer()
+    {
+        var engine = new MixerEngine();
+        var (first, second) = (engine.Project.Layers[0], engine.Project.Layers[1]);
+        var clip = new ClipDefinition { Name = "Clip", Kind = SourceKind.Video, Source = "clip.mp4" };
+        engine.SetClip(second.Id, 0, clip);
+        var onLayer = engine.AddEffect(new(EffectScope.Layer, first.Id), EffectKind.Blur)!;
+        var onClip = engine.AddEffect(new(EffectScope.Clip, second.Id, clip.Id), EffectKind.Blur)!;
+        ControlTarget Target(EffectDefinition effect) => new(ControlAction.EffectParameter, EffectId: effect.Id);
+        ParameterDriver Driver(EffectDefinition effect, double period = 1) => new(Target(effect), 0, 1, ModulationWave.Saw, ModulationClock.Clip, period);
+        Assert.True(engine.AssignDriver(Target(onLayer), lfo: Driver(onLayer)));
+        Assert.True(engine.AssignDriver(Target(onClip), lfo: Driver(onClip, .5)));
+        var places = new Dictionary<Guid, double?> { [first.Id] = null, [second.Id] = .3 };
+        double Read(EffectDefinition effect) => engine.SamplePerformance().Resolve(effect).Amount;
+        Assert.Equal(onClip.Amount, Read(onClip));
+        engine.ReadClipPlace = layer => places[layer.Id];
+        Assert.Equal((onLayer.Amount, .6), (Read(onLayer), Math.Round(Read(onClip), 9)));
+        places[first.Id] = 1;
+        places[second.Id] = 1;
+        // The last picture of a clip still belongs to its last cycle.
+        Assert.Equal((1, 1), (Math.Round(Read(onLayer), 6), Math.Round(Read(onClip), 6)));
+        Assert.Null(engine.LayerOf(new(ControlAction.MasterOpacity)));
+        engine.MoveLayer(second.Id, 0);
+        places[second.Id] = .1;
+        Assert.Equal(.2, Read(onClip), 9);
+    }
+
+    [Theory]
+    [InlineData(2, 8, false, .75)]
+    [InlineData(2, 8, true, .25)]
+    [InlineData(0, 8, false, 1)]
+    [InlineData(1, 0, false, 0)]
+    public void ThePassOfAClipKnowsItsPlace(double remaining, double length, bool backwards, double place) =>
+        Assert.Equal(place, new ClipPassTime(remaining, length, backwards).Place, 9);
+}

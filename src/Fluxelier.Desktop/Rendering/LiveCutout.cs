@@ -102,7 +102,7 @@ public sealed partial class MixerSurface
         gl.Uniform1(program.Uniform("uMix"), (float)(effect.Mix * effect.Amount));
         var person = refineFile && history.CutoutMaskReady && effect.Id == input.PersonEffect ? input.Person : null;
         BindPersonMatte(program, person);
-        if (person is not null) BindSourceView(program, SourceView(input.Framing, input.Frame, seconds));
+        if (person is not null) BindSourceView(program, FramedView(input.Framing, input.Frame, seconds));
         if (person is not null) RenderedPersonSourceVersion = input.FrameVersion;
         var hand = history.CutoutMaskReady && effect.Id == input.SourceEffect ? input.Hand : null;
         gl.Uniform1(program.Uniform("uHandActive"), hand is null ? 0 : 1);

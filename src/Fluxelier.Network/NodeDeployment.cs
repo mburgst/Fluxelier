@@ -41,20 +41,20 @@ public sealed class NodeDeploymentReceiver : IAsyncDisposable
             var request=command.Deployment ?? throw new Rejected("Missing deployment request.");
             if(request.Version!=1 || request.Id==Guid.Empty)throw new Rejected("Unsupported deployment version or ID.");
             if(command.Action==NodeAction.DeployCancel) {
-                if(_state?.Id!=request.Id)throw new Rejected("Transfer no longer belongs to this connection.");
+                if(_state?.Id!=request.Id)throw new Rejected("This transfer is over. Send the set again.");
                 await Clear(); return new(true,null,null);
             }
-            if(!await _allowed(cancellation)) { await Clear(); throw new Rejected("Enable Allow session deployment on the node first."); }
+            if(!await _allowed(cancellation)) { await Clear(); throw new Rejected("This node does not take sets. That is turned on there, under “This computer”."); }
             if(command.Action==NodeAction.DeployBegin) {
                 if(_state?.Phase=="Activated")await Clear();
-                if(_state is not null)throw new Rejected("Cancel the current transfer before beginning another.");
-                if(request.Size is <1 or >MaximumArchiveBytes || request.Sha256 is not { Length:64 } hash || !hash.All(Uri.IsHexDigit))throw new Rejected("Invalid package size or SHA256. Limit: 2 GiB.");
+                if(_state is not null)throw new Rejected("The node is still busy with another transfer.");
+                if(request.Size is <1 or >MaximumArchiveBytes || request.Sha256 is not { Length:64 } hash || !hash.All(Uri.IsHexDigit))throw new Rejected("The package is damaged or larger than 2 GB.");
                 Directory.CreateDirectory(_root); _stage=Path.Combine(_root,".transfer-"+Guid.NewGuid().ToString("N")); Directory.CreateDirectory(_stage);
                 _file=new(Path.Combine(_stage,"set.mixpack"),FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,ChunkBytes,true);
                 _hash=hash.ToUpperInvariant(); _job=new(); _state=new(request.Id,"Receiving",0,request.Size);
                 return new(true,null,_state);
             }
-            if(_state is null || _state.Id!=request.Id)throw new Rejected("Transfer no longer belongs to this connection.");
+            if(_state is null || _state.Id!=request.Id)throw new Rejected("This transfer is over. Send the set again.");
             await ObserveValidation();
             switch(command.Action) {
                 case NodeAction.DeployStatus: break;
@@ -67,11 +67,11 @@ public sealed class NodeDeploymentReceiver : IAsyncDisposable
                     await _file.FlushAsync(cancellation); await _file.DisposeAsync(); _file=null;
                     _state=_state with { Phase="Validating" }; _validation=Validate(_job!.Token); break;
                 case NodeAction.DeployActivate:
-                    if(_state.Phase!="Ready" || _ready is null)throw new Rejected("A fully validated package is required before activation.");
+                    if(_state.Phase!="Ready" || _ready is null)throw new Rejected("The set has not arrived completely.");
                     if (_state.Feeds is { } feeds && !feeds.Any(f => f.Id == request.PlaylistFeed))
-                        throw new Rejected("Choose a playable feed from the staged presentation set.");
+                        throw new Rejected("Choose a feed that can play.");
                     if (_state.Feeds is null && request.PlaylistFeed is not null)
-                        throw new Rejected("Choose a feed only for a presentation set.");
+                        throw new Rejected("Only a Presentation set has feeds.");
                     if(await _activate(_ready,command,cancellation) is { } error)throw new Rejected(error);
                     _ready=null; _state=_state with { Phase="Activated" }; break;
                 default: throw new Rejected("Unknown deployment operation.");
@@ -81,7 +81,7 @@ public sealed class NodeDeploymentReceiver : IAsyncDisposable
         catch(Rejected error) { return new(false,error.Message,_state); }
         catch(OperationCanceledException) { await Clear(); throw; }
         catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) {
-            await Clear(); return new(false,"Deployment storage or validation failed; current playback is unchanged.",null);
+            await Clear(); return new(false,"The node could not store or check the set. What it plays has not changed.",null);
         }
     }
     private async Task<PreparedNodeDeployment> Validate(CancellationToken token)
@@ -89,7 +89,7 @@ public sealed class NodeDeploymentReceiver : IAsyncDisposable
         var path=Path.Combine(_stage!,"set.mixpack");
         await using(var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,ChunkBytes,true)) {
             var actual=Convert.ToHexString(await SHA256.HashDataAsync(input,token));
-            if(actual!=_hash)throw new InvalidDataException("Package checksum mismatch.");
+            if(actual!=_hash)throw new InvalidDataException("The package arrived damaged. Send it again.");
         }
         return await _prepare(path,token);
     }

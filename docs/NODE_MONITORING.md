@@ -1,15 +1,16 @@
-# Node previews and status monitoring · 0.38
+# Pictures and status of the nodes
 
-The control UI shows the state of paired nodes and, optionally, small images of a selected output window. Desktop and node use the same renderer. Schema 14, preset 2 and control protocol 1 stay unchanged; the optional monitor extension has version 1.
+The cards in the Nodes window show what the paired nodes are doing, with a small picture of their output. Control protocol 1 stays unchanged; the optional monitor extension has version 1.
 
 ## Usage
 
-1. On the node, enable **Allow output preview images for the paired controller** under **Nodes → Host & output**. The permission is off at startup and reset when hosting stops; it is not stored.
-2. On the control laptop, connect the node explicitly with invitation and certificate pin as before. The node card shows status and diagnostic data even without images.
-3. Enable **Preview images** and choose the desired output window. If exactly one window exists at the first detection, it is preselected. Up to four local outputs can be chosen; one image stream is requested per node.
-4. The default is **160 × 90 · 1 fps**, optionally **320 × 180 · 2 fps**. The image contains composition, effects, output profile/slices, master and blackout. The aspect ratio is preserved with black borders where needed.
+1. On the node, turn on **Nodes → This computer → See a small picture of the output**. It is off at the start, is not stored and turns itself off when hosting stops.
+2. The picture appears on the card of this node by itself. With several output windows, the list below the picture chooses one of them.
+3. **⋯ → Small picture for a slow network** asks for 160 × 90 once a second instead of 320 × 180 twice a second. **⋯ → Show its picture** turns it off.
 
-Requests pause on the host tab or while the Nodes window is minimized. After three seconds, a remaining image is dimmed and marked **STALE IMAGE**. A closed or replaced output is never silently rebound to another window instance. Choose the output again after reopening it. Withdrawing the permission deletes the image and stops the requests; granting it again does not switch images back on automatically. After an image channel error, enable **Preview images** again. There is no automatic control reconnection or repetition of commands.
+The picture contains composition, effects, output profile and slices, master and blackout. The aspect ratio is preserved with black borders where needed.
+
+Requests pause while **This computer** is open or the Nodes window is minimized. After three seconds without a new one, the picture is dimmed and says **Old picture**. If the output closes, the card says so, and the picture returns with the next output. If the node withdraws the permission, the picture is deleted. An interrupted picture is asked for again after a few seconds. Control has a connection of its own and is never reconnected by itself.
 
 ## Status and measurements
 
@@ -18,13 +19,13 @@ Requests pause on the host tab or while the Nodes window is minimized. After thr
 - Up to eight native decoders: layer/clip, frames, pause/end/error and the waiting time for the FFmpeg pipe. The time to first frame is additionally in the status protocol.
 - Up to 60 local samples per selected output with the FPS range and the highest CPU p95. Changing the selection or layout resets the history. No persistent telemetry.
 
-Status priority: offline, control response older than 3 s, output closed, renderer/decoder error, no output frames or none for more than 2 s, media clock in holdover, tracking phase error above 100 ms or decoder offset above 250 ms, and finally fewer than 20 FPS while the output is running. Blackout is a normal state. Clock details stay in the existing shared media time display. The thresholds are operating hints, not performance guarantees.
+The word on the card names the first of these that applies: offline, no answer for more than 3 s, no output open, renderer or decoder error, no output frames or none for more than 2 s, media out of step (holdover, phase error above 100 ms or decoder offset above 250 ms), and fewer than 20 FPS while the output is running. Blackout is a normal state. A click on the word opens all numbers. The thresholds are operating hints, not performance guarantees.
 
 ## Connection and resources
 
 Monitor and control use separate TLS connections on the same port. Both check the same certificate pin and invitation key. In addition, a monitor ticket that is not stored binds the image channel to exactly the current control connection. At most one image channel per controller. Old or foreign tickets and a wrong order, version, layout, output or size are rejected. The monitor accepts no control commands. A control disconnect also ends its image channel; image channel errors stop neither control nor local playback.
 
-A current host/layout check precedes every capture. Engine work runs on the UI control owner; waiting for GL asynchronously does not block it. The project, output configuration, profile, test pattern, permission generation and window instance are checked before and after the capture. Outdated or cancelled images are discarded. One pending capture per surface with a 750 ms deadline, one request per client and a request deadline of 2 s including its own queue. Independently of the UI, the server limits the rate to at most 1 or 2 images/s. After 60 s without requests, the channel expires; enabling it again starts a new image channel.
+A current host/layout check precedes every capture. Engine work runs on the UI control owner; waiting for GL asynchronously does not block it. The project, output configuration, profile, test pattern, permission generation and window instance are checked before and after the capture. Outdated or cancelled images are discarded. One pending capture per surface with a 750 ms deadline, one request per client and a request deadline of 2 s including its own queue. Independently of the UI, the server limits the rate to at most 1 or 2 images/s. After 60 s without requests, the channel expires; the next request opens a new one.
 
 The GL callback finally draws the composition that has already been mixed into a small context-local texture. No new decoders, playback/undo changes or GL calls on the network thread. The framebuffer/texture is reused at the same size and released in a following render callback after five seconds without a capture, as well as on deinitialization. A context loss discards pending captures. UI bitmaps are released when replaced, switched off or closed.
 

@@ -179,7 +179,6 @@ public sealed partial class MainWindow
         _showCheck=new(()=> (_engine.Project,_revision),LiveDiagnostics,
             () => _engine.Project.Show.Cues.FirstOrDefault(cue => cue.Id == _engine.SelectedCueId),
             () => _engine.PerformanceLocked, RunShowCheckAction);
-        AttachBlackoutShortcut(_showCheck);
         _showCheck.Closed+=(_,_)=>_showCheck=null;
         _showCheck.ShowTool(this);
     }

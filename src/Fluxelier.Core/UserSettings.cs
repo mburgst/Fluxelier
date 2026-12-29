@@ -13,6 +13,11 @@ public sealed class UserSettings
     public int RecordingHeight { get; set; } = 1080;
     public int RecordingFramesPerSecond { get; set; } = 30;
     public string? RecordingFolder { get; set; }
+    /// <summary>The folder that the media browser showed last, and those that stay in its list.</summary>
+    public string? MediaFolder { get; set; }
+    public List<string> MediaFolders { get; set; } = [];
+    /// <summary>Width of the column beside the matrix, or null for the narrowest one.</summary>
+    public double? InspectorWidth { get; set; }
     public string? MidiClockDevice { get; set; }
     public AudioSettings Audio { get; set; } = new();
     public RemoteSettings Remote { get; set; } = new();
@@ -33,6 +38,8 @@ public sealed class UserSettings
         settings._path = path;
         settings.RecentSets = (settings.RecentSets ?? []).Where(set => !string.IsNullOrWhiteSpace(set))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaximumRecentSets).ToList();
+        settings.MediaFolders = (settings.MediaFolders ?? []).Where(folder => !string.IsNullOrWhiteSpace(folder)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (settings.InspectorWidth is not (>= 0 and < 4000)) settings.InspectorWidth = null;
         settings.Audio = (settings.Audio ?? new()).Checked();
         settings.Remote = (settings.Remote ?? new()).Checked();
         settings.Unattended = (settings.Unattended ?? new()).Checked();

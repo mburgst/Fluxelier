@@ -60,6 +60,22 @@ public sealed partial class MixerEngine
     private static bool IsScheduled(LayerState layer, ClipDefinition clip, DateTime time) =>
         layer.Playlist.Schedule?.IsActive(time) != false && clip.Slide?.Schedule?.IsActive(time) != false;
 
+    /// <summary>Check automatic inclusion in playlist order, independently of manual starts and media readiness.</summary>
+    public IReadOnlyList<FeedScheduleCheck> CheckPlaylistSchedules(DateTime local)
+    {
+        var result = new List<FeedScheduleCheck>();
+        foreach (var layer in Project.Layers)
+        {
+            if (!CanPlayPlaylist(layer.Id)) continue;
+            var schedule = layer.Playlist.Schedule;
+            var slides = layer.Clips.OfType<ClipDefinition>().Where(clip => PlaylistSettings.Supports(clip.Kind))
+                .Select(clip => new SlideScheduleCheck(clip.Name, clip.Slide?.Schedule, IsScheduled(layer, clip, local))).ToArray();
+            result.Add(new(layer.Id, Project.NameOf(layer), schedule, schedule?.IsActive(local) != false, slides,
+                slides.Length == 0 || slides.Any(slide => slide.Eligible) ? null : NextScheduledSlide(layer, local)));
+        }
+        return result;
+    }
+
     /// <summary>
     /// Start a feed at its first slide or explicitly jump to a slide in the same row. A chosen slide appears once even outside its schedule.
     /// Without a slide for the present time the feed waits for the next one.

@@ -100,7 +100,7 @@ internal sealed partial class PatchEditorWindow : Window
         _resources = resources.ToDictionary(resource => resource.Id);
         _sources = _resources.Values.Where(NodePatch.SupportsResource).OrderBy(resource => resource.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(resource => new Choice($"{resource.Name}  ·  {resource.Kind}", resource.Id, resource.Source))
-            .Concat(GeneratorCatalog.Names.Where(GeneratorCatalog.IsPicture)
+            .Concat(GeneratorCatalog.Names.Where(name => GeneratorCatalog.IsPicture(name) && !GeneratorCatalog.HasSettings(name))
                 .Select(generator => new Choice($"{generator}  ·  Built-in", generator, "Generator"))).ToArray();
         _effects = EffectCatalog.All.Where(effect => NodePatch.SupportsEffect(effect.Kind)).OrderBy(effect => effect.Name)
             .Select(effect => new Choice(effect.Name, effect.Kind, effect.Description)).ToArray();
@@ -1181,13 +1181,12 @@ internal sealed partial class PatchEditorWindow : Window
         return box;
     }
 
-    private sealed class PatchGrid(PatchEditorWindow editor) : Control
+    private sealed class PatchGrid(PatchEditorWindow editor) : DrawnControl
     {
         private readonly IBrush _dots = Ui.Brush("#2B393D");
 
-        public override void Render(DrawingContext context)
+        protected override void Draw(DrawingContext context)
         {
-            base.Render(context);
             var view = editor._scroll;
             var scale = editor._zoom;
             var step = 22 * scale * Math.Max(1, Math.Ceiling(.65 / scale));
@@ -1199,7 +1198,7 @@ internal sealed partial class PatchEditorWindow : Window
         }
     }
 
-    private sealed class PatchWires(PatchEditorWindow editor) : Control
+    private sealed class PatchWires(PatchEditorWindow editor) : DrawnControl
     {
         private sealed record Wire(Cable Cable, Point From, Point To, StreamGeometry Line, IBrush Color);
         private Wire[]? _paths;
@@ -1229,9 +1228,8 @@ internal sealed partial class PatchEditorWindow : Window
                 .Select(wire => wire.Cable).ToArray();
         }
 
-        public override void Render(DrawingContext context)
+        protected override void Draw(DrawingContext context)
         {
-            base.Render(context);
             Wire? inspected = null;
             CablePort? highlighted = editor._followedCable?.Inlet;
             if (editor._inspectedMixInput is { } slotToInspect) highlighted = new(editor._selected, slotToInspect);

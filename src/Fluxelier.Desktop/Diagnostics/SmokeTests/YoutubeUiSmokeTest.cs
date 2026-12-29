@@ -17,9 +17,9 @@ public sealed partial class MainWindow
         static void Click(Window window,string label) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         const string link = "https://youtu.be/aaaaaaaaaaa";
         var seeded = new MixerEngine(); seeded.SeedDemo(); _engine.Load(seeded.Project);
-        OpenLibrary(); var library = _libraryWindow!;
-        Click(library,"YouTube…"); await Task.Delay(40);
-        var dialog = library.OwnedWindows.OfType<YoutubeImportWindow>().Single();
+        OpenSetSources();
+        SmokeClick(SmokeCommand(SetCommands(),"Add from YouTube…")); await Task.Delay(40);
+        var dialog = OwnedWindows.OfType<YoutubeImportWindow>().Single();
         var initialSize = dialog.Bounds.Size;
         dialog.Width = dialog.MinWidth; dialog.Height = dialog.MinHeight;
         dialog.Link.Text = "https://example.org/no"; Click(dialog,"Import video");
@@ -43,10 +43,10 @@ public sealed partial class MainWindow
         using (var transfer = new DataTransfer())
         {
             transfer.Add(DataTransferItem.CreateText(link));
-            var over = new DragEventArgs(DragDrop.DragOverEvent,transfer,library,new Point(30,30),KeyModifiers.None); library.RaiseEvent(over);
-            Check(over.DragEffects == DragDropEffects.Copy,"YouTube text link offers Copy into library");
-            var drop = new DragEventArgs(DragDrop.DropEvent,transfer,library,new Point(30,30),KeyModifiers.None); library.RaiseEvent(drop);
-            await Task.Delay(40); dialog = library.OwnedWindows.OfType<YoutubeImportWindow>().Single();
+            var over = new DragEventArgs(DragDrop.DragOverEvent,transfer,_browser,new Point(30,30),KeyModifiers.None); _browser.RaiseEvent(over);
+            Check(over.DragEffects == DragDropEffects.Copy,"YouTube text link can be dropped onto the sources of the set");
+            var drop = new DragEventArgs(DragDrop.DropEvent,transfer,_browser,new Point(30,30),KeyModifiers.None); _browser.RaiseEvent(drop);
+            await Task.Delay(40); dialog = OwnedWindows.OfType<YoutubeImportWindow>().Single();
             Check(dialog.Link.Text == link,"YouTube link Drop prefills the import dialog"); Click(dialog,"Cancel"); await Task.Delay(40);
         }
         var demo = DemoLibrary.Load(DemoLibrary.FindDirectory()!).First(c => c.Kind == SourceKind.Video);
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
         var before = _engine.UndoCount;
         await ImportYoutube(_engine.Project,full.Id,0,request with { Url = "https://youtu.be/bbbbbbbbbbb" },importer);
         Check(source.Downloads == 1 && _engine.UndoCount == before && full.Clips.Count == 64,"Full layer rejects YouTube import before download with no spill or history change");
-        library.Close(); checks["YouTube import screenshot"] = "youtube-import.png";
+        checks["YouTube import screenshot"] = "youtube-import.png";
     }
     private sealed class YoutubeFixture(string path,double duration) : IYoutubeSource
     {

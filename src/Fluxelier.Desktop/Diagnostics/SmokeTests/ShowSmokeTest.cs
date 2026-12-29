@@ -156,19 +156,18 @@ public sealed partial class MainWindow
         fixture.AddEffect(new(EffectScope.Group, GroupId: fixture.Project.Show.B.Id), EffectKind.Brightness);
         _engine.Load(fixture.Project); Select(layer.Id,0,true); await Wait(()=>_media.FrameFor(layer.Id)?.Version>0);
         OpenEffectInspector(EffectScope.Clip);
-        var scope = _effectRack.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == "Effect chain scope");
         var chainOn = _effectRack.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "Chain on"));
         bool ShowsEffect(string name) => _effectRack.GetVisualDescendants().OfType<CheckBox>()
             .Any(box => AutomationProperties.GetName(box) == $"Enable {name}");
-        scope.SelectedItem = "Group A";
+        _effectRack.SelectScope(EffectScope.Group);
         await Wait(() => ShowsEffect("Threshold"));
         Check(chainOn.IsChecked == true, "Effects inspector shows Group A's chain");
         chainOn.IsChecked = false;
-        scope.SelectedItem = "Group B";
+        _effectRack.SelectScope(EffectScope.Group, 1);
         await Wait(() => ShowsEffect("Brightness"));
         Check(chainOn.IsChecked == true &&
             !_engine.Project.Show.A.EffectsEnabled, "Effects inspector selects and bypasses the two group chains independently");
-        scope.SelectedItem = "Clip";
+        _effectRack.SelectScope(EffectScope.Clip);
         _engine.Execute(new(ControlAction.PauseLayer,layer.Id)); await Task.Delay(80);
         _engine.SetLayerTransition(layer.Id,.4); var frame=_media.FrameFor(layer.Id)!; var version=frame.Version; var revision=layer.PlaybackRevision;
         OpenShow(); var window=_showWindow!; window.SetDraft("Blue entrance",new CueClip(layer.Id,layer.Clips[1]!.Id)); await Capture(window,"show-cue-editor.png"); _engine.ClearHistory(); Click(window.SaveCueButton);

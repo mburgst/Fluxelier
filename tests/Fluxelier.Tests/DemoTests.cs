@@ -94,7 +94,7 @@ public sealed class DemoTests
         foreach (var name in new[] { "Cyan blueprint","Petal glass","Paper cut" })
         {
             var poster = await ThumbnailExtractor.ExtractAsync(demos.Single(c => c.Name == name),FfmpegLocator.Find()!);
-            Assert.Equal(160*90*4,poster.Rgba.Length); Assert.True(poster.Rgba.Where((_,i) => i%4 != 3).Max() > 80);
+            Assert.Equal(ThumbnailExtractor.Width*ThumbnailExtractor.Height*4,poster.Rgba.Length); Assert.True(poster.Rgba.Where((_,i) => i%4 != 3).Max() > 80);
             var alpha = poster.Rgba.Where((_,i) => i%4 == 3).ToArray();
             if (name != "Cyan blueprint") { Assert.Contains(alpha,a => a < 10); Assert.Contains(alpha,a => a > 100); }
         }

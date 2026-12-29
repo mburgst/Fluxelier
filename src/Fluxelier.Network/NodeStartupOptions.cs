@@ -6,7 +6,7 @@ public sealed record NodeStartupOptions(string Name, int Port = 45777, bool Disc
     {
         name = name.Trim();
         if (name.Length is < 1 or > 96 || name.Any(char.IsControl))
-            throw new ArgumentException("Node name must contain 1–96 characters without control characters.");
+            throw new ArgumentException("The name needs 1 to 96 characters.");
         return name;
     }
 

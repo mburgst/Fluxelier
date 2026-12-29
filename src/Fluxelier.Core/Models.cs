@@ -9,7 +9,7 @@ public enum SourceKind { Generator, Image, Video, Gif, Shader, LiveCapture, Spou
 public enum BlendMode { Normal, Add, Multiply, Screen, Darken, Lighten, Overlay, SoftLight, HardLight,
     ColorDodge, ColorBurn, LinearBurn, LinearLight, VividLight, PinLight, HardMix, Difference, Exclusion,
     Subtract, Divide, Hue, Saturation, Color, Luminosity }
-public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph, Autopilot, AutopilotNext, MuteLayer, SoloLayer }
+public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph, Autopilot, AutopilotNext, MuteLayer, SoloLayer, CrossfadeAuto, StopAll, SelectedClipCuePoint }
 public enum MidiMessageKind { Note, ControlChange }
 public enum ChangeKind { Structure, Playback, Parameter, Mapping, Effects, Bank, Library, Transport, ClipPlayback, PlaybackCompleted, Presentation, Performance, ShowConfiguration, Preparation, OutputConfiguration, MatrixGroups, PlaylistConfiguration, PlaylistStatus, LookMorphValues }
 public enum MediaResolution { Preview360, HD720, FullHD1080, UltraHD2160 }
@@ -32,6 +32,8 @@ public sealed record ClipDefinition
     public ClipAutomation? Automation { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TitleGraphic? TitleGraphic { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColorFill? Fill { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PlaylistItemSettings? Slide { get; set; }
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -116,7 +118,7 @@ public sealed class LayerState
 
 public sealed class MixerProject
 {
-    public const int CurrentVersion = 46;
+    public const int CurrentVersion = 47;
     public const int SlotsPerBank = 8;
     public int Version { get; set; } = CurrentVersion;
     public string Name { get; set; } = "Untitled session";
@@ -143,6 +145,10 @@ public sealed class MixerProject
     public ImmutableArray<MatrixAreaGroup> MatrixAreaGroups { get; set; } = [];
     public ImmutableArray<MatrixClipGroup> MatrixClipGroups { get; set; } = [];
 
+    /// <summary>The name of a row in the interface. In a presentation, a row that nobody has named yet is a feed and not a layer.</summary>
+    public string NameOf(LayerState layer) => Mode == SetMode.Presentation && layer.Name.StartsWith("Layer ", StringComparison.Ordinal) &&
+        int.TryParse(layer.Name.AsSpan(6), out _) ? "Feed" + layer.Name[5..] : layer.Name;
+
     /// <summary>Muted, or left out because other layers are on solo.</summary>
     public bool Hides(LayerState layer)
     {
@@ -165,8 +171,9 @@ public sealed class MixerProject
 public sealed record MixerLimits(int MaxLayers = 8, int SlotsPerLayer = 8, int MaxSlotsPerLayer = 64);
 public sealed record MidiMessage(string Device, MidiMessageKind Kind, int Channel, int Number, int Value);
 public sealed record ControlTarget(ControlAction Action, Guid? LayerId = null, int Slot = 0, Guid? EffectId = null, string? ParameterKey = null, Guid? MacroId = null);
+/// <param name="Encoding">Only matters for a knob or fader with a continuous target.</param>
 public sealed record MidiBinding(string Device, MidiMessageKind Kind, int Channel, int Number,
-    ControlTarget Target, double Minimum = 0, double Maximum = 1, bool Inverted = false);
+    ControlTarget Target, double Minimum = 0, double Maximum = 1, bool Inverted = false, MidiEncoding Encoding = MidiEncoding.Absolute);
 
 public static class PadColors
 {

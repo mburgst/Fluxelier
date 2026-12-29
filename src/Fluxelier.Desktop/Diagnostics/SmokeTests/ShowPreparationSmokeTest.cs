@@ -46,15 +46,15 @@ public sealed partial class MainWindow
         finally { File.SetLastWriteTimeUtc(clip.Source,stamp); }
         Check(_status.Text!.StartsWith("Clip, source, range or poster changed"),"Poster commit rejects changed source file metadata");
         Check(ReferenceEquals(frame,_media.FrameFor(layer.Id)) && frame.Version==version && layer.PlaybackRevision==revision && layer.Paused,"Poster editing leaves the paused live decoder untouched");
-        _engine.ClearHistory(); _dirty=false; OpenLibrary(); _libraryWindow!.SelectResources([clip.ResourceId!.Value]);
-        Click(_libraryWindow.PreviewButton); await Wait(()=>_auditionWindow is { IsVisible:true }); var audition=_auditionWindow!; var previewLayer=audition.Engine.Project.Layers[0];
+        _engine.ClearHistory(); _dirty=false; OpenSetSources(); _browser.Select([clip.ResourceId!.Value]);
+        _=PreviewSource(_browser.Selection.Single()); await Wait(()=>_auditionWindow is { IsVisible:true }); var audition=_auditionWindow!; var previewLayer=audition.Engine.Project.Layers[0];
         // Hold the first source frame before GL startup can outlast the fixture's one-second red section.
         await Wait(()=>previewLayer.ActiveClip is not null); if(!previewLayer.Paused)Click(audition.PlayButton);
         await Wait(()=> (audition.Media.FrameFor(previewLayer.Id)?.Version ?? 0)>0);
         var probe=await audition.Surface.ProbeAsync();
         Check(!audition.LaunchButton.IsVisible && probe.Red>240 && probe.Green<10,"Library preview starts the full source privately without Go live");
         Check(!_dirty && _engine.UndoCount==0 && ReferenceEquals(live,layer.ActiveClip) && frame.Version==version,"Library preview does not place media, dirty the set or touch live playback");
-        await Capture(audition,"library-preview.png"); audition.Close(); await audition.Cleanup; _libraryWindow.Close();
+        await Capture(audition,"library-preview.png"); audition.Close(); await audition.Cleanup;
         ColumnProtection.IsChecked=true; Check(layer.IgnoreColumnLaunch,"Inspector checkbox enables column protection");
         _engine.LaunchColumn(1); Check(ReferenceEquals(live,layer.ActiveClip) && layer.PlaybackRevision==revision,"Protected column launch keeps the live source and decoder");
         ColumnProtection.IsChecked=false;

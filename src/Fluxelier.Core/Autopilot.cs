@@ -24,7 +24,11 @@ public sealed record AutopilotSettings(AutopilotPlan Plan, bool WholeColumns = f
 }
 
 /// <summary>Seconds until the running pass of a clip ends, and the length of a whole pass, both at the present speed.</summary>
-public readonly record struct ClipPassTime(double Remaining, double Length);
+public readonly record struct ClipPassTime(double Remaining, double Length, bool Backwards = false)
+{
+    /// <summary>Where the picture is between In and Out, from 0 to 1.</summary>
+    public double Place => Length > 0 ? Math.Clamp(Backwards ? Remaining / Length : 1 - Remaining / Length, 0, 1) : 0;
+}
 
 /// <param name="Next">The clip that follows on this layer.</param>
 /// <param name="Remaining">Beats or seconds until the change. Null while it is unknown or the autopilot leaves the layer alone.</param>

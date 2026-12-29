@@ -20,6 +20,8 @@ public sealed partial class MixerEngine
     public MidiInputFeedback? LastMidiFeedback { get; private set; }
     /// <summary>The control owner resolves the current UI selection when a preset is requested.</summary>
     public Func<int, bool>? SelectedClipBeatLengthRequested { get; set; }
+    /// <summary>The control owner jumps to a cue point of the clip that is selected in the interface.</summary>
+    public Func<int, bool>? SelectedClipCuePointRequested { get; set; }
 
     public static bool IsValidMidiMessage(MidiMessage message) => !string.IsNullOrWhiteSpace(message.Device) &&
         Enum.IsDefined(message.Kind) && message.Channel is >= 0 and <= 15 && message.Number is >= 0 and <= 127 && message.Value is >= 0 and <= 127;
@@ -45,6 +47,7 @@ public sealed partial class MixerEngine
             ControlAction.EffectAmount => Find(target.LayerId ?? Guid.Empty) is not null,
         ControlAction.EffectParameter or ControlAction.EffectMix or ControlAction.EffectEnabled => target.EffectId is { } id && FindEffect(id) is { } effect && EffectParameters.ValidTarget(effect,target),
         ControlAction.SelectedClipFourBeats or ControlAction.SelectedClipEightBeats => IsSelectedClipBeatTarget(target),
+        ControlAction.SelectedClipCuePoint => target is { LayerId: null, EffectId: null, MacroId: null, Slot: >= 0 and < ClipCuePoints.Count },
         ControlAction.LookMorph or ControlAction.StartLookMorph => IsGlobalMidiTarget(target),
         _ => Enum.IsDefined(target.Action)
     });
@@ -73,12 +76,19 @@ public sealed partial class MixerEngine
         if (Project.MidiPickupEnabled == enabled) return;
         Project.MidiPickupEnabled = enabled; ResetMidiInput(); Changed?.Invoke(ChangeKind.Parameter);
     }
-    /// <summary>Call after reconnect: physical positions and held switch states are no longer known.</summary>
-    public void ResetMidiInput() { ReleaseHeldClips(); _midiPickup.Clear(); _midiGates.Clear(); LastMidiFeedback = null; }
+    /// <summary>After a reconnect or mapping change, discard the previous input's positions, buttons and unfinished knob detection.</summary>
+    public void ResetMidiInput()
+    {
+        _knobWatch = null;
+        ReleaseHeldClips();
+        _midiPickup.Clear();
+        _midiGates.Clear();
+        LastMidiFeedback = null;
+    }
 
     public MidiInputState? MidiPickupState(MidiBinding binding, double effectiveValue)
     {
-        if (!Project.MidiPickupEnabled || binding.Kind != MidiMessageKind.ControlChange ||
+        if (!Project.MidiPickupEnabled || binding.Kind != MidiMessageKind.ControlChange || binding.Encoding != MidiEncoding.Absolute ||
             !IsContinuousMidiAction(binding.Target.Action)) return null;
         if (effectiveValue < Math.Min(binding.Minimum, binding.Maximum)-1e-9 ||
             effectiveValue > Math.Max(binding.Minimum, binding.Maximum)+1e-9)
@@ -131,6 +141,49 @@ public sealed partial class MixerEngine
         LastMidiFeedback = new(message,binding.Target,MidiInputState.Waiting,Math.Clamp(rawTarget,0,1)); return false;
     }
 
+    // Runtime only: the knob that was learned last and the values that tell what kind it is.
+    private (MidiControlKey Key, EndlessKnobDetector Detector)? _knobWatch;
+
+    private void WatchLearnedKnob(MidiMessage message, ControlTarget target)
+    {
+        var detector = new EndlessKnobDetector();
+        _knobWatch = message.Kind == MidiMessageKind.ControlChange && IsContinuousMidiAction(target.Action) && detector.Add(message.Value) is null
+            ? (MidiControlKey.From(message), detector) : null;
+    }
+
+    /// <summary>The first few values after learning only show whether the knob is endless. They must not move the target.</summary>
+    private bool IsStillLearningKnob(MidiMessage message, ref MidiBinding binding)
+    {
+        if (_knobWatch is not { } watch || watch.Key != MidiControlKey.From(message)) return false;
+        if (watch.Detector.Add(message.Value) is not { } encoding) return true;
+        _knobWatch = null;
+        if (encoding != MidiEncoding.Absolute) SetMidiEncoding(binding, encoding, out binding);
+        return false;
+    }
+
+    private bool TurnEndlessKnob(MidiMessage message, MidiBinding binding)
+    {
+        if (ReadMidiValue(binding.Target) is not { } current)
+        {
+            LastMidiFeedback = new(message, binding.Target, MidiInputState.Unavailable);
+            return true;
+        }
+        var steps = MidiSteps.Read(binding.Encoding, message.Value) * (binding.Inverted ? -1 : 1);
+        if (steps != 0) Execute(binding.Target, Math.Clamp(current + steps * MidiSteps.Size, binding.Minimum, binding.Maximum));
+        LastMidiFeedback = new(message, binding.Target, MidiInputState.Applied);
+        return true;
+    }
+
+    private bool SetMidiEncoding(MidiBinding expected, MidiEncoding encoding, out MidiBinding result)
+    {
+        result = expected with { Encoding = encoding };
+        var index = Project.MidiBindings.IndexOf(expected);
+        if (index < 0) { result = expected; return false; }
+        Project.MidiBindings[index] = result;
+        Changed?.Invoke(ChangeKind.Mapping);
+        return true;
+    }
+
     private bool TracksMovingMidiTarget(ControlTarget target) =>
         target.Action == ControlAction.LookMorph ? _automaticLookMorph is not null : IsDriven(target);
 
@@ -141,12 +194,23 @@ public sealed partial class MixerEngine
         var before = Project.MidiBindings.ToArray(); Project.MidiBindings.RemoveAt(index);
         RecordMidiEdit("Remove MIDI mapping",before); return true;
     }
-    public bool EditMidiBinding(MidiBinding expected,double minimum,double maximum,bool inverted)
+    /// <summary>Removes everything that moves a target, as one edit.</summary>
+    public int RemoveMidiBindings(ControlTarget target)
+    {
+        if (PerformanceLocked) return 0;
+        target = ResolveMidiTarget(target);
+        var before = Project.MidiBindings.ToArray();
+        var removed = Project.MidiBindings.RemoveAll(binding => ResolveMidiTarget(binding.Target) == target);
+        if (removed > 0) RecordMidiEdit("Remove MIDI mapping", before);
+        return removed;
+    }
+    public bool EditMidiBinding(MidiBinding expected,double minimum,double maximum,bool inverted,MidiEncoding? encoding=null)
     {
         if (PerformanceLocked) return false;
         var index = Project.MidiBindings.IndexOf(expected);
         if (index < 0 || !double.IsFinite(minimum) || !double.IsFinite(maximum) || minimum < 0 || maximum > 1 || minimum > maximum) return false;
-        var replacement = expected with { Minimum = minimum, Maximum = maximum, Inverted = inverted };
+        if (encoding is { } kind && !Enum.IsDefined(kind)) return false;
+        var replacement = expected with { Minimum = minimum, Maximum = maximum, Inverted = inverted, Encoding = encoding ?? expected.Encoding };
         if (replacement == expected) return true;
         var before = Project.MidiBindings.ToArray(); Project.MidiBindings[index] = replacement;
         RecordMidiEdit("Edit MIDI range",before); return true;
@@ -187,11 +251,14 @@ public sealed partial class MixerEngine
             ControlAction.StopLayer => $"{layer?.Name} · stop", ControlAction.PauseLayer => $"{layer?.Name} · pause",
             ControlAction.Tempo => "Tempo · 30–300 BPM", ControlAction.TapTempo => "Tap tempo", ControlAction.SyncBeat => "Sync beat 1",
             ControlAction.NextBank => "Next clip bank", ControlAction.PreviousBank => "Previous clip bank",
+            ControlAction.SelectedClipCuePoint => $"Selected clip · cue point {target.Slot + 1}",
             ControlAction.SelectedClipFourBeats => "Selected loop · 4 beats",
             ControlAction.SelectedClipEightBeats => "Selected loop · 8 beats",
             ControlAction.MuteLayer => $"{layer?.Name} · mute", ControlAction.SoloLayer => $"{layer?.Name} · solo",
             ControlAction.Autopilot => "Autopilot on/off", ControlAction.AutopilotNext => "Autopilot · next now",
-            ControlAction.CancelQueued => "Cancel queued starts", _ => target.Action.ToString()
+            ControlAction.CancelQueued => "Cancel queued starts", ControlAction.CrossfadeAuto => "Show · A/B fade by itself", ControlAction.StopAll => "Stop all",
+            ControlAction.CueGo => "Show · Go", ControlAction.CueNext => "Show · next cue", ControlAction.CuePrevious => "Show · previous cue",
+            _ => target.Action.ToString()
         };
     }
 }

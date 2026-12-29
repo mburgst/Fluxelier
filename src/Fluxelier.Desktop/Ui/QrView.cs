@@ -6,7 +6,7 @@ using Fluxelier.Core;
 namespace Fluxelier.Desktop;
 
 /// <summary>Draws a QR code with whole device pixels and the white border that cameras need.</summary>
-internal sealed class QrView : Control
+internal sealed class QrView : DrawnControl
 {
     private const int QuietZone = 4;
     private QrCode? _code;
@@ -17,7 +17,7 @@ internal sealed class QrView : Control
         set { _code = value; InvalidateVisual(); }
     }
 
-    public override void Render(DrawingContext context)
+    protected override void Draw(DrawingContext context)
     {
         if (_code is not { } code) return;
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;

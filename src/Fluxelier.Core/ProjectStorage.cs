@@ -97,6 +97,7 @@ public static class ProjectStorage
             throw new InvalidDataException($"Expected 1–{limits.MaxLayers} layers.");
         if (project.Layers.Any(l => l is null || l.Id == Guid.Empty) || project.Layers.Select(l => l.Id).Distinct().Count() != project.Layers.Count)
             throw new InvalidDataException("Invalid or duplicate layers.");
+        if (project.Version < 47) LeaveOutSchema47(project);
         if (!Enum.IsDefined(project.Resolution) || project.Version < 26 && project.Resolution == MediaResolution.UltraHD2160)
             throw new InvalidDataException("Unsupported media resolution.");
         if (!double.IsFinite(project.TempoBpm) || project.TempoBpm is < BeatClock.MinimumBpm or > BeatClock.MaximumBpm || !Enum.IsDefined(project.LaunchQuantization))
@@ -202,6 +203,7 @@ public static class ProjectStorage
                     throw new InvalidDataException("Proportional camera grip lengths require project schema 45.");
                 if (clip.Slide is { } slide && !slide.IsValid(clip.Kind)) throw new InvalidDataException("Invalid playlist slide.");
                 if (clip.TitleGraphic is { } title && !title.IsValidFor(clip)) throw new InvalidDataException("Invalid title generator.");
+                if (clip.Fill is { } fill && (!ColorFill.Supports(clip) || !fill.IsValid)) throw new InvalidDataException("Invalid color generator.");
                 if (project.Version < 16 && clip.Kind == SourceKind.LiveCapture)
                     throw new InvalidDataException("Live video inputs require project schema 16.");
                 if (project.Version < 23 && clip.Kind == SourceKind.Spout)
@@ -312,6 +314,30 @@ public static class ProjectStorage
         if (project.Version < 4) ResourceCatalog.Migrate(project);
         ResourceCatalog.Validate(project);
         project.Version = MixerProject.CurrentVersion;
+    }
+
+    /// <summary>Settings that older files cannot know. Stray values there must not change how an old set looks.</summary>
+    private static void LeaveOutSchema47(MixerProject project)
+    {
+        static TransitionStyle Known(TransitionStyle style) => style > TransitionStyle.Random ? TransitionStyle.Dissolve : style;
+        if (project.Show is { } show) show.Mix = CrossfadeSettings.Default;
+        for (var index = 0; index < (project.MidiBindings?.Count ?? 0); index++)
+            if (project.MidiBindings![index] is { } binding) project.MidiBindings[index] = binding with { Encoding = MidiEncoding.Absolute };
+        for (var index = 0; index < (project.Resources?.Count ?? 0); index++)
+            if (project.Resources![index] is { Proxy.FullSize: true } resource) project.Resources[index] = resource with { Proxy = resource.Proxy with { FullSize = false } };
+        if (project.Performance is { Drivers.IsDefault: false } performance)
+            performance.Drivers = [.. performance.Drivers.Where(driver => driver is null || driver.Clock <= ModulationClock.Seconds && driver.Wave <= ModulationWave.Drift)
+                .Select(driver => driver is null ? driver! : driver with { Band = SoundBand.Bass, Shape = null })];
+        foreach (var layer in project.Layers)
+        {
+            layer.TransitionStyle = Known(layer.TransitionStyle);
+            foreach (var clip in layer.Clips?.OfType<ClipDefinition>() ?? [])
+            {
+                clip.Fill = null;
+                if (clip.TitleGraphic is { } title) clip.TitleGraphic = new(title.Text, title.Subtitle, title.Seconds, title.Color, title.Alignment);
+                if (clip.CuePoints is { } points) clip.CuePoints = new ClipCuePoints(points.One, points.Two, points.Three, points.Four) is { IsEmpty: false } four ? four : null;
+            }
+        }
     }
 
     private static void ValidateEffects(List<EffectDefinition>? chain, HashSet<Guid> ids)

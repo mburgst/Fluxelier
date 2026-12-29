@@ -51,10 +51,10 @@ public sealed partial class NodeSession : IDisposable
         if (!Enum.IsDefined(command.Action) || !double.IsFinite(command.Value) || command.Value is < 0 or > 1)
             error = "Invalid command or value.";
         else if (command.Action is not (NodeAction.Status or NodeAction.CueCancel or NodeAction.ClockProbe or NodeAction.MediaTimeRelease) && command.Layout != Layout)
-            error = "Node layout changed. Review the refreshed state and try again.";
+            error = "The set was changed on the node. Look at it and try again.";
         else if (_engine.Project.Mode == SetMode.Presentation && command.Action is
             NodeAction.LaunchColumn or NodeAction.CuePrepare or NodeAction.CueCheck or NodeAction.CueGo or NodeAction.CueArm or NodeAction.CueCommit)
-            error = "Select a slide in the presentation feed.";
+            error = "This node plays feeds. Choose a slide instead.";
         else
         {
             var layer = command.Layer is { } id ? _engine.Find(id) : null;
@@ -77,7 +77,7 @@ public sealed partial class NodeSession : IDisposable
                 case NodeAction.CancelQueued: _engine.CancelQueuedLaunches(); break;
                 case NodeAction.LaunchColumn when command.Slot >= 0 && command.Slot < _engine.SlotCount:
                     if (_engine.Project.Layers.Any(l => !l.IgnoreColumnLaunch && l.Clips.ElementAtOrDefault(command.Slot)?.Kind.IsLiveInput() == true))
-                        error = "Column includes a local video input. Launch it on the node.";
+                        error = "The column holds a camera or another live input. Start it on the node.";
                     else _engine.LaunchColumn(command.Slot);
                     break;
                 case NodeAction.LayerOpacity when layer is not null:
@@ -85,15 +85,15 @@ public sealed partial class NodeSession : IDisposable
                 case NodeAction.StopLayer when layer is not null: _engine.Execute(new(ControlAction.StopLayer,layer.Id)); break;
                 case NodeAction.LaunchClip when layer is not null && command.Clip is { } clip:
                     var slot = layer.Clips.FindIndex(c => c?.Id == clip);
-                    if (slot < 0) error = "Clip no longer belongs to this layer.";
+                    if (slot < 0) error = "The clip is not in this layer any more.";
                     else if (_engine.Project.Mode == SetMode.Presentation)
                     {
-                        if (!_engine.StartPlaylist(layer.Id, clip)) error = "Select an image, video or GIF in this feed.";
+                        if (!_engine.StartPlaylist(layer.Id, clip)) error = "Choose an image, a video or a GIF of this feed.";
                     }
-                    else if (layer.Clips[slot]!.Kind.IsLiveInput()) error = "Launch this video input on the node.";
+                    else if (layer.Clips[slot]!.Kind.IsLiveInput()) error = "Start this live input on the node.";
                     else _engine.Execute(new(ControlAction.LaunchClip,layer.Id,slot));
                     break;
-                default: error = "Target is unavailable."; break;
+                default: error = "It is not there any more."; break;
             }
         }
         var snapshot=Snapshot();

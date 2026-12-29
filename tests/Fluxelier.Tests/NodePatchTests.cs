@@ -231,7 +231,7 @@ public sealed class NodePatchTests
         Assert.Equal(CheckSeverity.Error, missing.Severity);
         Assert.Contains(new ShowCheckAction(ShowCheckActionKind.RelinkResource, ResourceId: ids[4]), missing.Actions);
         Assert.Equal(issue.Actions[0], Assert.Single(missing.Actions, action => action.Kind == ShowCheckActionKind.RevealClip));
-        Assert.Contains(report.Items, i => i.Subject == "File 0 · 1 clip placement · 5 node patches");
+        Assert.Contains(report.Items, i => i.Subject == "File 0 · 1 clip · 5 node patches");
         Assert.Contains("Five files", engine.RemoveResources([ids[4]]).Error);
         Assert.True(engine.SetIgnoreColumnLaunch(b.Id, true));
         Assert.DoesNotContain((await Check()).Items, i => i.Subject.StartsWith("Column "));

@@ -128,10 +128,11 @@ public sealed partial class MainWindow
             return Left(Marker(group.Id)!);
         }
 
-        async Task<MatrixGroupsWindow> OpenEditor(Button button)
+        async Task<MatrixGroupsWindow> OpenEditor(Control opener)
         {
             await Task.Yield();
-            Click(button);
+            if (opener is Button button) Click(button);
+            else opener.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await Wait(() => OwnedWindows.OfType<MatrixGroupsWindow>().Any(window => window.IsVisible), "matrix group editor");
             return OwnedWindows.OfType<MatrixGroupsWindow>().Single(window => window.IsVisible);
         }

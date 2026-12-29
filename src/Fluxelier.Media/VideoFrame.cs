@@ -6,7 +6,7 @@ using System.Runtime.Intrinsics.X86;
 
 namespace Fluxelier.Media;
 
-/// <summary>Two reusable RGBA buffers with an optional RGB24 cache for file video.</summary>
+/// <summary>Two reusable buffers of pixels, or of a texture as the graphics card takes it, with an optional RGB24 cache for file video.</summary>
 public sealed class VideoFrame(int width, int height)
 {
     private const int Alpha128 = 0x8888;
@@ -26,6 +26,10 @@ public sealed class VideoFrame(int width, int height)
     public object SyncRoot { get; } = new();
     public int Width { get; private set; } = width;
     public int Height { get; private set; } = height;
+    /// <summary>What <see cref="Pixels"/> holds. Every publication can change it together with the size.</summary>
+    public FrameFormat Format { get; private set; }
+    /// <summary>Textures keep the size of their file. The renderer fits them into this canvas, as FFmpeg does with ordinary pixels.</summary>
+    public (int Width, int Height) Canvas { get; } = (width, height);
     // Frozen cue previews carry the original pixel dimensions in a reduced texture.
     public (int Width, int Height)? OriginalSize { get; init; }
     public byte[] Pixels { get; private set; } = new byte[width * height * 4];
@@ -59,7 +63,7 @@ public sealed class VideoFrame(int width, int height)
     public bool TryGetOpaqueRgb24(out byte[] pixels)
     {
         pixels = Array.Empty<byte>();
-        if (Version == 0 || !CanPack(Pixels)) return false;
+        if (Version == 0 || Format != FrameFormat.Rgba || !CanPack(Pixels)) return false;
         Volatile.Write(ref _packedRequestVersion, Version);
         if (_packedVersion != Version)
         {
@@ -78,12 +82,53 @@ public sealed class VideoFrame(int width, int height)
         return true;
     }
 
+    /// <summary>Call under SyncRoot. Copies the frame as ordinary pixels, whatever its format is.</summary>
+    public void CopyRgba(Span<byte> rgba) => HapCodec.ToRgba(Format, Pixels, Width, Height, rgba);
+
+    /// <summary>A copy for still previews, not larger than given. Null before the first publication.</summary>
+    public VideoFrame? Freeze(int maximumWidth, int maximumHeight)
+    {
+        lock (SyncRoot)
+        {
+            if (Version == 0) return null;
+            var picture = Pixels;
+            var (canvas, acrossScale, downScale) = ((Width, Height), 1d, 1d);
+            if (Format != FrameFormat.Rgba)
+            {
+                picture = new byte[Width * Height * 4];
+                CopyRgba(picture);
+                // The copy holds the whole canvas, like every other frame of ordinary pixels.
+                var aspect = (double)Width / Height * Canvas.Height / Canvas.Width;
+                (canvas, acrossScale, downScale) = (Canvas, Math.Max(1, 1 / aspect), Math.Max(1, aspect));
+            }
+            var scale = Math.Min(1, Math.Min((double)maximumWidth / canvas.Width, (double)maximumHeight / canvas.Height));
+            var (width, height) = (Math.Max(1, (int)(canvas.Width * scale)), Math.Max(1, (int)(canvas.Height * scale)));
+            var copy = new VideoFrame(width, height) { OriginalSize = OriginalSize ?? canvas };
+            for (var y = 0; y < height; y++)
+            {
+                var row = (int)Math.Floor((((y + .5) / height - .5) * downScale + .5) * Height);
+                if (row < 0 || row >= Height) continue;
+                for (var x = 0; x < width; x++)
+                {
+                    var column = (int)Math.Floor((((x + .5) / width - .5) * acrossScale + .5) * Width);
+                    if (column >= 0 && column < Width) picture.AsSpan((row * Width + column) * 4, 4).CopyTo(copy.Pixels.AsSpan((y * width + x) * 4, 4));
+                }
+            }
+            copy.Publish(copy.Pixels);
+            return copy;
+        }
+    }
+
     /// <summary>The serial file decoder owns completeFrame and the spare until publication.</summary>
-    internal byte[] PublishFileFrame(byte[] completeFrame, CancellationToken cancellation = default)
+    internal byte[] PublishFileFrame(byte[] completeFrame, CancellationToken cancellation = default) =>
+        PublishFileFrame(completeFrame, Width, Height, FrameFormat.Rgba, cancellation);
+
+    internal byte[] PublishFileFrame(byte[] completeFrame, int frameWidth, int frameHeight, FrameFormat format, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         var requested = Volatile.Read(ref _packedRequestVersion);
-        var prepare = requested >= 0 && Version - requested < PackingLeaseVersions && CanPack(completeFrame);
+        var prepare = requested >= 0 && Version - requested < PackingLeaseVersions && format == FrameFormat.Rgba &&
+            frameWidth == Width && frameHeight == Height && CanPack(completeFrame);
         var spare = prepare ? _spareRgb24 : null;
         var opaque = false;
         if (prepare)
@@ -105,6 +150,7 @@ public sealed class VideoFrame(int width, int height)
             cancellation.ThrowIfCancellationRequested();
             reusable = Pixels;
             Pixels = completeFrame;
+            (Width, Height, Format) = (frameWidth, frameHeight, format);
             var version = _version + 1;
             if (opaque)
             {
@@ -193,8 +239,7 @@ public sealed class VideoFrame(int width, int height)
         {
             var reusable = Pixels;
             Pixels = completeFrame;
-            Width = frameWidth;
-            Height = frameHeight;
+            (Width, Height, Format) = (frameWidth, frameHeight, FrameFormat.Rgba);
             PublishVersion(_version + 1, 0);
             return reusable;
         }

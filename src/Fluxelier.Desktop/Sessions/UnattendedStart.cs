@@ -25,7 +25,6 @@ public sealed partial class MainWindow
         if (_unattendedWindow is not null) { _unattendedWindow.Activate(); return; }
         var window = new UnattendedWindow(this, new StartupEntry());
         _unattendedWindow = window;
-        AttachBlackoutShortcut(window);
         window.Closed += (_, _) => _unattendedWindow = null;
         window.ShowTool(this);
     }

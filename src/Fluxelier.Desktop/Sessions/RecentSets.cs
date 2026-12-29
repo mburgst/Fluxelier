@@ -21,9 +21,7 @@ public sealed partial class MainWindow
     private Button OpenMenuButton()
     {
         RefreshOpenMenu();
-        var button = new Button { Content = "Open ▾", Flyout = _openMenu, VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(button, "Open a set or package, continue with a recent one or start a new set");
-        return button;
+        return Ui.BarMenu("Open ▾", IconKind.Folder, _openMenu, tip: "Open a set or package, continue with a recent one or start a new set");
     }
 
     private void RefreshOpenMenu()
@@ -104,7 +102,7 @@ public sealed partial class MainWindow
     {
         if (_fileDialogOpen || _confirmingClose || !CanEdit()) return false;
         if (!_importing) return true;
-        LibraryStatus("Finish or cancel the current media operation before opening a session.");
+        SetStatus("Finish or cancel the current media operation before opening a session.");
         return false;
     }
 }

@@ -26,13 +26,13 @@ public sealed partial class NodeSession
             t.Layer.ActiveClip is null && t.Range.Mode==ClipPlayMode.OnceClear);
     private void StartMediaTime(CueLaunchPlan plan,NodeCueRequest request,double origin)
     {
-        ReleaseMediaRun("Replaced by a new shared cue");
+        ReleaseMediaRun("Another cue took over.");
         var now=NodeTiming.Now(_clock); var timeline=new MediaTimeline(Math.Max(0,(now-origin)/1000),_clock);
         foreach(var target in plan.Clips)target.Layer.AttachMediaTime(timeline);
         _mediaRun=new(plan,request,timeline,plan.Clips.Select(t=>(t.Layer,t.Layer.PlaybackRevision)).ToArray());
         _mediaUpdated=_mediaTick=_mediaValidation=now; _mediaSample=Guid.Empty;
         MediaTimeStarted(plan,timeline);
-        _mediaState=new(request.Ticket,request.CueId,NodeMediaTimePhase.Tracking,timeline.Seconds,1,0,null,0,0,"Shared media time · running");
+        _mediaState=new(request.Ticket,request.CueId,NodeMediaTimePhase.Tracking,timeline.Seconds,1,0,null,0,0,"In step.");
     }
     private NodeMediaTimeCapability MediaTimeSnapshot()
     {
@@ -40,7 +40,7 @@ public sealed partial class NodeSession
             var age=Math.Max(0,NodeTiming.Now(_clock)-_mediaUpdated);
             _mediaState=new(run.Request.Ticket,run.Request.CueId,age>5000 ? NodeMediaTimePhase.Holdover : NodeMediaTimePhase.Tracking,
                 run.Clock.Seconds,run.Clock.Rate,run.Clock.ErrorSeconds,MediaTimeFrameError(run.Plan,run.Clock),age,run.Clock.Corrections,
-                age>5000 ? "Holdover · awaiting a fresh clock estimate" : "Shared media time · bounded drift correction");
+                age>5000 ? "Waits for a new clock comparison." : "In step.");
         }
         return new(_mediaState);
     }
@@ -48,33 +48,33 @@ public sealed partial class NodeSession
     {
         if(_mediaRun is not { } run)return;
         var now=NodeTiming.Now(_clock);
-        if(now<_mediaTick || now-_mediaUpdated>NodeTiming.MaximumAgeMs) { ReleaseMediaRun("Clock updates expired or clock changed · local playback continues"); return; }
+        if(now<_mediaTick || now-_mediaUpdated>NodeTiming.MaximumAgeMs) { ReleaseMediaRun("No clock comparison any more. It goes on by itself."); return; }
         _mediaTick=now;
-        if(run.Layers.All(l=>l.Layer.ActiveClip is null)) { ReleaseMediaRun("Cue completed · shared time released"); return; }
-        if(!MediaRunCurrent(run)) { ReleaseMediaRun("Playback or cue changed locally · shared time released"); return; }
+        if(run.Layers.All(l=>l.Layer.ActiveClip is null)) { ReleaseMediaRun("The cue is over."); return; }
+        if(!MediaRunCurrent(run)) { ReleaseMediaRun("Something changed on the node. It goes on by itself."); return; }
         if(now-_mediaValidation>=500) {
             _mediaValidation=now;
-            if(!MediaTimeSourcesCurrent(run.Plan,run.Clock))ReleaseMediaRun("Media source changed or decoder failed · local playback continues");
+            if(!MediaTimeSourcesCurrent(run.Plan,run.Clock))ReleaseMediaRun("A clip of the cue failed or changed. It goes on by itself.");
         }
     }
     private string? ApplyMediaTime(NodeCommand command)
     {
         if(command.MediaTime is not { Version:1 } request || request.Ticket==Guid.Empty || request.CueId==Guid.Empty)return "Invalid media-time request.";
         AdvanceMediaTime();
-        if(_mediaRun is not { } run || run.Request.Ticket!=request.Ticket || run.Request.CueId!=request.CueId)return "Shared media run is no longer current. No automatic reattachment.";
-        if(command.Action==NodeAction.MediaTimeRelease) { ReleaseMediaRun("Shared time released · local playback continues"); return null; }
+        if(_mediaRun is not { } run || run.Request.Ticket!=request.Ticket || run.Request.CueId!=request.CueId)return "The node does not keep step any more.";
+        if(command.Action==NodeAction.MediaTimeRelease) { ReleaseMediaRun("It goes on by itself."); return null; }
         var now=NodeTiming.Now(_clock);
         if(request.SampleId==Guid.Empty || request.SampleId==_mediaSample || !_clockSamples.TryGetValue(request.SampleId,out var sampled) ||
             now<sampled || now-sampled>NodeTiming.MaximumAgeMs || !NodeTiming.ValidTime(request.OriginMs) || request.OriginMs>now ||
-            !double.IsFinite(request.UncertaintyMs) || request.UncertaintyMs is <1 or >NodeTiming.MaximumUncertaintyMs)return "Clock sample or uncertainty is invalid. Existing media time is unchanged.";
-        if(!MediaTimeSourcesCurrent(run.Plan,run.Clock)) { ReleaseMediaRun("Media changed · shared time released"); return "Media source is no longer current."; }
-        if(!run.Clock.Correct((now-request.OriginMs)/1000)) { ReleaseMediaRun("Phase correction exceeds 500 ms · local playback continues"); return "Correction too large; explicit new cue preparation required."; }
+            !double.IsFinite(request.UncertaintyMs) || request.UncertaintyMs is <1 or >NodeTiming.MaximumUncertaintyMs)return "The clock comparison was not good enough.";
+        if(!MediaTimeSourcesCurrent(run.Plan,run.Clock)) { ReleaseMediaRun("A clip changed. It goes on by itself."); return "A clip of the cue changed."; }
+        if(!run.Clock.Correct((now-request.OriginMs)/1000)) { ReleaseMediaRun("It was more than half a second off. It goes on by itself."); return "It is more than half a second off. Prepare the cue again."; }
         _clockSamples.Remove(request.SampleId); _mediaSample=request.SampleId; _mediaUpdated=now; return null;
     }
     private void ObserveMediaTimeChange(ChangeKind kind)
     {
         if(_mediaRun is { } run && (kind is ChangeKind.Playback or ChangeKind.Structure || !MediaRunCurrent(run)))
-            ReleaseMediaRun("Playback changed locally · shared time released");
+            ReleaseMediaRun("Something changed on the node. It goes on by itself.");
     }
     private void ReleaseMediaRun(string reason)
     {

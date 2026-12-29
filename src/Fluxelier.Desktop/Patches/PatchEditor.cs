@@ -41,7 +41,6 @@ public sealed partial class MainWindow
                 SelectPlaced(layerId, target, placed.ClipIds);
                 return null;
             });
-        AttachBlackoutShortcut(window);
         _patchEditorOpen = true;
         try
         {
@@ -55,7 +54,7 @@ public sealed partial class MainWindow
     private bool TryLaunchPatchShortcut(KeyEventArgs args)
     {
         if (IsPresentationSet || _directGroupKind is not null || args.KeyModifiers != KeyModifiers.Alt ||
-            args.Key is < Key.D1 or > Key.D8 || FocusManager?.GetFocusedElement() is TextBox or ComboBox or NumericUpDown)
+            args.Key is < Key.D1 or > Key.D8 || TakesText(FocusManager?.GetFocusedElement()))
             return false;
         var shortcut = args.Key - Key.D0;
         foreach (var layer in _engine.Project.Layers)

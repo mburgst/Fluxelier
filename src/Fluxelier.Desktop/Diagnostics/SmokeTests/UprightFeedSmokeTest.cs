@@ -69,11 +69,11 @@ public sealed partial class MainWindow
 
         OpenPlaylists(feed.Clips[0]!.Id);
         var playlists = _playlistsWindow!;
+        playlists.Pages.SelectedIndex = 1;
         await Task.Delay(300);
         async Task Choose(FeedScreen screen)
         {
             playlists.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "FeedScreen").SelectedIndex = (int)screen;
-            SmokeClick(SmokeButton(playlists, "Apply feed defaults"));
             await Wait(() => _media.FrameFor(feed.Id) is { Version: > 0, Width: 360, Height: 640 }, "the upright picture");
         }
         await Choose(FeedScreen.Portrait);

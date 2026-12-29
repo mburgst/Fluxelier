@@ -4,9 +4,9 @@ public static class ClipPresentation
 {
     public static string ResourceUsage(int clips, int patches)
     {
-        var direct = clips == 1 ? "1 clip placement" : $"{clips} clip placements";
+        var direct = clips == 1 ? "1 clip" : $"{clips} clips";
         var nested = patches == 1 ? "1 node patch" : $"{patches} node patches";
-        if (clips == 0) return patches == 0 ? "library only" : nested;
+        if (clips == 0) return patches == 0 ? "not in use" : nested;
         return patches == 0 ? direct : $"{direct} · {nested}";
     }
 
@@ -24,7 +24,12 @@ public static class ClipPresentation
         return clip.Kind switch
         {
             SourceKind.Image => "IMAGE", SourceKind.Video => "VIDEO", SourceKind.Gif => "GIF",
-            SourceKind.Shader => "SHADER", _ => "GENERATOR"
+            SourceKind.Shader => "SHADER",
+            _ when GeneratorCatalog.DrawnBy(clip) is not null => "ISF",
+            _ when GeneratorCatalog.IsTitle(clip.Source) => "TEXT",
+            _ when ColorFill.Supports(clip) => "COLOR",
+            _ when GeneratorCatalog.IsAdjustment(clip) => "ADJUST",
+            _ => "GENERATOR"
         };
     }
     private static bool IsHost(string host, string expected) => host.Equals(expected, StringComparison.OrdinalIgnoreCase) || host.EndsWith("."+expected, StringComparison.OrdinalIgnoreCase);

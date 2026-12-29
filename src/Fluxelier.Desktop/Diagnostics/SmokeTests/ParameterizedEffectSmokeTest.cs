@@ -75,15 +75,14 @@ public sealed partial class MainWindow
 
         _engine.ReplaceEffects(address,[]); Select(front.Id,0,true); chroma = _engine.AddEffect(address,EffectKind.ChromaKey)!;
         _inspector.SelectedIndex = 1; _effectRack.SelectScope(EffectScope.Layer); await Task.Delay(80);
-        _effectRack.GetVisualDescendants().OfType<Expander>().Single(e => (e.Header as string)?.StartsWith("Parameters") == true).IsExpanded = true;
+        _effectRack.Expand(chroma.Id);
         await Task.Delay(30);
         var slider = _effectRack.GetVisualDescendants().OfType<Slider>().Single(s => AutomationProperties.GetName(s)=="Chroma key / Softness");
         var revision = front.PlaybackRevision; _dirty = false; slider.Value = .23;
         Check(chroma.Parameter("softness")==.23 && _dirty && front.PlaybackRevision == revision,"Named effect slider edits selected stage without retrigger");
         _engine.Undo(); Check(chroma.Parameter("softness")==.08,"Named effect UI edit supports Undo");
-        // Learn is routed through the real button and existing pickup path.
-        var learn = slider.GetVisualParent()!.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Learn");
-        learn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        // Learn is routed through the real menu and existing pickup path.
+        ChooseParameterCommand("Chroma key / Softness", "Learn MIDI or key");
         Check(_learnTarget?.ParameterKey=="softness" && _learnTarget.EffectId==chroma.Id,"Named parameter Learn carries stable effect and parameter IDs");
         _learnTarget = null;
         SetStatus("Chroma key · RGB color, tolerance and soft edges");
@@ -125,7 +124,7 @@ public sealed partial class MainWindow
         Button MappingAction(string label) => mappings.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label);
         string? StatusFor(MidiMessage message) => ((StackPanel)list.Items.Cast<ListBoxItem>().Single(row =>
             ((MidiBinding)row.Tag!).Number == message.Number).Content!).Children.OfType<TextBlock>().Last().Text;
-        Check(!MappingAction("Apply range").IsEnabled && !MappingAction("Remove selected").IsEnabled &&
+        Check(!mappings.From.IsEffectivelyEnabled && !mappings.Knob.IsEffectivelyEnabled && !MappingAction("Remove").IsEnabled &&
             StatusFor(knob) == "MIDI waiting for pickup" && StatusFor(restricted) == "MIDI outside range",
             "The filtered list displays independent pickup states and honours the edit lock");
         HandleMidi(knob with { Value = 10 });

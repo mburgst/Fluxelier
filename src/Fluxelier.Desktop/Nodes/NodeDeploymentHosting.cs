@@ -22,7 +22,7 @@ public sealed partial class MainWindow
             return new(ready.Project,ready.SessionPath,ready.Files,ready.Bytes);
         },async (ready,command,token)=> {
             // A locally edited/deleted cache file invalidates readiness; never silently use a new source version.
-            if(stamps.Any(s=> { var info=new FileInfo(s.Path); return !info.Exists || info.Length!=s.Length || info.LastWriteTimeUtc!=s.Modified; }))return "Staged media changed locally. Discard and transfer again.";
+            if(stamps.Any(s=> { var info=new FileInfo(s.Path); return !info.Exists || info.Length!=s.Length || info.LastWriteTimeUtc!=s.Modified; }))return "A file of the set was changed on this node. Discard it and send it again.";
             return await ActivateNodeDeployment(session,ready,command,token);
         });
     }
@@ -30,11 +30,11 @@ public sealed partial class MainWindow
     {
         MixerProject? original=null,backup=null; string? reason=null; long editRevision=0;
         string? Validate() {
-            if(_closing || !ReferenceEquals(_nodeSession,session) || !AllowNodeDeployment)return "Node deployment is disabled or hosting stopped.";
+            if(_closing || !ReferenceEquals(_nodeSession,session) || !AllowNodeDeployment)return "This node does not take sets any more.";
             if(_engine.PerformanceLocked)return MixerEngine.PerformanceLockMessage;
-            if(_importing || _fileDialogOpen || _confirmingClose || _recoveryDialog)return "Node has an active local edit/import dialog. Finish it before activation.";
-            if(command.Layout!=session.Layout || command.Deployment!.ExpectedRevision!=session.Revision)return "Node changed since review. Refresh and explicitly activate again.";
-            if(command.Deployment!.Profile is { } id && (!ready.Project.Outputs.Enabled || !ready.Project.Outputs.Profiles.Any(p=>p.Id==id)))return "Selected output profile is missing from the staged set.";
+            if(_importing || _fileDialogOpen || _confirmingClose || _recoveryDialog)return "A dialog is open on the node. Close it there first.";
+            if(command.Layout!=session.Layout || command.Deployment!.ExpectedRevision!=session.Revision)return "The node changed in the meantime. Look at it and open the set again.";
+            if(command.Deployment!.Profile is { } id && (!ready.Project.Outputs.Enabled || !ready.Project.Outputs.Profiles.Any(p=>p.Id==id)))return "The chosen output is not in this set.";
             return null;
         }
         await Dispatcher.UIThread.InvokeAsync(()=> {
@@ -49,8 +49,8 @@ public sealed partial class MainWindow
         await ProjectStorage.SaveAsync(path,backup!); token.ThrowIfCancellationRequested();
         return await Dispatcher.UIThread.InvokeAsync(()=> {
             token.ThrowIfCancellationRequested(); if(Validate() is { } error)return error;
-            if(editRevision!=_engine.PerformanceLockRevision)return "Performance lock changed. Review again before activation.";
-            if(!ReferenceEquals(original,_engine.Project))return "Local project changed. Review again before activation.";
+            if(editRevision!=_engine.PerformanceLockRevision)return "The node changed in the meantime. Look at it and open the set again.";
+            if(!ReferenceEquals(original,_engine.Project))return "The node changed in the meantime. Look at it and open the set again.";
             // All media is already immutable and validated. No await between final validation and commit.
             _engine.Load(ready.Project, command.Deployment!.PlaylistFeed); _learnTarget=null; _cutClips=null; _projectPath=null; _dirty=false;
             LastDeploymentBackup=path;

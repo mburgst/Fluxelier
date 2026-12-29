@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
@@ -288,19 +289,60 @@ public sealed partial class MainWindow
         Select(menu.Id, 0, false);
         Click(_showOrPlaylists);
         var playlists = _playlistsWindow!;
-        Named<NumericUpDown>(playlists,"FeedStillSeconds").Value = 2.5m;
+        await Task.Delay(100);
+        playlists.Pages.SelectedIndex = 1;
+        await Task.Delay(100);
+        _engine.ClearHistory();
+        var still = Named<NumericUpDown>(playlists,"FeedStillSeconds");
+        still.Value = 1m;
+        still.Value = 2.5m;
+        Check(menu.Playlist.StillSeconds == PlaylistSettings.Default.StillSeconds, "A typed number waits until it is complete");
+        await Wait(() => menu.Playlist.StillSeconds == 2.5, "the number of the feed");
+        Check(_engine.UndoCount == 1, "It becomes one step");
         Named<ComboBox>(playlists,"FeedTransition").SelectedItem = "Push";
-        Click(FindButton(playlists,"Apply feed defaults"));
+        Check(menu.Playlist.Transition == TransitionStyle.Push, "A choice counts at once");
+        playlists.Pages.SelectedIndex = 0;
+        await Task.Delay(100);
         Named<ComboBox>(playlists,"SlideTransition").SelectedItem = "Soft wipe";
         Named<ComboBox>(playlists,"SlideAdvance").SelectedIndex = (int)PlaylistAdvance.Timed;
         Named<NumericUpDown>(playlists,"SlideSeconds").Value = 4m;
-        Click(FindButton(playlists,"Apply slide settings"));
+        playlists.Flush();
         Check(menu.Playlist.StillSeconds == 2.5 && menu.Playlist.Transition == TransitionStyle.Push &&
             menu.Clips[0]!.Slide == new PlaylistItemSettings(PlaylistAdvance.Timed, 4, TransitionStyle.Wipe),
             "Playlist editor applies feed defaults and overrides to the selected slide");
-        Click(FindButton(playlists,"Play from start"));
+        var order = menu.Clips.OfType<ClipDefinition>().Select(clip => clip.Name).ToArray();
+        Click(FindButton(playlists,"↓"));
+        Check(menu.Clips.OfType<ClipDefinition>().Select(clip => clip.Name).SequenceEqual(order.Reverse()) && menu.Clips[0] is not null && menu.Clips[1] is not null, "A slide moves down in the list and in the matrix");
+        playlists.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Z, KeyModifiers = KeyModifiers.Control });
+        Check(menu.Clips.OfType<ClipDefinition>().Select(clip => clip.Name).SequenceEqual(order), "Ctrl+Z works in the playlist window, too");
+        _engine.SetPlaylistDefaults(schedule.Id, schedule.Playlist with { Schedule = new(Start: new(12, 0), End: new(14, 0)) });
+        var edits = _engine.UndoCount;
+        Click(FindButton(playlists, "Check time…"));
+        var preview = playlists.SchedulePreview!;
+        try
+        {
+            (preview.Width, preview.Height) = (440, 380);
+            await Wait(() => preview.GetVisualDescendants().OfType<ListBox>().Any(), "schedule preview layout");
+            var results = Named<ListBox>(preview, "ScheduleResults");
+            var hour = Named<TextBox>(preview, "ScheduleTime");
+            Named<TextBox>(preview, "ScheduleDate").Text = "2027-03-05";
+            hour.Text = "11:00";
+            bool Shows(string text) => results.Items.Cast<object>().Any(row => row.ToString()!.Contains(text, StringComparison.Ordinal));
+            await Wait(() => Shows("Schedule · No eligible slides") && Shows("Fri 5 Mar 2027, 12:00"), "the next joint opening");
+            hour.Text = "25:00";
+            await Wait(() => results.ItemCount == 0, "an invalid time clears stale results");
+            hour.Text = "12:00";
+            await Wait(() => Shows("Schedule · 2 of 2 eligible"), "both slides are eligible");
+            await Capture(preview, Path.Combine(directory, "schedule-preview.png"));
+            Check(_engine.UndoCount == edits && menu.ActiveClip is null && schedule.ActiveClip is null &&
+                FitsIn(FindButton(preview, "Now"), preview) && FitsIn(FindButton(preview, "Close"), preview),
+                "The compact schedule preview checks a local time without edits or playback");
+        }
+        finally { preview.Close(); }
+        await Wait(() => playlists.VisiblePosters.All(clip => _thumbnails.Get(clip.Id) is not null), "pictures of the slides");
+        Click(FindButton(playlists,"Play"));
         await Wait(() => menu.ActiveClip is not null, "local playlist start");
-        Click(FindButton(playlists,"Open feed output"));
+        Click(FindButton(playlists,"Open its screen"));
         Check(_outputSurface!.ActivePlaylistFeed == menu.Id && (await _outputSurface.ProbeAsync()).Red > 240,
             "Playlists opens the selected feed in the real output window");
         const string screen = "presentation-playlists.png";
@@ -317,25 +359,26 @@ public sealed partial class MainWindow
         var nodes = _nodesWindow!;
         try
         {
-            nodes.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText?.StartsWith("Paste a vmix://") == true).Text =
-                _nodeServer!.Invitation("127.0.0.1").ToString();
-            Click(FindButton(nodes,"Connect"));
-            await Wait(() => nodes.GetVisualDescendants().OfType<Button>().Any(b => Equals(b.Content,"Disconnect")), "paired loopback node");
-            await nodes.DeploySelected();
-            var activate = FindButton(nodes,"Activate staged set");
-            Check(nodes.ReadyDeployments == 1 && !activate.IsEnabled, "Presentation deployment requires an explicit feed choice");
+            var card = await PairNode(nodes);
+            nodes.Open(NodesPage.SendSet);
+            await Task.Delay(50);
+            await nodes.SendSet();
+            var activate = FindButton(nodes,"Open on this node");
+            Check(nodes.ReadySets == 1 && !activate.IsEnabled, "Presentation deployment requires an explicit feed choice");
             Named<ComboBox>(nodes,"DeploymentFeed").SelectedIndex = 1;
             Click(activate);
-            await Wait(() => nodes.ReadyDeployments == 0 && _engine.AssignedPlaylistFeed == schedule.Id, "schedule feed activated");
+            await Wait(() => nodes.ReadySets == 0 && _engine.AssignedPlaylistFeed == schedule.Id, "schedule feed activated");
             Check(_engine.Project.Layers.All(l => l.ActiveClip is null) && _outputSurface.ActivePlaylistFeed == schedule.Id,
                 "Node activation pins the assigned feed and opens the staged set stopped");
-            Click(FindButton(nodes,"Play from slide"));
+            nodes.Open(NodesPage.Play);
+            await Task.Delay(50);
+            Click(SmokeButton(card,"Play"));
             await Wait(() => _engine.Find(schedule.Id)?.ActiveClip?.Name == "Blue", "remote feed playing");
             Check((await _outputSurface.ProbeAsync()).Blue > 240 && _engine.Find(menu.Id)?.ActiveClip is null,
                 "Remote Play renders the assigned slide without starting another feed");
-            Click(FindButton(nodes,"Disconnect"));
+            SmokeClick(SmokeCommand(card.Commands(),"Disconnect"));
             await Wait(() => _engine.Find(schedule.Id)?.ActiveClip?.Name == "Green", "autonomous advance after disconnect");
-            Check(!_nodeServer.ControllerConnected && (await _outputSurface.ProbeAsync()).Green > 240,
+            Check(!_nodeServer!.ControllerConnected && (await _outputSurface.ProbeAsync()).Green > 240,
                 "Assigned feed advances locally after the controller disconnects");
         }
         finally

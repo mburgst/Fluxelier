@@ -9,7 +9,7 @@ public sealed partial class MixerEngine
     public CueLaunchPlan? PreparedCue { get; private set; }
     private (CueLaunchPlan Plan,double Beat)? _pendingCue;
     public bool CueQueued=>_pendingCue is not null || _loopExit is not null;
-    public const string CueHint = "Select a cue, Prepare, then Go.";
+    public const string CueHint = "Select a cue, Prepare, then Go.", CueCancelled = "Cancelled. Nothing starts.";
     public string CueStatus { get; private set; }=CueHint;
     // The host checks its bounded media pool on the control owner; Core never decodes media.
     public Func<CueLaunchPlan,bool>? CueReady { get; set; }
@@ -145,7 +145,7 @@ public sealed partial class MixerEngine
     }
     public void CancelCue()
     {
-        _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; CueStatus="Cue preparation / follow cancelled."; Changed?.Invoke(ChangeKind.Preparation);
+        _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; CueStatus=CueCancelled; Changed?.Invoke(ChangeKind.Preparation);
     }
     private bool CommitCue(CueLaunchPlan plan)
     {
@@ -182,6 +182,7 @@ public sealed partial class MixerEngine
     }
     public void AdvanceShow()
     {
+        AdvanceCrossfade();
         if(_pendingCue is { } pending && Transport.Position+1e-9>=pending.Beat)CommitCue(pending.Plan);
         AdvanceLoopExit();
         var seconds=Transport.ReadTime().Seconds; var ended=false;
@@ -204,7 +205,7 @@ public sealed partial class MixerEngine
     }
     private void ResetShow()
     {
-        _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; SelectedCueId=null; CurrentCueId=null; CueStatus=CueHint;
+        _crossfade=null; _follow=null; _pendingCue=null; _loopExit=null; PreparedCue=null; SelectedCueId=null; CurrentCueId=null; CueStatus=CueHint;
         foreach(var layer in Project.Layers)layer.Transition=null;
     }
 }

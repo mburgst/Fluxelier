@@ -28,9 +28,9 @@ public sealed partial class MainWindow
         var seed = new MixerEngine(); seed.SeedDemo(); _engine.Load(seed.Project);
         var layer = _engine.Project.Layers[0]; var active = layer.ActiveClip!;
         _engine.Execute(new(ControlAction.PauseLayer,layer.Id));
-        OpenLibrary(); var library = _libraryWindow!;
-        Click(library,"Shadertoy…"); await Task.Delay(40);
-        var dialog = library.OwnedWindows.OfType<ShadertoyImportWindow>().Single();
+        OpenSetSources();
+        SmokeClick(SmokeCommand(SetCommands(),"Add from Shadertoy…")); await Task.Delay(40);
+        var dialog = OwnedWindows.OfType<ShadertoyImportWindow>().Single();
         Check(dialog.Mode.SelectedIndex == 0 && dialog.Source.IsEffectivelyVisible && dialog.Common.IsEffectivelyVisible && !dialog.Key.IsEffectivelyVisible,
             "Shadertoy opens with separate Image and Common fields and no API key requirement");
         var initialSize = dialog.Bounds.Size;
@@ -64,19 +64,19 @@ public sealed partial class MainWindow
         using (var transfer = new DataTransfer())
         {
             transfer.Add(DataTransferItem.CreateText(link));
-            var over = new DragEventArgs(DragDrop.DragOverEvent,transfer,library,new Point(30,30),KeyModifiers.None); library.RaiseEvent(over);
-            Check(over.DragEffects == DragDropEffects.Copy,"Shadertoy link drag offers Copy into library");
-            library.RaiseEvent(new DragEventArgs(DragDrop.DropEvent,transfer,library,new Point(30,30),KeyModifiers.None));
-            await Task.Delay(40); dialog = library.OwnedWindows.OfType<ShadertoyImportWindow>().Single();
+            var over = new DragEventArgs(DragDrop.DragOverEvent,transfer,_browser,new Point(30,30),KeyModifiers.None); _browser.RaiseEvent(over);
+            Check(over.DragEffects == DragDropEffects.Copy,"Shadertoy link drag can be dropped onto the sources of the set");
+            _browser.RaiseEvent(new DragEventArgs(DragDrop.DropEvent,transfer,_browser,new Point(30,30),KeyModifiers.None));
+            await Task.Delay(40); dialog = OwnedWindows.OfType<ShadertoyImportWindow>().Single();
             Check(dialog.Link.Text == link,"Shadertoy link drop prefills source URL"); Click(dialog,"Cancel"); await Task.Delay(40);
         }
         var manualDialog = new ShadertoyImportWindow("Offline dialog check",link);
-        var submission = manualDialog.ShowDialog<ShadertoyImportOptions?>(library); await Task.Delay(40);
+        var submission = manualDialog.ShowDialog<ShadertoyImportOptions?>(this); await Task.Delay(40);
         manualDialog.Source.Text = code; manualDialog.Common.Text = common; manualDialog.Key.Text = "unused-test-key";
         Click(manualDialog,"Import shader"); var manualRequest = await submission;
         Check(manualRequest is not null && manualRequest.ApiKey == "" && manualRequest.SourceText == code && manualRequest.CommonSource == common && manualRequest.Url == link,
             "Manual shader dialog preserves separate passes and origin without forwarding an API key");
-        await VerifyShadertoyChromeCopy(library, link, code, common, Click, Check);
+        await VerifyShadertoyChromeCopy(this, link, code, common, Click, Check);
         var provider = new ShadertoyFixture(common,code);
         var cache = Path.Combine(directory,"shadertoy-ui-cache-"+Guid.NewGuid().ToString("N"));
         var importer = new ShadertoyImporter(provider,cache);
@@ -92,7 +92,7 @@ public sealed partial class MainWindow
         Check(provider.Fetches == 1 && _engine.Project.Resources.Count == 9 && ReferenceEquals(layer.ActiveClip,active),
             "Shadertoy Image and Common import to library without auto launch");
         var cachedDialog = new ShadertoyImportWindow("Cached dialog check", "https://shadertoy.com/embed/Xx1234?gui=true", importer.HasLocalCopyAsync);
-        var cachedSubmission = cachedDialog.ShowDialog<ShadertoyImportOptions?>(library);
+        var cachedSubmission = cachedDialog.ShowDialog<ShadertoyImportOptions?>(this);
         for (var i = 0; i < 100 && cachedDialog.LocalCopyStatus.Text?.StartsWith("Local copy found",StringComparison.Ordinal) != true; i++)
             await Task.Delay(30);
         Check(cachedDialog.Mode.SelectedIndex == 0 && cachedDialog.LocalCopyStatus.IsEffectivelyVisible &&
@@ -110,7 +110,7 @@ public sealed partial class MainWindow
         Check(_thumbnails.Get(clip.Id) is not null,"Imported Shadertoy tile has a GPU source preview");
         var poster = await _preview.CaptureThumbnailAsync(clip,CancellationToken.None);
         Check(poster.Rgba.Where((_,i) => i%4 == 3).Any(a => a is > 150 and < 220),"Shadertoy thumbnail preserves shader alpha");
-        library.SetSearch("Original shader fixture"); await Task.Delay(80); Capture(library,"shadertoy-library.png");
+        _browser.Select([resource.Id]); await Task.Delay(80); Capture(this,"shadertoy-library.png");
         RestoreEdit(false); Check(ReferenceEquals(layer.Clips[0],active) && File.Exists(resource.Source),"Undo shader placement keeps local source for redo");
         RestoreEdit(true); _engine.StopAll(); _engine.Execute(new(ControlAction.LaunchClip,layer.Id));
         Check(await _preview.ProbeBrightnessAsync() > 10 && await _outputSurface!.ProbeBrightnessAsync() > 10 &&
@@ -124,7 +124,7 @@ public sealed partial class MainWindow
         await ImportShadertoy(_engine.Project,full.Id,0,new("https://www.shadertoy.com/view/Xx5678"),importer);
         Check(provider.Fetches == 1 && before == _engine.UndoCount && full.Clips.Count == 64,
             "Full layer rejects Shadertoy before fetch with no spill or history mutation");
-        library.Close(); checks["Shadertoy import screenshots"] = new[] { "shadertoy-import.png","shadertoy-source.png","shadertoy-library.png" };
+        checks["Shadertoy import screenshots"] = new[] { "shadertoy-import.png","shadertoy-source.png","shadertoy-library.png" };
     }
 
     private static async Task VerifyShadertoyChromeCopy(Window owner, string link, string image, string common,

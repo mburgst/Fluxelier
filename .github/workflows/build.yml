@@ -68,6 +68,16 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           ./scripts/Verify.ps1 -GpuOnly
+      - name: Keep the generated media and playlist examples
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: interface-examples
+          retention-days: 3
+          path: |
+            artifacts/media-library.png
+            artifacts/presentation-playlists.png
+            artifacts/schedule-preview.png
       - name: Keep the report of a failed run
         if: failure()
         uses: actions/upload-artifact@v7

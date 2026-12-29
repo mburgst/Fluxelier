@@ -5,14 +5,27 @@ namespace Fluxelier.Core;
 public sealed partial class MixerEngine
 {
     private ImmutableHashSet<ControlTarget> _availablePerformanceTargets=[];
+    // The layer whose running clip moves a driver with the clip clock.
+    private ImmutableDictionary<ControlTarget,LayerState> _clipDrivers=ImmutableDictionary<ControlTarget,LayerState>.Empty;
+    /// <summary>The host reads how far the running clip of a layer is, from 0 to 1. Null without a known length.</summary>
+    public Func<LayerState,double?>? ReadClipPlace { get; set; }
+    private volatile SoundLevels? _sound;
+    /// <summary>Levels of the sound input, or null while nothing is heard. Drivers then leave the manual value in place.</summary>
+    public void SetSoundLevels(SoundLevels? levels)=>_sound=levels;
+    public bool HearsSound=>_sound is not null;
     private void RefreshPerformanceBindings(ChangeKind kind)
     {
         if(kind is not (ChangeKind.Structure or ChangeKind.Effects or ChangeKind.Performance))return;
         // Build on the control owner; render callbacks only read this immutable lookup.
         _availablePerformanceTargets=Project.Performance.Macros.SelectMany(m=>m.Bindings.Select(b=>b.Target)).Concat(Project.Performance.Drivers.Select(d=>d.Target))
             .Where(t=>PerformanceTargets.Available(Project,t)).ToImmutableHashSet();
+        _clipDrivers=Project.Performance.Drivers.Where(d=>d.Clock==ModulationClock.Clip).Select(d=>(d.Target,Layer:LayerOf(d.Target)))
+            .Where(entry=>entry.Layer is not null).ToImmutableDictionary(entry=>entry.Target,entry=>entry.Layer!);
         ValidateLookMorph();
     }
+    /// <summary>The layer that a parameter belongs to. Master and the A/B groups have none.</summary>
+    public LayerState? LayerOf(ControlTarget target)=>target.Action==ControlAction.LayerOpacity ? Find(target.LayerId ?? Guid.Empty) :
+        target.EffectId is { } id ? Project.Layers.FirstOrDefault(layer=>layer.Effects.Any(e=>e.Id==id) || layer.Clips.Any(clip=>clip?.Effects.Any(e=>e.Id==id)==true)) : null;
     public bool IsBoundTargetAvailable(ControlTarget target)=>_availablePerformanceTargets.Contains(PerformanceTargets.Canonical(target));
     public PerformanceMacro? FindMacro(Guid id)=>Project.Performance.Macros.FirstOrDefault(m=>m.Id==id);
     public bool IsManual(ControlTarget target)=>Project.Performance.ManualOverrides.Contains(PerformanceTargets.Canonical(target));
@@ -60,7 +73,8 @@ public sealed partial class MixerEngine
             target.MacroId is { } input && _macroInputs.ContainsKey(input) ? "Audio input" : "Manual";
         var macro=Project.Performance.Macros.FirstOrDefault(m=>m.Bindings.Any(b=>b.Target==target));
         var lfo=Project.Performance.Drivers.FirstOrDefault(d=>d.Target==target);
-        var owner=macro?.Name ?? (lfo is not null ? "LFO · "+lfo.Wave : null);
+        var owner=macro?.Name ?? (lfo is null ? null : lfo.Clock switch {
+            ModulationClock.Sound=>"Sound · "+lfo.Band, ModulationClock.Clip=>"Clip position · "+lfo.Wave, _=>"LFO · "+lfo.Wave });
         return owner is null ? "Manual" : IsManual(target) ? "Manual takeover · "+owner : macro?.Enabled==false || lfo?.Enabled==false ? "Driver off · "+owner : owner;
     }
     public bool ConfigureMacro(Guid id,string name,bool enabled)
@@ -94,6 +108,9 @@ public sealed partial class MixerEngine
             ReferenceEquals(PerformanceTargets.Identity(_project,Target),_identity) && _engine.DriverFor(Target)==_original;
         public bool Apply(Guid? macroId,ParameterDriver? lfo,double from,double to)=>IsCurrent && _engine.AssignDriver(Target,macroId,lfo,from,to);
     }
+    /// <summary>What moves a parameter now: a macro with its range, a driver of its own or nothing.</summary>
+    public (Guid? MacroId,MacroBinding? Binding,ParameterDriver? Driver) ReadDriver(ControlTarget target)
+    { var choice=DriverFor(PerformanceTargets.Canonical(target)); return(choice.MacroId,choice.Binding,choice.Lfo); }
     private DriverChoice DriverFor(ControlTarget t)
     {
         var macro=Project.Performance.Macros.FirstOrDefault(m=>m.Bindings.Any(b=>b.Target==t));
@@ -106,7 +123,8 @@ public sealed partial class MixerEngine
         p.Drivers=p.Drivers.Where(d=>d.Target!=t).ToImmutableArray(); if(choice.Lfo is { } lfo)p.Drivers=p.Drivers.Add(lfo);
         SetManualFlag(t,choice.Manual); ResetMidiInput(); Changed?.Invoke(ChangeKind.Performance);
     }
-    public bool AssignDriver(ControlTarget target,Guid? macroId=null,ParameterDriver? lfo=null,double from=0,double to=1)
+    /// <param name="mergeKey">Edits with the same key that follow each other quickly become one undo step.</param>
+    public bool AssignDriver(ControlTarget target,Guid? macroId=null,ParameterDriver? lfo=null,double from=0,double to=1,string? mergeKey=null)
     {
         if (PerformanceLocked) return false;
         target=PerformanceTargets.Canonical(target);
@@ -116,7 +134,7 @@ public sealed partial class MixerEngine
         if(lfo is not null && (!PerformanceTargets.ValidDriver(lfo) || lfo.Target!=target || p.Drivers.Count(d=>d.Target!=target)>=PerformanceState.MaxDrivers))return false;
         var before=DriverFor(target); var after=new DriverChoice(macroId,macroId is not null ? new(target,from,to) : null,lfo,false);
         if(before==after)return true;
-        ApplyDriver(target,after); RecordEdit("Assign parameter driver",()=>ApplyDriver(target,before),()=>ApplyDriver(target,after)); return true;
+        ApplyDriver(target,after); RecordEdit("Assign parameter driver",()=>ApplyDriver(target,before),()=>ApplyDriver(target,after),mergeKey); return true;
     }
     public bool RemoveDriver(ControlTarget target)
     {
@@ -178,7 +196,16 @@ public sealed partial class MixerEngine
             if(!macro.Enabled)continue;
             foreach(var b in macro.Bindings)if(!p.ManualOverrides.Contains(b.Target) && _availablePerformanceTargets.Contains(b.Target))values[b.Target]=b.From+(b.To-b.From)*value;
         }
-        foreach(var d in p.Drivers)if(d.Enabled && !p.ManualOverrides.Contains(d.Target) && _availablePerformanceTargets.Contains(d.Target))values[d.Target]=PerformanceTargets.Wave(d,beat,seconds);
+        var sound=_sound;
+        foreach(var d in p.Drivers) {
+            if(!d.Enabled || p.ManualOverrides.Contains(d.Target) || !_availablePerformanceTargets.Contains(d.Target))continue;
+            // A silent input or a clip without a length leaves the manual value.
+            if(d.Clock==ModulationClock.Sound) { if(sound is not null)values[d.Target]=d.From+(d.To-d.From)*Math.Clamp(sound.At(d.Band),0,1); }
+            else if(d.Clock==ModulationClock.Clip) {
+                if(_clipDrivers.TryGetValue(d.Target,out var layer) && ReadClipPlace?.Invoke(layer) is { } place)values[d.Target]=d.From+(d.To-d.From)*PerformanceTargets.ClipLevel(d,place);
+            }
+            else values[d.Target]=PerformanceTargets.Wave(d,beat,seconds);
+        }
         return new(beat,values);
     }
     private void WritePerformanceValue(ControlTarget t,double value,object? identity=null)
@@ -186,7 +213,7 @@ public sealed partial class MixerEngine
         switch(t.Action) {
             case ControlAction.MacroValue: ((PerformanceMacro?)identity ?? FindMacro(t.MacroId!.Value)!).Value=value; break;
             case ControlAction.MasterOpacity: Project.MasterOpacity=value; break;
-            case ControlAction.Crossfade: Project.Show.Crossfade=value; break;
+            case ControlAction.Crossfade: _crossfade=null; Project.Show.Crossfade=value; break;
             case ControlAction.LayerOpacity: ((LayerState?)identity ?? Find(t.LayerId!.Value)!).Opacity=value; break;
             case ControlAction.EffectMix: ((EffectDefinition?)identity ?? FindEffect(t.EffectId!.Value)!).Mix=value; break;
             default: EffectParameters.Set((EffectDefinition?)identity ?? FindEffect(t.EffectId!.Value)!,t.ParameterKey,value); break;

@@ -35,7 +35,6 @@ internal sealed class MatrixClipFinder : Window
         ScrollViewer.SetHorizontalScrollBarVisibility(Results, ScrollBarVisibility.Disabled);
         Results.ContainerPrepared += (_, e) =>
         {
-            e.Container.Classes.Add("studioSelection");
             e.Container.MinHeight = 48;
             if (e.Container is ListBoxItem item) item.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         };
@@ -110,7 +109,6 @@ public sealed partial class MainWindow
             }
         }
         var window = _matrixClipFinder = new MatrixClipFinder(hits.ToArray());
-        AttachBlackoutShortcut(window);
         Guid? result;
         try { result = await window.ShowToolDialog<Guid?>(this); }
         finally { _matrixClipFinder = null; }

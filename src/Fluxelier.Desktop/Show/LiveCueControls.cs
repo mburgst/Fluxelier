@@ -29,11 +29,11 @@ public sealed partial class MainWindow
     };
     private Control _liveCueSummary = null!;
     private Grid _liveCueActions = null!;
-    private Button _liveCueSetup = null!;
     private Button _liveCuePrepare = null!, _liveCueGo = null!, _liveCueCancel = null!;
     private ImmutableArray<ShowCue> _liveCueOptions;
     private bool _syncingLiveCueSelection;
     private long _nextLiveCueRefresh;
+    private string _reportedCueStatus = MixerEngine.CueHint;
 
     private Control BuildLiveCueSummary()
     {
@@ -55,38 +55,35 @@ public sealed partial class MainWindow
             Background = Ui.Brush(StudioColors.Recessed), CornerRadius = new CornerRadius(4),
             Padding = new Thickness(8, 0), Child = _liveCueNow
         }, 0, 1);
-        _liveCueSetup = Ui.Button("New cue…", () =>
-        {
-            if (IsPresentationSet || !_engine.Project.Show.Cues.IsEmpty) return;
-            OpenShow();
-            _showWindow?.OpenFirstCueEditor();
-        });
-        _liveCueSetup.MinHeight = 40;
-        _liveCueSetup.HorizontalAlignment = HorizontalAlignment.Stretch;
-        Ui.Place(names, new Panel { Children = { _liveCueNext, _liveCueSetup } }, 1, 1);
+        Ui.Place(names, _liveCueNext, 1, 1);
         return _liveCueSummary = names;
     }
 
     private Control BuildLiveCueActions()
     {
         _liveCuePrepare = Ui.Button("Prepare", PrepareLiveCue);
-        _liveCueGo = Ui.Button("Go", GoLiveCue, "primary");
+        _liveCueGo = Ui.Button("Go", GoLiveCue, "primary").Maps(new ControlTarget(ControlAction.CueGo));
         _liveCueCancel = Ui.Button("Cancel", () => { if (!IsPresentationSet && CanCancelLiveCue) _engine.CancelCue(); });
         ToolTip.SetTip(_liveCuePrepare, "Prepare the selected cue.");
         ToolTip.SetTip(_liveCueGo, "Start the selected, ready cue on the launch grid.");
         ToolTip.SetTip(_liveCueCancel, "Cancel cue preparation, queued Go or automatic follow.");
-        foreach (var button in new[] { _liveCuePrepare, _liveCueGo, _liveCueCancel, _blackout })
+        foreach (var button in new[] { _liveCuePrepare, _liveCueGo, _liveCueCancel })
         {
             button.MinHeight = 44;
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.Padding = new Thickness(7, 5);
         }
-        _blackout.MinWidth = 94;
-        _liveCueActions = Ui.Columns("1.2*,*,1.1*", _liveCuePrepare, _liveCueGo, _liveCueCancel);
+        _liveCueActions = Ui.Columns("1.2*,1.4*,1.1*", _liveCuePrepare, _liveCueGo, _liveCueCancel);
         _liveCueActions.ColumnSpacing = 6;
-        var actions = Ui.Columns("*,Auto", _liveCueActions, _blackout);
-        actions.ColumnSpacing = 10;
-        return actions;
+        return _liveCueActions;
+    }
+
+    /// <summary>Opens the cue editor of the Show window. An unsaved draft stays in it.</summary>
+    private void NewCue()
+    {
+        if (IsPresentationSet) return;
+        OpenShow();
+        _showWindow?.OpenCueEditor();
     }
 
     private bool CanCancelLiveCue => _engine.PreparedCue is not null || _engine.CueQueued || _engine.FollowActive;
@@ -113,10 +110,11 @@ public sealed partial class MainWindow
     private void RefreshLiveCues()
     {
         _nextLiveCueRefresh = _clock.ElapsedMilliseconds + 150;
-        _liveCueSummary.IsVisible = _liveCueActions.IsVisible = !IsPresentationSet;
+        var cues = _engine.Project.Show.Cues;
+        // A set without cues gives this room to Program and the inspector.
+        _liveCueSummary.IsVisible = _liveCueActions.IsVisible = !IsPresentationSet && !cues.IsEmpty;
         if (IsPresentationSet) return;
 
-        var cues = _engine.Project.Show.Cues;
         var selection = cues.FirstOrDefault(cue => cue.Id == _engine.SelectedCueId);
         if (_liveCueOptions != cues || !ReferenceEquals(_liveCueNext.SelectedItem, selection))
         {
@@ -137,15 +135,6 @@ public sealed partial class MainWindow
         _liveCueNow.Text = now ?? "—";
         ToolTip.SetTip(_liveCueNow, now);
         ToolTip.SetTip(_liveCueNext, selection?.Name);
-        _liveCueNext.IsVisible = !cues.IsEmpty;
-        _liveCueSetup.IsVisible = cues.IsEmpty;
-        if (cues.IsEmpty)
-        {
-            var locked = _engine.PerformanceLocked;
-            _liveCueSetup.Content = locked ? "Open Show…" : "New cue…";
-            ToolTip.SetTip(_liveCueSetup, locked ? "Unlock edits to create a cue." : "Open the editor for the first cue.");
-        }
-
         var ready = CuePreparation.ReadyForSelection(_engine, _media, selection?.Id) is not null;
         _liveCuePrepare.IsEnabled = selection is not null;
         _liveCueGo.IsEnabled = ready && !_engine.CueQueued && !_engine.IsRecordingGesture;
@@ -157,8 +146,12 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_liveCueReadiness, detail);
         _liveCueReadiness.Text = label;
         _liveCueReadiness.Foreground = Ui.Brush(color);
-        // The general hint does not fit beside the state. Both controls show it as their tooltip.
-        _liveCueDetail.Text = follow ?? (detail == MixerEngine.CueHint ? "" : detail);
+        // Beside the state there is only room for a name or a time. Longer reasons go to the status line, and the tooltip keeps them.
+        _liveCueDetail.Text = follow ?? (_engine.PreparedCue is null ? "" : detail);
+        if (_reportedCueStatus == _engine.CueStatus) return;
+        _reportedCueStatus = _engine.CueStatus;
+        if (_engine.PreparedCue is null && _reportedCueStatus is not (MixerEngine.CueHint or MixerEngine.CueCancelled) && !_reportedCueStatus.StartsWith("Now · ", StringComparison.Ordinal))
+            SetStatus(_reportedCueStatus);
     }
 
     private (string Label, string Color, string Detail) LiveCueReadiness(ShowCue? selection, CueLaunchPlan? plan, bool ready)

@@ -55,7 +55,7 @@ public sealed partial class MediaPool
                 var resolution = project.Resolution == MediaResolution.Preview360 ? MediaResolution.Preview360 : MediaResolution.HD720;
                 foreach (var (nodes, clipSource) in inputs)
                 {
-                    var decoder = clipSource.Kind.IsFileBacked() ? Create(clipSource, resolution, paused: true) : null;
+                    var decoder = clipSource.Kind.IsFileBacked() ? Create(clipSource, resolution, paused: true, textures: false) : null;
                     var input = new PatchMediaInput(clipSource, decoder);
                     patch.Sources.Add(input);
                     foreach (var node in nodes) patch.Inputs.Add(node.Id, input);

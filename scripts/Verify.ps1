@@ -29,6 +29,6 @@ try {
         if (-not $smokeProcess.WaitForExit(900000)) { $smokeProcess.Kill($true); throw 'GPU smoke test timed out.' }
         $result = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw | ConvertFrom-Json }
         if ($smokeProcess.ExitCode -ne 0 -or -not $result.passed) { throw "GPU smoke test failed. $($result.error) See $report" }
-        Write-Output "GPU smoke test passed. Report: $report"
+        Write-Output "GPU smoke test passed with $(@($result.checks.PSObject.Properties).Count) checks. Report: $report"
     }
 } finally { Pop-Location }

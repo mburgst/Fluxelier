@@ -83,6 +83,26 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
+            if (Program.SmokeScope == "media-browser")
+            {
+                await VerifyMediaBrowser(checks, reportDirectory);
+                OpenOutput();
+                await VerifyLibrary(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "generators")
+            {
+                await VerifyGenerators(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "hap-videos")
+            {
+                await VerifyHapVideos(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "live-cues")
             {
                 await VerifyToolWindowPlacement(checks);
@@ -142,12 +162,28 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
-            if (Program.SmokeScope == "node-media-time")
+            if (Program.SmokeScope == "nodes")
             {
-                var executable = _media.FfmpegPath ?? throw new IOException("Shared media time needs FFmpeg for the synthetic video.");
+                var executable = _media.FfmpegPath ?? throw new IOException("The nodes need FFmpeg for the synthetic video.");
                 await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
                 OpenOutput();
+                await VerifyNodes(checks, reportDirectory);
+                await VerifyNodeCues(checks, reportDirectory);
+                await VerifyNodeTiming(checks, reportDirectory);
                 await VerifyNodeMediaTime(checks, reportDirectory);
+                await VerifyNodeMonitoring(checks, reportDirectory);
+                await VerifyNodeDeployment(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
+            if (Program.SmokeScope == "presentation")
+            {
+                // The complete suite has these two already.
+                foreach (var (name, picture, format) in new[] { ("demo-video.mp4", "testsrc2=size=640x360:rate=30:d=3", new[] { "-c:v", "mpeg4", "-q:v", "3" }),
+                    ("media-composite-alpha.mkv", "color=red@0.5:s=640x360:r=30:d=0.2,format=rgba", ["-c:v", "ffv1", "-pix_fmt", "bgra"]) })
+                    await ExternalProcess.RunAsync(_media.FfmpegPath!, ["-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", picture, .. format, "-y", Path.Combine(reportDirectory, name)], reportDirectory, TimeSpan.FromSeconds(20));
+                OpenOutput();
+                await VerifyPresentation(checks, reportDirectory);
                 await WriteSuccess();
                 return;
             }
@@ -298,8 +334,7 @@ public sealed partial class MainWindow
             var playbackBeforeBooth = first.PlaybackRevision;
             var revisionBeforeBooth = _revision;
             _boothButton.IsChecked = true;
-            Check(_programDimmer.IsVisible && !_programDimmer.IsHitTestVisible &&
-                _boothButton.Content as string == "Booth view on", "Booth view engages the local non-interactive Program overlay");
+            Check(_programDimmer.IsVisible && !_programDimmer.IsHitTestVisible, "Booth view engages the local non-interactive Program overlay");
             Check((await _outputSurface.ProbeAsync()).Fingerprint == outputBeforeBooth.Fingerprint &&
                 Math.Abs(await _preview.ProbeBrightnessAsync() - full) < .01,
                 "Booth view keeps rendered output and Program GL readback identical");
@@ -364,6 +399,9 @@ public sealed partial class MainWindow
             Check(await _preview.ProbeBrightnessAsync() > 10, "Project roundtrip keeps rendering");
             await VerifyThumbnails(checks, reportDirectory);
             await VerifyEditing(checks, reportDirectory);
+            await VerifyMediaBrowser(checks, reportDirectory);
+            await VerifyGenerators(checks, reportDirectory);
+            await VerifyHapVideos(checks, reportDirectory);
             await VerifyLibrary(checks, reportDirectory);
             await VerifyYoutube(checks, reportDirectory);
             await VerifyShadertoy(checks, reportDirectory);

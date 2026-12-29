@@ -1,17 +1,16 @@
-# Clock alignment and coordinated node starts · 0.36
+# Starting nodes together
 
-**Timed Go** extends the [prepared node cues](NODE_CUES.md) with a common future start time. It aligns monotonic clocks between the controller and the nodes. The Windows system time is neither read nor changed. All targets remain the stable cue/clip instances that are already prepared; no additional decoders or render engines are created.
+A prepared [group of cues](NODE_CUES.md) can start at one common moment. The control laptop compares its clock with the clocks of the nodes for it. The Windows system time is neither read nor changed. All targets remain the clips that are already prepared; no additional decoders are created.
 
 ## Usage
 
-1. Start **0.36 or later** on the desktop and all participating nodes, pair them and choose the desired cue per node. Prepare media and output windows as before.
-2. Choose **Prepare selected cues** and wait until all nodes report Ready.
-3. Under **Timed start lead**, choose a lead time of 2, 3 or 5 seconds; the default is 3 seconds. **Measure clocks** optionally shows the time offset, RTT, estimated uncertainty and age of the measurement on the node cards in advance. A failed measurement is not displayed as a usable alignment.
-4. **Timed Go** always takes five fresh measurements per node, checks the prepared plan and reserves the same future time on every node in that node's own clock. Only when all reservations are confirmed does the controller send a single commit. The chosen lead time begins after the measurements. No local beat/bar grid is applied in addition.
-5. **Armed** means reserved, **Scheduled** means released and not started yet. The group shows the remaining time. Only the later status **Started** confirms the actual execution on the control owner. The node card shows by how many milliseconds this call deviated from the local target time.
-6. **Cancel preparation**, **Cancel queued**, a local show cancel/stop, changed participants or a detected disconnect discard starts that are still pending. Clips that have already started are not stopped. A new attempt requires a new Prepare.
+1. Prepare the group on the **Cues** page and wait until all nodes are ready.
+2. Next to **Start**, choose **Together in 2 s**, **3 s** or **5 s**, and press **Go**.
+3. Fluxelier takes five fresh measurements per node, checks the prepared plan and reserves the same moment on every node in that node's own clock. Only when all of them confirm does it send the release. The chosen time begins after the measurements. No local launch grid is applied in addition.
+4. The bar counts down. Afterwards, every card says how many milliseconds after the common moment its node started.
+5. **Cancel**, **Cancel queued**, a cancel or stop on the node itself, a changed selection or a disconnect discard starts that are still pending. Clips that have already started are not stopped. A new attempt requires a new **Prepare**.
 
-**Go prepared cues** remains available for the previous immediate start, so older nodes can still be operated. A failed or unsupported Timed Go never silently falls back to an immediate start.
+**⋯ → Compare its clock** measures without a start; the details of a card then show the difference and how sure it is. If a node cannot take part in a common start, the bar says so. It never falls back to an immediate start by itself.
 
 ## Measurement and fixed limits
 
@@ -22,7 +21,7 @@ With `t1, t2, t3, t4`, the offset node minus controller is estimated as `((t2-t1
 | Limit | Behavior |
 | --- | --- |
 | Measurement age up to the target time at most 15 s | Old measurements are not used for new starts. |
-| Estimated uncertainty at most 25 ms | Greater uncertainty prevents Timed Go. |
+| Estimated uncertainty at most 25 ms | Greater uncertainty prevents the common start. |
 | Arm at least 750 ms, at most 10 s before the node time | Reservations that are too early, too late or invalid are rejected. |
 | Commit at least 250 ms before the node time | Without a timely commit, Arm expires without starting. |
 | After Arm, the controller still needs at least 500 ms before the time | The response budget is limited to at most 1 s and to the remaining margin until 500 ms before the time; waiting behind other requests counts as well. |

@@ -28,16 +28,20 @@ public sealed partial class MainWindow
         { bitmap.Render(this); bitmap.Save(Path.Combine(directory,"demo-startup.png"),PngBitmapEncoderOptions.Default); }
         checks["Unique starter screenshot"] = "demo-startup.png";
         _inspector.SelectedIndex = SetTab; await Task.Delay(40);
-        var button = this.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Add missing demo media here");
+        void InsertDemos()
+        {
+            var menu = BuildAddMenu();
+            menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Missing demo media")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        }
         var ids = clips.Select(c => c.Id).ToArray(); var selection = _selection.Ids.ToArray(); var history = _engine.UndoCount; var dirty = _dirty;
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        InsertDemos();
         Check(_status.Text!.Contains("no duplicates") && _engine.UndoCount == history && _dirty == dirty && selection.SequenceEqual(_selection.Ids) &&
             ids.SequenceEqual(_engine.Project.Layers.SelectMany(l => l.Clips).OfType<ClipDefinition>().Select(c => c.Id)),
             "Repeated demo button leaves grid selection history and dirty state unchanged");
         var removed = _engine.Project.Layers[1].Clips[0]!; _engine.DeleteClips(_engine.Project.Layers[1].Id,[removed.Id]);
         var target = _engine.Project.Layers[6]; _selectedLayer = target.Id; _selectedSlot = 0; Refresh();
         var playing = _engine.Project.Layers[0]; var active = playing.ActiveClip; var revision = playing.PlaybackRevision;
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        InsertDemos();
         Check(target.Clips[0]?.ResourceId == removed.ResourceId && target.Clips.OfType<ClipDefinition>().Count() == 1 &&
             target.ActiveClip is null && ReferenceEquals(active,playing.ActiveClip) && revision == playing.PlaybackRevision,
             "Demo button restores only the missing source in the selected layer without launching");

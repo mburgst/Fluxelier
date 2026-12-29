@@ -86,6 +86,8 @@ public sealed partial class MediaPool
                     !ReferenceEquals(layer.ActiveClip, entry.Clip) || entry.Source.Error is not null ||
                     entry.Clip.Framing is not null && entry.Source.Frame.Version == 0 ||
                     PersonMatteEffectFor(entry.Clip, layer) is not { } effect) continue;
+                entry.Source.GivePixels();
+                if (entry.Source.Frame.Format != FrameFormat.Rgba) continue;
                 if (_personWorker is { } active && active.Matches(entry, effect.Id)) return;
 
                 StopPersonMatte();

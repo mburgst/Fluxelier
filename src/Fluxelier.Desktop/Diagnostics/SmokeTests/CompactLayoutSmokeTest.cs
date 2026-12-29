@@ -96,9 +96,9 @@ public sealed partial class MainWindow
             var videoLayer = _engine.Project.Layers.First(layer => layer.Clips.Any(clip => clip?.Kind == SourceKind.Video));
             Select(videoLayer.Id, videoLayer.Clips.FindIndex(clip => clip?.Kind == SourceKind.Video), false);
             await Task.Delay(60);
-            foreach (var anchor in new[] { Find(this,"Open ▾"), Find(this,"Save ▾"), Find(this,"Import link ▾"), Find(this,"Inputs ▾"),
+            foreach (var anchor in new[] { Find(this,"Open ▾"), Find(this,"Save ▾"), Find(this,"Add ▾"),
                 NamedButton("Application menu"), NamedButton("Output menu"), _autopilotSettings,
-                _programActions, _newMatrixGroupButton, _clipActions, _liveClipMidiLearn })
+                _programActions, _matrixMenuButton, _clipActions })
             {
                 await CheckPopup(this,anchor);
             }
@@ -109,9 +109,9 @@ public sealed partial class MainWindow
             await Task.Delay(60);
             await CheckPopup(this,_effectRack.CatalogButton);
             await CheckPopup(this,_effectRack.ChainActionsButton);
-            _inspector.SelectedIndex = 2;
+            _inspector.SelectedIndex = MidiTab;
             await Task.Delay(60);
-            await CheckPopup(this,Find(this,"Learn controls…"));
+            await CheckPopup(this,_midiCommands);
 
             await CheckToolPopup<ClipPlaybackWindow>(() => CreateClipExcerpts(),"Scene options…");
             await CheckToolPopup<PatchEditorWindow>(() => OpenPatchEditor(_selectedLayer,_selectedSlot),"+ Input","+ Effect");
@@ -245,7 +245,6 @@ public sealed partial class MainWindow
         var scale = RenderScaling;
         var scaleLabel = $"{scale * 100:0}%";
         var video = _engine.Project.Layers.SelectMany(layer => layer.Clips).First(clip => clip?.Kind == SourceKind.Video)!;
-        var title = new ClipDefinition { Name = "Title audit", Kind = SourceKind.Generator, Source = "Title" };
         var palette = new RetroPaletteData("Fixture palette",[0x0044ff,0xffaa44]);
         using var bitmap = Ui.BitmapFromPixels(new ThumbnailPixels(1,1,[0,0,0,255],false));
         var cases = new (Action Open, Func<Window,bool> Match, string CloseLabel)[]
@@ -255,17 +254,16 @@ public sealed partial class MainWindow
             (OpenShortcuts, window => window is ShortcutsWindow, "Close"),
             (OpenSpoutIo, window => window is SpoutIoWindow, "Close"),
             (OpenVirtualCamera, window => ReferenceEquals(window,_virtualCameraWindow), "Close"),
-            (() => new ClipCuePointsWindow(video, () => true, _ => false, _ => false, () => { }).ShowTool(this),
+            (() => new ClipCuePointsWindow(video, () => true, _ => false, _ => false).ShowTool(this),
                 window => window is ClipCuePointsWindow, "Close"),
             (() => new ClipKeyframesWindow(video).ShowTool(this), window => window is ClipKeyframesWindow, "Cancel"),
             (() => new ClipFramingWindow(video, (1920,1080)).ShowTool(this), window => window is ClipFramingWindow, "Cancel"),
-            (() => new TitleGraphicWindow(title, () => { }).ShowTool(this), window => window is TitleGraphicWindow, "Cancel"),
             (() => new CameraAssignmentDeleteWindow("Fixture assignment","Fixture camera").ShowTool(this),
                 window => window is CameraAssignmentDeleteWindow, "Cancel"),
             (() => new RetroPaletteDeleteWindow(palette.Name).ShowTool(this), window => window is RetroPaletteDeleteWindow, "Cancel"),
             (() => new RetroPalettePackageWindow([palette],palette).ShowTool(this), window => window is RetroPalettePackageWindow, "Cancel"),
             (() => new PresetDetailsWindow(EffectPresetCatalog.All[0],"").ShowTool(this), window => window is PresetDetailsWindow, "Cancel"),
-            (() => new EffectGeometryWindow(EffectKind.Vignette,new(.5,.5,.5,.5),bitmap,() => { }).ShowTool(this),
+            (() => new EffectGeometryWindow(EffectKind.Vignette,new(.5,.5,.5,.5),bitmap).ShowTool(this),
                 window => window is EffectGeometryWindow, "Cancel")
         };
         foreach (var (open,match,closeLabel) in cases)
@@ -312,9 +310,8 @@ public sealed partial class MainWindow
         var cases = new (Action Open, Func<Window?> Window, string[] Actions)[]
         {
             (OpenShow, () => _showWindow, ["Close", "Prepare", "Go", "Rehearse…"]),
-            (() => OpenPerformance(), () => _performanceWindow, ["Audio input…", "Close"]),
+            (() => OpenPerformance(), () => _performanceWindow, ["Sound input…", "Close"]),
             (OpenOutputMapping, () => _outputEditor, ["Close", "Apply outputs"]),
-            (OpenLibrary, () => _libraryWindow, ["Add files…", "Insert selected"]),
             (OpenNodes, () => _nodesWindow, ["Connect"]),
             (OpenShowCheck, () => _showCheck, ["Close", "Check media now"])
         };

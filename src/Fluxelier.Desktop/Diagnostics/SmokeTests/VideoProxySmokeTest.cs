@@ -11,9 +11,9 @@ public sealed partial class MainWindow
 {
     private async Task VerifyVideoProxies(Dictionary<string, object> checks, string directory)
     {
-        void Check(bool success, string name)
+        void Check(bool success, string name, object? detail = null)
         {
-            if (!success) throw new IOException($"Video proxy test failed: {name} · {_status.Text}");
+            if (!success) throw new IOException($"Video proxy test failed: {name} · {_status.Text} {detail}");
             checks[name] = true;
         }
         async Task WaitFor(Func<bool> ready)
@@ -50,67 +50,85 @@ public sealed partial class MainWindow
         var frame = _media.FrameFor(layer.Id);
         _engine.ClearHistory();
 
-        OpenLibrary();
-        var library = _libraryWindow!;
-        library.Width = library.MinWidth;
-        library.Height = library.MinHeight;
-        Button FindButton(string caption) => library.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, caption));
-        void Click(string caption) => FindButton(caption).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        var output = Path.Combine(directory, "proxy-cache");
+        OpenSetSources();
+        var output = CopyFolder;
         var previousBatches = Directory.Exists(output) ? Directory.EnumerateDirectories(output).ToHashSet() : [];
         bool NoUnlinkedBatch() => !Directory.Exists(output) || Directory.EnumerateDirectories(output).All(previousBatches.Contains);
-        await Task.Delay(100);
-        var create = FindButton("Create video proxies");
-        library.SelectResources([generator.Id]);
-        Check(!create.IsEnabled, "Proxy action requires at least one video");
-        library.SelectResources([first.Id, second.Id, generator.Id, corrupt.Id]);
-        Click("Create video proxies");
+        _browser.Select([generator.Id]);
+        Check(SourceCommands(_browser.Selection).OfType<MenuItem>().All(item => !Equals(item.Header, "Playback copy")), "Only videos offer copies");
+        _browser.Select([first.Id, second.Id, generator.Id, corrupt.Id]);
+        void Make(string label) => SmokeClick(SmokeCommand(SourceCommands(_browser.Selection), label));
+        Make("Make a small copy");
         await WaitFor(() => !_importing && NoUnlinkedBatch());
         Check(_status.Text!.Contains("Proxy invalid") && _engine.UndoCount == 0 && _engine.Project.Resources.All(resource => resource.Proxy is null),
-            "Failure after earlier encodes discards the complete batch and removes its staging files");
+            "One unreadable video stops the whole job and leaves no files");
 
-        library.SetSearch(first.Name);
-        library.SelectResources([first.Id, second.Id, generator.Id]);
-        Click("Create video proxies");
-        var progress = library.GetVisualDescendants().OfType<ProgressBar>().Single();
-        Check(progress.IsVisible && !create.IsEnabled && FindButton("Cancel operation").IsVisible,
-            "Proxy job shows a progress bar and a cancellation button");
+        _browser.Select([first.Id, second.Id, generator.Id]);
         var cancelledDuringWork = false;
-        void CancelAfterProgress(object? sender, AvaloniaPropertyChangedEventArgs args)
+        void CancelDuringWork(object? sender, AvaloniaPropertyChangedEventArgs args)
         {
-            if (args.Property != ProgressBar.ValueProperty || progress.Value is <= 0 or >= 1 || cancelledDuringWork) return;
-            cancelledDuringWork = true;
-            Click("Cancel operation");
+            if (args.Property != TextBlock.TextProperty || cancelledDuringWork || _status.Text?.StartsWith("Encoding", StringComparison.Ordinal) != true) return;
+            cancelledDuringWork = _cancelImport.IsVisible;
+            _cancelImport.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
-        progress.PropertyChanged += CancelAfterProgress;
+        _status.PropertyChanged += CancelDuringWork;
+        Make("Make a small copy");
         await WaitFor(() => !_importing && NoUnlinkedBatch());
-        progress.PropertyChanged -= CancelAfterProgress;
-        Check(cancelledDuringWork && !progress.IsVisible && _status.Text!.Contains("cancelled") && _engine.UndoCount == 0 &&
-            _engine.Project.Resources.All(resource => resource.Proxy is null), "Library Cancel leaves links and history untouched");
+        _status.PropertyChanged -= CancelDuringWork;
+        Check(cancelledDuringWork && !_cancelImport.IsVisible && _status.Text!.Contains("cancelled") && _engine.UndoCount == 0 &&
+            _engine.Project.Resources.All(resource => resource.Proxy is null), "Cancel operation leaves the set and its history untouched");
 
-        Click("Create video proxies");
+        Make("Make a small copy");
         await WaitFor(() => !_importing);
         var links = _engine.Project.Resources.Take(2).Select(resource => resource.Proxy).ToArray();
         Check(links.All(link => link is not null) && _engine.Project.Resources.Skip(2).All(resource => resource.Proxy is null) &&
-            _engine.UndoCount == 1, "Proxy creation links selected videos across filters, including unplaced sources, in one edit");
+            _engine.UndoCount == 1, "Copies are linked to all chosen videos in one edit");
         var landscapeMetadata = await MediaProbe.ReadAsync(SourceKind.Video, links[0]!.Path, ffprobe);
         var portraitMetadata = await MediaProbe.ReadAsync(SourceKind.Video, links[1]!.Path, ffprobe);
         Check(landscapeMetadata is { Codec: "mpeg4", Width: 1280, Height: 720 } && Math.Abs(landscapeMetadata.FrameRate!.Value - 30000d / 1001) < .01 &&
-            portraitMetadata is { Codec: "ffv1", Width: 80, Height: 140, PixelFormat: "bgra" }, "Proxy profiles preserve frame rate, portrait geometry and alpha");
-        Check(layer.Paused && ReferenceEquals(frame, _media.FrameFor(layer.Id)) && !_media.UsesProxy(layer.Id),
-            "Proxy commit keeps the paused decoder and its frame");
+            portraitMetadata is { Codec: "ffv1", Width: 80, Height: 140, PixelFormat: "bgra" }, "Small copies keep the frame rate, the upright shape and transparent parts");
+        Check(layer.Paused && ReferenceEquals(frame, _media.FrameFor(layer.Id)) && !_media.UsesProxy(layer.Id), "A running clip keeps its picture");
         Check(_engine.Undo() && _engine.Project.Resources.Take(2).All(resource => resource.Proxy is null) &&
-            links.All(link => File.Exists(link!.Path)) && _engine.Redo(), "Undo and Redo change links while retaining completed files");
-        Click("Create video proxies");
+            links.All(link => File.Exists(link!.Path)) && _engine.Redo(), "Undo and Redo only change the links");
+        Make("Make a small copy");
         await WaitFor(() => !_importing);
-        Check(_engine.UndoCount == 1 && _status.Text!.Contains("already have current proxies"), "Current proxies are reused without additional work or history");
+        Check(_engine.UndoCount == 1 && _status.Text!.Contains("there already"), "Nothing is converted twice");
+        async Task Relaunch()
+        {
+            _engine.StopAll();
+            _engine.Execute(new(ControlAction.LaunchClip, layer.Id));
+            await WaitFor(() => _media.FrameFor(layer.Id)?.Version > 0);
+        }
+        await Relaunch();
+        Check(_media.UsesProxy(layer.Id), "The next start plays the copy");
+
+        _browser.Select([first.Id]);
+        Make("Make a Hap copy");
+        await WaitFor(() => !_importing);
+        var hap = _engine.Project.Resources[0].Proxy!;
+        Check(hap.FullSize && _status.Text!.Contains("1 Hap copy") && _browser.Sources.Badge(_browser.Selection.Single()) is ("Hap copy", false), "A Hap copy takes the place of the small one", hap);
+        await Relaunch();
+        Check(_media.UsesProxy(layer.Id) && _media.FrameFor(layer.Id) is { Format: FrameFormat.Dxt1, Width: 1440, Height: 808 }, "It plays on the graphics card in full size", _media.FrameFor(layer.Id)!.Format);
+        await _preview.ProbeAsync();
+        Check(_preview.RenderError is null && await _preview.ProbeBrightnessAsync() > 5, "Its picture is there");
+        await SmokeCapture(this, Path.Combine(directory, "playback-copies.png"));
+
+        var question = DeleteCopies();
+        await WaitFor(() => OwnedWindows.OfType<QuestionWindow>().Any());
+        var window = OwnedWindows.OfType<QuestionWindow>().Single();
+        await SmokeCapture(window, Path.Combine(directory, "question.png"));
+        SmokeClick(SmokeButton(window, "Cancel"));
+        await question;
+        Check(File.Exists(hap.Path) && _engine.Project.Resources[0].Proxy is not null, "Cancel keeps all copies");
         _engine.StopAll();
-        _engine.Execute(new(ControlAction.LaunchClip, layer.Id));
-        await WaitFor(() => _media.FrameFor(layer.Id)?.Version > 0);
-        Check(_media.UsesProxy(layer.Id), "Next launch plays the generated proxy");
-        var corner = create.TranslatePoint(new Point(create.Bounds.Width, create.Bounds.Height), library);
-        Check(create.Bounds.Height >= 44 && corner is { } point && point.X <= library.Bounds.Width && point.Y <= library.Bounds.Height,
-            "Compact library keeps the proxy action visible and touch-sized");
-        library.Close();
+        await Task.Delay(300);
+        question = DeleteCopies();
+        await WaitFor(() => OwnedWindows.OfType<QuestionWindow>().Any());
+        SmokeClick(SmokeButton(OwnedWindows.OfType<QuestionWindow>().Single(), "Delete"));
+        await question;
+        Check(_engine.Project.Resources.All(resource => resource.Proxy is null) && VideoProxyBatch.Measure(output).Files == 0, "All copies can be deleted at once", _status.Text);
+        await Relaunch();
+        Check(!_media.UsesProxy(layer.Id), "The clip plays its original again");
+        _engine.StopAll();
     }
 }

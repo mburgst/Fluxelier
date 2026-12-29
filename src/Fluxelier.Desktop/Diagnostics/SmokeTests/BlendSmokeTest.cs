@@ -129,10 +129,8 @@ public sealed partial class MainWindow
             "Save confirmation persists blend edits to the current session file");
         _blend.SelectedItem=BlendCatalog.Get(BlendMode.Screen);
         await Task.Delay(100);
-        var thumb=_master.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Thumb>().Single();
-        Check(thumb.TranslatePoint(new Point(0,0),_master) is { Y: >= 0 }&&
-            thumb.TranslatePoint(new Point(0,thumb.Bounds.Height),_master) is { } thumbBottom&&thumbBottom.Y<=_master.Bounds.Height,
-            "Compact master fader keeps the full thumb inside its touch area");
+        Check(_master.Bounds is { Width: >= 110, Height: >= 44 }&&FitsIn(_master,this)&&FitsIn(_blackout,this),
+            "Compact master fader keeps a wide touch area beside Blackout");
         using(var bitmap=new RenderTargetBitmap(new PixelSize((int)Bounds.Width,(int)Bounds.Height),new Vector(96,96)))
         { bitmap.Render(this); bitmap.Save(Path.Combine(directory,"clip-inspector.png"),PngBitmapEncoderOptions.Default); }
         var windowState=WindowState; var width=Width; var height=Height;
@@ -144,7 +142,7 @@ public sealed partial class MainWindow
             Math.Abs(_pause.TranslatePoint(default,this)!.Value.Y-_launchClip.TranslatePoint(default,this)!.Value.Y)<1,
             "Compact clip inspector keeps identity and touch-sized playback actions visible");
         var viewport = InspectorViewport(_clipInspectorScroll);
-        var videoActions = _clipPlaybackCard.GetVisualDescendants().OfType<Button>().ToArray();
+        var videoActions = _clipPlaybackCard.GetVisualDescendants().OfType<Button>().Where(button => !button.Classes.Contains("cuePad")).ToArray();
         Check(FitsIn(_blend, _inspector) && FitsIn(_clipFx, _inspector) && _clipFx.Bounds.Height >= 40 &&
             videoActions.Length == 3 && videoActions.All(button => button.Bounds is { Width: >= 74, Height: >= 40 } && FitsIn(button, viewport)),
             "Compact video inspector shows blend, effects, trim, poster and excerpts at the top");

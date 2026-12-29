@@ -26,7 +26,7 @@ public sealed class NodeMonitoringTests
         using var monitor=await client.OpenMonitorAsync(); clock.Now=5000;
         Assert.True((await monitor.PollAsync(output)).Accepted); Assert.Equal(5000,client.StatusAgeMs);
         Assert.True((await client.SendAsync(NodeAction.DeployChunk)).Accepted); Assert.Equal(5000,client.StatusAgeMs);
-        Assert.Contains("stale",NodeMonitoring.Health(client.State,true,client.StatusAgeMs));
+        Assert.Equal(NodeCondition.NoAnswer,NodeMonitoring.Condition(client.State,true,client.StatusAgeMs));
         Assert.True((await client.SendAsync(NodeAction.Status)).Accepted); Assert.Equal(0,client.StatusAgeMs);
     }
     private sealed class Node : IAsyncDisposable
@@ -128,18 +128,20 @@ public sealed class NodeMonitoringTests
         node.InvalidFrame=true; await Assert.ThrowsAnyAsync<IOException>(()=>monitor.PollAsync(node.Output)); Assert.True(node.Client.Connected);
         Assert.True((await node.Client.SendAsync(NodeAction.Master,value:.7)).Accepted);
     }
-    [Fact] public void HealthDistinguishesStaleConnectionOutputErrorsFramesAndClock()
+    [Fact] public void ConditionNamesTheMostImportantProblemFirst()
     {
         var engine=new MixerEngine(); using var session=new NodeSession(engine,"Health",()=>new(true,640,360,60));
         var output=new NodeRenderStatus(Guid.NewGuid(),null,"Program",640,360,100,20,60,2,3,2);
         var state=session.Snapshot() with { Health=new([output],[]) };
-        Assert.StartsWith("Connected",NodeMonitoring.Health(state,true,100)); Assert.StartsWith("Offline",NodeMonitoring.Health(state,false,100));
-        Assert.Contains("stale",NodeMonitoring.Health(state,true,3001)); Assert.Equal("Output closed",NodeMonitoring.Health(state with { Health=new([],[]) },true,0));
-        Assert.Contains("stalled",NodeMonitoring.Health(state with { Health=new([output with { FrameAgeMs=3000 }],[]) },true,0));
-        Assert.Contains("error",NodeMonitoring.Health(state with { Health=new([output],[new("L","C",3,false,false,null,0,"Decode failed")]) },true,0));
-        Assert.Contains("20 FPS",NodeMonitoring.Health(state with { Health=new([output with { Fps=12 }],[]) },true,0));
+        NodeCondition Of(NodeState value,bool connected=true,double age=0)=>NodeMonitoring.Condition(value,connected,age);
+        Assert.Equal(NodeCondition.Running,Of(state,age:100)); Assert.Equal(NodeCondition.Offline,Of(state,connected:false,age:100));
+        Assert.Equal(NodeCondition.NoAnswer,Of(state,age:3001)); Assert.Equal(NodeCondition.NoOutput,Of(state with { Health=new([],[]) }));
+        Assert.Equal(NodeCondition.Stalled,Of(state with { Health=new([output with { FrameAgeMs=3000 }],[]) }));
+        Assert.Equal(NodeCondition.Error,Of(state with { Health=new([output],[new("L","C",3,false,false,null,0,"Decode failed")]) }));
+        Assert.Equal(NodeCondition.Slow,Of(state with { Health=new([output with { Fps=12 }],[]) }));
+        Assert.Equal(NodeCondition.Blackout,Of(state with { Blackout=true }));
         var run=new NodeMediaTimeState(Guid.NewGuid(),Guid.NewGuid(),NodeMediaTimePhase.Holdover,1,1,0,null,6000,2,"");
-        Assert.Contains("holdover",NodeMonitoring.Health(state with { MediaTime=new(run) },true,0));
-        Assert.Contains("gap",NodeMonitoring.Health(state with { MediaTime=new(run with { Phase=NodeMediaTimePhase.Tracking,FrameErrorSeconds=.4 }) },true,0));
+        Assert.Equal(NodeCondition.MediaTime,Of(state with { MediaTime=new(run) }));
+        Assert.Equal(NodeCondition.MediaTime,Of(state with { MediaTime=new(run with { Phase=NodeMediaTimePhase.Tracking,FrameErrorSeconds=.4 }) }));
     }
 }

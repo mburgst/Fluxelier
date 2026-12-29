@@ -177,7 +177,7 @@ internal sealed partial class ClipPlaybackWindow
             var label = Ui.Stack(Ui.Text($"{i+1:00}  {excerpt.Name}",13,bold:true),
                 Ui.Text(excerpt.Playback.RangeLabel,11,StudioColors.Muted),Ui.Text(excerpt.Playback.ModeLabel,11,StudioColors.Accent));
             label.Spacing = 4;
-            return new ListBoxItem { Classes = { "studioSelection" }, MinHeight=72, Padding=new Thickness(8,6),
+            return new ListBoxItem { MinHeight=72, Padding=new Thickness(8,6),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch, Content=Ui.Columns("Auto,*",include,label) };
         }).ToArray();
         ExcerptList.SelectedIndex=selected; _editingExcerpt=selected; _queueUpdating=false;

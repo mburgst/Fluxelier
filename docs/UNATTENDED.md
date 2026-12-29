@@ -4,7 +4,7 @@ A screen behind the counter should show the right thing at the right time, and i
 
 ## Schedule for slides and feeds
 
-Presentation sets can limit single slides or a whole feed to weekdays, times and dates. Open **Playlists**, choose a slide and expand **Schedule** under **Selected slide**, or under **Feed defaults** for the whole feed.
+Presentation sets can limit single slides or a whole feed to weekdays, times and dates. Open **Playlists**, choose a slide and expand **Schedule** under **This slide**, or under **Whole feed** for all of them.
 
 | Entry | Meaning |
 | --- | --- |
@@ -16,7 +16,7 @@ Presentation sets can limit single slides or a whole feed to weekdays, times and
 - The list of slides shows the schedule below each name, and the heading sums it up, for example **Mon–Fri · 17:00–19:00**.
 - A slide that is not due is left out. When its time comes, it plays in its usual place.
 - If no slide of a feed is due, the feed shows black and the row says **SCHEDULED**. The Playlists window tells when it goes on.
-- **Play from slide** shows a slide once, even outside its time.
+- **Play from here** shows a slide once, even outside its time.
 
 Times follow the clock of the computer that plays the feed, including daylight saving time. A feed on a render node therefore uses the clock of the node.
 
@@ -44,7 +44,7 @@ These settings belong to the computer and not to the set. The entry for the Wind
 
 ## Several screens on one computer
 
-In Presentation mode, each feed can have its own output window: **▾** next to **Open output** lists the feeds, and **Open feed output** in Playlists does the same. Up to four windows can be open. Screens that hang upright have [their own setting](PRESENTATION.md#upright-screens).
+In Presentation mode, each feed can have its own output window: **▾** next to **Open output** lists the feeds, and **Open its screen** in Playlists does the same. Up to four windows can be open. Screens that hang upright have [their own setting](PRESENTATION.md#upright-screens).
 
 ## Limits
 

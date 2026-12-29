@@ -51,3 +51,8 @@ public sealed record PlaylistItemSettings(PlaylistAdvance Advance = PlaylistAdva
 /// <param name="Resumes">When a feed without a slide for the present time continues.</param>
 public readonly record struct PlaylistStatus(PlaylistPhase Phase, ClipDefinition? Current, ClipDefinition? Next, string? Error, DateTime? Resumes = null);
 public readonly record struct PlaylistPreparation(bool Ready, string? Error = null);
+
+/// <summary>Eligibility at a chosen local time. No references to live clips, decoders or playback requests.</summary>
+public sealed record SlideScheduleCheck(string Name, PlaySchedule? Schedule, bool Eligible);
+public sealed record FeedScheduleCheck(Guid FeedId, string Name, PlaySchedule? Schedule, bool Open,
+    IReadOnlyList<SlideScheduleCheck> Slides, DateTime? Resumes);

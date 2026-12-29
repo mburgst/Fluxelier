@@ -2,20 +2,34 @@ using System.Text.Json.Serialization;
 
 namespace Fluxelier.Core;
 
-public sealed record ClipCuePoints(double? One = null, double? Two = null, double? Three = null, double? Four = null)
+/// <summary>Up to eight places in the source of a clip that a pad, a key or a click jumps to.</summary>
+public sealed record ClipCuePoints(double? One = null, double? Two = null, double? Three = null, double? Four = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Five = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Six = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Seven = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Eight = null)
 {
-    public const int Count = 4;
+    public const int Count = 8;
 
-    public double? At(int index) => index switch { 0 => One, 1 => Two, 2 => Three, 3 => Four, _ => null };
-    [JsonIgnore] public bool IsEmpty => One is null && Two is null && Three is null && Four is null;
+    public double? At(int index) => index switch
+    { 0 => One, 1 => Two, 2 => Three, 3 => Four, 4 => Five, 5 => Six, 6 => Seven, 7 => Eight, _ => null };
+
+    public ClipCuePoints With(int index, double? seconds) => index switch
+    {
+        0 => this with { One = seconds }, 1 => this with { Two = seconds }, 2 => this with { Three = seconds }, 3 => this with { Four = seconds },
+        4 => this with { Five = seconds }, 5 => this with { Six = seconds }, 6 => this with { Seven = seconds }, 7 => this with { Eight = seconds },
+        _ => throw new ArgumentOutOfRangeException(nameof(index))
+    };
+
+    [JsonIgnore] public bool IsEmpty => Enumerable.Range(0, Count).All(index => At(index) is null);
 
     public bool IsValidFor(SourceKind kind, ClipPlayback range) =>
         IsEmpty || ClipPlayback.Supports(kind) && Enumerable.Range(0,Count).All(index => Valid(range, At(index)));
 
     public ClipCuePoints? Inside(ClipPlayback range)
     {
-        double? Filter(double? value) => Valid(range, value) ? value : null;
-        var points = new ClipCuePoints(Filter(One), Filter(Two), Filter(Three), Filter(Four));
+        var points = this;
+        for (var index = 0; index < Count; index++) if (!Valid(range, At(index))) points = points.With(index, null);
         return points.IsEmpty ? null : points;
     }
 
@@ -26,6 +40,8 @@ public sealed record ClipCuePoints(double? One = null, double? Two = null, doubl
 
 public sealed partial class MixerEngine
 {
+    private bool JumpToSelectedCuePoint(int index) => Project.Mode == SetMode.Vj && SelectedClipCuePointRequested?.Invoke(index) == true;
+
     public bool SetClipCuePoints(Guid layerId, ClipDefinition clip, ClipCuePoints? expected, ClipCuePoints next)
     {
         if (PerformanceLocked || !ClipPlayback.Supports(clip.Kind) || !next.IsValidFor(clip.Kind, clip.Playback) ||

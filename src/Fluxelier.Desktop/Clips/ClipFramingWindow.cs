@@ -60,7 +60,6 @@ public sealed partial class MainWindow
         if (_engine.Find(layer) is not { } owner) return;
         var canvas = project.FramingCanvas(owner);
         var dialog = new ClipFramingWindow(clip, canvas);
-        AttachBlackoutShortcut(dialog);
         if (await dialog.ShowToolDialog<ClipFramingWindow.Edit?>(this) is not { } edit) return;
         var current = ReferenceEquals(project, _engine.Project) && CanEdit(revision) && clip.Source == source &&
             clip.Framing == previous && project.FramingCanvas(owner) == canvas;

@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     }
     private Task PreviewResource(Guid id) =>
         _engine.Project.Resources.FirstOrDefault(resource => resource.Id == id) is { Kind: SourceKind.LiveCapture } live
-            ? PreviewLiveInput(_libraryWindow ?? (Avalonia.Controls.Window)this, live.Source, live.Name)
+            ? PreviewLiveInput(this, live.Source, live.Name)
             : OpenAudition(ClipAudition.CaptureResource(_engine,id));
     private async Task OpenAudition(ClipAudition? snapshot)
     {

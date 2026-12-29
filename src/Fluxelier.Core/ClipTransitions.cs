@@ -4,7 +4,8 @@ namespace Fluxelier.Core;
 public enum TransitionStyle
 {
     Cut, Dissolve, Wipe, Push, WipeUp, WipeDiagonal, Split, Iris, Clock, Blinds, Checker, Tiles, Grain, Luma, Glitch,
-    PushUp, Slide, Zoom, Dip, Random
+    PushUp, Slide, Zoom, Dip, Random,
+    Bars, Diamond, Edges, Fan, Spiral, Clouds, Mosaic, SoftFocus, Rush, Swirl, Ripple, ColorSplit, Melt, Flash, Burn
 }
 
 public sealed record TransitionDescriptor(TransitionStyle Style, string Name, string Hint);
@@ -23,18 +24,33 @@ public static class TransitionCatalog
         new(TransitionStyle.Cut, "Cut", "No transition"),
         new(TransitionStyle.Dissolve, "Dissolve", "Fades from one picture to the other"),
         new(TransitionStyle.Dip, "Dip", "Fades out, then in"),
+        new(TransitionStyle.Flash, "Flash", "Through a white flash"),
         new(TransitionStyle.Wipe, "Soft wipe", "From left to right with a soft edge"),
         new(TransitionStyle.WipeUp, "Wipe up", "From the bottom to the top"),
         new(TransitionStyle.WipeDiagonal, "Diagonal wipe", "From one corner to the other"),
         new(TransitionStyle.Split, "Split", "Opens from the middle to both sides"),
+        new(TransitionStyle.Edges, "Closing frame", "From the edges to the middle"),
         new(TransitionStyle.Iris, "Iris", "A growing circle"),
+        new(TransitionStyle.Diamond, "Diamond", "A growing diamond"),
         new(TransitionStyle.Clock, "Clock", "Once around, like a clock hand"),
+        new(TransitionStyle.Fan, "Fan", "Eight blades open around the middle"),
+        new(TransitionStyle.Spiral, "Spiral", "Unwinds from the middle"),
         new(TransitionStyle.Blinds, "Blinds", "Vertical slats"),
+        new(TransitionStyle.Bars, "Bars", "Horizontal slats"),
         new(TransitionStyle.Checker, "Checkerboard", "First the dark fields, then the light ones"),
         new(TransitionStyle.Tiles, "Tiles", "Squares in random order"),
         new(TransitionStyle.Grain, "Grain", "Fine grain in random order"),
+        new(TransitionStyle.Clouds, "Clouds", "Soft shapes that grow together"),
         new(TransitionStyle.Luma, "Bright first", "Bright parts of the new picture appear first"),
+        new(TransitionStyle.Burn, "Burn", "Glowing holes eat the old picture"),
+        new(TransitionStyle.Melt, "Melt", "The old picture runs down"),
         new(TransitionStyle.Glitch, "Glitch", "Strips flicker between both pictures"),
+        new(TransitionStyle.ColorSplit, "Color split", "Red, green and blue drift apart and meet again"),
+        new(TransitionStyle.Mosaic, "Mosaic", "Through large blocks"),
+        new(TransitionStyle.SoftFocus, "Soft focus", "Through a blurred picture"),
+        new(TransitionStyle.Ripple, "Ripple", "Waves run outwards"),
+        new(TransitionStyle.Swirl, "Swirl", "Winds one picture up and the other one off"),
+        new(TransitionStyle.Rush, "Rush", "Speeds towards the middle"),
         new(TransitionStyle.Push, "Push", "The new picture pushes the old one to the left"),
         new(TransitionStyle.PushUp, "Push up", "The new picture pushes the old one upwards"),
         new(TransitionStyle.Slide, "Slide over", "The new picture slides over the old one"),
@@ -50,6 +66,10 @@ public static class TransitionCatalog
     /// <summary>These styles move or fade whole pictures. All others decide for each pixel which picture it shows.</summary>
     public static bool Moves(TransitionStyle style) => style is TransitionStyle.Push or TransitionStyle.PushUp or TransitionStyle.Slide or
         TransitionStyle.Zoom or TransitionStyle.Dip;
+
+    /// <summary>These styles change the pictures themselves on the way, for example with blocks or waves.</summary>
+    public static bool Treats(TransitionStyle style) => style is TransitionStyle.Mosaic or TransitionStyle.SoftFocus or TransitionStyle.Rush or
+        TransitionStyle.Swirl or TransitionStyle.Ripple or TransitionStyle.ColorSplit or TransitionStyle.Melt or TransitionStyle.Flash or TransitionStyle.Burn;
 
     /// <summary>The new picture lies on top of the old one.</summary>
     public static (PicturePlacement Old, PicturePlacement New) Place(TransitionStyle style, double progress)

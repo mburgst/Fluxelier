@@ -45,7 +45,8 @@ public sealed partial class MixerSurface
             needsBlackBackdrop = false;
             RenderMixGroup(show.A, 5, _groupASources);
             RenderMixGroup(show.B, 6, _groupBSources);
-            MixTargets(5, 6, 2, _performance.Read(new(ControlAction.Crossfade), show.Crossfade));
+            var position = _performance.Read(new(ControlAction.Crossfade), show.Crossfade);
+            MixTargets(5, 6, 2, show.Mix.Shape(position), show.Mix.Style, added: show.Mix.Curve == CrossfadeCurve.Full);
         }
         foreach (var layer in layers)
             if (!show.CrossfadeEnabled || layer.GroupId is null)
@@ -105,7 +106,8 @@ public sealed partial class MixerSurface
         // A moving picture leaves the layers below it in place. Only the layer itself is drawn at another position.
         var moving = fading && !presentation && TransitionCatalog.Moves(transition!.Style);
         var (oldPlace, newPlace) = moving ? TransitionCatalog.Place(transition!.Style, progress) : (PicturePlacement.Full, PicturePlacement.Full);
-        if (fading && canComposite && !moving && TryCompositeMediaFade(layer, clip, frame, transition!, progress, backdrop, opacity, out var blended))
+        var treating = fading && !presentation && TransitionCatalog.Treats(transition!.Style);
+        if (fading && canComposite && !moving && !TransitionCatalog.Treats(transition!.Style) && TryCompositeMediaFade(layer, clip, frame, transition!, progress, backdrop, opacity, out var blended))
             return blended;
         var alternate = backdrop == 2 ? 3 : 2;
         var outgoingTarget = presentation ? alternate : 4;
@@ -115,7 +117,7 @@ public sealed partial class MixerSurface
             _suppressCapture=true;
             try {
                 if(RenderSource(transition!.Clip,media?.OutgoingFrameFor(layer.Id),transition.Id,transition.Time(now),layer,below:backdrop) is { } old) {
-                    BlendLayer(old,backdrop,outgoingTarget,transition.Clip.Blend,opacity,oldPlace); oldRendered=true;
+                    BlendLayer(old,backdrop,outgoingTarget,transition.Clip.Blend,opacity,oldPlace,treating ? (transition.Style,progress,0) : null); oldRendered=true;
                 }
             } finally { _suppressCapture=false; }
         }
@@ -129,13 +131,13 @@ public sealed partial class MixerSurface
         // An independent feed can keep the outgoing image in the alternate composition target.
         // The incoming source and its FX use 0/1, so the unused one can hold the incoming blend.
         var destination = presentation && oldRendered ? (incoming == 0 ? 1 : 0) : alternate;
-        BlendLayer(incoming,moving && oldRendered ? outgoingTarget : backdrop,destination,clip.Blend,opacity,newPlace);
+        BlendLayer(incoming,moving && oldRendered ? outgoingTarget : backdrop,destination,clip.Blend,opacity,newPlace,treating && oldRendered ? (transition!.Style,progress,1) : null);
         if(!oldRendered || moving)return destination;
-        MixTargets(outgoingTarget,destination,backdrop,progress,transition!.Style); return backdrop;
+        MixTargets(outgoingTarget,destination,backdrop,progress,transition!.Style,treated: treating); return backdrop;
     }
-    private System.Numerics.Vector4 SourceView(ClipFraming? framing, VideoFrame? frame, double seconds)
+    private SourceView FramedView(ClipFraming? framing, VideoFrame? frame, double seconds)
     {
-        if (framing is null || frame is null) return new(1, 1, .5f, .5f);
+        if (framing is null || frame is null) return SourceView.Whole;
         var (width, height) = frame.OriginalSize ?? (frame.Width, frame.Height);
         var scaledWidth = width * framing.Scale;
         var scaledHeight = height * framing.Scale;
@@ -144,18 +146,22 @@ public sealed partial class MixerSurface
         {
             var geometry = new CameraGeometry((double)width / height, (double)canvasWidth / canvasHeight);
             var crop = geometry.At(move, seconds);
-            return new((float)crop.Width, (float)crop.Height, (float)(crop.X + crop.Width / 2), (float)(crop.Y + crop.Height / 2));
+            return new(new((float)crop.Width, (float)crop.Height, (float)(crop.X + crop.Width / 2), (float)(crop.Y + crop.Height / 2)));
         }
         var left = (canvasWidth - scaledWidth) / 2;
         var top = (canvasHeight - scaledHeight) / 2;
         if (framing.Scale == 1) { left = Math.Floor(left); top = Math.Floor(top); }
-        return new((float)(canvasWidth / scaledWidth), (float)(canvasHeight / scaledHeight),
+        return new(new((float)(canvasWidth / scaledWidth), (float)(canvasHeight / scaledHeight),
             (float)((canvasWidth * .5 - left - framing.X) / scaledWidth),
-            (float)((canvasHeight * .5 - top - framing.Y) / scaledHeight));
+            (float)((canvasHeight * .5 - top - framing.Y) / scaledHeight)));
     }
 
-    private void BindSourceView(GpuProgram program, System.Numerics.Vector4 view) =>
-        _gl!.Uniform4(program.Uniform("uSourceView"), view.X, view.Y, view.Z, view.W);
+    private void BindSourceView(GpuProgram program, SourceView view)
+    {
+        _gl!.Uniform4(program.Uniform("uSourceView"), view.Area.X, view.Area.Y, view.Area.Z, view.Area.W);
+        _gl.Uniform1(program.Uniform("uSourceYCoCg"), view.YCoCg ? 1 : 0);
+        _gl.Uniform1(program.Uniform("uSourceFine"), view.Fine ? 1 : 0);
+    }
 
     /// <param name="below">The composition that an adjustment clip takes as its picture.</param>
     private int? RenderSource(ClipDefinition clip,VideoFrame? frame,Guid textureId,double seconds,LayerState layer, bool patchInput = false, int? below = null)
@@ -174,7 +180,7 @@ public sealed partial class MixerSurface
             Report(new InvalidOperationException($"{clip.Name}: original size exceeds this GPU's {_maxTextureSize} px texture limit."));
             return null;
         }
-        var view = SourceView(clip.Framing, frame, seconds);
+        var view = FramedView(clip.Framing, frame, seconds);
         SourceDetailInput? sourceDetail = null;
         var useSourceDetail = (clip.Framing is not null || engine.Project.Resolution == MediaResolution.UltraHD2160) &&
             clip.Kind is (SourceKind.Image or SourceKind.Video or SourceKind.Gif) && clip.EffectsEnabled &&
@@ -189,6 +195,18 @@ public sealed partial class MixerSurface
         {
             MixTargets(composition, composition, 0, 0);
             frameVersion = 0;
+        }
+        else if (!patchInput && frame is { Format: not FrameFormat.Rgba })
+        {
+            // The upload settles what the texture holds. The decoder can go back to ordinary pixels at any time.
+            frameVersion = Upload(textureId, frame);
+            var texture = _textures[textureId];
+            view = FittedView(texture);
+            program = CachedProgram("media:native", static es => ShaderLibrary.Fragment(es, ShaderLibrary.NativeMedia));
+            Use(program, seconds);
+            BindSourceView(program, view);
+            if (useSourceDetail) sourceDetail = new(texture.Texture, view);
+            Draw();
         }
         else
         {
@@ -258,12 +276,20 @@ public sealed partial class MixerSurface
                     outputColor=mix(texture(uTexture,vUv),head,uAmount);
                 }
                 """);
-            var head = BindMediaTexture(loop.TextureId, clip.Kind, loop.Frame, packedWhenExact: false);
+            uint head;
+            var headView = view;
+            if (loop.Frame.Format != FrameFormat.Rgba)
+            {
+                Upload(loop.TextureId, loop.Frame);
+                head = _textures[loop.TextureId].Texture;
+                headView = FittedView(_textures[loop.TextureId]);
+            }
+            else head = BindMediaTexture(loop.TextureId, clip.Kind, loop.Frame, packedWhenExact: false).Name;
             if (sourceDetail is { } detail)
-                sourceDetail = detail with { LoopHead = head.Name, LoopMix = (float)loop.Amount };
+                sourceDetail = headView == view ? detail with { LoopHead = head, LoopMix = (float)loop.Amount } : null;
             BindTarget(1); Use(mix,seconds); BindInput(_targets[0].Texture);
-            BindSourceView(mix, view);
-            _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,head.Name);
+            BindSourceView(mix, headView);
+            _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,head);
             _gl.Uniform1(mix.Uniform("uHead"),1); _gl.Uniform1(mix.Uniform("uAmount"),(float)loop.Amount); Draw(); source=1;
         }
         var revision = textureId == layer.Id ? layer.PlaybackRevision : layer.Transition?.Revision ?? layer.PlaybackRevision;
@@ -284,27 +310,48 @@ public sealed partial class MixerSurface
         var result=ApplyChain(source,clip.Effects,seconds,clip.EffectsEnabled,input,clip.Automation,sourceSeconds,sourceDetail);
         return ApplyChain(result,layer.Effects,seconds,layer.EffectsEnabled,input);
     }
-    private void BlendLayer(int source,int backdrop,int destination,BlendMode mode,double opacity,PicturePlacement placement)
+    /// <param name="treatment">Style, progress and side of a transition that changes the picture of the layer, not what lies below it.</param>
+    private void BlendLayer(int source,int backdrop,int destination,BlendMode mode,double opacity,PicturePlacement placement,
+        (TransitionStyle Style, double Progress, int Side)? treatment = null)
     {
         opacity *= placement.Opacity;
         var moved = placement.IsMoved;
-        var key=moved ? "placed:"+BlendProgramKeys[mode] : BlendProgramKeys[mode];
-        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode,placed:moved));
+        var key=treatment is { } treat ? $"treated:{treat.Style}:"+BlendProgramKeys[mode] : moved ? "placed:"+BlendProgramKeys[mode] : BlendProgramKeys[mode];
+        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode,placed:moved,treated:treatment?.Style));
         BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(blend,0); BindInput(Target(source).Texture);
         _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(backdrop).Texture);
         _gl.Uniform1(blend.Uniform("uBackdrop"),1); _gl.Uniform1(blend.Uniform("uOpacity"),(float)opacity);
-        if (moved) SetPlacement(blend, "uPlace", placement);
+        if (treatment is { } run)
+        {
+            _gl.Uniform1(blend.Uniform("uAmount"), (float)run.Progress);
+            _gl.Uniform1(blend.Uniform("uSide"), (float)run.Side);
+        }
+        else if (moved) SetPlacement(blend, "uPlace", placement);
         Draw();
     }
-    private void MixTargets(int a,int b,int destination,double amount,TransitionStyle style = TransitionStyle.Dissolve)
+    /// <param name="added">In the middle of a dissolve both pictures have their full brightness.</param>
+    /// <param name="treated">The style has already changed both pictures.</param>
+    private void MixTargets(int a,int b,int destination,double amount,TransitionStyle style = TransitionStyle.Dissolve,bool added = false,bool treated = false)
     {
         var styled = engine.Project.Mode == SetMode.Presentation || style != TransitionStyle.Dissolve;
-        var mix = styled ? PlaylistMixProgram() : ShowDissolveProgram();
+        var mix = TransitionCatalog.Treats(style) && !treated ? TreatedMixProgram(style) : styled ? PlaylistMixProgram() : ShowDissolveProgram();
         BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(mix,0); BindInput(Target(a).Texture);
         _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(b).Texture);
-        _gl.Uniform1(mix.Uniform("uSecond"),1); _gl.Uniform1(mix.Uniform("uAmount"),(float)amount);
+        _gl.Uniform1(mix.Uniform("uSecond"),1);
         if (styled) SetTransition(mix, style, amount);
+        else
+        {
+            var (first, second) = added ? (Math.Min(1, 2 - 2 * amount), Math.Min(1, 2 * amount)) : (1 - amount, amount);
+            _gl.Uniform1(mix.Uniform("uFirst"), (float)first);
+            _gl.Uniform1(mix.Uniform("uAmount"), (float)second);
+        }
         Draw();
+    }
+    private GpuProgram TreatedMixProgram(TransitionStyle style)
+    {
+        var key = "show:treated:" + style;
+        if (!_programs.TryGetValue(key, out var mix)) _programs[key] = mix = Compile(TransitionShaders.TreatedMix(_es, style));
+        return mix;
     }
     private void SetTransition(GpuProgram program, TransitionStyle style, double progress)
     {
@@ -326,8 +373,9 @@ public sealed partial class MixerSurface
                 out vec4 outputColor;
                 uniform sampler2D uTexture;
                 uniform sampler2D uSecond;
+                uniform float uFirst;
                 uniform float uAmount;
-                void main() { outputColor=mix(texture(uTexture,vUv),texture(uSecond,vUv),uAmount); }
+                void main() { outputColor=min(texture(uTexture,vUv)*uFirst+texture(uSecond,vUv)*uAmount,vec4(1.0)); }
                 """);
         return mix;
     }

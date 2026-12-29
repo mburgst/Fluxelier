@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         var flyout = new MenuFlyout { Items = {
             save, Ui.MenuAction("Save session as…", () => _ = SaveProject(saveAs: true)), export,
             new Separator(), EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())) } };
-        return new Button { Content = "Save ▾", Flyout = flyout, VerticalAlignment = VerticalAlignment.Center };
+        return Ui.BarMenu("Save ▾", IconKind.Save, flyout, tip: "Save this set or take it along as a package");
     }
 
     private IProgress<PackageProgress> PackageProgress(string label)
@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         var job = _importCancellation;
         return new Progress<PackageProgress>(p => {
             if (!_closing && ReferenceEquals(job, _importCancellation))
-                LibraryStatus($"{label} · {p.Files}/{p.TotalFiles} files · {p.Bytes / 1048576d:N1}/{p.TotalBytes / 1048576d:N1} MiB");
+                SetStatus($"{label} · {p.Files}/{p.TotalFiles} files · {p.Bytes / 1048576d:N1}/{p.TotalBytes / 1048576d:N1} MiB");
         });
     }
 
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
     private Task<bool> ExportPackageTo(string path) => PrepareMediaJob("Exporting package", async token => {
         await SessionPackage.ExportAsync(path, _engine.Project, _engine.Limits, token, PackageProgress("Exporting"), overwrite: true);
         return true;
-    }, _ => LibraryStatus("Exported " + Path.GetFileName(path) + " · session and media snapshot · live session unchanged"), editsSet: false);
+    }, _ => SetStatus("Exported " + Path.GetFileName(path) + " · session and media snapshot · live session unchanged"), editsSet: false);
 
     private async Task<bool> SaveSessionWithPackageMedia(string path)
     {

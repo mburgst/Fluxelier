@@ -10,7 +10,7 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private async Task VerifyRelinking(Dictionary<string,object> checks, string directory, MediaLibraryWindow library)
+    private async Task VerifyRelinking(Dictionary<string,object> checks, string directory)
     {
         void Check(bool ok,string name) { if (!ok) throw new IOException("Relink test failed: "+name); checks[name] = true; }
         static void Click(Window window,string label) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -21,13 +21,11 @@ public sealed partial class MainWindow
             bitmap.Render(window); bitmap.Save(path,PngBitmapEncoderOptions.Default);
         }
         var image = _engine.Project.Resources.First(r => r.Kind == SourceKind.Image);
-        library.SelectResources([image.Id]); library.SetSearch(image.Name);
-        library.GetVisualDescendants().OfType<Expander>().Single().IsExpanded = true;
-        await Task.Delay(80);
-        Click(library,"Inspect…");
+        _browser.Select([image.Id]);
+        SmokeClick(SmokeCommand(SourceCommands(_browser.Selection), "Details…"));
         MediaInspectionWindow? details = null;
-        for (var i = 0; i < 120 && details is null; i++) { await Task.Delay(30); details = library.OwnedWindows.OfType<MediaInspectionWindow>().FirstOrDefault(); }
-        Check(details is not null && _probes.GetCached(image.Kind,image.Source)?.Width > 0,"Inspect button opens actual metadata dialog");
+        for (var i = 0; i < 120 && details is null; i++) { await Task.Delay(30); details = OwnedWindows.OfType<MediaInspectionWindow>().FirstOrDefault(); }
+        Check(details is not null && _probes.GetCached(image.Kind,image.Source)?.Width > 0,"Details opens the actual metadata of a source");
         var detailsWindow = details ?? throw new IOException("Missing details window.");
         Check(detailsWindow.GetVisualDescendants().OfType<TextBox>().Single().Text!.Contains("Pixel format:"),"Metadata dialog includes codec dimensions and pixel format");
         await Capture(detailsWindow,Path.Combine(directory,"media-details.png")); Click(detailsWindow,"Close"); await Task.Delay(40);
@@ -44,9 +42,17 @@ public sealed partial class MainWindow
         var unchanged = _media.FrameFor(other.Id); var active = first.ActiveClip; var time = first.TimeSeconds;
         _engine.RelinkResources(new Dictionary<Guid,string> { [image.Id] = oldPath }); _engine.ClearHistory();
         var missing = _engine.Project.Resources.Single(r => r.Id == image.Id);
+        for (var i = 0; i < 100 && _browser.MissingNotice is null; i++) await Task.Delay(30);
+        Check(_browser.MissingNotice == "1 file is missing." && _browser.Sources.Tiles[0].Resource == image.Id && _browser.Sources.Badge(_browser.Sources.Tiles[0]) is { Bad: true },
+            "A missing file comes first and says so");
+        _browser.Filter = MediaPanel.SourceFilter.Missing;
+        _browser.SearchBox.Text = "offline-sources";
+        await Task.Delay(350);
+        Check(_browser.Sources.Tiles is [var match] && match.Resource == image.Id, "The missing filter combines with an original folder name");
+        _browser.SearchBox.Text = "";
         var plan = await Task.Run(() => RelinkPlanner.Search(movedFolder,[missing],_engine.Project.Resources.ToArray()));
         var review = new RelinkReviewWindow(plan);
-        var reviewResult = review.ShowDialog<IReadOnlyList<RelinkCandidate>?>(library); await Task.Delay(60);
+        var reviewResult = review.ShowDialog<IReadOnlyList<RelinkCandidate>?>(this); await Task.Delay(60);
         Check(review.Selected.Count == 1 && missing.Source == oldPath,"Relink review proposes one match without changing the project");
         review.Width = review.MinWidth; review.Height = review.MinHeight;
         await Task.Delay(100);
@@ -66,6 +72,12 @@ public sealed partial class MainWindow
             "Relink preserves pause clip identity and unrelated decoder without launching stopped placement");
         for (var i = 0; i < 150 && (_media.FrameFor(first.Id)?.Version == 0 || _thumbnails.Get(image.Id) is null); i++) await Task.Delay(30);
         Check(_media.ErrorFor(first.Id) is null && _media.FrameFor(first.Id)?.Version > 0 && _thumbnails.Get(image.Id) is not null,"Relink recovers missing playback and its library poster");
+        for (var i = 0; i < 100 && _browser.MissingNotice is not null; i++) await Task.Delay(30);
+        Check(_browser.MissingNotice is null && _browser.Sources.Tiles.Count == 0,"The notice goes away with the last missing file");
+        _browser.Filter = MediaPanel.SourceFilter.All;
+        await FindMissingResources([image.Id]);
+        Check(_status.Text == "No files are missing from the selection." && !_importing && !_fileDialogOpen,
+            "Checking intact sources returns without opening the folder picker");
         RestoreEdit(false); Check(first.Clips[0]!.Source == oldPath,"UI undo restores old source path");
         RestoreEdit(true); Check(first.Clips[0]!.Source == replacement,"UI redo restores relinked source path");
 

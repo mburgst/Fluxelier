@@ -1,5 +1,6 @@
 using Silk.NET.OpenGL;
 using Fluxelier.Core;
+using Fluxelier.Media;
 
 namespace Fluxelier.Desktop.Rendering;
 
@@ -29,7 +30,9 @@ public sealed partial class MixerSurface
             if (count == inputs.Length || clip.Kind != SourceKind.Video || layer.Transition is not null ||
                 !TryFindMediaCompositeStage(layer, clip, out var effect) ||
                 effect is not null && !EffectShaders.SupportsBatchedMedia(effect.Kind)) return false;
-            if (media.FrameFor(layer.Id) is not { Version: > 0 }) continue;
+            if (media.FrameFor(layer.Id) is not { Version: > 0 } frame) continue;
+            // Hap needs the per-source fit and, for Hap Q, conversion from YCoCg.
+            if (frame.Format != FrameFormat.Rgba) return false;
             inputs[count++] = new(index, (float)opacity, effect?.Kind, (float)(effect?.Amount ?? 0), (float)(effect?.Mix ?? 0));
         }
         if (count < 2) return false;

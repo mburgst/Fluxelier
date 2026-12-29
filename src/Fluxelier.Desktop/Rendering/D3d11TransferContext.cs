@@ -85,7 +85,7 @@ internal sealed unsafe partial class D3d11Interop
                 {
                     captured = frame.Version;
                     var pixels = frame.Pixels;
-                    if (captured <= minimum || frame.FilePublicationTimestamp(captured) == 0 ||
+                    if (captured <= minimum || frame.Format != FrameFormat.Rgba || frame.FilePublicationTimestamp(captured) == 0 ||
                         (packed && !frame.TryGetOpaqueRgb24(out pixels))) return false;
                     if (pixels.Length != checked(rowBytes * (int)height))
                         throw new ArgumentException("Upload size mismatch.", nameof(frame));

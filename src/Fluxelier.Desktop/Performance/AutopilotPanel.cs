@@ -95,8 +95,10 @@ public sealed partial class MainWindow
             SetStatus(!_engine.SetAutopilotRunning(on) ? "The autopilot needs at least two clips on a layer."
                 : on ? "Autopilot on · launch, pause or stop a layer at any time" : "Autopilot off · running clips continue");
         };
-        _autopilotNext = Ui.Button("Next", () => _engine.AdvanceAutopilotNow());
+        _autopilotNext = Ui.WithIcon(Ui.Button("Next", () => _engine.AdvanceAutopilotNow()), IconKind.Next, IconRoom.DropsLabel, 11);
         _autopilotNext.MinHeight = 36;
+        _autopilotButton.Maps(new ControlTarget(ControlAction.Autopilot));
+        _autopilotNext.Maps(new ControlTarget(ControlAction.AutopilotNext));
         ToolTip.SetTip(_autopilotNext, "Make the next change now, on the launch grid");
         AutomationProperties.SetName(_autopilotNext, "Next autopilot change");
 

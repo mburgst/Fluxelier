@@ -7,6 +7,7 @@ public sealed class ClipAudition
     private readonly MixerProject _project;
     private readonly LayerState? _layer;
     private readonly MediaResource? _resource;
+    private readonly bool _sourceOnly;
     private readonly ClipDefinition _original,_template;
     private readonly OutputConfiguration? _nativeCanvas;
     private readonly EffectDefinition[] _layerEffects,_masterEffects;
@@ -17,8 +18,8 @@ public sealed class ClipAudition
     public SourceKind Kind => _template.Kind;
     public ClipPlayback Playback => _template.Playback;
     public string LayerName { get; }
-    public bool CanLaunch => _resource is null;
-    public bool IsCurrent => _resource is not null ? ReferenceEquals(_owner.Project,_project) && _project.Resources.Any(r => ReferenceEquals(r,_resource)) :
+    public bool CanLaunch => !_sourceOnly;
+    public bool IsCurrent => _sourceOnly && _resource is null ? ReferenceEquals(_owner.Project,_project) : _resource is not null ? ReferenceEquals(_owner.Project,_project) && _project.Resources.Any(r => ReferenceEquals(r,_resource)) :
         ReferenceEquals(_owner.Project,_project) && ReferenceEquals(_owner.Find(_layer!.Id),_layer)
         && _layer.Clips.Any(c => ReferenceEquals(c,_original)) && _original.Source==_template.Source && _original.ResourceId==_template.ResourceId;
     private ClipAudition(MixerEngine owner,LayerState layer,ClipDefinition clip)
@@ -36,14 +37,17 @@ public sealed class ClipAudition
         var layer=owner.Find(layerId); var clip=layer?.Clips.FirstOrDefault(c => c?.Id==clipId);
         return layer is not null && clip is not null && !clip.Kind.IsLiveInput() && clip.Kind != SourceKind.Patch ? new(owner,layer,clip) : null;
     }
-    private ClipAudition(MixerEngine owner,MediaResource resource)
+    private ClipAudition(MixerEngine owner,ClipDefinition source,MediaResource? resource)
     {
-        _owner=owner; _project=owner.Project; _resource=resource; _original=_template=resource.CreateClip();
-        LayerName="Media library · source only"; _bpm=_project.TempoBpm;
+        _owner=owner; _project=owner.Project; _resource=resource; _sourceOnly=true; _original=_template=source;
+        LayerName=resource is null ? "Source only" : "Media library · source only"; _bpm=_project.TempoBpm;
         _layerEffects=[]; _masterEffects=[];
     }
+    /// <summary>For a source that the set does not have yet.</summary>
+    public static ClipAudition? CaptureSource(MixerEngine owner,ClipDefinition source) =>
+        source.Kind.IsLiveInput() || source.Kind==SourceKind.Patch ? null : new(owner,MixerEngine.CopyClip(source),null);
     public static ClipAudition? CaptureResource(MixerEngine owner,Guid resourceId) =>
-        owner.Project.Resources.FirstOrDefault(r => r.Id==resourceId) is { } resource && !resource.Kind.IsLiveInput() ? new(owner,resource) : null;
+        owner.Project.Resources.FirstOrDefault(r => r.Id==resourceId) is { } resource && !resource.Kind.IsLiveInput() ? new(owner,resource.CreateClip(),resource) : null;
     public MixerEngine CreateEngine(TimeProvider? timeProvider=null)
     {
         var engine=new MixerEngine(new(1,1),timeProvider); var layer=engine.Project.Layers[0];

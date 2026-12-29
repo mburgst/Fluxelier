@@ -96,6 +96,60 @@ public sealed class PlayScheduleTests
     }
 
     [Fact]
+    public void NextStartStopsAtTheLastRepresentableDate()
+    {
+        var lastDay = new PlaySchedule(From: DateOnly.MaxValue, Start: At(17));
+        Assert.Equal(DateOnly.MaxValue.ToDateTime(At(17)), lastDay.NextStart(DateTime.MinValue));
+        Assert.Null(lastDay.NextStart(DateTime.MaxValue));
+        Assert.Null(new PlaySchedule(Days: ScheduleDays.Weekend).NextStart(DateTime.MaxValue));
+    }
+
+    [Fact]
+    public void ScheduleCheckCombinesBothRulesWithoutChangingPlaybackOrHistory()
+    {
+        var allNight = Slide("Menu");
+        var late = Slide("Last call", new(Days: ScheduleDays.Saturday, Start: At(1), End: At(2)));
+        var (engine, time, feed) = Fixture(allNight, late);
+        engine.SetPlaylistDefaults(feed.Id, feed.Playlist with { Schedule = new(Days: ScheduleDays.Friday, Start: At(22), End: At(2)) });
+        time.Set(5, 23);
+        Assert.True(engine.StartPlaylist(feed.Id));
+        Tick(engine);
+        var before = (engine.UndoCount, feed.PlaybackRevision, engine.ReadPlaylist(feed.Id));
+        var changes = 0;
+        engine.Changed += _ => changes++;
+
+        var midnight = engine.CheckPlaylistSchedules(On(6, 0));
+        Assert.Equal(engine.Project.Layers.Count, midnight.Count);
+        Assert.True(midnight[0].Open);
+        Assert.Equal([("Menu", true), ("Last call", false)], midnight[0].Slides.Select(slide => (slide.Name, slide.Eligible)));
+        Assert.Empty(midnight[1].Slides);
+        Assert.Null(midnight[1].Resumes);
+        Assert.All(engine.CheckPlaylistSchedules(On(6, 1))[0].Slides, slide => Assert.True(slide.Eligible));
+        var closed = engine.CheckPlaylistSchedules(On(6, 2))[0];
+        Assert.False(closed.Open);
+        Assert.All(closed.Slides, slide => Assert.False(slide.Eligible));
+        Assert.Equal(On(12, 22), closed.Resumes);
+        Assert.Null(engine.CheckPlaylistSchedules(DateTime.MaxValue)[0].Resumes);
+        Assert.Equal(before, (engine.UndoCount, feed.PlaybackRevision, engine.ReadPlaylist(feed.Id)));
+        Assert.Same(allNight, feed.ActiveClip);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public void ScheduleCheckReportsGapsAndTheNextEligibleSlide()
+    {
+        var (engine, _, feed) = Fixture(Slide("Lunch", new(Start: At(12), End: At(14))));
+        engine.SetPlaylistDefaults(feed.Id, feed.Playlist with { Schedule = new(Start: At(10), End: At(18)) });
+        var gap = engine.CheckPlaylistSchedules(On(5, 11))[0];
+        Assert.True(gap.Open);
+        Assert.False(Assert.Single(gap.Slides).Eligible);
+        Assert.Equal(On(5, 12), gap.Resumes);
+        Assert.Equal(PlaylistPhase.Stopped, engine.ReadPlaylist(feed.Id).Phase);
+        engine.Load(ProjectStorage.CreateSnapshot(engine.Project), feed.Id);
+        Assert.Equal(feed.Id, Assert.Single(engine.CheckPlaylistSchedules(On(5, 12))).FeedId);
+    }
+
+    [Fact]
     public void SlidesComeAndGoWithTheirSchedule()
     {
         var menu = Slide("Menu");

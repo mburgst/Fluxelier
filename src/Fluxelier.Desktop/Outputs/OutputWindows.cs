@@ -82,14 +82,15 @@ public sealed partial class MainWindow
         var window = new Window { Width = 960, Height = height, Background = Brushes.Black, Content = surface };
         _additionalOutputs[key] = (window, surface);
         PrepareOutputWindow(window);
-        window.Closed += (_, _) => _additionalOutputs.Remove(key);
+        window.Closed += (_, _) => { _additionalOutputs.Remove(key); RefreshOutputButton(); };
         window.Show();
+        RefreshOutputButton();
         return window;
     }
 
     private void PrepareOutputWindow(Window window)
     {
-        AttachBlackoutShortcut(window);
+        ShareKeys(window);
         window.KeyDown += (_, args) =>
         {
             if (args.Key is not (Key.F11 or Key.Escape)) return;
@@ -170,8 +171,13 @@ public sealed partial class MainWindow
     private Button BuildOutputMenu()
     {
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        var program = Ui.MenuAction("Program output", OpenOutput);
-        menu.Items.Add(program);
+        var displays = new List<MenuItem>();
+        var windowed = Ui.MenuAction("Program in a window", () =>
+        {
+            OpenOutput();
+            if (_outputWindow is { } window) window.WindowState = WindowState.Normal;
+        });
+        menu.Items.Add(windowed);
         var feeds = new List<MenuItem>();
         for (var i = 0; i < _engine.Limits.MaxLayers; i++)
         {
@@ -190,7 +196,22 @@ public sealed partial class MainWindow
         menu.Items.Add(Ui.MenuAction("LED lamps…", OpenLeds));
         void RefreshMenu()
         {
-            program.IsVisible = !IsPresentationSet;
+            windowed.IsVisible = !IsPresentationSet;
+            foreach (var item in displays) menu.Items.Remove(item);
+            displays.Clear();
+            if (!IsPresentationSet)
+                for (var i = 0; i < Screens.All.Count; i++)
+                {
+                    var screen = Screens.All[i];
+                    var name = string.IsNullOrWhiteSpace(screen.DisplayName) ? $"display {i + 1}" : screen.DisplayName;
+                    var item = Ui.MenuAction($"Full screen on {name} · {screen.Bounds.Width} × {screen.Bounds.Height}", () =>
+                    {
+                        OpenOutput();
+                        if (_outputWindow is { } window) FillScreen(window, screen);
+                    });
+                    displays.Add(item);
+                    menu.Items.Insert(i, item);
+                }
             for (var i = 0; i < feeds.Count; i++)
             {
                 var feed = IsPresentationSet ? _engine.Project.Layers.ElementAtOrDefault(i) : null;
@@ -204,7 +225,8 @@ public sealed partial class MainWindow
         }
         RefreshMenu();
         menu.Opening += (_, _) => RefreshMenu();
-        var button = new Button { Content = "▾", Flyout = menu, Width = 32, Padding = new Thickness(0), HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        var button = Ui.WithIcon(new Button { Content = "Output menu", Flyout = menu, Width = 32, Padding = new Thickness(0),
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center }, IconKind.Chevron, IconRoom.IconOnly, 10);
         AutomationProperties.SetName(button, "Output menu");
         ToolTip.SetTip(button, "Outputs, mapping, virtual camera, Spout and LED lamps");
         return button;

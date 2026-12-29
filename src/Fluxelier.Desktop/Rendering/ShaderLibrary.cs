@@ -49,13 +49,24 @@ internal static class ShaderLibrary
 
     public const string SourceView = """
         uniform vec4 uSourceView;
+        uniform int uSourceYCoCg, uSourceFine;
         vec2 sourceUv(vec2 uv) {
             return (vec2(uv.x, 1.0 - uv.y) - 0.5) * uSourceView.xy + uSourceView.zw;
         }
+        // Hap Q keeps the brightness in alpha and two color differences that grow with the third value.
+        vec4 sourceColor(sampler2D image, vec2 p) {
+            vec4 color = texture(image, p);
+            if (uSourceYCoCg == 0) return color;
+            vec2 chroma = (color.xy - 128.0 / 255.0) / (color.z * 255.0 / 8.0 + 1.0);
+            return vec4(color.w + chroma.x - chroma.y, color.w + chroma.y, color.w - chroma.x - chroma.y, 1.0);
+        }
         vec4 readSource(sampler2D image, vec2 uv) {
             vec2 p = sourceUv(uv);
+            vec2 across = dFdx(p) * 0.25, down = dFdy(p) * 0.25;
             if (any(lessThan(p, vec2(0))) || any(greaterThan(p, vec2(1)))) return vec4(0);
-            return texture(image, p);
+            if (uSourceFine == 0) return sourceColor(image, p);
+            return (sourceColor(image, p - across - down) + sourceColor(image, p + across - down) +
+                sourceColor(image, p - across + down) + sourceColor(image, p + across + down)) * 0.25;
         }
         """;
     public static string NativeMedia => SourceView + "\n" + """
@@ -75,13 +86,8 @@ internal static class ShaderLibrary
     // Original demo generators. No third-party shader assets.
     public static string Generator(string name) => name switch
     {
-        GeneratorCatalog.Text or GeneratorCatalog.Countdown or GeneratorCatalog.LowerThird => """
-            void mainImage(out vec4 color, in vec2 fragCoord) {
-                vec2 uv=fragCoord/iResolution.xy;
-                color=texture(uTexture,vec2(uv.x,1.0-uv.y));
-                if (color.a>0.0) color.rgb/=color.a;
-            }
-            """,
+        GeneratorCatalog.Text or GeneratorCatalog.Countdown or GeneratorCatalog.LowerThird => TitleShaders.Text,
+        GeneratorCatalog.Color => TitleShaders.Color,
         // Only previews draw this symbol. In the mix the clip shows the layers below it.
         GeneratorCatalog.LayersBelow => """
             float sheet(vec2 point, float height) {

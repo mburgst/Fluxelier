@@ -47,7 +47,7 @@ public sealed partial class NodeCueGroup
         Busy=true; _prepared=true; _started=_clock.GetTimestamp();
         try {
             await Task.WhenAll(Participants.Select(p=>Send(p,NodeAction.CuePrepare,cancellation)));
-            if(Participants.Any(p=>p.Result==NodeCueResult.Rejected))await Abort("A participant rejected preparation; no group start.");
+            if(Participants.Any(p=>p.Result==NodeCueResult.Rejected))await Abort("Another node could not prepare. Nothing started.");
         } finally { Busy=false; }
     }
     public async Task RefreshAsync(CancellationToken cancellation=default)
@@ -58,9 +58,9 @@ public sealed partial class NodeCueGroup
     }
     private async Task Check(CancellationToken cancellation)
     {
-        if(_clock.GetElapsedTime(_started)>TimeSpan.FromMinutes(2)) { await Abort("Preparation expired after two minutes. Prepare again."); return; }
+        if(_clock.GetElapsedTime(_started)>TimeSpan.FromMinutes(2)) { await Abort("The preparation ran out after two minutes. Prepare again."); return; }
         await Task.WhenAll(Participants.Select(p=>Send(p,NodeAction.CueCheck,cancellation)));
-        if(Participants.Any(p=>p.Result==NodeCueResult.Rejected))await Abort("A participant changed or disconnected; no group start.");
+        if(Participants.Any(p=>p.Result==NodeCueResult.Rejected))await Abort("Another node changed or was lost. Nothing started.");
     }
     public async Task GoAsync(CancellationToken cancellation=default)
     {
@@ -69,7 +69,7 @@ public sealed partial class NodeCueGroup
         try {
             await Check(cancellation);
             if(Finished || Participants.Any(p=>p.Result!=NodeCueResult.Ready))return;
-            if(cancellation.IsCancellationRequested) { await Abort("Go cancelled before dispatch."); return; }
+            if(cancellation.IsCancellationRequested) { await Abort("Cancelled before the start."); return; }
             Finished=true; // Point of no retry: all subsequent outcomes are explicit per-node results.
             await Task.WhenAll(Participants.Select(p=>Send(p,NodeAction.CueGo,cancellation)));
             await ReleasePending();
@@ -79,7 +79,7 @@ public sealed partial class NodeCueGroup
     {
         if(Busy || Finished)return;
         Busy=true;
-        try { if(Timed)await CancelTimed(); else await Abort("Group preparation cancelled; live playback continues."); } finally { Busy=false; }
+        try { if(Timed)await CancelTimed(); else await Abort("Cancelled"); } finally { Busy=false; }
     }
     private async Task Abort(string reason)
     {
@@ -98,7 +98,7 @@ public sealed partial class NodeCueGroup
             var reply=await p.Client.CueAsync(action,p.Request,p.Layout,cancellation);
             var state=reply.State?.Cues?.Preparation;
             if(!reply.Accepted || state is null || state.Ticket!=p.Request.Ticket || state.CueId!=p.Request.CueId) {
-                p.Result=NodeCueResult.Rejected; p.Detail=reply.Error??"Preparation no longer belongs to this group."; return;
+                p.Result=NodeCueResult.Rejected; p.Detail=reply.Error??"The node prepares something else. Prepare again."; return;
             }
             p.Result=state.Phase switch { NodeCuePhase.Ready=>NodeCueResult.Ready,NodeCuePhase.Preparing=>NodeCueResult.Preparing,
                 NodeCuePhase.Started when action==NodeAction.CueGo=>NodeCueResult.Started,_=>NodeCueResult.Rejected };
@@ -106,7 +106,7 @@ public sealed partial class NodeCueGroup
         }
         catch(Exception error) when(error is IOException or OperationCanceledException or ObjectDisposedException or System.Net.Sockets.SocketException or System.Text.Json.JsonException) {
             p.Result=action==NodeAction.CueGo ? NodeCueResult.Unconfirmed : NodeCueResult.Rejected;
-            p.Detail=action==NodeAction.CueGo ? "Go unconfirmed. Inspect this node; never retry automatically." : "Connection unavailable or request cancelled. Prepare again after explicit pairing.";
+            p.Detail=action==NodeAction.CueGo ? "It is not known whether it started. Look at the node." : "The node did not answer. Connect it again and prepare again.";
         }
     }
 }

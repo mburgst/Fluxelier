@@ -112,31 +112,22 @@ internal sealed class EffectColorWindow : Window
 public sealed partial class MainWindow
 {
     private bool _editingEffectColor;
-    private async Task EditEffectColor(Guid effectId, EffectColorSlot slot)
+    private async Task EditEffectColor(Guid effectId, EffectColorField field)
     {
-        if (_editingEffectColor || !CanEdit() || _engine.FindEffect(effectId) is not { } effect) return;
-        var label = (effect.Kind, slot) switch
-        {
-            (EffectKind.ChromaKey, EffectColorSlot.Source) => "Key color",
-            (EffectKind.ColorReplace, EffectColorSlot.Source) => "Source color",
-            (EffectKind.ColorReplace, EffectColorSlot.Replacement) => "Replacement color",
-            _ => null
-        };
-        if (label is null) return;
+        if (_editingEffectColor || !CanEdit() || _engine.FindEffect(effectId) is not { } effect || !EffectColors.For(effect).Contains(field)) return;
+        var label = field.Name;
         var editRevision = _engine.PerformanceLockRevision;
         var project = _engine.Project; _editingEffectColor = true;
         bool IsCurrent() => ReferenceEquals(project,_engine.Project) && ReferenceEquals(effect,_engine.FindEffect(effectId));
         try
         {
-            var dialog = new EffectColorWindow(label,RgbColor.FromEffect(effect,slot),cancellation =>
+            var dialog = new EffectColorWindow(label,RgbColor.FromEffect(effect,field),cancellation =>
                 IsCurrent()
                 ? _preview.CaptureEffectInputAsync(effectId,cancellation)
                 : Task.FromException<ThumbnailPixels>(new InvalidOperationException("The effect or session has changed.")));
             if (await dialog.ShowToolDialog<RgbColor?>(this) is { } color && CanEdit(editRevision))
             {
-                var applied = IsCurrent() && (effect.Kind == EffectKind.ChromaKey
-                    ? _engine.SetChromaColor(effectId,color)
-                    : _engine.SetColorReplaceColor(effectId,slot,color));
+                var applied = IsCurrent() && _engine.SetEffectColor(effectId, field, color);
                 SetStatus(applied ? label+" · "+color.Hex+" · Undo available" : "Effect is no longer available; nothing changed.");
             }
         }

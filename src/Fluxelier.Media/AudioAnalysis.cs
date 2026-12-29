@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
+using Fluxelier.Core;
 
 namespace Fluxelier.Media;
 
@@ -14,14 +16,15 @@ public sealed class AudioAnalysis
     /// <param name="Levels">Each band compared with its own loudest recent moment. Highs carry far less energy than bass, and inputs differ in volume.</param>
     /// <param name="Peak">Highest sample since the previous measurement, from 0 to 1.</param>
     /// <param name="Timestamp">Stopwatch time of the last sample.</param>
-    public sealed record Sample(AudioBands Levels, double Peak, long Timestamp);
+    /// <param name="Bands">All bands in the order of SoundBand, compared in the same way.</param>
+    public sealed record Sample(AudioBands Levels, double Peak, long Timestamp, ImmutableArray<double> Bands);
 
     private readonly InputSpectrum _spectrum = new();
     private readonly float[] _window = new float[InputSpectrum.WindowSize];
     private float[] _mono = [];
     private int _pending;
     private double _peak;
-    private AudioBands _range = new(QuietRange, QuietRange, QuietRange);
+    private readonly double[] _range = [.. Enumerable.Repeat(QuietRange, SoundLevels.Count)];
     private Sample? _latest;
 
     public AudioBeatTracker Beat { get; } = new(SampleRate);
@@ -50,19 +53,25 @@ public sealed class AudioAnalysis
             rest = rest[count..];
             _pending += count;
             if (_pending < LevelInterval) break;
-            Volatile.Write(ref _latest, new(Compare(_spectrum.Measure(_window, SampleRate)), Math.Min(1, _peak),
-                (long)((end - rest.Length / (double)SampleRate) * Stopwatch.Frequency)));
+            var bands = MeasureBands();
+            Volatile.Write(ref _latest, new(InputSpectrum.Wide(bands.AsSpan()), Math.Min(1, _peak),
+                (long)((end - rest.Length / (double)SampleRate) * Stopwatch.Frequency), bands));
             _window.AsSpan(LevelInterval).CopyTo(_window);
             _pending = 0;
             _peak = 0;
         }
     }
 
-    private AudioBands Compare(AudioBands bands)
+    private ImmutableArray<double> MeasureBands()
     {
-        static double Follow(double range, double level) =>
-            Math.Max(QuietRange, level > range ? range + (level - range) * .3 : range * RangeDecay);
-        _range = new(Follow(_range.Bass, bands.Bass), Follow(_range.Mid, bands.Mid), Follow(_range.High, bands.High));
-        return new(Math.Min(1, bands.Bass / _range.Bass), Math.Min(1, bands.Mid / _range.Mid), Math.Min(1, bands.High / _range.High));
+        var levels = new double[SoundLevels.Count];
+        _spectrum.Measure(_window, SampleRate, levels);
+        for (var band = 0; band < levels.Length; band++)
+        {
+            var (range, level) = (_range[band], levels[band]);
+            _range[band] = range = Math.Max(QuietRange, level > range ? range + (level - range) * .3 : range * RangeDecay);
+            levels[band] = Math.Min(1, level / range);
+        }
+        return [.. levels];
     }
 }

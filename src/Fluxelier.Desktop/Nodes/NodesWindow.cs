@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Fluxelier.Core;
@@ -7,187 +8,274 @@ using Fluxelier.Network;
 
 namespace Fluxelier.Desktop;
 
+internal enum NodesPage { Play, Cues, SendSet }
+
+/// <summary>
+/// Other computers of the show. Every node has a card with its picture; the bar above them speaks for all ticked nodes. The second
+/// tab offers this computer to a controller.
+/// </summary>
 internal sealed partial class NodesWindow : Window
 {
+    private const int MostNodes = 8, ColumnsPerBank = 8;
+    private const double CardWidth = 430, Gap = 12;
+
     private readonly MainWindow _owner;
-    private readonly List<NodeView> _nodes = [];
-    private readonly StackPanel _list = new() { Spacing = 10 };
-    private readonly TextBox _invitation = new() { PlaceholderText = "Paste a vmix:// invitation or the node’s pairing code", PasswordChar = '●', MaxLength = 1024 };
-    private readonly TextBlock _status = Ui.Text("Connect nodes, then select the destinations for group commands.",12,StudioColors.Muted);
+    private readonly List<NodeCard> _cards = [];
+    private readonly WrapPanel _list = new() { ItemSpacing = Gap, LineSpacing = Gap };
+    private readonly SegmentBar _pages = new("Play", "Cues", "Send set");
+    private readonly TextBlock _status = Ui.Help("");
     private readonly CancellationTokenSource _stop = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly Slider _groupMaster = new() { Minimum = 0, Maximum = 1, Value = 1, MinWidth = 160 };
-    private readonly ComboBox _bank = new() { ItemsSource = Enumerable.Range(0,8).Select(i => $"{i*8+1:00}–{i*8+8:00}").ToArray(), SelectedIndex = 0, Width = 100 };
-    private readonly Button _connect;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) }, _pictures = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly ValueBar _master = new("Master") { DefaultValue = 1, Width = 210 };
+    private readonly LatestValue _masterSender;
+    private readonly ComboBox _bank = new()
+    {
+        ItemsSource = Enumerable.Range(0, 8).Select(bank => $"{bank * ColumnsPerBank + 1:00}–{(bank + 1) * ColumnsPerBank:00}").ToArray(),
+        SelectedIndex = 0, Width = 100
+    };
+    private readonly WrapPanel _launchers = new() { ItemSpacing = 6, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _add, _stopAll, _blackout, _cancelQueued;
+    private readonly Control _header, _bar;
+    private readonly Control[] _bars;
     private readonly TabControl _tabs;
-    private readonly Expander _pairPanel;
-    private bool _polling, _sending, _closed;
+    private bool _closed, _showing;
+
+    internal CancellationToken Stopping => _stop.Token;
+    internal NodesPage Page => (NodesPage)_pages.SelectedIndex;
+    internal IReadOnlyList<NodeCard> Cards => _cards;
+    /// <summary>Pictures are only worth their traffic while somebody can see them.</summary>
+    internal bool ShowsCards => !_closed && _tabs.SelectedIndex == 0 && WindowState != WindowState.Minimized;
+
     public NodesWindow(MainWindow owner)
     {
-        _owner = owner; Title = $"{Program.ProductName} · Nodes"; Width = 980; Height = 780; MinWidth = 820; MinHeight = 600;
-        Ui.ConfigureFader(_groupMaster,"Selected nodes master");
+        _owner = owner;
+        Title = $"{Program.ProductName} · Nodes";
+        (Width, Height, MinWidth, MinHeight) = (1100, 780, 820, 600);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _status.TextWrapping = Avalonia.Media.TextWrapping.Wrap; _status.TextTrimming = Avalonia.Media.TextTrimming.None;
-        _connect = Ui.Button("Connect",() => _ = Connect(),"primary");
-        _pairPanel = new Expander { Header = "Find & pair a node", IsExpanded = true, HorizontalAlignment = HorizontalAlignment.Stretch, Content = BuildPairing() };
-        var columnButtons = Ui.Row(_bank);
-        for (var i = 0; i < 8; i++)
+        _masterSender = new(value => SendGroup(NodeAction.Master, "", value: value));
+        _pairing = BuildPairing();
+
+        _add = Ui.WithIcon(Ui.Button("Add a node", () => ShowPairing(!_pairing.IsVisible)), IconKind.Add);
+        _stopAll = Ui.WithIcon(Ui.Button("Stop all", () => _ = SendGroup(NodeAction.StopAll, "Everything is stopped on {0}.")), IconKind.Stop);
+        _blackout = Ui.Button("Blackout", () => _ = ToggleBlackout(), "blackout");
+        ToolTip.SetTip(_stopAll, "Stops all clips on the ticked nodes");
+        ToolTip.SetTip(_blackout, "Turns the ticked nodes black, or shows them again");
+        _cancelQueued = Ui.Button("Cancel queued", () => _ = SendGroup(NodeAction.CancelQueued, "Queued starts are cancelled on {0}."));
+        ToolTip.SetTip(_cancelQueued, "Drops the starts that wait for the beat, and a prepared cue");
+        _pages.Chosen += _ => ShowPage();
+
+        _bars = [BuildPlayBar(), BuildCueBar(), BuildSetBar()];
+        var bars = new Panel();
+        foreach (var bar in _bars) bars.Children.Add(bar);
+        _bar = Ui.Card(bars, 10);
+        _list.SizeChanged += (_, _) => Arrange();
+
+        _header = Ui.Columns("Auto,*,Auto", _pages, new Panel(), Ui.Row(_add, _stopAll, _blackout));
+        var control = new Grid { RowDefinitions = new("Auto,Auto,*,Auto"), RowSpacing = 10, Margin = new Thickness(0, 12, 0, 0) };
+        Ui.Place(control, _header, 0);
+        Ui.Place(control, _bar, 0, 1);
+        var cards = Ui.Stack(_pairing, _list);
+        cards.Spacing = Gap;
+        Ui.Place(control, Scroll(cards), 0, 2);
+        Ui.Place(control, _status, 0, 3);
+        _tabs = new TabControl
         {
-            var column = i; var launch = Ui.Button($"▶ {i+1:00}",() => _ = SendGroup(NodeAction.LaunchColumn,_bank.SelectedIndex*8+column),"small");
-            launch.MinHeight = 36; columnButtons.Children.Add(launch);
-            _bank.SelectionChanged += (_,_) => launch.Content = $"▶ {_bank.SelectedIndex*8+column+1:00}";
-        }
-        var group = Ui.Card(Ui.Stack(Ui.Text("SELECTED NODES",11,StudioColors.Muted,true),columnButtons,
-            Ui.Row(Ui.Button("Stop all",() => _ = SendGroup(NodeAction.StopAll)),
-                Ui.Button("Blackout",() => _ = SendGroup(NodeAction.Blackout,value:1)),Ui.Button("Show",() => _ = SendGroup(NodeAction.Blackout,value:0)),
-                Ui.Button("Cancel queued",() => _ = SendGroup(NodeAction.CancelQueued))),
-            Ui.Row(Ui.Text("Master",12),Ui.Fader(_groupMaster,"Selected nodes master",true),Ui.Button("Apply master",() => _ = SendGroup(NodeAction.Master,value:_groupMaster.Value))),
-            Ui.Text("Group starts follow each node’s local launch grid; they are not frame-synchronized.",11,StudioColors.Muted)),12);
-        var control = Ui.Stack(_pairPanel,_status,BuildCues(),group,BuildDeployment(),_list); control.Spacing = 12;
-        _tabs = new TabControl { ItemsSource = new[] {
-            new TabItem { Header = "Control nodes", Content = new ScrollViewer { Content = control,AllowAutoHide=false,Padding=new Thickness(0,0,12,0) } },
-            new TabItem { Header = "Host & output", Content = new ScrollViewer { Content = BuildHost(),AllowAutoHide=false,Padding=new Thickness(0,0,12,0) } }
-        }};
-        Content = new Border { Padding = new Thickness(20), Child = _tabs };
-        _timer.Tick += async (_,_) => { await Poll(); if (_tabs.SelectedIndex == 0 && _autoDiscover.IsChecked == true && DateTime.UtcNow >= _nextScan) _ = Scan(); }; _timer.Start();
-        StartMonitoring();
-        Opened += (_,_) => { if (Program.SmokeReport is null && Program.NodeOptions is null) _ = Scan(); };
-        Closed += (_,_) => { _closed = true; _timer.Stop(); _monitorTimer.Stop(); _stop.Cancel(); _deploymentJob?.Cancel(); foreach (var node in _nodes) { node.DisposeMonitoring(); node.Client.Dispose(); } };
+            ItemsSource = new[]
+            {
+                new TabItem { Header = "Control nodes", Content = control },
+                new TabItem { Header = "This computer", Content = Scroll(BuildHost()) }
+            }
+        };
+        Content = new Border { Padding = new Thickness(20, 12, 20, 14), Child = _tabs };
+
+        _timer.Tick += (_, _) =>
+        {
+            _ = Poll();
+            if (_tabs.SelectedIndex == 0 && _pairing.IsVisible && _search.IsChecked == true && DateTime.UtcNow >= _nextScan) _ = Scan();
+        };
+        _pictures.Tick += (_, _) => { foreach (var card in _cards.ToArray()) card.Refresh(); };
+        _timer.Start();
+        _pictures.Start();
+        Opened += (_, _) => { if (Program.SmokeReport is null && Program.NodeOptions is null) _ = Scan(); };
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _timer.Stop();
+            _pictures.Stop();
+            _stop.Cancel();
+            _transfer?.Cancel();
+            foreach (var card in _cards) card.Release();
+        };
+        ShowPairing(true);
+        ShowPage();
     }
-    private async Task Connect()
+
+    private static ScrollViewer Scroll(Control content) => new()
     {
-        if (_nodes.Count >= 8) { _status.Text = "Up to eight nodes per control window."; return; }
-        _connect.IsEnabled = false; _status.Text = "Connecting…";
-        try
+        Content = content, AllowAutoHide = false, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 12, 0)
+    };
+
+    private Control BuildPlayBar()
+    {
+        _launchers.Children.Add(_bank);
+        for (var index = 0; index < ColumnsPerBank; index++)
         {
-            var text = (_invitation.Text ?? "").Trim();
-            var invitation = text.StartsWith("vmix://",StringComparison.OrdinalIgnoreCase) ? NodeInvitation.Parse(text) :
-                NodeInvitation.Pair(_address.Text ?? "",(int)(_port.Value ?? 45777),text);
-            var client = await NodeClient.ConnectAsync(invitation,_stop.Token);
-            if (_closed) { client.Dispose(); return; }
-            var view = new NodeView(this,client); _nodes.Add(view); _list.Children.Add(view.Card); _invitation.Text = "";
-            _pairPanel.IsExpanded = false;
-            _status.Text = "Connected to "+client.State.Name+" · local playback is unchanged";
+            var column = index;
+            var launch = Ui.Button("", () => _ = LaunchColumn(_bank.SelectedIndex * ColumnsPerBank + column), "small");
+            launch.MinHeight = 36;
+            void Label() => launch.Content = $"▶ {_bank.SelectedIndex * ColumnsPerBank + column + 1:00}";
+            Label();
+            ToolTip.SetTip(launch, "Starts this column on every ticked node. Each node follows its own launch grid.");
+            _bank.SelectionChanged += (_, _) => Label();
+            _launchers.Children.Add(launch);
         }
-        catch (Exception e) { _status.Text = e is OperationCanceledException ? "Connection timed out or cancelled." : e.Message; }
-        finally { _connect.IsEnabled = true; }
+        _launchers.Children.Add(_cancelQueued);
+        Avalonia.Automation.AutomationProperties.SetName(_bank, "Columns");
+        Avalonia.Automation.AutomationProperties.SetName(_master, "Master of the ticked nodes");
+        _master.PropertyChanged += (_, change) => { if (change.Property == RangeBase.ValueProperty && !_showing) _masterSender.Set(_master.Value); };
+        return Ui.Columns("*,Auto", _launchers, _master);
     }
+
+    /// <summary>The cards share the width evenly, and a single card does not grow over the whole window.</summary>
+    private void Arrange()
+    {
+        var width = _list.Bounds.Width;
+        if (width <= 0) return;
+        var columns = Math.Clamp((int)((width + Gap) / (CardWidth + Gap)), 1, 3);
+        _list.ItemWidth = Math.Floor((width - Gap * (columns - 1)) / columns);
+    }
+
+    internal void Open(NodesPage page)
+    {
+        _tabs.SelectedIndex = 0;
+        _pages.SelectedIndex = (int)page;
+        ShowPage();
+    }
+
+    private void ShowPage()
+    {
+        for (var index = 0; index < _bars.Length; index++) _bars[index].IsVisible = index == _pages.SelectedIndex;
+        foreach (var card in _cards) card.ShowPage(Page);
+        ShowGroup();
+    }
+
+    internal NodeCard[] Ticked() => [.. _cards.Where(card => card.Selected.IsChecked == true && card.Client.Connected)];
+
+    internal void Say(string text, bool problem = false)
+    {
+        _status.Text = text;
+        _status.Foreground = Ui.Brush(problem ? StudioColors.Danger : StudioColors.Muted);
+        _status.IsVisible = text.Length > 0;
+    }
+
+    /// <summary>Brings the bar at the top in line with the nodes that it speaks for.</summary>
+    internal void ShowGroup()
+    {
+        if (_closed) return;
+        var ticked = Ticked();
+        _header.IsVisible = _bar.IsVisible = _cards.Count > 0;
+        _stopAll.IsEnabled = _blackout.IsEnabled = _master.IsEnabled = ticked.Length > 0;
+        _launchers.IsEnabled = ticked.Any(card => !card.IsPresentation);
+        _blackout.Classes.Set("active", ticked.Length > 0 && ticked.All(card => card.Client.State.Blackout));
+        _cancelQueued.IsVisible = ticked.Any(card => card.Client.State.Queued > 0);
+        if (ticked.Length == 0 || _masterSender.Busy) return;
+        var master = ticked[0].Client.State.Master;
+        _showing = true;
+        _master.Value = master;
+        _showing = false;
+        _master.Label = ticked.Any(card => Math.Abs(card.Client.State.Master - master) > .005) ? "Master · they differ" : "Master";
+    }
+
+    private Task ToggleBlackout()
+    {
+        var on = !Ticked().All(card => card.Client.State.Blackout);
+        return SendGroup(NodeAction.Blackout, on ? "Blackout on {0}." : "{0} back on.", value: on ? 1 : 0);
+    }
+
+    private Task LaunchColumn(int column) => SendGroup(NodeAction.LaunchColumn, $"Column {column + 1} started on {{0}}.", slot: column, only: card => !card.IsPresentation);
+
+    /// <summary>Sends one command to every ticked node at the same time. A node that does not answer never holds up the others.</summary>
+    internal async Task SendGroup(NodeAction action, string done, int slot = 0, double value = 0, Func<NodeCard, bool>? only = null)
+    {
+        var nodes = Ticked().Where(only ?? (_ => true)).ToArray();
+        if (nodes.Length == 0) { Say("Tick at least one connected node."); return; }
+        var results = await Task.WhenAll(nodes.Select(node => node.Send(action, slot: slot, value: value)));
+        if (_closed) return;
+        ShowGroup();
+        var failed = nodes.Where((_, index) => !results[index]).Select(node => node.Client.State.Name).ToArray();
+        if (failed.Length > 0) Say("Not done on " + string.Join(", ", failed) + ". See the card for the reason.", problem: true);
+        else Say(string.Format(done, nodes.Length == 1 ? nodes[0].Client.State.Name : $"{nodes.Length} nodes"));
+    }
+
     private async Task Poll()
     {
-        if (_polling || _sending || _closed) return; _polling = true;
-        try { await Task.WhenAll(_nodes.Where(n => n.Client.Connected).Select(n => n.Send(NodeAction.Status))); await PollCues(); }
-        finally { _polling = false; }
+        if (_closed) return;
+        foreach (var card in _cards.ToArray()) _ = card.Poll();
+        ShowGroup();
+        await PollCues();
     }
-    private async Task SendGroup(NodeAction action,int slot = 0,double value = 0)
+
+    internal async Task<bool> Open(NodeInvitation invitation, NodeCard? replaces = null)
     {
-        if (_sending) return;
-        var nodes = _nodes.Where(n => n.Selected.IsChecked == true && n.Client.Connected).ToArray();
-        if (nodes.Length == 0) { _status.Text = "Select at least one connected destination."; return; }
-        _sending = true;
+        if (replaces is null && _cards.Count >= MostNodes) { Say("One window controls up to eight nodes.", problem: true); return false; }
+        Say("Connecting…");
         try
         {
-            var results = await Task.WhenAll(nodes.Select(n => n.Send(action,slot:slot,value:value)));
-            _status.Text = $"{results.Count(r => r)} / {nodes.Length} nodes acknowledged {action}.";
+            var client = await NodeClient.ConnectAsync(invitation, _stop.Token);
+            if (_closed) { client.Dispose(); return false; }
+            var card = new NodeCard(this, client, invitation);
+            var index = replaces is null ? -1 : _cards.IndexOf(replaces);
+            if (index < 0) { _cards.Add(card); _list.Children.Add(card); }
+            else
+            {
+                replaces!.Release();
+                _cards[index] = card;
+                _list.Children[index] = card;
+            }
+            card.ShowPage(Page);
+            ShowPairing(false);
+            ShowGroup();
+            Say(client.State.Name + " is connected. What it plays has not changed.");
+            return true;
         }
-        finally { _sending = false; }
+        catch (Exception error)
+        {
+            if (!_closed) Say(error is OperationCanceledException ? "The node did not answer in time." : error.Message, problem: true);
+            return false;
+        }
     }
-    private sealed partial class NodeView
+
+    internal void Remove(NodeCard card)
     {
-        private readonly NodesWindow _window;
-        public NodeClient Client { get; }
-        public CheckBox Selected { get; } = new() { IsChecked = true };
-        public Border Card { get; }
-        private readonly TextBlock _state = Ui.Text("",12,StudioColors.Muted), _result = Ui.Text("",11,StudioColors.Accent);
-        private readonly TextBlock _live = Ui.Text("",12,StudioColors.Text);
-        private readonly TextBlock _playbackError = Ui.Text("",11,StudioColors.Danger);
-        private readonly ComboBox _layers = new() { Width = 160 }, _clips = new() { Width = 230 };
-        private readonly Slider _opacity = new() { Minimum = 0, Maximum = 1, Value = 1, Width = 140 };
-        private readonly Button _launch, _stopLayer;
-        private readonly Control _cueControls;
-        private Guid _layout;
-        private bool _refreshing;
-        public NodeView(NodesWindow window,NodeClient client)
+        card.Release();
+        _cards.Remove(card);
+        _list.Children.Remove(card);
+        if (_cards.Count == 0) ShowPairing(true);
+        ShowGroup();
+        Say(card.Client.State.Name + " is no longer controlled from here. It keeps playing.");
+    }
+}
+
+/// <summary>Sends the newest value of a control that moves faster than the network answers. Values in between are left out.</summary>
+internal sealed class LatestValue(Func<double, Task> send)
+{
+    private double? _next;
+
+    internal bool Busy { get; private set; }
+
+    internal async void Set(double value)
+    {
+        _next = value;
+        if (Busy) return;
+        Busy = true;
+        try
         {
-            _window = window; Client = client;
-            Ui.ConfigureFader(_opacity,"Remote layer opacity");
-            var remove = Ui.Button("Disconnect",() => { DisposeMonitoring(); client.Dispose(); window._nodes.Remove(this); window._list.Children.Remove(Card!); },"small");
-            var header = new Grid { ColumnDefinitions = new("*,Auto") }; Ui.Place(header,Selected,0); Ui.Place(header,remove,1);
-            _layers.SelectionChanged += (_,_) => { if (!_refreshing) RefreshClips(); };
-            _launch = Ui.Button("Launch clip",() => _ = Launch());
-            _stopLayer = Ui.Button("Stop layer",() => _ = Send(NodeAction.StopLayer,LayerId()));
-            _cueControls = BuildCueControls();
-            Card = Ui.Card(Ui.Stack(header,BuildMonitoring(),_state,_live,_playbackError,_result,Ui.Row(_layers,_clips,_launch,_stopLayer),
-                Ui.Row(Ui.Text("Layer opacity",12),Ui.Fader(_opacity,"Remote layer opacity",true),Ui.Button("Apply",() => _ = Send(NodeAction.LayerOpacity,LayerId(),value:_opacity.Value),"small")),_cueControls,BuildDeploymentControls()),12);
-            Refresh();
-        }
-        private sealed record LayerChoice(NodeLayer Layer) { public override string ToString() => Layer.Name; }
-        private Guid? LayerId() => (_layers.SelectedItem as LayerChoice)?.Layer.Id;
-        private Task<bool> Launch()
-        {
-            var clip = (_clips.SelectedItem as ClipChoice)?.Clip;
-            return clip is null ? Task.FromResult(false) : Send(NodeAction.LaunchClip,LayerId(),clip.Id);
-        }
-        private sealed record ClipChoice(int Slot,NodeClip Clip) { public override string ToString() => $"{Slot+1:00} · {Clip.Name}"; }
-        private void RefreshClips()
-        {
-            var selected = (_clips.SelectedItem as ClipChoice)?.Clip.Id;
-            var layer = Client.State.Layers.FirstOrDefault(l => l.Id == LayerId());
-            var clips = layer?.Clips.Select((c,i) => c is null ? null : new ClipChoice(i,c)).OfType<ClipChoice>().ToArray() ?? [];
-            _clips.ItemsSource = clips;
-            _clips.SelectedIndex = Math.Max(0,Array.FindIndex(clips,c => c.Clip.Id == selected)); _opacity.Value = layer?.Opacity ?? 1;
-        }
-        private void Refresh()
-        {
-            var s = Client.State; Selected.Content = s.Name+" · "+s.Project;
-            var presentation = s.Playlist is { Version:1, Mode:SetMode.Presentation };
-            _state.Text = (s.Output.Open ? $"{s.Output.Width} × {s.Output.Height} · {s.Output.Fps:0} FPS" : "Output closed")+
-                $" · master {s.Master:P0}"+(s.Blackout ? " · BLACKOUT" : "")+
-                (presentation ? " · Presentation" : $" · {s.Quantization} · {s.Queued} queued")+$" · decode {s.MediaQuality}";
-            ToolTip.SetTip(_state,_state.Text);
-            _live.Text = "Live: "+string.Join(" · ",s.Layers.Where(l => l.Active is not null).Select(l =>
-                l.Name+": "+l.Clips.FirstOrDefault(c => c?.Id == l.Active)?.Name+(l.Paused ? " (paused)" : "")+(l.Muted ? " (muted)" : "")));
-            if (presentation)
+            while (_next is { } next)
             {
-                var rows = s.Layers.Select(l =>
-                {
-                    var run = s.Playlist!.Runs.FirstOrDefault(r => r.Feed == l.Id);
-                    var now = l.Clips.FirstOrDefault(c => c?.Id == l.Active)?.Name ?? "—";
-                    var next = l.Clips.FirstOrDefault(c => c?.Id == run?.Next)?.Name ?? "—";
-                    return $"{l.Name} · {run?.Phase ?? PlaylistPhase.Stopped} · Now {now} · Next {next}";
-                });
-                _live.Text = s.Layers.Length == 0 ? "Assigned feed is unavailable." : string.Join("  |  ", rows);
-            }
-            _launch.Content = presentation ? "Play from slide" : "Launch clip";
-            _stopLayer.Content = presentation ? "Stop feed" : "Stop layer";
-            _cueControls.IsVisible = !presentation;
-            ToolTip.SetTip(_live,_live.Text);
-            if (_layout != s.Layout)
-            {
-                _refreshing = true; _layout = s.Layout; var selected = LayerId();
-                var choices = s.Layers.Select(l => new LayerChoice(l)).ToArray(); _layers.ItemsSource = choices;
-                _layers.SelectedIndex = Math.Max(0,Array.FindIndex(choices,l => l.Layer.Id == selected));
-                _refreshing = false; RefreshClips();
-            }
-            _playbackError.Text = s.Output.Error is { } error ? "Playback: "+error : "";
-            _playbackError.IsVisible = s.Output.Error is not null; ToolTip.SetTip(_playbackError,_playbackError.Text);
-            RefreshDeployment();
-            RefreshCueControls();
-        }
-        public async Task<bool> Send(NodeAction action,Guid? layer = null,Guid? clip = null,int slot = 0,double value = 0)
-        {
-            try
-            {
-                var reply = await Client.SendAsync(action,layer,clip,slot,value,_window._stop.Token,expectedLayout:_layout); Refresh();
-                if (!reply.Accepted) _result.Text = reply.Error;
-                else if (action != NodeAction.Status) _result.Text = action+" acknowledged";
-                return reply.Accepted;
-            }
-            catch (Exception)
-            {
-                Client.Dispose(); Selected.IsChecked = false;
-                _result.Text = "Disconnected · last action may be unconfirmed · playback continues on node";
-                _state.Text = "Offline · displayed state is stale · disconnect and pair again"; return false;
+                _next = null;
+                await send(next);
             }
         }
+        finally { Busy = false; }
     }
 }

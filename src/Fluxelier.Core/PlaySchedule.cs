@@ -36,8 +36,12 @@ public sealed record PlaySchedule(DateOnly? From = null, DateOnly? Until = null,
         if (From > day) day = From.Value;
         var start = Start ?? TimeOnly.MinValue;
         // Every weekday comes up within a week, and the first day can already be over.
-        for (var step = 0; step <= 7 && !(day > Until); step++, day = day.AddDays(1))
+        for (var step = 0; step <= 7 && !(day > Until); step++)
+        {
             if (IsDay(day) && day.ToDateTime(start) is var moment && moment > after) return moment;
+            if (day == DateOnly.MaxValue) break;
+            day = day.AddDays(1);
+        }
         return null;
     }
 

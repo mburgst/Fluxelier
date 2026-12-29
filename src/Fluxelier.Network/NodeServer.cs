@@ -90,11 +90,11 @@ public sealed class NodeServer : IAsyncDisposable
                     ClientCertificateRequired = false },handshake.Token);
                 var hello = await NodeWire.Read<NodeHello>(tls,handshake.Token,1024);
                 if (hello.Version != NodeWire.Version || !NodeInvitation.Matches(hello.Key,_key))
-                { await NodeWire.Write(tls,new NodeReply(0,false,"Pairing rejected.",null),handshake.Token); return; }
+                { await NodeWire.Write(tls,new NodeReply(0,false,"The node does not know this invitation. Copy a new one there.",null),handshake.Token); return; }
                 if(hello.Monitor is { } monitorId) { await ServeMonitor(client,tls,monitorId,handshake.Token); return; }
                 ownsControl = Interlocked.CompareExchange(ref _controller,1,0) == 0;
                 if (!ownsControl)
-                { await NodeWire.Write(tls,new NodeReply(0,false,"This node already has a controller.",null),handshake.Token); return; }
+                { await NodeWire.Write(tls,new NodeReply(0,false,"Somebody else controls this node already.",null),handshake.Token); return; }
                 var lease=new MonitorLease(); Volatile.Write(ref _monitorLease,lease);
                 var welcome = AttachMonitor(await _dispatch(new(0,NodeAction.Status,Guid.Empty),handshake.Token),lease);
                 lease.NodeId=welcome.State?.NodeId??Guid.Empty;
@@ -140,7 +140,7 @@ public sealed class NodeServer : IAsyncDisposable
             using var stopped=CancellationTokenSource.CreateLinkedTokenSource(_stop.Token,lease.Stop.Token);
             var state=await _dispatch(new(0,NodeAction.Status,Guid.Empty),handshake);
             if(state.State?.Monitor is not { Enabled:true,Version:1 } || !ReferenceEquals(lease,Volatile.Read(ref _monitorLease))) {
-                await NodeWire.Write(tls,new NodeMonitorReply(0,false,"Host preview permission is off."),handshake); return;
+                await NodeWire.Write(tls,new NodeMonitorReply(0,false,"The node does not share its picture."),handshake); return;
             }
             await NodeWire.Write(tls,new NodeMonitorReply(0,true,null),handshake);
             long sequence=0;
@@ -154,13 +154,13 @@ public sealed class NodeServer : IAsyncDisposable
                 var before=await _dispatch(new(0,NodeAction.Status,Guid.Empty),request.Token);
                 NodeMonitorReply reply;
                 if(before.State?.Monitor is not { Enabled:true,Version:1 } || before.State.Layout!=command.Layout)
-                    reply=new(command.Sequence,false,"Host permission or layout changed.");
+                    reply=new(command.Sequence,false,"Something changed on the node.");
                 else reply=await _monitorDispatch(command,request.Token);
                 if(!ReferenceEquals(lease,Volatile.Read(ref _monitorLease)))return;
                 if(reply.Accepted) {
                     var after=await _dispatch(new(0,NodeAction.Status,Guid.Empty),request.Token);
                     if(after.State?.Monitor is not { Enabled:true,Version:1 } || after.State.Layout!=command.Layout)
-                        reply=new(command.Sequence,false,"Host permission or layout changed; image discarded.");
+                        reply=new(command.Sequence,false,"Something changed on the node.");
                     else if(!NodeMonitoring.ValidFrame(reply.Frame,lease.NodeId,command))throw new IOException("Invalid captured frame.");
                 }
                 await NodeWire.Write(tls,reply,request.Token);

@@ -20,8 +20,8 @@ public sealed partial class MainWindow
     private MenuItem _sizeAndPositionAction = null!;
     private Button _cameraMove = null!;
     private MenuItem _cameraMoveAction = null!;
-    private MenuItem _editTitle = null!, _cuePoints = null!, _beatLooperAction = null!;
-    private MenuItem _chooseProxy = null!, _removeProxy = null!, _keyframes = null!;
+    private MenuItem _cuePoints = null!, _beatLooperAction = null!;
+    private MenuItem _copies = null!, _keyframes = null!;
     private MenuItem _newPatchFromClip = null!;
     private Grid _clipAppearance = null!;
     private Expander _padSettings = null!;
@@ -61,16 +61,14 @@ public sealed partial class MainWindow
         _excerptClipAction = Ui.MenuAction("Create excerpts…", () => _ = CreateClipExcerpts());
         _sizeAndPositionAction = Ui.MenuAction("Size & position…", () => _ = EditClipFraming());
         _cameraMoveAction = EditOnly(Ui.MenuAction("Camera move…", () => _ = EditCameraMove()));
-        _editTitle = EditOnly(Ui.MenuAction("Edit title generator…", () => _ = EditTitleGraphic()));
         _cuePoints = Ui.MenuAction("Cue points…", () => _ = OpenClipCuePoints());
         _beatLooperAction = Ui.MenuAction("Beat Looper…", OpenBeatLooper);
-        _chooseProxy = Ui.MenuAction("Choose video proxy…", () => _ = ChooseVideoProxy());
-        _removeProxy = Ui.MenuAction("Remove proxy link", RemoveVideoProxy);
+        _copies = CopyMenu("Playback copy", () => SelectedVideoResource() is { } video ? [video] : []);
         _keyframes = Ui.MenuAction("Clip keyframes…", () => _ = EditClipKeyframes());
         _newPatchFromClip = Ui.MenuAction("New node patch…", () => _ = OpenPatchEditor(_selectedLayer, _selectedSlot));
         var actions = new MenuFlyout { Items = {
-            _trimClipAction, _excerptClipAction, _sizeAndPositionAction, _cameraMoveAction, _editTitle, _cuePoints, _beatLooperAction,
-            _chooseProxy, _removeProxy, _keyframes, _newPatchFromClip,
+            _trimClipAction, _excerptClipAction, _sizeAndPositionAction, _cameraMoveAction, _cuePoints, _beatLooperAction,
+            _copies, _keyframes, _newPatchFromClip,
             Ui.MenuAction("Rename clip…", () => _ = RenameSelection(false)),
             Ui.MenuAction("Learn launch pad", () => Learn(new(ControlAction.LaunchClip, _selectedLayer, _selectedSlot))),
             new Separator(), Ui.MenuAction("Clear clip", ClearSelected) } };
@@ -86,7 +84,7 @@ public sealed partial class MainWindow
         });
         _blend.FontSize = 13; EditOnly(_blend);
         AutomationProperties.SetName(_blend, "Selected clip blend mode");
-        _clipFx = Ui.Button("Clip effects", () => { _inspector.SelectedIndex = 1; _effectRack.SelectScope(EffectScope.Clip); });
+        _clipFx = Ui.Button("Clip effects", () => OpenEffectInspector(EffectScope.Clip));
         _clipFx.MinHeight = 40;
         _clipFx.Padding = new Thickness(8, 4);
         _clipAppearance = Ui.Columns("Auto,*,Auto", Ui.Text("Blend", 12, StudioColors.Muted), _blend, _clipFx);
@@ -115,13 +113,15 @@ public sealed partial class MainWindow
             AutomationProperties.SetName(button, label);
         }
         ToolTip.SetTip(trim, "Trim, playback speed and loop length in beats.");
-        _clipPlaybackCard = EditOnly(Ui.Card(Ui.Stack(InspectorButtons(trim, poster, excerpts), _playbackSummary), 8));
+        EditOnly(trim); EditOnly(poster); EditOnly(excerpts);
+        _clipPlaybackCard = Ui.Card(Ui.Stack(BuildClipTransport(), InspectorButtons(trim, poster, excerpts), _playbackSummary), 8);
         _slideSettings = Ui.Button("Slide settings…", () => OpenPlaylists(SelectedClip?.Id));
         _slideSettings.MinHeight = 40;
         _sizeAndPosition = EditOnly(Ui.Button("Size & position…", () => _ = EditClipFraming()));
         _cameraMove = EditOnly(Ui.Button("Camera move…", () => _ = EditCameraMove()));
         var framing = InspectorButtons(_sizeAndPosition, _cameraMove);
-        var body = Ui.Stack(_slideSettings, _clipPlaybackCard, framing, _padSettings);
+        BuildGeneratorCards();
+        var body = Ui.Stack(_slideSettings, _clipPlaybackCard, _textCard, _colorCard, framing, _padSettings);
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         Ui.Place(grid, Ui.Card(header, 10), 0);
         _clipInspectorScroll = Ui.InspectorScroll(body);
@@ -133,7 +133,6 @@ public sealed partial class MainWindow
     {
         ColumnProtection.IsCheckedChanged+=(_,_) => { if(!_updating) _engine.SetIgnoreColumnLaunch(_selectedLayer,ColumnProtection.IsChecked==true); };
         ToolTip.SetTip(ColumnProtection,"Keep this layer unchanged on column launches. Direct clip launches, Stop and MIDI layer controls still work. Undo available.");
-        _generator.Width = double.NaN; _generator.HorizontalAlignment = HorizontalAlignment.Stretch; _generator.MinHeight = 40;
         _resolution.Width = double.NaN; _resolution.HorizontalAlignment = HorizontalAlignment.Stretch; _resolution.MinHeight = 40;
         AutomationProperties.SetName(_resolution, "Media decode quality");
         ToolTip.SetTip(_resolution, "File media quality for all layers. In 4K, put Transform first in Clip effects for detailed crops from the original file.");
@@ -142,22 +141,14 @@ public sealed partial class MainWindow
         header.Spacing = 4;
 
         var layer = Ui.Stack(_setLayerName, EditOnly(ColumnProtection),
-            InspectorButtons(_layerEffects = Ui.Button("Layer effects", () => { _inspector.SelectedIndex = 1; _effectRack.SelectScope(EffectScope.Layer); }),
+            InspectorButtons(_layerEffects = Ui.Button("Layer effects", () => OpenEffectInspector(EffectScope.Layer)),
                 EditOnly(_renameLayer = Ui.Button("Rename layer", () => _ = RenameSelection(true)))),
             BuildLayerTransition(), BuildLayerAutopilot());
         layer.Spacing = 6;
 
-        var addGenerator = Ui.Button("Add generator", AddGenerator);
-        addGenerator.MinHeight = 40;
-        ToolTip.SetTip(addGenerator, "Add a generator to the selected empty slot.");
-        AutomationProperties.SetName(_generator, "Generator for the selected slot");
-        var demos = Ui.Button("Add missing demo media here", () => _ = ImportDemoMedia());
-        ToolTip.SetTip(demos, "Insert missing demo sources from the selected slot onward.");
-        var content = Ui.Card(Ui.Stack(Ui.Text("Add content", 12, StudioColors.Muted, true),
-            Ui.Columns("*,Auto", _generator, addGenerator), InspectorButtons(demos)), 8);
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
         Ui.Place(layout, Ui.Card(header, 8), 0);
-        Ui.Place(layout, Ui.InspectorScroll(Ui.Stack(Ui.Card(layer, 8), EditOnly(content))), 0, 1);
+        Ui.Place(layout, Ui.InspectorScroll(Ui.Card(layer, 8)), 0, 1);
         return layout;
     }
 
@@ -247,15 +238,12 @@ public sealed partial class MainWindow
         _slideSettings.IsVisible = IsPresentationSet && clip is not null && PlaylistSettings.Supports(clip.Kind);
         _sizeAndPosition.IsVisible = _sizeAndPositionAction.IsVisible = clip is not null && ClipFraming.Supports(clip.Kind);
         _cameraMove.IsVisible = _cameraMoveAction.IsVisible = _sizeAndPosition.IsVisible;
-        _editTitle.IsVisible = clip is not null && TitleGraphic.Supports(clip);
+        RefreshGeneratorCards(clip);
         _cuePoints.IsVisible = !IsPresentationSet && clip is not null && ClipPlayback.Supports(clip.Kind);
         _beatLooperAction.IsVisible = !IsPresentationSet && clip?.Playback.LoopBeats is not null;
-        var video = SelectedVideoResource();
-        _chooseProxy.IsVisible = video is not null;
-        _removeProxy.IsVisible = video?.Proxy is not null;
+        _copies.IsVisible = SelectedVideoResource() is not null;
         _keyframes.IsVisible = !IsPresentationSet && clip is not null && !clip.Kind.IsLiveInput() &&
             (ClipPlayback.Supports(clip.Kind) || clip.Effects.Count > 0 || clip.Automation is not null);
-        ToolTip.SetTip(_chooseProxy, video?.Proxy is { } proxy ? Path.GetFileName(proxy.Path) : "Choose an alternate local decode file for this video.");
         ColumnProtection.IsVisible = !IsPresentationSet;
         if (IsPresentationSet)
         {
@@ -266,8 +254,8 @@ public sealed partial class MainWindow
         var blendHelp = clip is null ? "Select a clip to edit its blend mode." : BlendCatalog.Get(clip.Blend).Description;
         ToolTip.SetTip(_blend, blendHelp);
         AutomationProperties.SetHelpText(_blend, blendHelp);
-        _clipFx.Content = clip?.Effects.Count > 0 ? $"Clip effects · {clip.Effects.Count}" : "Add clip effects";
-        _setLayerName.Text = $"{(IsPresentationSet ? "Feed" : "Layer")} · {layer.Name}";
+        _clipFx.Content = clip is not null && GeneratorCatalog.DrawnBy(clip) is not null ? "Shader controls" : clip?.Effects.Count > 0 ? $"Clip effects · {clip.Effects.Count}" : "Add clip effects";
+        _setLayerName.Text = $"{(IsPresentationSet ? "Feed" : "Layer")} · {_engine.Project.NameOf(layer)}";
         ToolTip.SetTip(_setLayerName, layer.Name);
         ColumnProtection.IsChecked=layer.IgnoreColumnLaunch;
         RefreshLayerSettings(layer);
@@ -277,23 +265,28 @@ public sealed partial class MainWindow
         _clipStart.IsVisible = _clipInAutopilot.IsVisible = !IsPresentationSet;
         if (_clipStart.Parent is Control startField) startField.IsVisible = !IsPresentationSet;
         _trimClipAction.IsVisible = _excerptClipAction.IsVisible = _clipPlaybackCard.IsVisible = clip is not null && ClipPlayback.Supports(clip.Kind);
-        _playbackSummary.Text = clip is null ? "" : IsPresentationSet ? clip.Playback.RangeLabel
-            : clip.Playback.ModeLabel+"\n"+clip.Playback.RangeLabel+
-                (clip.Playback.LoopFadeSeconds>0 ? $"\nLoop fade · {clip.Playback.LoopFadeSeconds:0.0} s" : "")+
-                (clip.Playback.Direction == ClipDirection.Forward ? "" : clip.Playback.Direction == ClipDirection.Reverse ? "\nReverse" : "\nPing-pong");
-        if (live && _media.UsesProxy(layer.Id)) _playbackSummary.Text += "\nUsing local proxy";
-        if (clip is not null && ClipPlayback.Supports(clip.Kind))
-        {
-            var playback = PlaylistSettings.PlaybackFor(_engine.Project.Mode, clip);
-            if (playback.LoopBeats is { } beats)
-                _playbackSummary.Text += $"\n{beats:0.##} beats · {playback.SpeedAtTempo(_engine.Project.TempoBpm):0.##}×";
-            else if (playback.Speed != 1)
-                _playbackSummary.Text += $"\nSpeed · {playback.Speed:0.##}×";
-        }
+        _playbackSummary.Text = clip is null || !ClipPlayback.Supports(clip.Kind) ? "" : PlaybackSummary(clip, live && _media.UsesProxy(layer.Id));
+        ToolTip.SetTip(_playbackSummary, _playbackSummary.Text);
+        RefreshClipTransport();
         ToolTip.SetTip(_selected, clip?.Name ?? "Empty slot");
         if (patch && live) ToolTip.SetTip(_clipState, _media.PatchFor(layer.Id)?.Error);
         else if (liveInput && live) ToolTip.SetTip(_clipState, _media.HandCutoutStatus(layer.Id) ?? _media.LiveInputStatus(layer.Id));
         else ToolTip.SetTip(_clipState, null);
         RefreshInspectorPreview();
+    }
+
+    /// <summary>What Trim &amp; playback has set, in as few words as possible.</summary>
+    private string PlaybackSummary(ClipDefinition clip, bool proxy)
+    {
+        var playback = PlaylistSettings.PlaybackFor(_engine.Project.Mode, clip);
+        var parts = new List<string>();
+        if (!IsPresentationSet) parts.Add(clip.Playback.ModeLabel);
+        if (clip.Playback.InSeconds > 0 || clip.Playback.OutSeconds is not null) parts.Add(clip.Playback.RangeLabel);
+        if (!IsPresentationSet && clip.Playback.Direction != ClipDirection.Forward) parts.Add(clip.Playback.Direction == ClipDirection.Reverse ? "Reverse" : "Ping-pong");
+        if (!IsPresentationSet && clip.Playback.LoopFadeSeconds > 0) parts.Add($"Loop fade {clip.Playback.LoopFadeSeconds:0.0} s");
+        if (playback.LoopBeats is { } beats) parts.Add($"{beats:0.##} beats at {playback.SpeedAtTempo(_engine.Project.TempoBpm):0.##}×");
+        else if (playback.Speed != 1) parts.Add($"{playback.Speed:0.##}×");
+        if (proxy) parts.Add("Proxy");
+        return parts.Count == 0 ? "Whole file" : string.Join(" · ", parts);
     }
 }

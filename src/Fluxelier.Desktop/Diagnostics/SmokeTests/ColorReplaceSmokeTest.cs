@@ -40,52 +40,37 @@ public sealed partial class MainWindow
         _engine.Load(fixture.Project);
         Select(layer.Id, 0, true);
         OpenEffectInspector(EffectScope.Clip);
-        var catalog = (Flyout)_effectRack.CatalogButton.Flyout!;
-        catalog.ShowAt(_effectRack.CatalogButton);
-        var form = (Control)catalog.Content!;
-        var search = form.GetVisualDescendants().OfType<TextBox>().Single(box => box.PlaceholderText == "Find an effect…");
-        var choices = form.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == "Effect to add");
-        search.Text = "color replace";
-        var add = form.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "+ Add"));
-        await Wait(() => choices.SelectedItem is EffectDescriptor { Kind: EffectKind.ColorReplace } && add.IsEnabled);
-        Click(add);
-        search.Text = "";
+        await AddEffectFromList("color replace", EffectKind.ColorReplace);
         var effect = _engine.EffectsAt(address)!.Single(stage => stage.Kind == EffectKind.ColorReplace);
         var anchor = _engine.AddEffect(address, EffectKind.Invert)!;
         _engine.Execute(new(ControlAction.EffectEnabled, EffectId: anchor.Id));
         _engine.ClearHistory();
         var revision = layer.PlaybackRevision;
 
-        async Task<EffectColorWindow> OpenPicker(string label)
-        {
-            await Wait(() => _effectRack.GetVisualDescendants().OfType<Button>().Any(button => AutomationProperties.GetName(button) == label));
-            Click(_effectRack.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == label));
-            await Wait(() => OwnedWindows.OfType<EffectColorWindow>().Any(window => window.Snapshot is not null));
-            return OwnedWindows.OfType<EffectColorWindow>().Single();
-        }
-        var source = await OpenPicker("Source color");
+        var (sourceColor, replacementColor) = (EffectColors.For(effect)[0], EffectColors.For(effect)[1]);
+        var source = await OpenPictureColor("Source color");
         await Wait(() => source.SnapshotImage.Bounds.Width > 0);
         var pixels = source.Snapshot!;
         var bounds = source.SnapshotImage.Bounds;
         var scale = Math.Min(bounds.Width / pixels.Width, bounds.Height / pixels.Height);
         Check(source.Pick(new(bounds.Width / 2 - pixels.Width * scale * .375, bounds.Height / 2)) &&
             source.Draft == new RgbColor(255, 0, 0), "Source pipette reads the color after the preceding Invert stage");
-        Check(_engine.UndoCount == 0 && RgbColor.FromEffect(effect) == new RgbColor(0, 255, 0), "Pipette only edits a draft until Apply");
+        Check(_engine.UndoCount == 0 && RgbColor.FromEffect(effect, sourceColor) == new RgbColor(0, 255, 0), "Pipette only edits a draft until Apply");
         Click(source.ApplyButton);
         await Wait(() => !_editingEffectColor);
-        Check(_engine.UndoCount == 1 && RgbColor.FromEffect(effect) == new RgbColor(255, 0, 0), "Source color commits as one edit");
+        Check(_engine.UndoCount == 1 && RgbColor.FromEffect(effect, sourceColor) == new RgbColor(255, 0, 0), "Source color commits as one edit");
 
-        var replacement = await OpenPicker("Replacement color");
+        var replacement = await OpenPictureColor("Replacement color");
         replacement.Hex.Text = "#00FF00";
         replacement.Close();
         await Wait(() => !_editingEffectColor);
-        Check(_engine.UndoCount == 1 && RgbColor.FromEffect(effect, EffectColorSlot.Replacement) == new RgbColor(255, 0, 255),
+        Check(_engine.UndoCount == 1 && RgbColor.FromEffect(effect, replacementColor) == new RgbColor(255, 0, 255),
             "Cancel discards the replacement color draft");
-        replacement = await OpenPicker("Replacement color");
+        replacement = await OpenPictureColor("Replacement color");
         replacement.Hex.Text = "#00FF00";
         Click(replacement.ApplyButton);
         await Wait(() => !_editingEffectColor);
-        Check(_engine.UndoCount == 2 && RgbColor.FromEffect(effect, EffectColorSlot.Replacement) == new RgbColor(0, 255, 0) &&
+        Check(_engine.UndoCount == 2 && RgbColor.FromEffect(effect, replacementColor) == new RgbColor(0, 255, 0) &&
             layer.PlaybackRevision == revision, "Replacement color commits independently without restarting the clip");
 
         void Set(string? key, double value) => _engine.Execute(new(ControlAction.EffectParameter, EffectId: effect.Id, ParameterKey: key), value);
