@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Fluxelier.Core;
+using Fluxelier.Media;
 using Fluxelier.Desktop.Rendering;
 using Microsoft.Win32;
 
@@ -157,7 +158,27 @@ public sealed partial class MainWindow
         Check(_missingOutputs.Count == 0 && !OpenOutputs().Any() && ReadOutputReadiness() is [{ State: ReadinessState.Unused }] &&
             plan.Outputs.Count == 3, "A new set drops late screen requests without changing the saved start plan");
 
+        await VerifyPosterRecovery();
         await VerifyRemoteControl(Check, Wait, directory);
+
+        async Task VerifyPosterRecovery()
+        {
+            long frames = 0;
+            var attempts = 0;
+            var clip = new ClipDefinition { Name = "Poster", Source = "Aurora", Kind = SourceKind.Generator };
+            using var cache = new ThumbnailCache(() => frames, (_, _) =>
+                Task.FromException<ThumbnailPixels>(new TimeoutException($"Attempt {++attempts}")), null);
+            cache.SetVisible([clip]);
+            await Wait(() => cache.ErrorFor(clip.Id) == "Attempt 1", "first simulated poster deadline");
+            cache.SetVisible([clip]);
+            Check(attempts == 1, "A poster timeout does not retry on a stalled renderer");
+            frames++;
+            cache.SetVisible([clip]);
+            await Wait(() => cache.ErrorFor(clip.Id) == "Attempt 2", "one poster retry after rendering resumes");
+            frames++;
+            cache.SetVisible([clip]);
+            Check(attempts == 2 && cache.CachedCount == 1, "A second poster timeout stays bounded");
+        }
         checks["Remote control screenshot"] = "remote-control.png";
     }
 

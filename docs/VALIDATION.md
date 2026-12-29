@@ -2,6 +2,10 @@
 
 ## Prepare and Live workspaces, show readiness
 
+[The Windows run for fee37a3](https://github.com/mburgst/Fluxelier/actions/runs/52529997015) passed 1,204 .NET tests and 4,118 GPU/UI checks. The full sequence exposed a pending display from unattended startup after a set change. The fix and regression checks are included in that run. Locally, `compact-layout` passed 187 checks at 1100 × 720 with simulated 125% scaling, including keyboard access to the Overview and Media pages.
+
+A separate run under load reproduced a generator thumbnail timeout. The cache now retries a visible GPU poster once after another frame renders. The local `unattended` scope passed 36 checks with this fix, including a simulated timeout, a stalled renderer, a bounded retry and a real PNG served to the loopback phone client.
+
 The local Windows run passed 25 focused .NET tests for user settings, file checks, output routing and node status. The `workspaces` apphost scope passed 11 checks. It exercises both saved views with a playing image and locked edits, checks all six popup controls, shrinks the window to 1100 pixels and restores the requested inspector width at 1600 pixels. The `readiness` scope passed 16 checks using generated sources and one loopback node. It covers opening the overview without a scan, cancellation, a second request during a scan, media errors, a changed set, Blackout and an output window. Both scopes also run in the full GPU/UI suite.
 
 The [readiness screenshot](SHOW_PREPARATION.md#show-readiness) shows the node status becoming stale on a busy test machine. These are sample observations. They say nothing about physical projection, latency, throughput on another machine or behavior on a real LAN. The [Windows workflow](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml?query=branch%3Amain) reports the full suite for each revision.

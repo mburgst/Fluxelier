@@ -57,7 +57,13 @@ public sealed partial class MixerSurface
         var completion = new TaskCompletionSource<ThumbnailPixels>(TaskCreationOptions.RunContinuationsAsynchronously);
         _posterRequests.Enqueue(new(clip, shader, completion, cancellation));
         RequestNextFrameRendering();
-        return await completion.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        try { return await completion.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation); }
+        catch (TimeoutException)
+        {
+            // WaitAsync leaves the queued request intact. Retire it before the cache can retry.
+            completion.TrySetCanceled();
+            throw;
+        }
     }
 
     private unsafe void RenderOneThumbnail(int framebuffer, int fullWidth, int fullHeight)
@@ -66,6 +72,7 @@ public sealed partial class MixerSurface
         PosterRequest? request = null;
         while (_posterRequests.TryDequeue(out var candidate))
         {
+            if (candidate.Completion.Task.IsCompleted) continue;
             if (candidate.Cancellation.IsCancellationRequested) { candidate.Completion.TrySetCanceled(); continue; }
             request = candidate; break;
         }

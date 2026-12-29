@@ -7,8 +7,12 @@ using Fluxelier.Media;
 namespace Fluxelier.Desktop;
 
 /// <summary>UI-owned, source-deduplicated LRU. Visible bank and library page share the same posters.</summary>
-internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : IDisposable
+internal sealed class ThumbnailCache(Func<long> renderedFrames,
+    Func<ClipDefinition, CancellationToken, Task<ThumbnailPixels>> capture, string? ffmpeg) : IDisposable
 {
+    internal ThumbnailCache(MixerSurface renderer, string? ffmpeg)
+        : this(() => renderer.TotalFrames, renderer.CaptureThumbnailAsync, ffmpeg) { }
+
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly Dictionary<Guid, string> _visible = [];
     // Last known file states by path. They are read in the background, because a lost network share can block each query for seconds.
@@ -34,6 +38,8 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
         public bool IsHap;
         public string? Error;
         public bool Complete;
+        public bool IsRetry;
+        public long? TimeoutFrame;
         public long Access;
     }
 
@@ -95,9 +101,13 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
             else if (ColorFill.Supports(clip)) key += ":" + ColorFill.For(clip);
             if (clip.Kind == SourceKind.Generator && GeneratorCatalog.HasSettings(clip.Source)) key = Settled(clip.Id, key, shown.GetValueOrDefault(clip.Id));
             _visible[clip.Id] = key;
-            if (!_entries.TryGetValue(key, out var entry))
+            _entries.TryGetValue(key, out var entry);
+            // A cold GL context can miss the first deadline. Only retry a requested
+            // key once, after the renderer has actually completed another frame.
+            if (entry is null || entry.TimeoutFrame is long frame && renderedFrames() > frame)
             {
-                _entries[key] = entry = new(clip, _stop.Token);
+                entry = new(clip, _stop.Token) { IsRetry = entry is not null };
+                _entries[key] = entry;
                 _ = Load(key, entry);
             }
             entry.Access = ++_access;
@@ -157,14 +167,20 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
     {
         var acquired = false;
         ThumbnailPixels? pixels = null; string? error = null;
+        var timedOut = false;
         try
         {
             await _workers.WaitAsync(entry.Cancel.Token); acquired = true;
             pixels = entry.Clip.Kind is SourceKind.Generator or SourceKind.Shader
-                ? await renderer.CaptureThumbnailAsync(entry.Clip, entry.Cancel.Token)
+                ? await capture(entry.Clip, entry.Cancel.Token)
                 : await ThumbnailExtractor.ExtractAsync(entry.Clip, ffmpeg ?? throw new IOException("FFmpeg is missing."), entry.Cancel.Token);
         }
         catch (OperationCanceledException) { }
+        catch (TimeoutException failure) when (entry.Clip.Kind is SourceKind.Generator or SourceKind.Shader)
+        {
+            error = failure.Message;
+            timedOut = true;
+        }
         catch (Exception failure) { error = failure.Message; }
         finally { if (acquired) _workers.Release(); }
         await Dispatcher.UIThread.InvokeAsync(() =>
@@ -172,6 +188,7 @@ internal sealed class ThumbnailCache(MixerSurface renderer, string? ffmpeg) : ID
             if (!_disposed && _entries.TryGetValue(key, out var current) && ReferenceEquals(current, entry) && !entry.Cancel.IsCancellationRequested)
             {
                 entry.Error = error; entry.Complete = true;
+                if (timedOut && !entry.IsRetry) entry.TimeoutFrame = renderedFrames();
                 if (pixels is not null)
                     try { (entry.Image, entry.Seconds, entry.Details, entry.IsHap) = (Ui.BitmapFromPixels(pixels), pixels.Seconds, pixels.Details, pixels.IsHap); } catch (Exception failure) { entry.Error = failure.Message; }
                 // Each notification refreshes the matrix, library and cue browser.
