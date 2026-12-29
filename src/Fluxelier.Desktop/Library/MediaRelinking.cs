@@ -99,11 +99,13 @@ public sealed partial class MainWindow
         _fileDialogOpen = true;
         try
         {
-            MediaResource[] missing = [];
+            HashSet<string> missingPaths = [];
             var paths = candidates.Select(r => r.Source).Distinct().ToArray();
             if (!await PrepareMediaJob("Checking source files", token => MissingFiles.FindAsync(paths, token),
-                result => missing = candidates.Where(r => result.Contains(r.Source)).ToArray())) return;
+                result => missingPaths = result)) return;
             if (!all.SequenceEqual(project.Resources)) { SetStatus("Sources changed. Check missing files again."); return; }
+            _browser.UpdateMissing(project, paths, missingPaths);
+            var missing = candidates.Where(r => missingPaths.Contains(r.Source)).ToArray();
             if (missing.Length == 0)
             {
                 SetStatus(ids.Count == 0 ? "All source files were found." : "No files are missing from the selection.");

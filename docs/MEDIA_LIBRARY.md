@@ -28,7 +28,7 @@ Hover over a video with a known duration, then move across the picture to previe
 | Action | How to do it |
 | --- | --- |
 | Clear the search or move into the grid | Press **Esc** in the search box to clear it, or **↓** to focus the grid. |
-| Navigate the grid | Use the arrow keys, **Home**, **End**, **Page Up** or **Page Down**. In **Files**, press **Backspace** to go up one folder. |
+| Navigate the grid | In **This set** and **Generators**, press **Down** in the search box to apply your search immediately and enter the results. Use the arrow keys, **Home**, **End**, **Page Up** or **Page Down**. In **Files**, press **Backspace** to go up one folder. |
 | Select several sources | **Ctrl+click** toggles a tile. **Shift+click** or **Shift+arrow** selects a range. **Ctrl+A** selects all sources in the current results and leaves folders out. |
 | Place sources | Use **Add** or **Enter** for the selection in browser order. Double-click a single source to place it. **Enter** on a folder opens it. |
 | Choose an exact destination | Drag the selection to a matrix slot. Occupied clips move to the right in that layer. |
@@ -66,7 +66,7 @@ Generated copies use `%LOCALAPPDATA%\VideoMixer\Media\Proxies` on this computer,
 
 Right-click a single file in **This set** and choose **Details…** for stream information or **Show in Explorer** for its folder. Video inspection reads the first picture stream with ffprobe. It checks metadata and cannot detect every damaged frame. Shader inspection checks the source contract. Preview or playback compiles it on the GPU.
 
-1. If a share has returned at the same path, press **F5**. After a decoder error, launch the clip again.
+1. If a share has returned at the same path, press **F5**. **Find them…** also clears missing badges for files it finds at their original paths. After a decoder error, launch the clip again.
 2. If files moved, use **Find them…** beside the missing-file count or **Manage → Find missing files…**. Choose a folder. The search matches complete file names, skips inaccessible folders and reparse points, and stops without a partial result above 20,000 files. It searches up to 64 levels deep.
 3. Review both paths before choosing **Apply selected**. Ambiguous matches and conflicting destinations stay blocked. For a single replacement or a renamed file, right-click its source and choose **Relink…**.
 

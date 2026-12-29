@@ -267,6 +267,7 @@ public sealed partial class MainWindow : Window
             var collapsed = _collapseInspector.IsChecked == true;
             ToolTip.SetTip(_collapseInspector, collapsed ? "Show the inspector" : "Hide the inspector and give its room to the matrix");
             _inspector.IsVisible = edge.IsVisible = !collapsed;
+            if (!collapsed && _inspector.SelectedIndex == MediaTab) _browser.Open();
             UpdateMatrixClipContextVisibility();
             workspace.RowDefinitions[0].Height = collapsed ? GridLength.Auto : new GridLength(0);
             workspace.RowSpacing = collapsed ? 6 : 0;

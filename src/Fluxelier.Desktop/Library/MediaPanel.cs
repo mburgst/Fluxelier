@@ -138,7 +138,12 @@ internal sealed class MediaPanel : Grid
         {
             if (args.Key == Key.F5) _ = Read(refresh: true);
             else if (args.Key == Key.Escape && _search.Text is { Length: > 0 }) _search.Text = "";
-            else if (args.Key == Key.Down) _grid.Focus(NavigationMethod.Directional);
+            else if (args.Key == Key.Down)
+            {
+                // Enter must act on the current query even when Down beats the typing timer.
+                if (Current != Place.Files) _ = Read(checkFiles: false);
+                if (!IsReading && _grid.IsVisible) _grid.Focus(NavigationMethod.Directional);
+            }
             else return;
             args.Handled = true;
         };
@@ -384,10 +389,11 @@ internal sealed class MediaPanel : Grid
         else if (changed) _missing.IntersectWith(paths);
         (_checkedProject, _paths) = (project, paths);
         if (_checking is null) _ = CheckFiles();
-        else if (changed || _checking.IsCancellationRequested)
+        else
         {
+            // Coalesce F5 presses into one follow-up, even if the same share is still responding.
             _checkPending = true;
-            _checking.Cancel();
+            if (changed) _checking.Cancel();
         }
     }
 
@@ -410,6 +416,21 @@ internal sealed class MediaPanel : Grid
         } while (_checkPending);
         if (Current == Place.Set && ReferenceEquals(_checkedProject, _engine.Project) && ReferenceEquals(_project, _engine.Project))
             ShowSources();
+    }
+
+    internal void UpdateMissing(MixerProject project, string[] paths, HashSet<string> missing)
+    {
+        if (!ReferenceEquals(project, _engine.Project) || !ReferenceEquals(project, _checkedProject)) return;
+        // A manual check may cover only the selection. Keep the other badges intact.
+        _missing.ExceptWith(paths);
+        _missing.UnionWith(missing);
+        if (_checking is not null)
+        {
+            // An older scan could otherwise overwrite the manual result.
+            _checkPending = true;
+            _checking.Cancel();
+        }
+        if (Current == Place.Set && ReferenceEquals(project, _project)) ShowSources();
     }
 
     private void ShowMissing()

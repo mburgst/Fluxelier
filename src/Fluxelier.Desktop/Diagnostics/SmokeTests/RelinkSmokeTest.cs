@@ -50,6 +50,21 @@ public sealed partial class MainWindow
         await Task.Delay(350);
         Check(_browser.Sources.Tiles is [var match] && match.Resource == image.Id, "The missing filter combines with an original folder name");
         _browser.SearchBox.Text = "";
+        // A NAS file can reappear at its original path, without any change to the set.
+        Directory.CreateDirectory(Path.GetDirectoryName(oldPath)!);
+        File.Copy(replacement, oldPath);
+        try
+        {
+            await FindMissingResources([image.Id]);
+            Check(_browser.MissingNotice is null && _browser.Sources.Tiles.Count == 0 && _engine.UndoCount == 0,
+                "Checking a restored file clears its missing badge without a relink");
+        }
+        finally { File.Delete(oldPath); }
+        SmokeKey(_browser.SearchBox, Avalonia.Input.Key.F5);
+        SmokeKey(_browser.SearchBox, Avalonia.Input.Key.F5);
+        for (var i = 0; i < 100 && _browser.MissingNotice is null; i++) await Task.Delay(30);
+        Check(_browser.MissingNotice == "1 file is missing." && _browser.Sources.Tiles.Count == 1,
+            "Repeated refresh detects a missing file at an unchanged path");
         var plan = await Task.Run(() => RelinkPlanner.Search(movedFolder,[missing],_engine.Project.Resources.ToArray()));
         var review = new RelinkReviewWindow(plan);
         var reviewResult = review.ShowDialog<IReadOnlyList<RelinkCandidate>?>(this); await Task.Delay(60);

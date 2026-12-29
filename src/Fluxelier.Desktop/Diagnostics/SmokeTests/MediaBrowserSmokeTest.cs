@@ -142,9 +142,15 @@ public sealed partial class MainWindow
             Select(goal.Id, 1, launch: false);
             var generator = _browser.Sources.Tiles[4];
             var free = FreeSlot();
-            _browser.Sources.Select(4);
-            _browser.Sources.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.Enter });
-            await Wait(() => goal.Clips.ElementAtOrDefault(free) is { Kind: SourceKind.Generator } clip && clip.Source == generator.Name, "Enter adds a generator");
+            _browser.Sources.Select(0);
+            _browser.SearchBox.Focus();
+            _browser.SearchBox.Text = generator.Name;
+            SmokeKey(_browser.SearchBox, Key.Down);
+            Check(_browser.Sources.IsFocused && _browser.Sources.Tiles[0].Name == generator.Name && _browser.Selection.Count == 0,
+                "Down applies the latest search before moving focus to its results");
+            SmokeKey(_browser.Sources, Key.Enter);
+            await Wait(() => goal.Clips.ElementAtOrDefault(free) is { Kind: SourceKind.Generator } clip && clip.Source == generator.Name, "Enter adds the matching generator");
+            _browser.ShowPlace(MediaPanel.Place.Generators);
             var pair = FreeSlot(2);
             _browser.Sources.Select(0);
             SmokeKey(_browser.Sources, Key.Right, modifiers: KeyModifiers.Shift);
@@ -160,7 +166,11 @@ public sealed partial class MainWindow
             Click(_browser.AddButton);
             Check(ResourceCatalog.EnumerateUses(_engine.Project).Count(use => use.ResourceId == known.tile.Resource) == uses + 1, "A source of the set can be used again");
 
+            _browser.Sources.Select(known.index);
+            _collapseInspector.IsChecked = true;
             _engine.SetPerformanceLocked(true);
+            _collapseInspector.IsChecked = false;
+            Check(!_browser.AddButton.IsEnabled && _browser.Selection.Count == 1, "Opening the inspector reflects a lock applied while it was hidden");
             _browser.Sources.Select(known.index);
             Check(!_browser.AddButton.IsEnabled, "Locked edits keep the matrix as it is");
             _engine.SetPerformanceLocked(false);
