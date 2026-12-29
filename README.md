@@ -10,7 +10,7 @@
 **What sets it apart**
 
 - **One program for stage and screens.** The visuals behind the DJ and the drinks menu at the bar use the same media, outputs and computers.
-- **It can run without an operator.** The autopilot mixes in time with the music, slides follow a schedule, and after a power cut everything starts again by itself.
+- **It can run without an operator.** The autopilot mixes in time with the music, slides follow a schedule, and an optional Windows sign-in task can reopen a set and its outputs.
 - **It grows with the venue.** Up to eight render computers play their own part and keep playing when the control laptop is gone.
 - **It is yours.** Open source, no account, no subscription and no internet connection. Sets and media stay on your computers.
 
@@ -20,8 +20,8 @@
 
 | Area | What you get |
 | --- | --- |
-| **Matrix and layers** | 8 layers with up to 64 clips each, a blend mode per clip, solo and mute, 20 transitions, A/B groups, launches in time with the set tempo |
-| **Sources** | Video, GIF, images, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
+| **Matrix and layers** | Up to 8 layers with up to 64 clips each, a blend mode per clip, solo and mute, 35 transition choices including Cut and Random, A/B groups, launches in time with the set tempo |
+| **Sources** | Video including Hap, GIFs, images, animated text, gradients, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
 | **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX |
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
@@ -58,7 +58,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 **First steps.** Fluxelier starts with a demo set.
 
 1. Click tiles in different rows. Each row plays one clip, and all rows are mixed into **Program** at the top right.
-2. Drag your own videos, images, GIFs or shader files onto a tile, or use **Import media**.
+2. Open **Media → Files** and drag a video, image, GIF or shader onto a tile. Try **Generators** for a text or color clip.
 3. Select a clip and change its **Blend** mode in the inspector, or open **Effects** and add one.
 4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture. **● Rec** above the preview records the mix as a video.
 5. Press **Autopilot** below the matrix and let Fluxelier change the clips.
@@ -68,15 +68,19 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 
 | Part | What it is for |
 | --- | --- |
-| **Toolbar** (top) | **Fluxelier ▾** with command search, remote control, unattended start and diagnostics, undo, **Open ▾** with recent and new sets, **Save ▾**, import, **Media library**, **Inputs ▾** for cameras and Spout, **Booth view** to dim the previews, **Open output** and next to it **▾** with all other outputs |
+| **Toolbar** (top) | **Fluxelier ▾** with command search, remote control, unattended start and diagnostics, undo, **Open ▾**, **Save ▾**, **Add**, **Media**, **Show**, **Perform**, **Nodes**, **Lock edits**, **Booth view** and **Open output** |
 | **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
-| **Layer controls** | On the left **M** mutes, **S** shows only this layer, **■** stops and **FX** opens the layer effects. The fader on the right sets the opacity. |
+| **Layer controls** | **M** mutes, **S** solos, **■** stops and **FX** opens the layer effects. Drag the bar below these buttons to adjust opacity. |
 | **Program** (top right) | The live mix as it goes to the output, with its frame rate. **● Rec** records it, **•••** saves a still image and opens the scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
-| **Inspector** (right) | **Clip**: preview, blend mode, trim, position. **Effects**: the chain of the clip, layer, group or master. **MIDI**: devices, mappings and tempo from a MIDI clock. **Audio**: sound input for macros, tempo and recordings. **Set**: mode, quality, outputs, layer settings with transition and autopilot. |
-| **Bottom bar** | Tempo with **Tap**, the launch grid from immediate to every four bars, **Autopilot**, selection and clipboard, clip speed and beat length |
+| **Inspector** (right) | Choose **Clip** to preview or trim, **Effects** to edit a chain, **Macros** for live controls, **Media** to browse sources, **Audio** for sound input, **MIDI** for devices and mappings, or **Set** for mode, quality and layer settings. Drag the divider to widen the panel. |
+| **Bottom bar** | Tempo with **Tap**, launch grid, **Autopilot**, clip speed and beat length |
 
-**Lock edits** protects the set during a show: launches, faders and cues keep working, changes to the content do not. The **Media library** holds all sources of a set, including those that are not placed in the matrix. It also finds and relinks missing files. **Ctrl+K** finds any command, cue or recent set by name.
+**Lock edits** protects the set during a show while launches, faders and cues keep working. To enter an exact fader value, double-click the number or focus the bar and press **Enter**. A stationary first click leaves the live level unchanged.
+
+**Media → This set** lists every source, including ones outside the matrix. Type part of a name or folder and choose **Missing**, **Unused** or **Copies** to narrow the list. Press **F5** in the search field or grid after reconnecting a drive. **Find them…** lets you review proposed replacements before applying them. A local playback copy still needs its original for verification.
+
+![Media folders beside the live matrix](docs/images/media-browser.webp)
 
 [Matrix](docs/CLIP_MATRIX.md) · [Tempo and launch grid](docs/TRANSPORT.md) · [Media library](docs/MEDIA_LIBRARY.md) · [Live inputs](docs/LIVE_INPUTS.md)
 
@@ -119,8 +123,9 @@ In Presentation mode every row is a feed that plays its images, videos and GIFs 
 
 1. Choose **Presentation** under **Set → Mode** and place the slides of one feed next to each other in a row.
 2. Open **Playlists**. **Whole feed** sets whether the screen hangs upright, how long pictures stay and how they change. **This slide** overrides this for single slides. A **Schedule** limits a slide or the whole feed to weekdays, times and dates. Every change counts at once.
-3. **Play** starts a feed. **Open its screen** shows it in a window of its own, up to four on this computer.
-4. To run feeds on other computers, send the set to [render nodes](#render-nodes) and choose one feed per node. They keep playing when the control laptop is disconnected.
+3. Use **Check time…** to see which slides are eligible at a local date and time. This checks schedules without launching anything. File availability and monitor connections need separate checks.
+4. **Play** starts a feed. **Open its screen** shows it in a window of its own, up to four on this computer.
+5. To run feeds on other computers, send the set to [render nodes](#render-nodes) and choose one feed per node. They keep playing when the control laptop is disconnected.
 
 ![Playlist settings of a feed](docs/images/playlists.webp)
 
@@ -201,7 +206,7 @@ A render node is another computer that runs Fluxelier and plays its own output. 
 1. **On each render computer**, open **Nodes → This computer**, choose **Start** and copy the invitation. `Fluxelier.Node.exe` does the first part by itself. There you also decide whether the laptop may see a small picture of the output and send sets.
 2. **On the control laptop**, open **Nodes → Add a node**, paste the invitation and choose **Connect**.
 3. **Send set** transfers the open set with all its media while the nodes keep playing. **Open on this node** then switches over, stopped, with the output or feed that you choose for this screen.
-4. **Play** starts columns or single clips, with master and blackout for all ticked nodes. **Cues** prepares a cue on each of them and starts all at once, or together at a common moment that the clocks agree on. **Keep media in step** then holds the videos together.
+4. **Play** starts columns or single clips, with master and blackout for all ticked nodes. **Cues** prepares a cue on each node and requests an immediate or timed start. Check the result for each node. A start can be partial or unconfirmed. **Keep media in step** corrects small differences in playback speed without locking the displays to the same frame.
 
 If the connection drops, the nodes keep playing. **Connect again** on the card brings it back; nothing is repeated by itself. Fluxelier does not provide frame lock between computers.
 
@@ -221,6 +226,8 @@ The most important keys. **F1** shows all of them in the application.
 | **1** … **8** | Launch the columns in view |
 | **Q** … **I** | Launch the clips of the selected layer, with the row of keys below the digits |
 | **Ctrl+K** | Search commands, cues and recent sets |
+| **Ctrl+M** | Start or finish mapping controls directly in the window |
+| **Media grid** | **Ctrl+A** selects files, **Enter** adds the selection and **Space** previews one source |
 | **Ctrl+F** | Find clips in the matrix |
 | **F9** / **F8** | Start or stop a recording, save a still image |
 | **Ctrl+S** / **Ctrl+O** / **Ctrl+N** | Save, open or start a new set |
@@ -228,6 +235,8 @@ The most important keys. **F1** shows all of them in the application.
 | **Alt+1** … **Alt+8** | Launch a node patch with this shortcut |
 
 ## Development
+
+The development build writes **set schema 47**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
 
 | Project | Purpose |
 | --- | --- |

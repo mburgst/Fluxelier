@@ -162,26 +162,34 @@ public sealed partial class MainWindow
                 await WriteSuccess();
                 return;
             }
-            if (Program.SmokeScope == "nodes")
+            if (Program.SmokeScope is "nodes" or "node-media-time")
             {
                 var executable = _media.FfmpegPath ?? throw new IOException("The nodes need FFmpeg for the synthetic video.");
                 await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
                 OpenOutput();
-                await VerifyNodes(checks, reportDirectory);
-                await VerifyNodeCues(checks, reportDirectory);
-                await VerifyNodeTiming(checks, reportDirectory);
+                if (Program.SmokeScope == "nodes")
+                {
+                    await VerifyNodes(checks, reportDirectory);
+                    await VerifyNodeCues(checks, reportDirectory);
+                    await VerifyNodeTiming(checks, reportDirectory);
+                }
                 await VerifyNodeMediaTime(checks, reportDirectory);
-                await VerifyNodeMonitoring(checks, reportDirectory);
-                await VerifyNodeDeployment(checks, reportDirectory);
+                if (Program.SmokeScope == "nodes")
+                {
+                    await VerifyNodeMonitoring(checks, reportDirectory);
+                    await VerifyNodeDeployment(checks, reportDirectory);
+                }
                 await WriteSuccess();
                 return;
             }
             if (Program.SmokeScope == "presentation")
             {
-                // The complete suite has these two already.
+                // Standalone runs must not depend on fixtures left behind by a full suite.
+                var executable = _media.FfmpegPath ?? throw new IOException("Presentation needs FFmpeg for its synthetic video.");
+                await CreateClipRangeFixture(executable, Path.Combine(reportDirectory, "clip-ranges.mkv"));
                 foreach (var (name, picture, format) in new[] { ("demo-video.mp4", "testsrc2=size=640x360:rate=30:d=3", new[] { "-c:v", "mpeg4", "-q:v", "3" }),
                     ("media-composite-alpha.mkv", "color=red@0.5:s=640x360:r=30:d=0.2,format=rgba", ["-c:v", "ffv1", "-pix_fmt", "bgra"]) })
-                    await ExternalProcess.RunAsync(_media.FfmpegPath!, ["-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", picture, .. format, "-y", Path.Combine(reportDirectory, name)], reportDirectory, TimeSpan.FromSeconds(20));
+                    await ExternalProcess.RunAsync(executable, ["-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", picture, .. format, "-y", Path.Combine(reportDirectory, name)], reportDirectory, TimeSpan.FromSeconds(20));
                 OpenOutput();
                 await VerifyPresentation(checks, reportDirectory);
                 await WriteSuccess();

@@ -36,12 +36,13 @@ Group effects apply in VJ mode while **Enable A/B mixing** is active. The render
 
 | Kind | Transitions |
 | --- | --- |
-| Simple | Cut, Dissolve, Dip (fades out, then in), Random |
-| Edges | Soft wipe, Wipe up, Diagonal wipe, Split, Iris, Clock, Blinds |
+| Simple | Cut, Dissolve, Dip (fades out, then in), Flash, Random |
+| Edges | Soft wipe, Wipe up, Diagonal wipe, Split, Closing frame, Iris, Diamond, Clock, Fan, Spiral, Blinds, Bars |
 | Movement | Push, Push up, Slide over, Zoom |
-| Patterns | Checkerboard, Tiles, Grain, Bright first, Glitch |
+| Patterns | Checkerboard, Tiles, Grain, Clouds, Bright first, Burn, Melt, Glitch |
+| Image effects | Color split, Mosaic, Soft focus, Ripple, Swirl, Rush |
 
-**Random** takes another one for each change. The style belongs to the layer, so a clip that is launched later uses it as well. The transitions of the third group move the clips including their effects.
+**Random** picks from the 33 transitions other than Cut and Random. The style belongs to the layer, so a clip that is launched later uses it as well. The movement transitions move the clips including their effects.
 
 ## Cut and fade when clips change
 

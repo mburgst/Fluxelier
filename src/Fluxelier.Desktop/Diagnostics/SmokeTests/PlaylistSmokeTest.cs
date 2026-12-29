@@ -224,6 +224,8 @@ public sealed partial class MainWindow
                     referenceWindow.Show(this);
                     try
                     {
+                        // Let the new window draw once before the bounded monitor readback.
+                        await glReference.ProbeAsync();
                         var nativeFrame = await a.CaptureOutputAsync(160, 90, default);
                         var glFrame = await glReference.CaptureOutputAsync(160, 90, default);
                         Check(glReference.DirectPresentationUploads == 0 && nativeFrame.Rgb.SequenceEqual(glFrame.Rgb),

@@ -1,92 +1,69 @@
-# Comparison update · December 27, 2026
+# Comparison update · December 29, 2026
 
-This round had two questions: which functions of other tools support what makes Fluxelier different, and what does Ultimate VJ offer that is still missing here. It continues the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [review of November 2026](ALTERNATIVES_UPDATE_2026_11.md).
+**Ultimate VJ is a close match for a Windows operator who wants a free clip mixer. Phosphor VJ is an equally relevant comparison for venues.** It now offers a Windows preview, and its documentation covers multi-computer playback, show transfer and scheduled cues. Resolume remains a paid reference for how operators prepare and repair a show.
+
+This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree at `2fb27fe` (schema 47). See [validation](VALIDATION.md) for what has actually been exercised.
 
 ## What makes Fluxelier different
 
-> **One set for the stage and for the screens. Local, open source, on one computer or several, and able to run on its own.**
+Consider a venue with a stage projector and a portrait menu screen. The operator can rehearse a cue for the stage, check that the participating render computers are ready and run the menu on a separate computer with its own local schedule. A disconnected controller can leave the players running.
 
-A VJ mixer usually stops where an evening without an operator begins, and signage software usually needs a cloud account and cannot mix. Fluxelier covers both with the same media, effects and outputs. Functions that strengthen one of these points come first:
+- A [VJ set](SHOW_PLAYBACK.md) has layers, effects, prepared cues, transitions and an [autopilot](AUTOPILOT.md). A [Presentation set](PRESENTATION.md) has independent feeds, with a schedule for each feed and slide. A set has one mode at a time. Switching modes stops playback.
+- A [render node](NETWORK_NODES.md) can receive a verified package and load it stopped on request. The operator can [prepare a cue across nodes](NODE_CUES.md), request a [timed start](NODE_TIMING.md) and optionally [monitor outputs](NODE_MONITORING.md). Starts can be partial or unconfirmed. Displays have no frame lock.
+- The [phone remote](REMOTE_CONTROL.md) and [unattended start](UNATTENDED.md) are optional. The application and its own assets are [MIT licensed](../LICENSE). Local playback needs no cloud account.
 
-| Point | Already there | Missing before this round |
-| --- | --- | --- |
-| Stage and screens | VJ and Presentation mode in one application | a schedule for slides, more than one feed per computer |
-| Runs on its own | cues with Follow, playlists, render nodes that continue alone | an autopilot for VJ sets, a start without an operator |
-| Local, from anywhere in the room | OSC on the same computer, MIDI, node control | a remote control for phones without an app or a cloud |
-| Open source | MIT, no account, no download at startup | |
+The combination gives operators a reason to choose Fluxelier. Several products cover individual parts of this workflow. The most useful UI improvement is to show **what will play, where, and what could prevent it** before the operator acts.
 
 ## Method and clean room
 
-Only public pages were read: manuals, feature lists, comparison pages, news and forum discussions. No other program was downloaded, installed, decompiled or tested for this round, and no source code of another tool was opened. Everything in Fluxelier is designed and written independently. Functions are described in our own words, and names, shaders, artwork and presets of other products are not used.
-
-Statements about other products describe what their pages said in December 2026. A function that is not mentioned there can still exist.
+This review used public product descriptions and manuals. No competing application, source code, preset, shader or artwork was downloaded or reused. The comparisons describe documented workflows. A missing mention leaves a capability unconfirmed. No comparative performance, reliability, market share or hardware ranking was measured.
 
 ## Ultimate VJ
 
-[Ultimate VJ](https://ultimatevj.com/) is a clip mixer by Walz Media. It is free, including paid shows, but [not open source](https://ultimatevj.com/docs/faq/general/), because its core comes from a proprietary engine. The Windows version is young: public beta 0.1.6 of December 21, 2026. It needs 64-bit Windows 10 or later and a graphics card with Vulkan 1.3. There is a separate edition for Apple Silicon.
+[Walz Media's pricing page](https://ultimatevj.com/pricing/) describes free use including paid shows, without an account, license key or watermark. The rendering engine is proprietary. The Windows 0.1.6 build needs Windows 10 or later on x86-64 and a physical Vulkan 1.3 GPU. The macOS edition has different features.
 
 ### What it covers
 
-Sources: [features](https://ultimatevj.com/features/), [mixing and effects](https://ultimatevj.com/docs/windows/mixing-and-effects/), [media and shaders](https://ultimatevj.com/docs/windows/media-and-shaders/), [audio, control and API](https://ultimatevj.com/docs/windows/audio-control-and-api/), [outputs](https://ultimatevj.com/docs/windows/outputs-spout-ndi-recording/), [sets and troubleshooting](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/), [keyboard and MIDI](https://ultimatevj.com/docs/control/keyboard-and-midi/).
-
-| Area | Ultimate VJ for Windows | Fluxelier before this round |
+| Workflow | Ultimate VJ for Windows 0.1.6 | Fluxelier development build |
 | --- | --- | --- |
-| Clip start | normal, while held, or on and off; launch grid of 1 or 2 beats and 1, 2 or 4 bars | normal; next beat or next bar |
-| Clip change | 52 transitions, an autopilot by time, beats or loop count | a fade per layer; dissolve, wipe and push in Presentation mode |
-| Layers | nested groups with effects, solo, an empty clip as an adjustment layer | two groups with effects and a crossfader |
-| Effects | 59 effects, up to 64 per chain, 24 layer blend modes | 81 effects, 24 blend modes |
-| Modulation | oscillators, random hold, envelopes, clip position, three audio bands and seven audio drivers | LFOs, macros, gesture looper, clip keyframes, three audio bands |
-| Decoding | DXV3, HAP, H.264, HEVC and AV1 on the graphics card | FFmpeg on the CPU |
-| Mapping | crop, corner pin, a curved mesh of up to 24 × 24 points, soft edges; no slice masks on Windows | crop, corner pin, polygon masks, soft edges |
-| LEDs | Art-Net 4 | none |
-| Exchange | Spout2, NDI 6 with a separately installed runtime | Spout, virtual camera |
-| Sound | plays the sound of files, records AAC | no sound output by design, records AAC |
-| Tempo | tap, estimate from the music, Ableton Link; no MIDI clock | tap, estimate from the music, MIDI clock |
-| Controllers | 18 recognized models, feedback, keyboard learn | Akai APC mini mk2, MIDI learn, keys only for node patches |
-| Interfaces | OSC, local REST, WebSocket and MCP | OSC and OSCQuery |
+| [Arrange and launch clips](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Multi-selection within a row, column launch, six timing choices, held and toggle triggers, sequencing by time, beats or loop count | [Selection and rightward insertion](CLIP_MATRIX.md), column launch, held and toggle starts. Autopilot by time, beats or clip end, including whole columns. |
+| [Mix layers](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Nested groups, 52 clip transitions, four A/B curves, 24 layer blend modes | A/B groups and outside layers, 35 choices including Cut and Random, four A/B curves, timed fades in beats and a blend mode per clip. |
+| [Build sources](https://ultimatevj.com/docs/windows/media-and-shaders/) | Text animation, color, adjustment clips, generated visuals, custom ISF, GLSL and HLSL | [Media](MEDIA_LIBRARY.md) brings folders, generators and set sources beside the matrix. Editable titles, lower thirds, countdowns, color gradients, adjustment clips and [node patches](NODE_PATCHES.md). |
+| [Play video](https://ultimatevj.com/docs/windows/media-and-shaders/) | GPU paths for DXV3, several Hap variants and ProRes. Hardware decode for H.264, HEVC and AV1 with fallbacks. | Compatible Hap, Hap Alpha and Hap Q movies can use packed textures on supported hardware. CPU unpacking is available. Unsupported movie layouts use FFmpeg. |
+| [Perform and control](https://ultimatevj.com/features/) | Keyboard and MIDI learning, 18 recognized controllers, OSC, local REST, WebSocket and MCP. Audio playback and analysis. | Direct key and MIDI assignment with **Ctrl+M**, six controller profiles, [phone control](REMOTE_CONTROL.md), OSC, MIDI clock and [sound analysis](AUDIO.md). File audio playback is outside the product scope. |
+| [Map and share video](https://ultimatevj.com/features/) | Independent outputs, warp up to 24 × 24, edge blending, Spout2, NDI and Art-Net | [Mapping](OUTPUT_MAPPING.md) with up to 9 × 9 points, polygon masks, color correction and soft edges. Spout, virtual camera, Art-Net and DDP for [LEDs](LED_LAMPS.md). |
+| [Move a show](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) | Folder search, relinking, portable collection and autosave | Review relinking suggestions, create a [portable package](SESSION_PACKAGES.md) and [deploy to a node](NODE_DEPLOYMENT.md). |
 
 ### What Fluxelier has and its pages do not mention
 
-- **Presentation mode** with an independent playlist per screen. The [use cases](https://ultimatevj.com/use-cases/) name clubs, stages and streaming, not bars, signage or unattended playback.
-- **Several computers.** Render nodes with set deployment, a coordinated start, shared media time and monitoring. Ultimate VJ can pass a picture on through NDI.
-- **Cues** with Prepare, Go, Follow and a rehearsal. The cue points there are positions inside one clip.
-- **Cameras and capture cards** without a detour, and **MIDI clock**. Its own [comparison with Resolume](https://ultimatevj.com/compare/resolume/) lists both as missing.
-- **Effect chains as presets** and **masks per output slice**, both missing in its Windows version.
-- Node patches, local person and hand cutout, depth effects, virtual camera, clip keyframes, scene detection, YouTube and Shadertoy import, a show check, an edit lock.
-- Source code under the MIT license, and OpenGL or Direct3D 11 instead of Vulkan 1.3.
+The Ultimate VJ pages reviewed describe multiple mapped outputs and in-clip cue points. We could not verify an equivalent to independent scheduled slide feeds, a prepared show cue across render computers or deployment with separate activation.
+
+There are firmer statements for four features. The [vendor's comparison](https://ultimatevj.com/compare/resolume/) explicitly marks direct camera and capture-card input, MIDI clock input, effect-stack presets and output slice masks as unavailable in the Windows build. Fluxelier supports [DirectShow inputs](LIVE_INPUTS.md), [MIDI clock](TRANSPORT.md), [chain presets](PRESET_LIBRARY.md) and [slice masks](OUTPUT_MAPPING.md). These observations apply to the stated version only.
 
 ### What we take from it as an idea
 
-| Function | Decision | State |
-| --- | --- | --- |
-| Autopilot by beats, time or clip length | The one function that serves the stage and the unattended screen alike. | [Built](AUTOPILOT.md), also for whole columns |
-| Hold and toggle starts, finer launch grid, solo, random modulation, keyboard learn | Small steps with an immediate use on stage. | Built. [Starts](CLIP_MATRIX.md#how-a-clip-starts) · [Keys](MIDI_CONTROL.md#keys-of-the-computer) |
-| Transitions between clips | The most visible gap. Own shaders that serve both modes and the autopilot. | [20 transitions](SHOW_PLAYBACK.md#transitions) |
-| Adjustment layer | Fits the existing effect chains. | Built as a [clip](EFFECTS.md#adjustment-clips), so it can be launched, faded and used in cues |
-| Art-Net LEDs | Useful for bars and stages. Our version should also reach WLED controllers directly. | Built with [Art-Net and DDP](LED_LAMPS.md) |
-| Curved mesh mapping | Extends the existing slices. | [Built](OUTPUT_MAPPING.md#curved-surfaces) with up to 9 × 9 points |
-| HAP and DXV on the graphics card | The largest technical gap. It needs a different path through the decoder and measurements on real graphics cards. | Open |
-| Local REST, WebSocket and MCP | A phone is the more useful remote control for a bar. OSC stays the interface for other programs. | [Phone remote control](REMOTE_CONTROL.md) instead |
-| NDI | The runtime is proprietary and would have to be installed separately by the user. | Open |
-| Ableton Link | Its license does not fit an MIT project. MIDI clock and the music itself already set the tempo. | Not planned |
-| Sound output | Fluxelier deliberately leaves the sound to the audio system of the venue. | Not planned |
+Show the next action in context. In the matrix this means a clear distinction between selecting a clip and launching it. The development build already lets operators drag media into the matrix, assign controls in place, edit effect cards, and adjust A/B fades. Before adding more transition names, test whether an operator can find a source, audition it privately and deliberately take it live on a small laptop display.
+
+The remaining codec gap needs measurements on actual graphics cards and storage. [Playback copies](MEDIA_LIBRARY.md) can trade disk space for lower decoding work. A Hap copy can be a poor choice on a space-limited laptop or a slow share. DXV GPU decoding remains open. This comparison proposes no paid dependencies, external control servers, NDI runtime or Ableton Link integration.
 
 ## Other tools in this round
 
-| Tool | What its pages describe | Meaning for Fluxelier |
-| --- | --- | --- |
-| [Resolume Autopilot](https://resolume.com/article/153) | Clips advance by time, beats or the end of the clip, in order or at random. One random mode plays every clip once before it repeats. A start by hand always wins. | The same rule for manual starts. One place for the settings instead of several levels that can contradict each other. |
-| [Phosphor](https://phosphorvj.com/guides/installation-that-runs-itself/), open source, Apple Silicon | Opens the show at login, puts the outputs back on their screens, changes clips on its own and is controlled from a phone through a QR code. A schedule by time of day is not mentioned. | Confirms the direction. The combination with a schedule, playlists and several computers is ours. |
-| [Screenly](https://www.screenly.io/blog/2026/07/29/simpler-way-to-schedule-your-content/) | Rules with a date range, a time and weekdays, summarized in plain text. Impossible plans are reported. | A rule per slide with the same three parts and a readable summary. Times after midnight have to be clear, because bars are open then. |
-| Bar signage, for example [Fugo](https://www.fugo.ai/industries/bar-digital-signage/) | Happy hour menus that switch by time, changes from a phone. Hosted, with a subscription per screen. | The same evening without a cloud account. |
-| [WLED](https://kno.wled.ge/interfaces/ddp/) | Receives pixels over the network through DDP, and also through Art-Net and E1.31. | One more output that needs no lighting console. |
+| Reference | What matters for Fluxelier |
+| --- | --- |
+| **Phosphor VJ** · [platforms](https://phosphorvj.com/download/) and [mapping](https://phosphorvj.com/free-projection-mapping-software/) | Free, GPL, with a Windows 10/11 preview. It combines clips, projection and LED mapping. Multiple mapping arrangements can fade into one another. A future mapping comparison should let the operator check a draft privately before changing a projector. |
+| **Phosphor VJ** · [show operation](https://phosphorvj.com/docs/shows/) and [network sessions](https://phosphorvj.com/docs/video-out/) | Its manual documents cue groups, daily and calendar triggers, login startup, recovery, phone control, following another computer and sending shows. The desktop account is optional. For Fluxelier, distinguish package arrival, stopped activation, readiness and actual playback in every node view. |
+| **[Resolume](https://resolume.com/software/avenue-arena)** · [Media Manager](https://resolume.com/support/en/media-manager) and [Autopilot](https://resolume.com/support/en/autopilot) | Its media workflow reviews related files after a move and shows the size before collection. Its sequencing includes shuffle without repeats. Keep manual launch priority and make storage costs visible early. |
+| **[Screenly](https://www.screenly.io/docs/scheduling/overview/how-scheduling-works/)** · [schedule feedback](https://www.screenly.io/releases/screenly/26.7.0/playlist-schedule-rules/) | Screens evaluate rules on their local clock. Plain language and warnings expose impossible schedules. In Fluxelier, evaluate the feed and slide rules together. |
+| **[WLED](https://kno.wled.ge/interfaces/ddp/)** | A DDP receiver can put the Program image on lamps without a separate console. Treat device placement, orientation and loss of signal as setup checks. |
+| **[OneManVJ](https://deejei.tokyo/onemanvj)** | The emphasis is on identifying a song and playing matching visuals. The free edition recognizes up to five registered tracks. This is a more specialized workflow. |
 
 ## Result of this round
 
-Built for the first point, one set for the stage and for the screens: a [schedule](UNATTENDED.md#schedule-for-slides-and-feeds) for slides and feeds, an output window for every feed, [upright screens](PRESENTATION.md#upright-screens), and transitions that both modes share.
+The first two workflows are available in the development build. The remaining items are proposals.
 
-Built for the second point, running on its own: the [autopilot](AUTOPILOT.md), the [unattended start](UNATTENDED.md) with a restart after a crash, and feeds that leave out a broken slide instead of stopping.
+1. **Find usable media on a laptop.** [The media tab](MEDIA_LIBRARY.md) filters by missing originals, unused sources or assigned playback copies. Name and path searches run against the set in memory. An overview of affected placements and estimated storage before batch conversion remains open.
+2. **Rehearse a schedule.** [Check time](UNATTENDED.md) shows eligible slides per feed and explains gaps for a chosen local date and time. It shares the playback rules and leaves the clocks, decoders and live outputs alone.
+3. **Check a cue before Go.** Summarize which layers will change, what will keep playing and which participants still lack readiness. Distinguish stale status from a confirmed failure. Verify that opening the summary cannot launch, reconnect or replay a command.
+4. **Recall a workspace on this computer.** A compact booth view and a preparation view could remember panel widths and visibility. Test at 1100 × 720 and 1920 × 1080 with keyboard navigation. Retain access to Blackout and avoid changing playback or the set.
 
-Built for the third point, local and from anywhere in the room: the [phone remote control](REMOTE_CONTROL.md) without an app or a cloud, [LED lamps](LED_LAMPS.md) in the network, and [curved mapping](OUTPUT_MAPPING.md#curved-surfaces) for pillars and domes.
-
-Every page names the limits of its function. What was tested, and what still needs real hardware, is in the [test status](VALIDATION.md). The next candidate is decoding on the graphics card. [Implementation plan](IMPLEMENTATION_PLAN.md)
+[Implementation plan](IMPLEMENTATION_PLAN.md) · [Test status and open hardware checks](VALIDATION.md)

@@ -20,6 +20,16 @@ Presentation sets can limit single slides or a whole feed to weekdays, times and
 
 Times follow the clock of the computer that plays the feed, including daylight saving time. A feed on a render node therefore uses the clock of the node.
 
+### Check a time before opening
+
+![Compact schedule check for a Friday at noon](images/schedule-preview.webp)
+
+In **Playlists**, choose **Check time…** below the settings. Enter a local date (`YYYY-MM-DD`) and time (`HH:mm`) or choose **Now** to take a fresh reading of this computer's clock. The time stays fixed while you compare the feeds or adjust rules in Playlists.
+
+Each feed lists its slides in playback order. **Eligible** means the feed and slide schedules both allow the chosen time. The list identifies a closed feed, a slide outside its own hours and feeds with no slides. When no slide is eligible, look for the next time the rules overlap. For example, check a Friday night schedule at 01:59 and 02:00 on Saturday to see exactly when it ends.
+
+The check uses the rules currently applied to the set and respects a node's assigned feed. It leaves playback and the system clock alone. It does not predict which slide will be on screen, check media availability or account for a manual start.
+
 ## Unattended start
 
 The application menu (**Fluxelier ▾**) has **Unattended start…**. Prepare everything once by hand, then let Fluxelier remember it:

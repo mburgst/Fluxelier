@@ -15,7 +15,7 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Effect graphs on a tile | [Node patches](NODE_PATCHES.md) |
 | Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Show preparation and recovery](SHOW_PREPARATION.md) |
 | Clips that change by themselves | [Autopilot](AUTOPILOT.md) |
-| Playlists for screens | [Presentation mode](PRESENTATION.md) |
+| Playlists for screens | [Presentation mode](PRESENTATION.md) · [Check a schedule without starting playback](UNATTENDED.md#check-a-time-before-opening) |
 | Schedule, start without an operator | [Running without an operator](UNATTENDED.md) |
 | Controllers and automation | [MIDI and keys](MIDI_CONTROL.md) · [Phone remote control](REMOTE_CONTROL.md) · [Macros, LFOs, looks and OSC](PERFORMANCE_CONTROLS.md) |
 | Sound input: levels, tempo and recorded sound | [Sound input](AUDIO.md) |

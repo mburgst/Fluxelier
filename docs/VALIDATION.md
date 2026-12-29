@@ -1,4 +1,14 @@
-# Test status of December 27, 2026
+# Test status of December 29, 2026
+
+## Set schema 47, media browser and schedule checks
+
+The [Windows build of 2fb27fe](https://github.com/mburgst/Fluxelier/actions/runs/52498569069) passed 1,188 .NET tests. That run stopped in the GPU/UI suite when the test waited for a poster after a repair had correctly removed the source from **Missing**. The test now checks that the filtered list clears, selects the repaired source in the complete list and verifies both the poster and the paused picture.
+
+The local Release build with SDK 10.0.401 completed without warnings or errors. Separate runs passed 56 focused .NET tests and the apphost scopes `media-browser` (74 checks), `presentation` (33), `midi-mappings` (82), `hap-videos` (33) and `video-proxies` (15). The standalone Presentation test creates its own range fixture and waits for the reference window to draw before comparing pixels. The compact schedule check covers a closed feed, its next opening, an invalid time and an eligible time without starting playback or adding an undo step.
+
+See the [Windows workflow for each revision](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml?query=branch%3Amain) for the full .NET and WARP results. Generated clips, loopback nodes and software rendering do not establish throughput on a particular GPU or NAS, live controller behavior or physical output timing. No release package was built.
+
+## December 27, 2026
 
 ## Autopilot, unattended screens, remote control, LED lamps and curved mapping
 

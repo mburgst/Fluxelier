@@ -70,11 +70,12 @@ public sealed partial class MainWindow
             "Validated relink updates library and all placements atomically");
         Check(ReferenceEquals(active,first.ActiveClip) && first.Paused && first.TimeSeconds == time && ReferenceEquals(unchanged,_media.FrameFor(other.Id)) && second.ActiveClip is null,
             "Relink preserves pause clip identity and unrelated decoder without launching stopped placement");
-        for (var i = 0; i < 150 && (_media.FrameFor(first.Id)?.Version == 0 || _thumbnails.Get(image.Id) is null); i++) await Task.Delay(30);
-        Check(_media.ErrorFor(first.Id) is null && _media.FrameFor(first.Id)?.Version > 0 && _thumbnails.Get(image.Id) is not null,"Relink recovers missing playback and its library poster");
         for (var i = 0; i < 100 && _browser.MissingNotice is not null; i++) await Task.Delay(30);
         Check(_browser.MissingNotice is null && _browser.Sources.Tiles.Count == 0,"The notice goes away with the last missing file");
-        _browser.Filter = MediaPanel.SourceFilter.All;
+        // The repaired source left the Missing filter. Only visible tiles request a poster.
+        _browser.Select([image.Id]);
+        for (var i = 0; i < 150 && (_media.FrameFor(first.Id)?.Version is not > 0 || _thumbnails.Get(image.Id) is null); i++) await Task.Delay(30);
+        Check(_media.ErrorFor(first.Id) is null && _media.FrameFor(first.Id)?.Version > 0 && _thumbnails.Get(image.Id) is not null,"Relink recovers missing playback and its library poster");
         await FindMissingResources([image.Id]);
         Check(_status.Text == "No files are missing from the selection." && !_importing && !_fileDialogOpen,
             "Checking intact sources returns without opening the folder picker");

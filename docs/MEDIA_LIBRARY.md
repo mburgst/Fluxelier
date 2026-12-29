@@ -1,60 +1,87 @@
-# Media library and import · 0.10
+# Media library and import
 
-## Resources and placements
+Open **Media** in the top bar to browse alongside the matrix. Drag the divider to see more columns of thumbnails. Double-click the divider to return to the narrow view. Fluxelier remembers the width, the last folder and starred folders on this computer.
 
-`Core/MediaResources.cs` separates `MediaResource` from `ClipDefinition`. A resource has a stable ID as well as a name, source type, source and optional origin/attribution. Every placement has its own clip ID, effects, pad color and runtime state. `CreateClip` creates a fresh instance without effects or MIDI mappings. The matrix clipboard stays independent of this and also copies the clip effect chain.
+## Find a source
 
-The same source type and the same path are deduplicated; on Windows, upper/lower case and path separators are normalized. Import and load paths are resolved to absolute paths first. No content hashing, no file copy, no automatic resolution of symlinks. Origin/attribution are additionally kept on existing clip instances; the resource adopts the source metadata when it is first registered.
+- **Files** shows folders first, then supported videos, images, GIFs and shaders. Open the folder menu to choose a drive, a pinned location or another folder. The star pins or unpins the current folder. Drop a folder from Explorer here to browse it.
+- **Generators** offers built-in visuals, text, color and adjustment clips for VJ sets. Search by name.
+- **This set** lists reusable sources, including those you have yet to place. Drop files here or choose **Manage → Add files…** to collect them without filling the matrix. Dropping a regular matrix clip here selects its source and keeps the clip in place.
 
-The maximum is 2,048 resources per session. `AddResources` plans before every change. `InsertClips` only registers new sources after a successful check of the 64 slots and within the same undo step. `PlaceResources(..., preview: true)` is read-only. Imported library sources survive undoing a later placement. `RemoveResources` completely rejects mixed selections with sources that are still in use. None of these operations changes original files.
+In **Files**, a search looks for all the words in a file or folder name, starting here and continuing into subfolders. The browser sorts numbered names naturally, so *Loop 2* precedes *Loop 10*. It skips hidden and system entries and avoids following folder links. It shows up to 4,000 entries and searches up to 4,000 folders. Narrow the search or open a subfolder if the count says **more than shown**.
 
-## Persistence
+In **This set**, enter part of a name or path. Each word can match either field, ignoring case. For example, `stage blue` can match a source named *Blue wash* in a folder named *Stage*. Combine the search with the drop-down beside it.
 
-`Resources` and `ClipDefinition.ResourceId` have existed since schema 4; the current schema 6 additionally contains transport values and MIDI value pickup and keeps this contract unchanged. To preserve the existing renderer/decoder contract, clips still carry the source type and path; validation requires consistency with the referenced resource. Duplicate resource IDs/sources, missing references, differing source types/paths and collisions with clip IDs are rejected.
+| Filter | Sources shown |
+| --- | --- |
+| **All** | All matching sources, with missing originals first. |
+| **Missing** | Files Fluxelier could not find or reach at their original paths. A disconnected share can appear here. |
+| **Unused** | Sources used by neither a matrix clip nor a [node patch](NODE_PATCHES.md) input. |
+| **Copies** | Videos with an assigned playback copy. An assignment alone does not establish that the copy is available or playing. |
 
-Schemas 1–3 migrate the existing clips to a resource list. Clip/effect IDs and MIDI mappings are kept; existing schema 4 resources keep their IDs. Relative paths are resolved against the session folder; for old sessions, relative path aliases are merged afterwards as well. Unplaced resources are stored, and paths are written relatively, as with clips. The limit for the entire session file stays at 4 MiB. Older applications without schema 6 support cannot load newly saved sessions.
+Searching and filtering **This set** reuse the latest background check. Press **F5** in the grid or search box to check the original files again, for instance after reconnecting a NAS. The missing-file count covers the whole set even when a search hides some results. In **Files**, **F5** rereads the current folder or search. A disconnected drive can take time to answer. The set check keeps one scan in progress and the latest pending request.
 
-## Window, selection and drag and drop
+## Preview, select and place
 
-`Desktop/Library/MediaLibraryWindow.cs` is a separate modeless window. Search and type filter limit the visible results; the selection is kept across filters and pages. The counter points this out. The order of insertion is the resource/import order, regardless of the order in which rows were marked. 16 rows per page limit the number of controls and requested preview images. Checkboxes and the insert button form the touch workflow; native mouse drags carry project-bound resource IDs and use Copy, matrix rearrangements still use Move.
+Hover over a video with a known duration, then move across the picture to preview up to eight sampled moments. For a separate [preview](PERFORMANCE_PREVIEW.md), select one source and press **Space** or choose **Preview…** where available. Browsing does not activate a live input. An explicit camera preview can open its device.
 
-`Desktop/Library/MediaLibrary.cs` connects the window with the matrix, handles file, clip, YouTube and Shadertoy link drops and keeps the insertion target up to date. YouTube downloads have been available since 0.8; the origin badge stays independent of the local MP4 playback format. Single-pass Shadertoy links with optional Common code have been available since 0.13, including API/GLSL/JSON import, a GPU pre-check and a local cache; see [SHADERTOY_IMPORT.md](SHADERTOY_IMPORT.md). Matrix clips are not removed when they are dropped into the library; their automatically registered sources are selected.
+| Action | How to do it |
+| --- | --- |
+| Clear the search or move into the grid | Press **Esc** in the search box to clear it, or **↓** to focus the grid. |
+| Navigate the grid | Use the arrow keys, **Home**, **End**, **Page Up** or **Page Down**. In **Files**, press **Backspace** to go up one folder. |
+| Select several sources | **Ctrl+click** toggles a tile. **Shift+click** or **Shift+arrow** selects a range. **Ctrl+A** selects all sources in the current results and leaves folders out. |
+| Place sources | Use **Add** or **Enter** for the selection in browser order. Double-click a single source to place it. **Enter** on a folder opens it. |
+| Choose an exact destination | Drag the selection to a matrix slot. Occupied clips move to the right in that layer. |
+| Import a folder | Drag the folder to a slot or right-click it and choose **Add all files in it**. This includes supported files directly in the folder and skips subfolders. |
 
-Matrix and library share `ThumbnailCache`: two simultaneous jobs, at most 128 finished images. At most 64 matrix tiles plus 16 library rows are requested. Identical sources share the bitmap and decoding work. Shader posters still run in the existing GL context; an invalid inactive shader does not replace live diagnostics. When the window closes or the page changes, jobs that are no longer visible are dropped. The files of visible rows are checked again in the background; the Missing only filter is evaluated anew with Refresh.
+**Add** looks for consecutive free slots at or after the selected slot. To choose files directly for the selected slot, press **Ctrl+I**. A layer holds up to 64 clips. A placement that would exceed capacity fails as a whole. Adding clips leaves playback alone. While the source grid has focus, pressing letters or digits does not trigger learned controls, clips or columns.
 
-## Cancellable preparation
+Filtering drops hidden items from the selection. Switching between **Files**, **Generators** and **This set** clears the search and selection. Check the selection count before adding or removing items. In **This set**, right-click to remove selected unused sources. **Manage → Remove … unused** covers the entire set, including filtered-out items. Removing sources leaves the files on disk and supports Undo.
 
-`MediaImport.PrepareBatch` accepts a `CancellationToken` and progress reports. It checks existence and extension and collects individual errors, but performs no codec conversion or complete media decoding. Progress is reported at most every 16 entries and at the end. The complete result is only available after a successful preparation.
+## Playback copies
 
-The host runs the preparation in `Task.Run` and applies it synchronously on the UI/control owner. Before the commit, cancellation, project identity and the current target state are checked. A cancellation changes neither the library nor the matrix. A session change discards the result; closing cancels. Late progress reports are discarded based on the job identity. A synchronous file system access in progress cannot be cancelled immediately; the next token check follows after it returns.
+**For a set on a NAS**, keep the original paths reachable. Fluxelier checks both files against their recorded sizes and modification times. If either check fails, the next launch tries the original. A local playback copy cannot replace an offline original. For a self-contained transfer, [export a portable package](SESSION_PACKAGES.md) with the original media. Packages omit playback copies and their paths.
 
-## Creating video proxies
+### Creating video proxies
 
-Mark the desired videos in **Media library** and choose **Create video proxies**. The selection applies across search filters and pages. Fluxelier takes the video sources of the selection into account and keeps using proxy assignments that are already valid. **Cancel operation**, closing the library and an error discard the entire job. The display names the video currently being processed and shows the progress of the entire job.
+In **Media → This set**, select one or more videos, right-click and open **Playback copy**. To process every video in the set, use **Manage → Playback copies of all videos**. Creating copies needs FFmpeg and ffprobe. The Hap options also require an FFmpeg build with the Hap encoder.
 
-The installed FFmpeg creates silent files with individually encoded frames. Normal 8-bit videos in YUV 4:2:0 with even dimensions are stored as MPEG-4 in MP4. For other sources, such as videos with alpha, Fluxelier uses FFV1 in Matroska. The profile fits videos into 1280 × 720, or 720 × 1280 in portrait format, without upscaling. FFV1 files can be larger than the original. The metadata check requires a known duration and frame rate and compares both values as well as the aspect ratio.
+| Option | Suitable for | What Fluxelier creates |
+| --- | --- | --- |
+| **Make a small copy** | Slow drives or limited storage | Up to 1280 × 720, with every frame independently encoded. Even-sized 8-bit YUV 4:2:0 material uses MPEG-4 in MP4. Other formats use FFV1 in Matroska, which can exceed the original file size. |
+| **Make a Hap copy** | Frequent jumps, reverse playback and layering on a fast drive | A constant-rate MOV up to 3840 × 2160 with compressed textures. |
+| **Make a Hap Q copy** | Fine gradients where more storage is available | A MOV with the same size limit and twice the texture data per opaque frame as Hap. |
 
-After a complete check, Fluxelier stores the finished files in `%LOCALAPPDATA%/VideoMixer/Media/Proxies` and links them in one undo step. Temporary files of a cancelled or failed job are cleaned up. Finished files are kept for redo and other sessions. The next start of a placement uses the assigned proxy if both files still match the verified version. Placements with **Use original pixel size**, the set quality **4K · source detail** and portable packages use the original files. [Playback with proxies](CLIP_PLAYBACK.md)
+The limits turn with portrait footage. Encoding does not enlarge smaller sources and leaves out sound. Both Hap options use Hap Alpha for recognized alpha formats. Fluxelier skips recognized Hap originals when making Hap copies. For one video, **Choose a file…** lets you assign an existing alternate. Verify the cut yourself. Fluxelier compares duration, frame rate and aspect ratio.
+
+Generated copies use `%LOCALAPPDATA%\VideoMixer\Media\Proxies` on this computer, even when the set lives on a NAS. Check the drive before a large batch. If Fluxelier can read the free space, it rejects a Hap conversion that would leave less than 2 GiB by its estimate.
+
+**Cancel operation** stops preparation. Fluxelier applies verified assignments together in one undo step. Completed files remain available for redo.
+
+- Changes take effect at the next launch. Automatically fitted clips can use small or manually chosen copies up to 1080p. At **4K · source detail**, only generated copies marked full-size qualify. Clips with explicit framing use the original.
+- **Play the original again** removes the assignment and leaves the copy on disk. **Delete all copies on this computer…** asks for confirmation and affects the shared copy folder across sets. File deletion cannot be undone. Files in use may remain.
+- The VJ renderer can upload compressed textures from compatible Hap, Hap Alpha and Hap Q MOV files. The direct path requires a compatible video track, timing and orientation. Other layouts and playback modes can use FFmpeg. Performance depends on the drive, video and graphics hardware.
 
 ## Media details and relinking
 
-`Media/MediaProbe.cs` reads the first video/image stream with the external ffprobe: codec, dimensions, frame rate, duration and pixel format. A single process runs for at most eight seconds; stdout/stderr are limited, permitted protocols are file/pipe. Probe budget: 5 MB and three seconds of analysis; the information is not a complete integrity test. No audio track is played. Images get no misleading default FPS or duration. Shaders are read up to 128 KiB and checked against `ShaderSourceRules`; GPU compilation remains the task of the renderer.
+Right-click a single file in **This set** and choose **Details…** for stream information or **Show in Explorer** for its folder. Video inspection reads the first picture stream with ffprobe. It checks metadata and cannot detect every damaged frame. Shader inspection checks the source contract. Preview or playback compiles it on the GPU.
 
-`MediaProbeCache` serializes analyses and holds up to 128 successful results by type/path/file size/modification time. Errors are not cached permanently. File changes during a job prevent the result from being adopted. There is no automatic analysis of the entire library and no schema change. `FfmpegLocator.FindProbe` first looks at `VIDEOMIXER_FFPROBE`, then next to the FFmpeg that was found and finally in the PATH.
+1. If a share has returned at the same path, press **F5**. After a decoder error, launch the clip again.
+2. If files moved, use **Find them…** beside the missing-file count or **Manage → Find missing files…**. Choose a folder. The search matches complete file names, skips inaccessible folders and reparse points, and stops without a partial result above 20,000 files. It searches up to 64 levels deep.
+3. Review both paths before choosing **Apply selected**. Ambiguous matches and conflicting destinations stay blocked. For a single replacement or a renamed file, right-click its source and choose **Relink…**.
 
-`RelinkPlanner.Search` only creates suggestions based on the complete file name (on Windows regardless of upper/lower case). The search runs in a chosen folder and up to 64 levels of subfolders; reparse points and inaccessible folders are skipped. More than 20,000 files considered abort the search without a partial result. Several matches, two missing sources with the same target and targets that are already used by other resources stay blocked. No claim about identical content is made.
+Fluxelier checks the selected replacements for existence, media type and readable metadata or shader source. A match by name does not prove identical content. Applying updates all affected placements in one undo step and clears their old playback-copy assignments. Clip IDs, effects, names, pad colors and MIDI mappings stay intact. Affected active sources reopen, paused sources retain their pause and stopped clips stay stopped. Relinking leaves the original files untouched.
 
-`Desktop/Library/RelinkReviewWindow.cs` shows at most 16 suggestions per page, complete old/new paths, error status, checkboxes and an explicit Apply. `MediaRelinking.cs` binds the search/file dialog to the original project and checks the source IDs/paths again before the commit. `RelinkValidation.PrepareAsync` checks all selected files for existence, the same source type and readable metadata or the shader contract. Errors, cancellation and outdated suggestions lead to no change; file system accesses can delay the cancellation until they return.
+## Resources and placements
 
-`Core/ResourceRelinking.cs` replaces resource paths and the paths of all related placements in one undo step. Core does not access the file system for this. Unplaced resources are supported as well. Existing clip/effect objects as well as IDs, names, colors, origin and MIDI mappings are kept. Undo only stores paths and resets no live values. `MediaPool` additionally compares the path captured when the decoder started: only active sources that have actually changed are reopened, pause is kept, stopped clips stay stopped. Playback begins at the first video position; the layer/effect clock continues unchanged. Decoder and thumbnail jobs capture a path snapshot so that a later change does not silently alter their job.
+Each set stores up to 2,048 sources, including unplaced ones. Windows file references of the same type share a source when their resolved paths differ only in case or slash direction. Each placement has its own identity, effects, playback and pad color. Placing the same source again creates a fresh clip. Use the [matrix clipboard](CLIP_MATRIX.md) to copy an existing clip with its effects.
 
-Restoring a file at the unchanged path is not a relink step. After a decoder error, launch the clip again. The source check does not eliminate later decoding errors or shader compiler errors. Original files are never moved, overwritten or deleted.
+Local imports check the files in the background. The status line reports skipped entries. Cancelling before the edit leaves the set unchanged. A blocked file operation can delay cancellation until the operating system returns.
 
-Since 0.14, `.vmshader` packages with embedded local images can be imported like normal shader files, stored in the library and dragged into the matrix. Origin/attribution from the package are kept; Inspect shows the number of channels. Details: [SHADER_TEXTURES.md](SHADER_TEXTURES.md).
+The matrix and browser share `ThumbnailCache`. It runs up to two poster jobs at once and evicts old, offscreen entries when the cache grows beyond 192. The browser requests the rows in view and one extra row on each side. Hover previews use a separate cache of up to 24 video strips.
 
-## Limits / next steps
+**Manage** also offers [YouTube](YOUTUBE_IMPORT.md) and [Shadertoy](SHADERTOY_IMPORT.md) imports. A [`.vmshader` bundle](SHADER_TEXTURES.md) keeps its embedded images and attribution. Drop ISF shaders directly into the matrix. They become generator or adjustment clips with the shader stored in the set.
 
-- No global library database across projects, no folder monitoring and no media packages.
-- No automatic transcoding of local file imports, content hashes, file collection or complete frame validation. The YouTube import has its own MP4 conversion step.
-- At most one import/analysis/search preparation at a time; progress and cancellation use the same controls. Single YouTube videos with local reuse and conversion are available; a parallel job/link queue is open. See [YOUTUBE_IMPORT.md](YOUTUBE_IMPORT.md).
-- Actual mouse drags between windows and touch gestures must be tested on a device. Automated tests cover the routed file/resource drops, selection/search/pages, cancellation, cache and GPU output.
+## Persistence
+
+Schema 4 introduced reusable sources. Loading earlier sessions builds the resource list from the clips. Set files store relative paths where possible and keep unplaced sources. The set JSON limit is 4 MiB. Schema 47 distinguishes full-size playback copies. Older assignments keep the small-copy rules. The current build reads sessions 1–47 and packages 6–47. Save a separate copy before sharing a set with older installations.

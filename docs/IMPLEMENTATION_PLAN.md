@@ -1,8 +1,10 @@
 # Fluxelier – implementation plan
 
-As of December 27, 2026 · latest local release 0.73.0. Fluxelier is a Windows mixer for VJ sets, prepared shows and multi-screen presentations.
+As of December 29, 2026 · latest local release 0.73.0. Fluxelier is a Windows mixer for VJ sets, prepared shows and multi-screen presentations.
 
 ## Status and next work
+
+- **Working with a show on a laptop.** The development build combines an adjustable inspector, a [media browser](MEDIA_LIBRARY.md), effect cards, a macro tab, [direct control mapping](MIDI_CONTROL.md) and a [schedule preview](UNATTENDED.md). A first click on a fader no longer changes the mix. Filter the set by missing originals, unused sources or assigned copies. The next usability checks are a disconnected NAS during a show, a real controller with relative knobs and a multi-screen installation across midnight.
 
 - **Runs on its own** is in the development build. The autopilot changes clips in time with the music, slides and feeds follow a schedule, and a computer can open its set, place its outputs and play without an operator. Schema 46 stores the plans. Open: a longer run on a real installation with several screens and the sign-in to Windows. [Autopilot](AUTOPILOT.md) · [Running without an operator](UNATTENDED.md)
 
@@ -12,7 +14,7 @@ As of December 27, 2026 · latest local release 0.73.0. Fluxelier is a Windows m
 
 - **Transitions, adjustment clips, start behavior and keys** are in the development build. [Transitions](SHOW_PLAYBACK.md#transitions) · [Adjustment clips](EFFECTS.md#adjustment-clips) · [Starts](CLIP_MATRIX.md#how-a-clip-starts) · [Keys](MIDI_CONTROL.md#keys-of-the-computer)
 
-- **Next candidate.** Decoding of HAP and DXV on the graphics card. It needs measurements on real graphics cards. [Comparison](ALTERNATIVES_UPDATE_2026_12.md#what-we-take-from-it-as-an-idea)
+- **Video playback.** Supported Hap, Hap Alpha and Hap Q movies can use packed textures. Compare real file sizes, layer counts, frame intervals and drive bandwidth on the target hardware before promising a speedup. GPU decoding of DXV remains open. [Comparison](ALTERNATIVES_UPDATE_2026_12.md#what-we-take-from-it-as-an-idea)
 
 - **Sound input** is in the development build. Inputs and the sound of the computer drive macros, the tempo can follow music, and recordings can contain sound. Open: detecting the first beat of a bar, single channels of an interface, and tests with real sound cards. [Sound input](AUDIO.md)
 
