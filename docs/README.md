@@ -13,7 +13,8 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Playing clips | [Playback, loops and speed](CLIP_PLAYBACK.md) · [Timeline](CLIP_TIMELINE.md) · [Excerpts and scene detection](CLIP_EXCERPTS.md) · [Preview without going live](PERFORMANCE_PREVIEW.md) |
 | Effects | [Effect chains](EFFECTS.md) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
 | Effect graphs on a tile | [Node patches](NODE_PATCHES.md) |
-| Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Show preparation and recovery](SHOW_PREPARATION.md) |
+| Preparing a show | [Prepare and Live workspaces](SHOW_PREPARATION.md#workspaces) · [Show readiness](SHOW_PREPARATION.md#show-readiness) · [Media checks and diagnostics](SHOW_PREPARATION.md#show-check--diagnostics) |
+| Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Recovery](SHOW_PREPARATION.md#recovery) |
 | Clips that change by themselves | [Autopilot](AUTOPILOT.md) |
 | Playlists for screens | [Presentation mode](PRESENTATION.md) · [Check a schedule without starting playback](UNATTENDED.md#check-a-time-before-opening) |
 | Schedule, start without an operator | [Running without an operator](UNATTENDED.md) |

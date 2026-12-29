@@ -1,6 +1,14 @@
 # Test status of December 29, 2026
 
+## Prepare and Live workspaces, show readiness
+
+The local Windows run passed 25 focused .NET tests for user settings, file checks, output routing and node status. The `workspaces` apphost scope passed 11 checks. It exercises both saved views with a playing image and locked edits, checks all six popup controls, shrinks the window to 1100 pixels and restores the requested inspector width at 1600 pixels. The `readiness` scope passed 16 checks using generated sources and one loopback node. It covers opening the overview without a scan, cancellation, a second request during a scan, media errors, a changed set, Blackout and an output window. Both scopes also run in the full GPU/UI suite.
+
+The [readiness screenshot](SHOW_PREPARATION.md#show-readiness) shows the node status becoming stale on a busy test machine. These are sample observations. They say nothing about physical projection, latency, throughput on another machine or behavior on a real LAN. The [Windows workflow](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml?query=branch%3Amain) reports the full suite for each revision.
+
 ## Set schema 47, media browser and schedule checks
+
+[The completed Windows run for 5acba79](https://github.com/mburgst/Fluxelier/actions/runs/52502044804) passed 1,188 .NET tests and 4,089 GPU/UI checks after the repair below.
 
 The [Windows build of 2fb27fe](https://github.com/mburgst/Fluxelier/actions/runs/52498569069) passed 1,188 .NET tests. That run stopped in the GPU/UI suite when the test waited for a poster after a repair had correctly removed the source from **Missing**. The test now checks that the filtered list clears, selects the repaired source in the complete list and verifies both the poster and the paused picture.
 

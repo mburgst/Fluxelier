@@ -29,24 +29,71 @@ internal sealed partial class ShowCheckWindow : Window
     private MixerProject? _checkedProject; private long _checkedRevision; private bool _closed;
     private bool _repairing;
     public ShowCheckWindow(Func<(MixerProject,long)> current, Func<string> diagnostics, Func<ShowCue?> nextCue,
-        Func<bool> editsLocked, Func<ShowCheckAction, Window, Task<string?>> repairAction)
+        Func<bool> editsLocked, Func<ShowCheckAction, Window, Task<string?>> repairAction, MediaChecks mediaChecks,
+        Func<ReadinessSnapshot> readiness, Action mapping, Action nodes, bool overview)
     {
-        _current=current; _diagnostics=diagnostics; _nextCue=nextCue;
-        _editsLocked=editsLocked; _repairAction=repairAction;
-        Title="Fluxelier · Show check & diagnostics"; Width=820; Height=740; MinWidth=620; MinHeight=500; WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        CheckButton=Ui.Button("Check media now",()=> { if(Work.IsCompleted) Work=Check(); },"primary");
-        var grid=new Grid { RowDefinitions=new("Auto,Auto,Auto,Auto,*,Auto"),RowSpacing=12,Margin=new Thickness(22) };
-        Ui.Place(grid,Ui.Columns("*,Auto", Ui.Text("Prepare your show",24,bold:true), _cueGpuHost),0);
-        Ui.Place(grid,Ui.Help("Check files, media metadata, shader resources and clip ranges. Test the selected next cue separately to check first-frame decoding and shader compilation."),0,1);
-        Ui.Place(grid,Ui.Card(Ui.Stack(Ui.Text("LIVE DIAGNOSTICS",11,StudioColors.Accent,true),new ScrollViewer { Content=_live,MaxHeight=210 }),12),0,2);
-        Ui.Place(grid,Ui.Stack(Summary,_freshness,_actionNotice),0,3);
-        Ui.Place(grid,new ScrollViewer { Content=Ui.Stack(BuildCueReadiness(), _results),HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled },0,4);
-        var close = Ui.Button("Close",()=>Close());
-        Ui.Place(grid,Ui.DialogFooter(close,CheckButton),0,5); Content=grid;
-        _timer.Tick+=(_,_)=>RefreshLive();
-        Opened+=(_,_)=> { RefreshLive(); _timer.Start(); Work=Check(); };
-        Closed+=(_,_)=> { _closed=true; _timer.Stop(); _stop.Cancel(); _=Release(); };
+        _current = current;
+        _diagnostics = diagnostics;
+        _nextCue = nextCue;
+        _editsLocked = editsLocked;
+        _repairAction = repairAction;
+        _mediaChecks = mediaChecks;
+        _readiness = readiness;
+        Title = "Fluxelier · Show readiness";
+        Width = 820;
+        Height = overview ? 590 : 670;
+        MinWidth = 620;
+        MinHeight = 500;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        CheckButton = Ui.Button("Check media now", StartCheck, "primary");
+        _cancelScan = Ui.Button("Cancel check", () => _scan?.Cancel());
+        _viewReport = Ui.Button("View report", () => ShowPage(1), "small");
+        _mapping = Ui.Button("Output mapping…", mapping, "small");
+        var grid = new Grid { RowDefinitions = new("Auto,Auto,*,Auto"), RowSpacing = 14, Margin = new Thickness(22) };
+        var heading = Ui.Columns("*,Auto", Ui.Text("Show readiness", 24, bold: true), _cueGpuHost);
+        Ui.Place(grid, heading, 0);
+        _pages.HorizontalAlignment = HorizontalAlignment.Left;
+        _pages.Chosen += ShowPage;
+        Ui.Place(grid, _pages, 0, 1);
+        _sections =
+        [
+            BuildOverview(nodes),
+            Ui.Stack(Ui.Help("Check original files, metadata, shader resources and clip ranges. Use Next cue to test the first frame separately."),
+                Summary, _freshness, _results),
+            BuildCueReadiness(),
+            Ui.Card(Ui.Stack(Ui.Text("Live diagnostics", 16, bold: true), _live))
+        ];
+        for (var index = 0; index < _sections.Length; index++)
+        {
+            var scroll = new ScrollViewer
+            {
+                Content = _sections[index], AllowAutoHide = false, Padding = new Thickness(0, 0, 8, 0),
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            };
+            _sections[index] = scroll;
+            Ui.Place(grid, scroll, 0, 2);
+        }
+        var footer = Ui.DialogFooter(Ui.Button("Close", Close), _cancelScan, CheckButton);
+        Ui.Place(grid, Ui.Stack(_actionNotice, footer), 0, 3);
+        Content = grid;
+        _timer.Tick += (_, _) => RefreshLive();
+        Opened += (_, _) =>
+        {
+            _mediaChecks.Match(_current().Project);
+            if (overview && _mediaChecks.Last is { } result) DisplayReport(result);
+            else if (overview && _mediaChecks.Failure is { } failure) Summary.Text = failure;
+            ShowPage(overview ? 0 : 1);
+            _timer.Start();
+            if (!overview) StartCheck();
+        };
+        Closed += (_, _) => { _closed = true; _timer.Stop(); _stop.Cancel(); _ = Release(); };
     }
+
+    internal void StartCheck()
+    {
+        if (!_closed && Work.IsCompleted && !_mediaChecks.Busy && !_repairing) Work = Check();
+    }
+
     private async Task Release()
     {
         try { await Task.WhenAll(Work, RepairWork, CueReadinessWork); }
@@ -54,8 +101,25 @@ internal sealed partial class ShowCheckWindow : Window
     }
     private void RefreshLive()
     {
-        _live.Text=_diagnostics();
-        var current=_current();
+        var current = _current();
+        _mediaChecks.Match(current.Project);
+        if (_checkedProject is not null && !ReferenceEquals(current.Project, _checkedProject))
+        {
+            _checkedProject = null;
+            Report = null;
+            _resultActions.Clear();
+            _results.Children.Clear();
+            _actionNotice.Text = "";
+            Summary.Text = "The set changed. Check the current files again.";
+        }
+        if (CurrentPage == 0) RefreshOverview();
+        if (CurrentPage == 1 && Report is not null && _results.Children.Count == 0 && _mediaChecks.Last is { } result)
+            BuildReportCards(result);
+        if (CurrentPage == 3) _live.Text = _diagnostics();
+        _actionNotice.IsVisible = !string.IsNullOrEmpty(_actionNotice.Text);
+        _cancelScan.IsVisible = _scan is not null;
+        _cancelScan.IsEnabled = _scan is { IsCancellationRequested: false };
+        CheckButton.IsEnabled = !_mediaChecks.Busy && !_repairing;
         var matches = ReferenceEquals(current.Project,_checkedProject) && current.Revision==_checkedRevision;
         _freshness.Text=Report is null ? "" : matches
             ? _editsLocked() ? "Snapshot is current. Unlock edits to use repair actions." : "Snapshot matches the current session. Files can still change on disk."
@@ -67,37 +131,63 @@ internal sealed partial class ShowCheckWindow : Window
     }
     private async Task Check()
     {
-        CheckButton.IsEnabled=false; Summary.Text="Inspecting local media…"; _results.Children.Clear(); Report=null;
-        _resultActions.Clear(); _actionNotice.Text="";
-        try {
-            var current=_current(); var snapshot=ProjectStorage.CreateSnapshot(current.Project);
-            var report=await ShowPreflight.CheckAsync(snapshot,FfmpegLocator.Find(),FfmpegLocator.FindProbe(),_stop.Token);
-            if(_closed)return;
-            Report=report; _checkedProject=current.Project; _checkedRevision=current.Revision;
-            Summary.Text=$"{report.Resources} resources · {report.Placements} placements · {report.Errors} errors · {report.Warnings} warnings";
-            foreach(var item in report.Items.OrderByDescending(i=>i.Severity)) {
-                var heading=Ui.Text(item.Severity+" · "+item.Subject,12,item.Severity==CheckSeverity.Error ? StudioColors.Danger : item.Severity==CheckSeverity.Warning ? StudioColors.Pending : StudioColors.Live,true);
-                ToolTip.SetTip(heading,item.Subject);
-                var card = Ui.Stack(heading, Ui.Help(item.Detail));
-                if (item.Actions.Count != 0)
-                {
-                    var actions = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-                    foreach (var action in item.Actions)
-                    {
-                        var button = CreateActionButton(action, current.Project, current.Revision);
-                        _resultActions.Add((button, action));
-                        actions.Children.Add(button);
-                    }
-                    card.Children.Add(actions);
-                }
-                _results.Children.Add(Ui.Card(card,10));
-            }
+        CheckButton.IsEnabled = false;
+        Summary.Text = "Inspecting local media…";
+        _results.Children.Clear();
+        Report = null;
+        _resultActions.Clear();
+        _actionNotice.Text = "";
+        using var scan = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        _scan = scan;
+        try
+        {
+            var current = _current();
+            var pending = _mediaChecks.Run(current.Project, current.Revision, scan.Token);
             RefreshLive();
-        } catch(OperationCanceledException) { }
-        catch(Exception e) { if(!_closed)Summary.Text="Check failed: "+e.Message; }
-        finally { if(!_closed)CheckButton.IsEnabled=true; }
+            var result = await pending;
+            if (_closed) return;
+            if (result is not null) DisplayReport(result);
+            else Summary.Text = scan.IsCancellationRequested ? "Check cancelled." :
+                _mediaChecks.Failure ?? "The set changed. Check the current files again.";
+        }
+        finally
+        {
+            _scan = null;
+            if (!_closed) RefreshLive();
+        }
     }
 
+    private void DisplayReport(MediaChecks.Result current)
+    {
+        var report = current.Report;
+        Report = report;
+        _checkedProject = current.Project;
+        _checkedRevision = current.Revision;
+        Summary.Text = $"{current.At:HH:mm:ss} · {current.Summary}";
+    }
+
+    // Large sets can have hundreds of findings. Build repair controls only on the Media page.
+    private void BuildReportCards(MediaChecks.Result current)
+    {
+        foreach (var item in current.Report.Items.OrderByDescending(i => i.Severity))
+        {
+            var heading=Ui.Text(item.Severity+" · "+item.Subject,12,item.Severity==CheckSeverity.Error ? StudioColors.Danger : item.Severity==CheckSeverity.Warning ? StudioColors.Pending : StudioColors.Live,true);
+            ToolTip.SetTip(heading,item.Subject);
+            var card = Ui.Stack(heading, Ui.Help(item.Detail));
+            if (item.Actions.Count != 0)
+            {
+                var actions = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+                foreach (var action in item.Actions)
+                {
+                    var button = CreateActionButton(action, current.Project, current.Revision);
+                    _resultActions.Add((button, action));
+                    actions.Children.Add(button);
+                }
+                card.Children.Add(actions);
+            }
+            _results.Children.Add(Ui.Card(card,10));
+        }
+    }
     private Button CreateActionButton(ShowCheckAction action, MixerProject project, long revision, Func<bool>? isCurrent = null)
     {
         var label = action.Kind switch
@@ -173,15 +263,26 @@ internal sealed partial class ShowCheckWindow : Window
 public sealed partial class MainWindow
 {
     private ShowCheckWindow? _showCheck;
-    private void OpenShowCheck()
+    private void OpenReadiness() => OpenShowCheckPage(overview: true);
+    private void OpenShowCheck() => OpenShowCheckPage(overview: false);
+
+    private void OpenShowCheckPage(bool overview)
     {
-        if(_showCheck is not null) { _showCheck.Activate(); return; }
-        _showCheck=new(()=> (_engine.Project,_revision),LiveDiagnostics,
+        if (_showCheck is not null)
+        {
+            _showCheck.ShowPage(overview ? 0 : 1);
+            if (!overview) _showCheck.StartCheck();
+            _showCheck.Activate();
+            return;
+        }
+        _showCheck = new(() => (_engine.Project, _revision), LiveDiagnostics,
             () => _engine.Project.Show.Cues.FirstOrDefault(cue => cue.Id == _engine.SelectedCueId),
-            () => _engine.PerformanceLocked, RunShowCheckAction);
-        _showCheck.Closed+=(_,_)=>_showCheck=null;
+            () => _engine.PerformanceLocked, RunShowCheckAction, _mediaChecks, ReadReadiness,
+            OpenOutputMapping, OpenNodes, overview);
+        _showCheck.Closed += (_, _) => _showCheck = null;
         _showCheck.ShowTool(this);
     }
+
     private string LiveDiagnostics()
     {
         string Surface(string name,Rendering.MixerSurface surface) {

@@ -214,13 +214,15 @@ public sealed partial class MainWindow : Window
         side.RowDefinitions[0].MaxHeight = ProgramCardHeight;
         var previewFrame = new Panel { Background = Brushes.Black, Children = { _preview, _programDimmer } };
         var program = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 4 };
-        _fps.HorizontalAlignment = HorizontalAlignment.Right;
+        _fps.TextAlignment = Avalonia.Media.TextAlignment.Right;
         Ui.BarToggle(_collapseInspector, IconKind.Panel, IconRoom.IconOnly);
         _collapseInspector.MinHeight = 28;
         AutomationProperties.SetName(_collapseInspector, "Collapse or expand the inspector");
         ToolTip.SetTip(_collapseInspector, "Hide the inspector and give its room to the matrix");
-        var programHeader = Ui.Columns("Auto,*,Auto,Auto", _programHeading, _fps, BuildProgramActions(), _collapseInspector);
-        programHeader.ColumnSpacing = 6;
+        _programHeading.MaxWidth = 128;
+        ToolTip.SetTip(_programHeading, _programHeading.Text);
+        var programHeader = Ui.Columns("Auto,*,Auto,Auto,Auto", _programHeading, _fps, BuildProgramActions(), BuildWorkspaceButton(), _collapseInspector);
+        programHeader.ColumnSpacing = 3;
         Ui.Place(program, programHeader, 0);
         Ui.Place(program, previewFrame, 0, 1);
         var programCard = Ui.Card(program, 10);
@@ -245,29 +247,34 @@ public sealed partial class MainWindow : Window
         {
             if (e.Source != _inspector) return;
             UpdateMatrixClipContextVisibility();
-            if (_inspector.SelectedIndex == AudioTab) _ = ListAudioSources();
-            if (_inspector.SelectedIndex == MediaTab) _browser.Open();
+            if (_inspector.IsVisible) RefreshInspectorPage();
         };
         UpdateMatrixClipContextVisibility();
         Ui.Place(side, _inspector, 0, 2);
+        void RefreshInspectorPage()
+        {
+            if (_inspector.SelectedIndex == AudioTab) _ = ListAudioSources();
+            if (_inspector.SelectedIndex == MediaTab) _browser.Open();
+        }
         // The inspector needs its share first. Height beyond that enlarges Program until the image fills the column.
         void ShareSpareHeight()
         {
-            if (_collapseInspector.IsChecked != true)
-                side.RowDefinitions[0].MinHeight = Math.Clamp(side.Bounds.Height - liveCard.Bounds.Height - InspectorHeight, 0, ProgramCardHeight);
+            if (_collapseInspector.IsChecked == true) return;
+            side.RowDefinitions[0].MaxHeight = ProgramCardHeight;
+            side.RowDefinitions[0].MinHeight = Math.Clamp(side.Bounds.Height - liveCard.Bounds.Height - InspectorHeight, 0, ProgramCardHeight);
         }
         side.SizeChanged += (_, _) => ShareSpareHeight();
         liveCard.SizeChanged += (_, _) => ShareSpareHeight();
         Ui.Place(workspace, side, 1, 1);
         var edge = BuildInspectorEdge(workspaceGap);
         Ui.Place(workspace, edge, 1, 1);
-        workspace.SizeChanged += (_, _) => SetInspectorWidth(_settings.InspectorWidth ?? NarrowInspector);
+        workspace.SizeChanged += (_, _) => SetInspectorWidth(_workspaceWidthOverride ?? _settings.InspectorWidth ?? NarrowInspector);
         _collapseInspector.IsCheckedChanged += (_, _) =>
         {
             var collapsed = _collapseInspector.IsChecked == true;
             ToolTip.SetTip(_collapseInspector, collapsed ? "Show the inspector" : "Hide the inspector and give its room to the matrix");
             _inspector.IsVisible = edge.IsVisible = !collapsed;
-            if (!collapsed && _inspector.SelectedIndex == MediaTab) _browser.Open();
+            if (!collapsed) RefreshInspectorPage();
             UpdateMatrixClipContextVisibility();
             workspace.RowDefinitions[0].Height = collapsed ? GridLength.Auto : new GridLength(0);
             workspace.RowSpacing = collapsed ? 6 : 0;
@@ -286,9 +293,15 @@ public sealed partial class MainWindow : Window
         };
         Ui.Place(root, workspace, 0, 1);
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = workspaceGap, Margin = new Thickness(20, 0, 20, 2) };
-        var status = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8, Margin = new Thickness(2, 0) };
+        var status = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 8, Margin = new Thickness(2, 0) };
         _cancelImport = Ui.Button("Cancel operation", () => _importCancellation?.Cancel(), "small"); _cancelImport.IsVisible = false;
-        Ui.Place(status, _status, 0); Ui.Place(status, _cancelImport, 1); Ui.Place(status, Ui.Text("Ctrl+K  Search   F1  Shortcuts   F12  Blackout", 12, StudioColors.Muted), 2);
+        var shortcuts = Ui.Text("Ctrl+K  Search   F1  Shortcuts   F12  Blackout", 12, StudioColors.Muted);
+        status.SizeChanged += (_, _) => shortcuts.Text = status.Bounds.Width >= 700
+            ? "Ctrl+K  Search   F1  Shortcuts   F12  Blackout" : "Ctrl+K  Search   F12  Blackout";
+        Ui.Place(status, _status, 0);
+        Ui.Place(status, _cancelImport, 1);
+        Ui.Place(status, BuildReadinessButton(), 2);
+        Ui.Place(status, shortcuts, 3);
         Ui.Place(footer, status, 0);
         Ui.Place(footer, BuildLiveClipTiming(), 1);
         Ui.Place(root, footer, 0, 2);
@@ -658,6 +671,7 @@ public sealed partial class MainWindow : Window
 
     private void Heartbeat()
     {
+        RefreshReadinessButton();
         _midiMappingsWindow?.RefreshPickup();
         _ = WatchMidiPorts();
         RecoveryHeartbeat();
@@ -665,9 +679,11 @@ public sealed partial class MainWindow : Window
         if (DateTime.UtcNow >= _nextThumbnailRefresh)
         { _nextThumbnailRefresh = DateTime.UtcNow.AddSeconds(2); RefreshVisibleThumbnails(); _thumbnails.CheckFiles(); }
         var live = _engine.Project.Layers.Count(l => l.ActiveClip is not null && !_engine.Project.Hides(l));
-        _fps.Text = $"{_preview.FramesPerSecond:0} FPS · {live} live";
+        ToolTip.SetTip(_programHeading, _programHeading.Text);
+        var fps = $"{_preview.FramesPerSecond:0} FPS · {live} live";
+        _fps.Text = _fps.Bounds.Width < 77 ? $"{_preview.FramesPerSecond:0} FPS" : fps;
         var previewPacing = _preview.IsPreviewPaced ? "\nPreview target 30 FPS while output is under load" : "";
-        ToolTip.SetTip(_fps, $"{_fps.Text} · {_preview.LastEffectPasses} FX passes\n{_preview.DeviceDescription}{previewPacing}");
+        ToolTip.SetTip(_fps, $"{fps} · {_preview.LastEffectPasses} FX passes\n{_preview.DeviceDescription}{previewPacing}");
         _midiStatus.Text = _midi.Status;
         RefreshMidiClockStatus();
         RefreshAudioStatus();

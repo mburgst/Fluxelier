@@ -6,6 +6,53 @@ namespace Fluxelier.Tests;
 public sealed class UserSettingsTests
 {
     [Fact]
+    public void WorkspacesSurviveRestartAndResetIndependentlyOfTheUsualInspectorWidth()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"Fluxelier-workspaces-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, """{"InspectorWidth":481}""");
+            var settings = UserSettings.Load(path);
+            Assert.Equal(new WorkspaceLayout(WorkspaceTab.Media, 520), settings.PrepareWorkspace);
+            Assert.Equal(new WorkspaceLayout(WorkspaceTab.Clip, 336, true, true), settings.LiveWorkspace);
+            settings.PrepareWorkspace = new(WorkspaceTab.Effects, 820, CompactTiles: true);
+            settings.LiveWorkspace = new(WorkspaceTab.Macros, 336, InspectorHidden: true);
+            Assert.True(settings.Save());
+
+            var restored = UserSettings.Load(path);
+            Assert.Equal(settings.PrepareWorkspace, restored.PrepareWorkspace);
+            Assert.Equal(settings.LiveWorkspace, restored.LiveWorkspace);
+            restored.PrepareWorkspace = WorkspaceLayout.Prepare;
+            Assert.True(restored.Save());
+            var reset = UserSettings.Load(path);
+            Assert.Equal(WorkspaceLayout.Prepare, reset.PrepareWorkspace);
+            Assert.Equal(settings.LiveWorkspace, reset.LiveWorkspace);
+            Assert.Equal(481d, reset.InspectorWidth);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"Tab":99,"InspectorWidth":400}""")]
+    [InlineData("""{"Tab":1,"InspectorWidth":335}""")]
+    [InlineData("""{"Tab":1,"InspectorWidth":821}""")]
+    public void InvalidWorkspaceOnlyResetsItsOwnSlot(string invalid)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"Fluxelier-workspaces-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, $$"""{"PrepareWorkspace":{{invalid}},"LiveWorkspace":{"Tab":2,"InspectorWidth":415},"RecordingHeight":720}""");
+            var settings = UserSettings.Load(path);
+            Assert.Equal(WorkspaceLayout.Prepare, settings.PrepareWorkspace);
+            Assert.Equal(new WorkspaceLayout(WorkspaceTab.Macros, 415), settings.LiveWorkspace);
+            Assert.Equal(720, settings.RecordingHeight);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void RecentSetsKeepTheLatestOrderAndSurviveARestart()
     {
         var folder = Directory.CreateTempSubdirectory("Fluxelier-settings-").FullName;

@@ -24,7 +24,7 @@
 | **Sources** | Video including Hap, GIFs, images, animated text, gradients, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
 | **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX |
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
-| **Show** | Cues with Prepare/Go and Follow, rehearsal, show check, recovery, edit lock |
+| **Show** | Prepare and Live workspaces, readiness overview, cues with Prepare/Go and Follow, rehearsal, recovery, edit lock |
 | **Autopilot** | Changes the clips by itself, on the beat, after a time or at the end of a clip |
 | **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates, on landscape and upright screens |
 | **Unattended** | Opens a set at the start, places the outputs on their screens, plays, and restarts after a crash |
@@ -71,10 +71,12 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 | **Toolbar** (top) | **Fluxelier ▾** with command search, remote control, unattended start and diagnostics, undo, **Open ▾**, **Save ▾**, **Add**, **Media**, **Show**, **Perform**, **Nodes**, **Lock edits**, **Booth view** and **Open output** |
 | **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
 | **Layer controls** | **M** mutes, **S** solos, **■** stops and **FX** opens the layer effects. Drag the bar below these buttons to adjust opacity. |
-| **Program** (top right) | The live mix as it goes to the output, with its frame rate. **● Rec** records it, **•••** saves a still image and opens the scopes. |
+| **Program** (top right) | The live mix and its frame rate. **Workspaces** switches layouts, **● Rec** records the mix and **•••** offers still images and scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
 | **Inspector** (right) | Choose **Clip** to preview or trim, **Effects** to edit a chain, **Macros** for live controls, **Media** to browse sources, **Audio** for sound input, **MIDI** for devices and mappings, or **Set** for mode, quality and layer settings. Drag the divider to widen the panel. |
 | **Bottom bar** | Tempo with **Tap**, launch grid, **Autopilot**, clip speed and beat length |
+
+Open [**Workspaces**](docs/SHOW_PREPARATION.md#workspaces) in the **Program** header or under **Fluxelier ▾**. **Prepare** opens a wider Media tab for finding clips. **Live** hides the inspector and makes the tiles compact. Save your own layout in either slot on this computer. Switching layouts leaves playback and **Lock edits** alone.
 
 **Lock edits** protects the set during a show while launches, faders and cues keep working. To enter an exact fader value, double-click the number or focus the bar and press **Enter**. A stationary first click leaves the live level unchanged.
 
@@ -153,7 +155,8 @@ A cue stores which clip starts on which layer, optionally with a look for the fa
 - **Prepare** loads the first frame of every clip in the background. **Go** then starts all of them together.
 - **Rehearse…** plays the transition in a separate preview. **Follow** starts the next cue automatically after seconds or beats.
 - The left side assigns layers to group A or B for the crossfader and sets a fade time per layer.
-- **Fluxelier ▾ → Show check & diagnostics…** finds missing files and problematic media before the show. If the application closes unexpectedly, it offers to restore the set on the next start.
+- Open [**Readiness**](docs/SHOW_PREPARATION.md#show-readiness) in the footer to review the show without starting a scan. Choose **Check media now** to find missing files and range problems. **Next cue → Test next cue** checks the selected cue locally without putting it on air.
+- If the application closes unexpectedly, it offers to [restore the set](docs/SHOW_PREPARATION.md#recovery) on the next start.
 
 [Show](docs/SHOW_PLAYBACK.md) · [Show preparation](docs/SHOW_PREPARATION.md)
 

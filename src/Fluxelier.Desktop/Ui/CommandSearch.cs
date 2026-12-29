@@ -144,12 +144,13 @@ public sealed partial class MainWindow
             Content = name, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(0, 4, 4, 4),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
             Flyout = new MenuFlyout { Items = {
-                search, shortcuts, new Separator(),
+                search, shortcuts, BuildWorkspaceMenu(), new Separator(),
                 Ui.MenuAction("Phone remote control…", OpenRemoteControl), Ui.MenuAction("Unattended start…", OpenUnattendedStart), new Separator(),
+                Ui.MenuAction("Show readiness…", OpenReadiness),
                 Ui.MenuAction("Show check & diagnostics…", OpenShowCheck), Ui.MenuAction("System info…", () => _ = OpenSystemInfo()) } }
         };
         AutomationProperties.SetName(button, "Application menu");
-        ToolTip.SetTip(button, "Command search, remote control, unattended start and diagnostics");
+        ToolTip.SetTip(button, "Workspaces, show readiness, command search and application tools");
         return button;
     }
 
@@ -241,6 +242,8 @@ public sealed partial class MainWindow
         Add("MIDI", "Save mappings…", () => _ = ExportMidiMappings(), words: "controller file export");
         Add("MIDI", "Reconnect MIDI devices", RefreshMidi, words: "controller refresh");
         Add("Window", "OSC…", OpenOscControl, words: "network control");
+        list.AddRange(WorkspaceCommands());
+        Add("Window", "Show readiness…", OpenReadiness, words: "preflight media outputs screens nodes checklist status");
         Add("Window", "Show check & diagnostics…", OpenShowCheck, words: "performance fps test");
         Add("Window", "System info…", () => _ = OpenSystemInfo(), words: "gpu version driver");
         Add("Window", "Keyboard shortcuts…", OpenShortcuts, "F1", "help keys");

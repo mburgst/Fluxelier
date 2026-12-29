@@ -69,7 +69,7 @@ internal sealed partial class ShowCheckWindow
     private void RefreshCueReadiness()
     {
         var next = _nextCue();
-        _cueSelection.Text = next is null ? "Select the next cue in Show → Play." : "Next · " + next.Name;
+        _cueSelection.Text = next is null ? "Select the next cue in Show → Cues." : "Next · " + next.Name;
         CheckNextCueButton.IsEnabled = next is not null && _cueRun is null;
         CancelCueCheckButton.IsEnabled = _cueRun is { IsCancellationRequested: false };
         if (_cueOwner is not { } owner) return;

@@ -30,6 +30,13 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
+            if (Program.SmokeScope is "workspaces" or "readiness")
+            {
+                if (Program.SmokeScope == "workspaces") await VerifyWorkspaces(checks, reportDirectory);
+                else await VerifyShowReadiness(checks, reportDirectory);
+                await WriteSuccess();
+                return;
+            }
             if (Program.SmokeScope == "compact-layout")
             {
                 await VerifyCompactPopups(checks, reportDirectory);
@@ -477,6 +484,8 @@ public sealed partial class MainWindow
             await VerifyLiveOperation(checks, reportDirectory);
             await VerifyUprightFeeds(checks, reportDirectory);
             await VerifyUnattended(checks, reportDirectory);
+            await VerifyWorkspaces(checks, reportDirectory);
+            await VerifyShowReadiness(checks, reportDirectory);
             await WriteSuccess();
         }
         catch (Exception error)

@@ -4,6 +4,8 @@ As of December 29, 2026 · latest local release 0.73.0. Fluxelier is a Windows m
 
 ## Status and next work
 
+- **Workspaces and show readiness.** The development build stores two [layouts](SHOW_PREPARATION.md#workspaces) per computer. Recalling a layout leaves the live mix, edit lock and booth dimming unchanged. The [readiness overview](SHOW_PREPARATION.md#show-readiness) summarizes the latest media check, local outputs and render nodes. The same window offers a separate cue test and live diagnostics. Media scans and cue tests remain explicit. On the show computer, check the intended picture on each physical screen and verify the behavior after a display or node disconnects.
+
 - **Working with a show on a laptop.** The development build combines an adjustable inspector, a [media browser](MEDIA_LIBRARY.md), effect cards, a macro tab, [direct control mapping](MIDI_CONTROL.md) and a [schedule preview](UNATTENDED.md). A first click on a fader no longer changes the mix. Filter the set by missing originals, unused sources or assigned copies. The next usability checks are a disconnected NAS during a show, a real controller with relative knobs and a multi-screen installation across midnight.
 
 - **Runs on its own** is in the development build. The autopilot changes clips in time with the music, slides and feeds follow a schedule, and a computer can open its set, place its outputs and play without an operator. Schema 46 stores the plans. Open: a longer run on a real installation with several screens and the sign-in to Windows. [Autopilot](AUTOPILOT.md) · [Running without an operator](UNATTENDED.md)

@@ -1,6 +1,23 @@
-# Show preparation · Fluxelier 0.29
+# Show preparation
 
-Stage A from the comparison of alternatives: recovery, media check, runtime diagnostics, library preview, custom posters and protection from column launches. Original code on top of the existing components; no third-party implementations or new packages.
+Before a gig, use the [Prepare workspace](#workspaces) to collect media, [check the show](#show-readiness) and rehearse the opening cue. When you need more space for the matrix, switch to **Live**. Either layout works while clips are playing.
+
+## Workspaces
+
+Click the **Workspaces** icon in the **Program** header. The top line describes the current view. Each row shows a saved layout on this computer.
+
+![Workspaces menu showing the current layout and the Prepare and Live slots with Save and Reset](images/workspaces.webp)
+
+| Choose a row to use it | Default layout |
+| --- | --- |
+| **Prepare** | Opens the inspector on **Media** at a preferred width of 520 px with normal tiles. |
+| **Live** | Hides the inspector and switches to compact tiles. Reopening the inspector shows **Clip**. |
+
+To keep a different layout, drag the inspector divider, select a tab and choose the tile size. Hide the inspector if you want to recall it that way. Click **Save** beside the slot you want to replace. For example, save **Live** with **Macros** visible to keep your performance controls in reach.
+
+**Reset** restores the default for that slot and leaves the current view in place. Select the row to use the default. You can also use **Fluxelier ▾ → Workspaces** or press **Ctrl+K** and search for `workspace` to use, save or reset either layout.
+
+The window adapts the inspector width to the available space. Saved layouts belong to this computer and stay out of sets, packages and Undo. If the settings file cannot be saved, the change lasts until you quit. Switching layouts leaves playback, **Lock edits** and **Booth view** unchanged. The **Prepare** workspace does not prepare a cue, and **Live** does not launch one.
 
 ## Recovery
 
@@ -10,26 +27,52 @@ At startup, available snapshots are offered; **Save ▾ → Recovery…** opens 
 
 A successful save without changes in the meantime, a confirmed project change or closing normally after Save/Discard only removes the snapshot of the own instance. Cancel keeps it. Clips do not resume automatically, no new network connections are made and uncertain node commands are not repeated. Recovery never overwrites the original session file. Snapshot files contain local media paths and project values, but no runtime decoder data, API keys or pairing invitations. A power failure right before the next snapshot can lose the most recent changes; atomic replacement is no guarantee against every hardware fault.
 
+## Show readiness
+
+Click **Readiness** in the footer, choose **Fluxelier ▾ → Show readiness…** or press **Ctrl+K** and search for `readiness`. The **Overview** opens without scanning the library, starting a cue, connecting to a node or repeating a command.
+
+![Show readiness overview with reports for media, local outputs and render nodes](images/readiness.webp)
+
+Hover over **Readiness** to see a summary for each group. The footer shows the most urgent state. An error takes precedence over a warning, and a recent report for one output cannot clear an unknown status elsewhere.
+
+| State | How to read it |
+| --- | --- |
+| **Error** (×) | A check failed or a source or output reports a problem. Open the affected group for details. |
+| **Review** (!) | Check whether the condition is intentional. For example, Blackout may be on or the master fader may be at zero. |
+| **Unverified** (?) | Information is missing, still arriving or out of date. Wait for the report or run the relevant check. |
+| **Checked** | The available report shows no issue for that item. Verify the picture at the venue before the show. |
+| **Unused** | The item is outside the current setup. |
+
+**Media** combines the last explicit library check with current errors from active clips and patches. Choose **View report** for details. If the set changes, run **Check media now** again. A report that matches the set can still miss a file that has changed on disk since the check.
+
+**Outputs** reports on the open windows. Look for an unexpected display, a minimized window, competing full-screen windows on one display, a test pattern or a mapping draft. Missing profiles, disabled slices and render errors can explain a blank picture. With edits unlocked, **Output mapping…** opens the [mapping editor](OUTPUT_MAPPING.md). Recent rendering alone cannot confirm that a projector is receiving the signal.
+
+**Render nodes** uses the last control reply from each paired computer, including those outside group controls. A stale reply or a disconnected node leaves playback unverified. A recent preview image cannot confirm the last command. A current reply can flag a stopped or slow output, Blackout, or a render or decoder error. Choose **Open nodes** to inspect the [node controls](NETWORK_NODES.md). The overview itself sends no requests and leaves preview sharing unchanged.
+
+The footer summarizes these three groups. Test the next cue separately, even when the overview says **No issues reported**.
+
 ## Show check & diagnostics
 
-**Fluxelier ▾ → Show check & diagnostics…** checks an independent snapshot of the entire media library including unplaced sources:
+**Fluxelier ▾ → Show check & diagnostics…** opens the same window on **Media** and starts the library check. From any page, choose **Check media now** to start a check or **Cancel check** to stop one. The check runs on a snapshot of the whole library, including sources outside the matrix.
 
-- missing local files and missing FFmpeg/ffprobe;
-- image/video metadata, shader source rules and local bundle resources;
-- In points outside the reported source duration, Out points that are too long and posters behind the end of the file;
-- hints about sources above 1080p or 60 fps that should be tested with the actual hardware.
+- Missing files and missing FFmpeg or ffprobe.
+- Image and video metadata, shader source rules and local bundle resources.
+- In and Out points or posters beyond the reported end of the file.
+- Sources above 1080p or 60 fps that warrant a test on the show computer.
 
-**Check media now** checks metadata and files. Findings offer matching actions to relink, open the matrix tile, trim or choose a poster. For devices and tools, the actions open the local input preview or system info. The repairs use the existing dialogs and their rules for applying, undo and locking. Run the check again after changing the set.
+This check reads metadata and resources. A full playback test and shader compilation require separate steps. Findings can take you to the matrix tile, trim editor, poster selector or file relinking dialog. For devices and tools, you can explicitly open a local input preview or system information. Repairs follow the usual edit lock and undo rules. Run the check again after editing the set or restoring files.
 
 For VJ columns, the check counts the file decoders of the node patches that the column launch requests together. A file at several inputs of the same patch counts once, the same file on two layers counts twice. Generators need no file decoder. Protected layers and empty slots do not take part in the column launch. If the column exceeds the limit of eight decoders, the buttons lead directly to the tiles involved. The live diagnostics show the current use, including patches launched separately.
 
-**Test next cue** explicitly checks the next cue chosen in **Show → Play**. For at most eight targets, one after another, Fluxelier checks the first decodable video or GIF frame at the In point, loads images and compiles shaders in its own small GL surface. Missing placements, looks and camera sources that cannot be prepared are shown at the affected target. Camera captures and node tests have their own workflows. **Cancel test** or closing ends the local check. Changes to the cue and project as well as file changes detected during the check invalidate the result. Test, **Prepare** and **Go** are separate steps. The evaluation covers the source start and shader compilation on this computer. Complete playback, the effect chain and the output are checked during the show rehearsal.
+**Next cue.** Select the next cue in **Show** and choose **Test next cue**. Fluxelier checks up to eight targets one at a time. It decodes the first available video or GIF frame at the In point, loads still images and compiles shaders on a private GL surface. Missing placements, looks and camera sources that cannot be prepared appear at the affected target. Use **Cancel test** or close the window to end the check. A changed selection, a set edit or file changes detected during the test invalidate the result.
 
-The live diagnostics show FPS, FX passes, median/p95 of the last up to 120 CPU render callbacks per visible render surface and the state of active media decoders. The time to the first published frame covers the start or range change including serial cleanup time. The last pipe wait measures the reading of one frame, without intentional playback pacing. Paused or finished decoders keep their last measured value. CPU callbacks also include uploads/driver waits; this is **not GPU time, not proof of display latency and not a dropped frame counter**. From 0.31, [Show](SHOW_PLAYBACK.md) adds a bounded pool of prepared/outgoing sources and clip fades. The diagnostics count additional sources and those still being cleaned up separately.
+The cue test covers the start of each source on this computer. **Prepare** and **Go** remain separate actions. Rehearse the full transition on the intended hardware, including the effects and outputs. Use the separate workflows for [live inputs](LIVE_INPUTS.md) and [cues across nodes](NODE_CUES.md).
+
+**Diagnostics** shows frame rate, effect passes, decoder state and the median and 95th percentile of up to 120 recent CPU render callbacks. Callback times include uploads and driver waits. GPU execution time, display latency and dropped frames require other measurements. Time to the first published frame includes cleanup after a start or range change. Pipe wait measures the last frame read, excluding deliberate pacing. Paused and finished decoders retain their last values. Prepared, outgoing and loop sources are counted separately from decoders still closing.
 
 ## Library preview and posters
 
-Mark exactly one source in **Media library** and choose **Preview source…**. The preview creates no matrix slot, needs no live effects and plays the complete source in its own MediaPool. Go live is not offered here. If needed, place it afterwards with Insert selected as before. Clips keep the separate, placement-specific **Preview…** with a frozen look and an explicit Go live.
+In **Media → This set**, select a single file source and press **Space** or choose **Preview…**. This private preview plays the complete source without creating a matrix slot. Use **Add** or **Enter** to place it afterwards. A [clip preview](PERFORMANCE_PREVIEW.md) from the matrix uses the placement's frozen look and offers **Go live**.
 
 **Clip → Poster…** shows the same bounded source timeline as the excerpt editor. A frame within the existing In/Out range can be used as the tile poster with **Use displayed frame**. Apply waits for the result that is actually displayed. **Use automatic poster** removes the setting. Cancel discards it. One undo step, no new media copy, no live seek and no change to other placements. Newly chosen excerpts start without an explicit poster; range changes remove a poster time that is no longer valid, and undo restores both.
 
@@ -41,9 +84,9 @@ Drafts follow the same clip within its layer and become invalid after a project,
 
 ## Storage and connection to stage B
 
-Schema **10** adds `ClipDefinition.PosterSeconds` and `LayerState.IgnoreColumnLaunch`. Sessions 1–9 and packages with schema 6–9 can still be read; new packages use schema 10. Old files get automatic posters and unprotected layers. Newly saved sessions need 0.29+. Preset format 2, media resources, the protocol version and existing IDs stay unchanged.
+Schema **10** introduced `ClipDefinition.PosterSeconds` and `LayerState.IgnoreColumnLaunch`. Older files get automatic posters and unprotected layers. The development build writes schema **47**. Workspaces live in `UserSettings`. The application keeps the last media report in memory for the current set. Neither changes the set format.
 
-The minimal target model for stage B is defined on the existing addresses without introducing a second control path:
+The [performance controls](PERFORMANCE_CONTROLS.md) use the existing target addresses.
 
 | Target | Stable address | Rule |
 | --- | --- | --- |
@@ -52,4 +95,4 @@ The minimal target model for stage B is defined on the existing addresses withou
 | Layer opacity | `ControlTarget(LayerOpacity, LayerId)` | The layer stays addressed across moves/bank changes. |
 | Master opacity | `ControlTarget(MasterOpacity)` | Bound to the project; no implicit adoption into a new session. |
 
-New macro/modulation drafts must additionally revalidate the original project and target instances. Edit gestures go through the history APIs, live/MIDI through Execute/ApplyMidi and pickup. Missing targets become visibly invalid; no automatic reassignment by name. Existing slot-based clip triggers are not a parameter address. Numeric base values, effective modulated values and ownership are only added in stage B; 0.29 does not introduce macros or general modulators yet.
+Macro and modulation drafts revalidate the original project and target instances. Edits go through history. Live controls use `Execute` or `ApplyMidi` with pickup. Missing targets stay visible and never reconnect by name. Slot-based clip triggers remain separate from parameter addresses.

@@ -82,7 +82,8 @@ public sealed partial class MainWindow
         {
             _showWindow?.Close();
             var preview = _engine.AssignedPlaylistFeed ?? layer.Id;
-            _programHeading.Text = (_engine.Find(preview) is { } feed ? _engine.Project.NameOf(feed) : "Feed missing") + (_engine.Project.Blackout ? " · Blackout" : "");
+            var name = _engine.Find(preview) is { } feed ? _engine.Project.NameOf(feed) : "Feed missing";
+            _programHeading.Text = _engine.Project.Blackout ? $"Blackout · {name}" : name;
         }
     }
 }

@@ -59,11 +59,11 @@ The remaining codec gap needs measurements on actual graphics cards and storage.
 
 ## Result of this round
 
-The first two workflows are available in the development build. The remaining items are proposals.
+The development build now covers parts of all four workflows.
 
 1. **Find usable media on a laptop.** [The media tab](MEDIA_LIBRARY.md) filters by missing originals, unused sources or assigned playback copies. Name and path searches run against the set in memory. An overview of affected placements and estimated storage before batch conversion remains open.
 2. **Rehearse a schedule.** [Check time](UNATTENDED.md) shows eligible slides per feed and explains gaps for a chosen local date and time. It shares the playback rules and leaves the clocks, decoders and live outputs alone.
-3. **Check a cue before Go.** Summarize which layers will change, what will keep playing and which participants still lack readiness. Distinguish stale status from a confirmed failure. Verify that opening the summary cannot launch, reconnect or replay a command.
-4. **Recall a workspace on this computer.** A compact booth view and a preparation view could remember panel widths and visibility. Test at 1100 × 720 and 1920 × 1080 with keyboard navigation. Retain access to Blackout and avoid changing playback or the set.
+3. **Check a cue before Go.** [Show readiness](SHOW_PREPARATION.md#show-readiness) distinguishes stale node reports from reported errors and shows media and output issues without launching a cue, reconnecting or replaying a command. The operator can test the next cue locally. One useful next step would be a cue summary showing which layers will keep playing alongside the [participating nodes](NODE_CUES.md).
+4. **Recall a workspace on this computer.** [Prepare and Live](SHOW_PREPARATION.md#workspaces) remember the inspector tab, width, visibility and tile size. Operators can switch while playing, keep edits locked and use booth dimming independently. The set stays unchanged.
 
 [Implementation plan](IMPLEMENTATION_PLAN.md) · [Test status and open hardware checks](VALIDATION.md)

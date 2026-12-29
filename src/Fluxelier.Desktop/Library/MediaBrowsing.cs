@@ -15,7 +15,7 @@ public sealed partial class MainWindow
     private static readonly DataFormat<MediaDrag> MediaDragFormat = DataFormat.CreateInProcessFormat<MediaDrag>("fluxelier-media");
     private sealed record MediaDrag(MixerProject Project, string[] Generators, string[] Files, long EditRevision);
 
-    private const double NarrowInspector = 336, WideInspector = 820, SmallestMatrix = 700;
+    private const double NarrowInspector = WorkspaceLayout.MinimumWidth, WideInspector = WorkspaceLayout.MaximumWidth, SmallestMatrix = 700;
     private MediaPanel _browser = null!;
     private Grid _workspace = null!;
     private double _inspectorWidth = NarrowInspector;
@@ -114,6 +114,7 @@ public sealed partial class MainWindow
 
     private void SaveInspectorWidth()
     {
+        _workspaceWidthOverride = null;
         _settings.InspectorWidth = _inspectorWidth <= NarrowInspector ? null : Math.Round(_inspectorWidth);
         SaveSettings();
     }
