@@ -168,6 +168,12 @@ public sealed partial class MainWindow
         var clip = SelectedClip;
 
         Add("Live", _engine.Project.Blackout ? "Blackout off" : "Blackout on", () => _engine.Execute(new(ControlAction.Blackout)), "F12", "black dark");
+        var resume = _engine.GroupPausedCount > 0;
+        Add("Live", resume ? "Resume paused clips" : "Pause local clips", () =>
+        {
+            if (resume == (_engine.GroupPausedCount > 0)) ToggleGroupPause();
+            else SetStatus("The pause state changed. Check the footer before continuing.");
+        }, "Ctrl+Space", "pause all resume transport", vj && (resume || _engine.CanPauseClips));
         Add("Live", "Stop all layers", () => _engine.StopAll(), words: "panic feeds");
         Add("Live", _engine.AutopilotRunning ? "Autopilot off" : "Autopilot on", () => _autopilotButton.IsChecked = !_engine.AutopilotRunning, words: "automatic random shuffle", when: vj);
         Add("Live", "Next autopilot change", () => _engine.AdvanceAutopilotNow(), words: "skip", when: _engine.AutopilotRunning);
@@ -200,7 +206,7 @@ public sealed partial class MainWindow
         Add("Set", "Recovery…", () => _ = OpenRecovery(), words: "backup crash snapshot", when: edit);
         Add("Set", vj ? "Switch to Presentation mode" : "Switch to VJ mode", () => _setMode.SelectedIndex = vj ? 1 : 0, words: "signage feeds playlists", when: edit);
 
-        Add("Add", "Media files…", () => _ = ImportMedia(), "Ctrl+I", "import video image gif shader", edit);
+        Add("Add", "Media files…", () => _ = ImportMedia(), "Ctrl+I", "import video image gif apng shader", edit);
         Add("Add", "From YouTube…", () => _ = OpenYoutubeImport(), words: "import link download", when: edit);
         Add("Add", "From Shadertoy…", () => _ = OpenShadertoyImport(), words: "import link glsl", when: edit);
         Add("Add", "ISF shader…", () => _ = ImportIsf(), words: "import effect glsl", when: edit && vj);
@@ -221,7 +227,9 @@ public sealed partial class MainWindow
         Add("Media", "Make Hap copies of all videos", () => _ = MakeCopies([.. VideosAmong().Select(video => video.Id)], VideoCopyKind.Hap), words: "proxy optimize convert performance faster gpu", when: edit);
         Add("Media", "Delete all playback copies…", () => _ = DeleteCopies(), words: "proxy hap space disk clean", when: edit);
         Add("Add", "Camera or video input…", () => _ = AddLiveInput(), words: "windows webcam capture grabber hdmi", when: edit);
-        Add("Media", "Find clips…", () => _ = FindMatrixClip(), "Ctrl+F", "search");
+        Add("Media", "Find clips…", () => _ = FindMatrixClip(), "Ctrl+F", "search file path source type group");
+        if (_browser.Current == MediaPanel.Place.Set && _browser.Selection is { Count: > 0 } selectedSources)
+            Add("Media", "Find placements…", FindPlacementsFor(selectedSources), words: "where used selected sources clips patches");
 
         Add("Clip", "Launch · " + clip?.Name, LaunchSelected, "Enter", when: clip is not null);
         Add("Clip", "Trim & playback…", () => _ = EditClipPlayback(), words: "loop speed in out reverse", when: edit && clip is not null && ClipPlayback.Supports(clip.Kind));

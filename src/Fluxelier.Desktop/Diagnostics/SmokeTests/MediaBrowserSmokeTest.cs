@@ -173,12 +173,21 @@ public sealed partial class MainWindow
             Check(!_browser.AddButton.IsEnabled && _browser.Selection.Count == 1, "Opening the inspector reflects a lock applied while it was hidden");
             _browser.Sources.Select(known.index);
             Check(!_browser.AddButton.IsEnabled, "Locked edits keep the matrix as it is");
+            var findUses = Commands().Single(command => command.Name == "Find placements…");
+            findUses.Run();
+            await Wait(() => _matrixClipFinder is { IsVisible: true } finder && finder.Results.ItemCount == uses + 1,
+                "Command search finds every placement of a selected source with edits locked");
+            _matrixClipFinder!.Close();
+            await Wait(() => _matrixClipFinder is null && _browser.Selection.Count == 1,
+                "Closing the placement list keeps the selected source");
             _engine.SetPerformanceLocked(false);
 
             (Width, Height) = (1600, 900);
             await Task.Delay(150);
             SetInspectorWidth(560);
             _browser.ShowPlace(MediaPanel.Place.Files);
+            Check(!Commands().Any(command => command.Name == "Find placements…"),
+                "The placement command requires selected sources from this set");
             await Wait(() => !_browser.IsReading && _browser.Sources.Tiles.Count == 4, "The files come back");
             await Task.Delay(150);
             Check(Math.Abs(_inspector.Bounds.Width - 560) < 1 && _browser.Sources.Columns == 5 && _matrixScroll.Bounds.Width >= SmallestMatrix - 40, "A wider inspector shows more columns", $"{_inspector.Bounds.Width} {_browser.Sources.Columns}");

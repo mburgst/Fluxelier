@@ -8,6 +8,15 @@ The grid is Immediate, the next beat, every 2 beats, the next bar of four, or ev
 
 Column buttons above the matrix launch all occupied cells of the respective absolute column. Empty cells let clips that are already running continue. The buttons scroll together with their tiles. Learned MIDI column targets address the respective absolute slot number. Completely empty columns cause no change.
 
+## Pause clips together
+
+In **VJ** mode, click **Pause clips** beside Readiness or press **Ctrl+Space** in the mixer. This works under **Lock edits**. The footer changes to **Resume** with the number of clips still paused together. Readiness also shows the hold.
+
+- Pausing holds local clip clocks, including muted layers. It cancels queued launches, queued Go and Follow. A cue prepared without Go stays prepared. Autopilot waits while any clip remains in the group.
+- Press again to resume only that group. Clips already paused by hand stay paused. Stopping, retriggering or toggling a layer separately releases it from the group. A manual launch still takes priority.
+- The beat clock, time-based effects, transitions, live inputs and shared node timelines can keep moving. This is a transport control. It does not freeze the final output. Independent Presentation feeds keep their own controls.
+- Group membership lasts for this playback only. It never enters Undo, saved sets or deployment. Fields, menus, lists and the Media grid keep their own keys.
+
 ## Tempo from a MIDI clock
 
 Fluxelier can follow the tempo of a DJ program, a drum machine or a sequencer. Choose the sending device under **MIDI → Tempo from MIDI clock**. The setting is off by default and belongs to the computer, not to the set.

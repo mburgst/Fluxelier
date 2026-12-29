@@ -6,6 +6,10 @@ public static class SourceKindExtensions
         kind is SourceKind.Image or SourceKind.Video or SourceKind.Gif or SourceKind.Shader;
 
     public static bool IsLiveInput(this SourceKind kind) => kind is SourceKind.LiveCapture or SourceKind.Spout;
+
+    // Gif is the existing serialized kind for animated images. A .png remains a still.
+    public static bool IsAnimatedPng(this SourceKind kind, string source) =>
+        kind == SourceKind.Gif && source.EndsWith(".apng", StringComparison.OrdinalIgnoreCase);
 }
 
 public static class SpoutSenderName

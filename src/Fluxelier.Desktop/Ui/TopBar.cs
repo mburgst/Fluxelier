@@ -94,7 +94,7 @@ public sealed partial class MainWindow
             Add(chosen.Count == 1 ? $"“{chosen[0].Name}”" : $"{chosen.Count} selected sources", () => _ = AddFromBrowser(chosen), "Selected in the Media tab");
             items.Add(new Separator());
         }
-        Add("Media files…", () => _ = ImportMedia(), "Videos, images, GIFs and shaders", new(Avalonia.Input.Key.I, Avalonia.Input.KeyModifiers.Control));
+        Add("Media files…", () => _ = ImportMedia(), "Videos, images, GIFs, APNGs and shaders", new(Avalonia.Input.Key.I, Avalonia.Input.KeyModifiers.Control));
         Add("From this set…", () => OpenBrowser(MediaPanel.Place.Set), "The sources that this set already has");
         Add("From YouTube…", () => _ = OpenYoutubeImport());
         Add("From Shadertoy…", () => _ = OpenShadertoyImport());

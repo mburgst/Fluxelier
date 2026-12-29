@@ -79,6 +79,8 @@ public sealed class LayerState
     [JsonIgnore] public long PlaybackRevision { get; private set; }
     private long _mediaSeekRevision, _mediaSeekFrame;
     [JsonIgnore] public bool Paused { get; private set; }
+    private Guid? _groupPauseClip;
+    internal bool PausedTogether => Paused && _groupPauseClip is { } id && ActiveClip?.Id == id;
     [JsonIgnore] public bool PlaylistHolding { get; private set; }
     [JsonIgnore] public bool HoldsFrame => Paused || PlaylistHolding;
     [JsonIgnore] private long _started = Stopwatch.GetTimestamp();
@@ -96,7 +98,7 @@ public sealed class LayerState
         if(!ReferenceEquals(SharedMediaTime,expected))return;
         _heldSeconds=TimeSeconds; _started=Stopwatch.GetTimestamp(); SharedMediaTime=null;
     }
-    public void RestartPlayback(long? timestamp = null) { SharedMediaTime=null; PlaybackRevision++; _mediaSeekRevision=0; Paused = false; PlaylistHolding = false; _heldSeconds = 0; _started = timestamp ?? Stopwatch.GetTimestamp(); }
+    public void RestartPlayback(long? timestamp = null) { SharedMediaTime=null; PlaybackRevision++; _mediaSeekRevision=0; _groupPauseClip = null; Paused = false; PlaylistHolding = false; _heldSeconds = 0; _started = timestamp ?? Stopwatch.GetTimestamp(); }
     public void MarkMediaSeek(long previousFrame) { _mediaSeekFrame = previousFrame; _mediaSeekRevision++; }
     public long MediaSeekRevision(long frameVersion) => frameVersion > _mediaSeekFrame ? _mediaSeekRevision : Math.Max(0,_mediaSeekRevision-1);
     public void TogglePause()
@@ -105,6 +107,12 @@ public sealed class LayerState
         SharedMediaTime=null;
         _started = Stopwatch.GetTimestamp();
         Paused = !Paused;
+        _groupPauseClip = null;
+    }
+    internal void PauseTogether()
+    {
+        TogglePause();
+        _groupPauseClip = ActiveClip?.Id;
     }
     internal void HoldPlaylistFrame(bool hold)
     {

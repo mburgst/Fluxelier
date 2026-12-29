@@ -126,7 +126,7 @@ public sealed partial class MainWindow
         if (_editingKeyframes || IsPresentationSet || !CanEdit() || SelectedClip is not { } clip || clip.Kind.IsLiveInput()) return;
         if (ClipPlayback.Supports(clip.Kind) && clip.Playback.OutSeconds is null)
         {
-            SetStatus("Choose an explicit Out in Trim… before adding timed keyframes to this video or GIF.");
+            SetStatus("Choose an explicit Out in Trim… before adding timed keyframes to this clip.");
             return;
         }
         var project = _engine.Project;

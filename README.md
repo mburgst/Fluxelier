@@ -21,7 +21,7 @@
 | Area | What you get |
 | --- | --- |
 | **Matrix and layers** | Up to 8 layers with up to 64 clips each, a blend mode per clip, solo and mute, 35 transition choices including Cut and Random, A/B groups, launches in time with the set tempo |
-| **Sources** | Video including Hap, GIFs, images, animated text, gradients, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
+| **Sources** | Video including Hap, GIF and APNG animations, images, animated text, gradients, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
 | **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX |
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Prepare and Live workspaces, readiness overview, cues with Prepare/Go and Follow, rehearsal, recovery, edit lock |
@@ -39,7 +39,7 @@ The [full description](docs/FEATURES.md) covers every feature, how to use it and
 - Windows 10 or 11, x64, with a current graphics driver. The virtual camera needs Windows 11.
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build, otherwise the .NET 10 Runtime
 - [Visual C++ Redistributable x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) for MIDI, hand detection and depth effects
-- FFmpeg for video, GIF and cameras. The script below installs it locally.
+- FFmpeg for video, GIF, APNG and cameras. The script below installs it locally.
 
 ## Getting started
 
@@ -58,7 +58,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 **First steps.** Fluxelier starts with a demo set.
 
 1. Click tiles in different rows. Each row plays one clip, and all rows are mixed into **Program** at the top right.
-2. Open **Media → Files** and drag a video, image, GIF or shader onto a tile. Try **Generators** for a text or color clip.
+2. Open **Media → Files** and drag a video, image, GIF, APNG or shader onto a tile. Try **Generators** for a text or color clip.
 3. Select a clip and change its **Blend** mode in the inspector, or open **Effects** and add one.
 4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture. **● Rec** above the preview records the mix as a video.
 5. Press **Autopilot** below the matrix and let Fluxelier change the clips.
@@ -119,7 +119,7 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
 
 ### Presentation mode
 
-In Presentation mode every row is a feed that plays its images, videos and GIFs from left to right and then starts again. The feeds run independently, so one computer can show the drinks menu while another one shows the schedule.
+In Presentation mode every row is a feed that plays its images, videos and animations from left to right and then starts again. The feeds run independently, so one computer can show the drinks menu while another one shows the schedule.
 
 ![Presentation set with three feeds](docs/images/presentation-mode.webp)
 
@@ -219,11 +219,11 @@ If the connection drops, the nodes keep playing. **Connect again** on the card b
 
 ## Keyboard
 
-The most important keys. **F1** shows all of them in the application.
+Press **F1** to [search shortcuts](docs/CLIP_MATRIX.md#keyboard-reference) by action, key or the name of a mapped clip. **Learned only** shows your set's keyboard assignments.
 
 | Key | Action |
 | --- | --- |
-| **F12** | Blackout, also from output windows and most tool windows. **Esc** does the same in the main window. |
+| **F12** | Toggle blackout from the mixer, output and most tool windows. |
 | **F11** / **Esc** | Enter or leave full screen in an output window |
 | **Arrow keys**, **Enter** or **Space** | Move between tiles and launch the focused tile |
 | **1** … **8** | Launch the columns in view |
@@ -231,7 +231,8 @@ The most important keys. **F1** shows all of them in the application.
 | **Ctrl+K** | Search commands, cues and recent sets |
 | **Ctrl+M** | Start or finish mapping controls directly in the window |
 | **Media grid** | **Ctrl+A** selects files, **Enter** adds the selection and **Space** previews one source |
-| **Ctrl+F** | Find clips in the matrix |
+| **Ctrl+F** | Find clips by name, type, group or source path. In **Media → This set**, right-click a source and choose [Find placements…](docs/MEDIA_LIBRARY.md#find-placements) to locate its clips and patch inputs. |
+| **Ctrl+Space** | [Pause local VJ clips](docs/TRANSPORT.md#pause-clips-together) and cancel queued starts and Follow. Press again to resume just that group. |
 | **F9** / **F8** | Start or stop a recording, save a still image |
 | **Ctrl+S** / **Ctrl+O** / **Ctrl+N** | Save, open or start a new set |
 | **Ctrl+Z** / **Ctrl+Y** | Undo or redo. Running clips keep playing. |

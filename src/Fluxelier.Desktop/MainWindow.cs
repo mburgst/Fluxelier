@@ -176,6 +176,7 @@ public sealed partial class MainWindow : Window
         Closed += (_,_) => _beatLooper?.Close();
         Closed += (_,_) => _playlistsWindow?.Close();
         Closed += (_,_) => ReleaseGroupCapture();
+        BindGroupPause();
         KeyDown += OnKeyDown;
         KeyUp += (_, args) => { _heldPatchKeys.Remove(args.Key); ReleaseKey(args); };
         Deactivated += (_, _) => { _heldPatchKeys.Clear(); ReleaseKeys(); (FocusManager?.GetFocusedElement() as ClipTile)?.Release(); };
@@ -293,15 +294,20 @@ public sealed partial class MainWindow : Window
         };
         Ui.Place(root, workspace, 0, 1);
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = workspaceGap, Margin = new Thickness(20, 0, 20, 2) };
-        var status = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 8, Margin = new Thickness(2, 0) };
+        var status = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 8, Margin = new Thickness(2, 0) };
         _cancelImport = Ui.Button("Cancel operation", () => _importCancellation?.Cancel(), "small"); _cancelImport.IsVisible = false;
         var shortcuts = Ui.Text("Ctrl+K  Search   F1  Shortcuts   F12  Blackout", 12, StudioColors.Muted);
-        status.SizeChanged += (_, _) => shortcuts.Text = status.Bounds.Width >= 700
-            ? "Ctrl+K  Search   F1  Shortcuts   F12  Blackout" : "Ctrl+K  Search   F12  Blackout";
+        status.SizeChanged += (_, _) => shortcuts.Text = status.Bounds.Width switch
+        {
+            >= 830 => "Ctrl+K  Search   F1  Shortcuts   F12  Blackout",
+            >= 650 => "Ctrl+K  Search   F12  Blackout",
+            _ => "F12  Blackout"
+        };
         Ui.Place(status, _status, 0);
         Ui.Place(status, _cancelImport, 1);
-        Ui.Place(status, BuildReadinessButton(), 2);
-        Ui.Place(status, shortcuts, 3);
+        Ui.Place(status, BuildGroupPauseButton(), 2);
+        Ui.Place(status, BuildReadinessButton(), 3);
+        Ui.Place(status, shortcuts, 4);
         Ui.Place(footer, status, 0);
         Ui.Place(footer, BuildLiveClipTiming(), 1);
         Ui.Place(root, footer, 0, 2);
@@ -439,6 +445,7 @@ public sealed partial class MainWindow : Window
         _updating = true;
         try
         {
+            RefreshGroupPause();
             _master.Value = _engine.Project.MasterOpacity;
             _masterFx.Content = _engine.Project.MasterEffects.Count > 0 ? $"{_engine.Project.MasterEffects.Count} FX" : "FX";
             _masterFx.Foreground = Ui.Brush(_engine.Project.MasterEffectsEnabled && _engine.Project.MasterEffects.Any(e => e.Enabled && e.Mix > 0) ? StudioColors.Accent : StudioColors.Muted);
@@ -498,7 +505,7 @@ public sealed partial class MainWindow : Window
     {
         if (!IsPresentationSet) _engine.Execute(new(ControlAction.LaunchClip, _selectedLayer, _selectedSlot));
         else if (SelectedClip is { } clip && !_engine.StartPlaylist(_selectedLayer, clip.Id))
-            SetStatus("Select an image, video or GIF in an available presentation feed.");
+            SetStatus("Select an image, video, GIF or APNG in an available presentation feed.");
     }
     private void ClearSelected() => _engine.SetClip(_selectedLayer, _selectedSlot, null);
     private void RemoveLayer()

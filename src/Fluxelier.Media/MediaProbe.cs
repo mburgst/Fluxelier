@@ -19,6 +19,8 @@ public sealed record MediaMetadata(string Codec, int? Width, int? Height, double
 
 public static class MediaProbe
 {
+    private const int AnimationPacketLimit = 512;
+
     public static async Task<MediaMetadata> ReadAsync(SourceKind kind, string path, string? executable, CancellationToken cancellation = default,
         bool inspectImageOrientation = false)
     {
@@ -46,6 +48,13 @@ public static class MediaProbe
         void Add(params string[] args) { foreach (var arg in args) start.ArgumentList.Add(arg); }
         Add("-v", "error", "-protocol_whitelist", "file,pipe", "-probesize", "5000000", "-analyzeduration", "3000000", "-select_streams", "v:0");
         var entries = "stream=codec_name,codec_tag_string,width,height,pix_fmt,avg_frame_rate,r_frame_rate,duration:stream_side_data=rotation:format=duration,size";
+        if (kind.IsAnimatedPng(path) && file.Length <= 64 * 1024 * 1024)
+        {
+            // ffprobe can omit the APNG duration. Request packet timings in the same bounded probe.
+            // One extra packet distinguishes a complete animation from a truncated prefix.
+            Add("-ignore_loop", "1", "-read_intervals", $"%+#{AnimationPacketLimit + 1}");
+            entries += ":packet=duration_time";
+        }
         if (inspectImageOrientation && kind == SourceKind.Image)
         {
             // Still-image EXIF orientation can be attached to the decoded frame instead of the stream.
@@ -103,6 +112,14 @@ public static class MediaProbe
         }
         var duration = Number(String(stream,"duration"));
         if (duration is null && document.RootElement.TryGetProperty("format",out var format)) duration = Number(String(format,"duration"));
+        if (duration is null && kind == SourceKind.Gif && String(stream, "codec_name") == "apng" &&
+            document.RootElement.TryGetProperty("packets", out var packets) && packets.GetArrayLength() is > 0 and <= AnimationPacketLimit)
+        {
+            // Frame delays may vary. Missing timings leave the duration unknown.
+            double? seconds = 0;
+            foreach (var packet in packets.EnumerateArray()) seconds += Number(String(packet, "duration_time"));
+            if (seconds is { } total && double.IsFinite(total)) duration = total;
+        }
         static double? Rotation(JsonElement item)
         {
             if (item.TryGetProperty("side_data_list", out var data) && data.ValueKind == JsonValueKind.Array)

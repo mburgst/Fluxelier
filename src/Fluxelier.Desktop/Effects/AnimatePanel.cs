@@ -179,7 +179,7 @@ internal sealed class AnimatePanel : StackPanel
             {
                 Mover.Hand => "Choose what moves this parameter. Your own value stays stored and returns when nothing moves it.",
                 Mover.Sound when !_engine.HearsSound => "There is no sound input yet. Until then the parameter keeps its own value.",
-                Mover.Clip => "Follows videos and GIFs. Other clips have no end and keep your own value.",
+                Mover.Clip => "Follows videos, GIFs and APNGs. Other clips have no end and keep your own value.",
                 Mover.Curve => "Drag across the field to draw one cycle.",
                 Mover.Macro => "One macro can move many parameters, also from a MIDI knob.",
                 _ => ""

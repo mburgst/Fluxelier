@@ -23,7 +23,8 @@ public static class ClipPresentation
         }
         return clip.Kind switch
         {
-            SourceKind.Image => "IMAGE", SourceKind.Video => "VIDEO", SourceKind.Gif => "GIF",
+            SourceKind.Image => "IMAGE", SourceKind.Video => "VIDEO",
+            SourceKind.Gif => clip.Kind.IsAnimatedPng(clip.Source) ? "APNG" : "GIF",
             SourceKind.Shader => "SHADER",
             _ when GeneratorCatalog.DrawnBy(clip) is not null => "ISF",
             _ when GeneratorCatalog.IsTitle(clip.Source) => "TEXT",

@@ -30,12 +30,12 @@ public static class MediaImport
         try { return [.. MediaFolder.Read(path, cancellation).Entries.Where(entry => entry.Kind is not null).Select(entry => entry.Path)]; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { errors.Add(Path.GetFileName(path) + ": " + error.Message); return []; }
     }
-    public static readonly string[] Extensions = [".mp4", ".mov", ".mkv", ".webm", ".avi", ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif", ".glsl", ".frag", ".vmshader", ".fs", ".isf"];
+    public static readonly string[] Extensions = [".mp4", ".mov", ".mkv", ".webm", ".avi", ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif", ".apng", ".glsl", ".frag", ".vmshader", ".fs", ".isf"];
     /// <summary>What a file becomes as a clip, or null if it cannot become one.</summary>
     public static SourceKind? KindOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".png" or ".jpg" or ".jpeg" or ".bmp" or ".webp" => SourceKind.Image,
-        ".gif" => SourceKind.Gif,
+        ".gif" or ".apng" => SourceKind.Gif,
         ".glsl" or ".frag" or ".vmshader" or ".fs" or ".isf" => SourceKind.Shader,
         ".mp4" or ".mov" or ".mkv" or ".webm" or ".avi" => SourceKind.Video,
         _ => null

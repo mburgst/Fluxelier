@@ -1,5 +1,13 @@
 # Clip matrix
 
+## Keyboard reference
+
+Press **F1** in the main window to see built-in shortcuts and the keys learned in this set. Type part of a key, an action or a mapped clip name. Words can be in any order. **Learned only** limits the list to your keyboard mappings. Mappings to reserved keys are marked unavailable. When a learned key also occupies a default launch position, the learned action wins.
+
+![Keyboard reference showing a learned clip launch and a cue shortcut](images/shortcuts.webp)
+
+Press **Ctrl+F** inside the reference to focus the search. **Esc** clears a filter first, then closes the window. Narrow windows put the shortcut sections in a single column. While operating the mixer, focus a matrix tile to use launch keys. In the Media grid, **Space** previews a selected source.
+
 ## Behavior
 
 The matrix starts with eight slots and supports up to eight layers. The horizontal bar below the clips moves tiles and column headers continuously. Layer headers stay on the left, opacity faders on the right. Import and **+ 8 slots** can create more columns for all layers at once, up to slot 64. Import and move insert the selected clips contiguously into the chosen layer from the target slot. Existing clips are pushed further right on a collision. Gaps outside the affected area are kept. If there is not enough capacity, the entire operation is rejected.
@@ -38,7 +46,9 @@ The choice applies to clicks, keys, MIDI pads and the phone. Columns, cues and t
 
 ## Finding clips
 
-**Find clips…** below the matrix or **Ctrl+F** opens the search across all occupied slots in the set. The search terms can appear in the clip name, the layer name or a corresponding column, area or clip group. The matches show the layer and the absolute slot number. This also distinguishes several placements with the same name.
+**Find clips…** below the matrix or **Ctrl+F** opens the search across all occupied slots in the set. Combine words from the clip, layer, column group, area or clip group with a type, generator, library name or original file path. For example, `intro blue apng` can match an animation named *Blue wash* in a folder named *Intro*. Results include the layer, absolute slot and matching sources. Hover over the row to check the file path.
+
+Use **↑** and **↓** while typing. Press **Enter** or double-click a result to select it in the matrix. [Find placements…](MEDIA_LIBRARY.md#find-placements) limits the search to selected sources, including inputs to node patches.
 
 **Show in matrix** scrolls to the placement and selects it. Playback and the APC bank are kept. The search also works under the performance edit lock. While the dialog is open, **Esc** closes the search and **F12** toggles blackout. Clips that have moved are found by their ID on confirmation. Matches from a replaced set and clips that have since been removed are rejected.
 

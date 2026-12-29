@@ -12,6 +12,28 @@ namespace Fluxelier.Tests;
 public sealed class SessionPackageTests
 {
     [Fact]
+    public async Task AnimatedPngKeepsItsFileAndTimingWithoutReclassifyingStills()
+    {
+        using var files = new Fixture();
+        var path = Path.Combine(files.Root, "overlay.APNG");
+        await File.WriteAllTextAsync(path, "Original APNG package fixture");
+        Assert.Contains(".apng", MediaImport.Extensions);
+        Assert.Equal(SourceKind.Image, MediaImport.KindOf("overlay.png"));
+        Assert.Equal(SourceKind.Gif, MediaFolder.Read(files.Root).Entries.Single(item => item.Path == path).Kind);
+        var source = MediaImport.FromFile(path) with { Playback = new(.25, .75, ClipPlayMode.OnceHold) };
+        var layer = files.Engine.Project.Layers[2];
+        files.Engine.SetClip(layer.Id, 0, source);
+        await files.Export();
+        var restored = (await files.Import()).Project.Layers[2].Clips[0]!;
+        Assert.Equal(SourceKind.Gif, restored.Kind);
+        Assert.Equal("APNG", ClipPresentation.TypeLabel(restored));
+        Assert.Equal("GIF", ClipPresentation.TypeLabel(source with { Source = "other.gif" }));
+        Assert.Equal(source.Playback, restored.Playback);
+        Assert.Equal(".apng", Path.GetExtension(restored.Source));
+        Assert.Equal(await File.ReadAllBytesAsync(path), await File.ReadAllBytesAsync(restored.Source));
+    }
+
+    [Fact]
     public async Task PackageKeepsClipTimingAndLearnedBeatPresets()
     {
         using var files = new Fixture();

@@ -274,7 +274,9 @@ public sealed class FfmpegFrameSource : IDisposable
         var samples = Frame.DecodeSamples;
         if (samples is not null) Volatile.Write(ref samples.WorkerStarted, Stopwatch.GetTimestamp());
         var temporal = ClipPlayback.Supports(_clip.Kind);
-        var wholeSourceLoop = movie is null && temporal && playback is { Mode: ClipPlayMode.Loop, InSeconds: 0, OutSeconds: null, Direction: ClipDirection.Forward };
+        // FFmpeg can stall when -stream_loop rewinds an APNG. Use the same bounded pass handoff as trimmed loops.
+        var wholeSourceLoop = movie is null && temporal && !_clip.Kind.IsAnimatedPng(_clip.Source) &&
+            playback is { Mode: ClipPlayMode.Loop, InSeconds: 0, OutSeconds: null, Direction: ClipDirection.Forward };
         var beatSynchronized = playback.LoopBeats is not null;
         var beatRange = playback.OutSeconds.GetValueOrDefault() - playback.InSeconds;
         // Video is scaled in its own pixel format and converted once at the final size, after the temporal filters.

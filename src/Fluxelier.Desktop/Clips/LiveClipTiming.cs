@@ -9,7 +9,7 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private readonly TextBlock _liveClipTimingTarget = Ui.Text("Video or GIF", 11, StudioColors.Muted);
+    private readonly TextBlock _liveClipTimingTarget = Ui.Text("No timing", 11, StudioColors.Muted);
     private readonly ComboBox _liveClipTimingMode = new()
     {
         ItemsSource = new[] { "Speed ×", "Beat length" }, MinHeight = 40,
@@ -84,8 +84,8 @@ public sealed partial class MainWindow
         try
         {
             _liveClipTiming.IsVisible = !IsPresentationSet;
-            _liveClipTimingTarget.Text = probing ? "Reading…" : clip?.Name ?? "Video or GIF";
-            ToolTip.SetTip(_liveClipTimingTarget, clip?.Name);
+            _liveClipTimingTarget.Text = probing ? "Reading…" : clip?.Name ?? "No timing";
+            ToolTip.SetTip(_liveClipTimingTarget, clip?.Name ?? "Select a video, GIF or APNG to change playback speed or beat length.");
             _liveClipTimingMode.SelectedIndex = beatMode ? 1 : 0;
             var canSetBeatLength = editable && playback is { Mode: ClipPlayMode.Loop, Direction: ClipDirection.Forward };
             _liveClipTimingMode.IsEnabled = _liveClipFourBeats.IsEnabled = _liveClipEightBeats.IsEnabled = canSetBeatLength;
@@ -101,7 +101,7 @@ public sealed partial class MainWindow
             }
             ToolTip.SetTip(_liveClipTimingMode, probing ? "Reading the source duration."
                 : _engine.PerformanceLocked ? MixerEngine.PerformanceLockMessage
-                : playback is null ? "Select a video or GIF."
+                : playback is null ? "Select a video, GIF or APNG."
                 : playback is not { Mode: ClipPlayMode.Loop, Direction: ClipDirection.Forward } ? "Beat length requires a forward loop. Change direction or playback mode in Trim…"
                 : "Beat length follows the set tempo and cuts back to In at the loop boundary.");
         }

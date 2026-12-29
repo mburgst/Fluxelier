@@ -20,12 +20,29 @@ public sealed partial class MainWindow
 
     private void OpenSetSources() => OpenBrowser(MediaPanel.Place.Set);
 
+    private Action FindPlacementsFor(IReadOnlyList<MediaTile> selection)
+    {
+        var project = _engine.Project;
+        var ids = selection.Select(tile => tile.Resource).OfType<Guid>().ToHashSet();
+        return () =>
+        {
+            if (!ReferenceEquals(project, _engine.Project) || ids.Count == 0 ||
+                project.Resources.Count(resource => ids.Contains(resource.Id)) != ids.Count)
+            {
+                SetStatus("The set or selected sources changed. Select the sources again.");
+                return;
+            }
+            _ = FindMatrixClip(ids);
+        };
+    }
+
     /// <summary>What can be done with some sources of the set, beside putting them into the matrix.</summary>
     private IEnumerable<Control> SourceCommands(IReadOnlyList<MediaTile> tiles)
     {
         var chosen = tiles.Select(tile => tile.Resource).ToHashSet();
         var sources = _engine.Project.Resources.Where(resource => chosen.Contains(resource.Id)).ToArray();
         if (sources.Length == 0) yield break;
+        yield return Ui.MenuAction("Find placements…", FindPlacementsFor(tiles));
         if (sources is [{ } single] && !single.Kind.IsLiveInput())
         {
             yield return Ui.MenuAction("Details…", () => _ = InspectResource(single.Id));

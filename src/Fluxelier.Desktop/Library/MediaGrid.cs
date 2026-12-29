@@ -190,7 +190,7 @@ internal sealed class MediaGrid : DrawnControl
         if (tile.Clip is { } clip)
         {
             var label = clip.Kind == SourceKind.Video ? Length(tile) is { } seconds ? Duration(seconds) : null
-                : clip.Kind switch { SourceKind.Gif => "GIF", SourceKind.Image => "Image", SourceKind.Shader => "Shader", SourceKind.LiveCapture => "Live", SourceKind.Spout => "Spout", _ => null };
+                : clip.Kind switch { SourceKind.Gif => ClipPresentation.TypeLabel(clip), SourceKind.Image => "Image", SourceKind.Shader => "Shader", SourceKind.LiveCapture => "Live", SourceKind.Spout => "Spout", _ => null };
             if (label is not null) DrawWord(context, label, Letters, picture, right: true);
             if (Badge(tile) is { } badge) DrawWord(context, badge.Word, badge.Bad ? Bad : Letters, picture, right: false);
             if (InSet(tile)) context.DrawEllipse(Mark, Line(StudioColors.Recessed, 1.5), new Point(picture.Right - 8, picture.Y + 8), 4, 4);

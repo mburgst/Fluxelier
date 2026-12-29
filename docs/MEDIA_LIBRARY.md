@@ -4,7 +4,7 @@ Open **Media** in the top bar to browse alongside the matrix. Drag the divider t
 
 ## Find a source
 
-- **Files** shows folders first, then supported videos, images, GIFs and shaders. Open the folder menu to choose a drive, a pinned location or another folder. The star pins or unpins the current folder. Drop a folder from Explorer here to browse it.
+- **Files** shows folders first, then supported videos, images, GIFs, APNGs and shaders. Open the folder menu to choose a drive, a pinned location or another folder. The star pins or unpins the current folder. Drop a folder from Explorer here to browse it.
 - **Generators** offers built-in visuals, text, color and adjustment clips for VJ sets. Search by name.
 - **This set** lists reusable sources, including those you have yet to place. Drop files here or choose **Manage → Add files…** to collect them without filling the matrix. Dropping a regular matrix clip here selects its source and keeps the clip in place.
 
@@ -20,6 +20,20 @@ In **This set**, enter part of a name or path. Each word can match either field,
 | **Copies** | Videos with an assigned playback copy. An assignment alone does not establish that the copy is available or playing. |
 
 Searching and filtering **This set** reuse the latest background check. Press **F5** in the grid or search box to check the original files again, for instance after reconnecting a NAS. The missing-file count covers the whole set even when a search hides some results. In **Files**, **F5** rereads the current folder or search. A disconnected drive can take time to answer. The set check keeps one scan in progress and the latest pending request.
+
+## Find placements
+
+In **Media → This set**, select one or more sources, right-click and choose **Find placements…**. You can also use **Ctrl+K** with those sources selected. See which layers, slots and node patches use them before replacing a file. A patch using several selected sources appears once. Its row names the selected inputs.
+
+![Three placements of two sources, including a patch that uses both](images/source-placements.webp)
+
+Type to narrow the results. Use **↑** or **↓** and **Enter** to reveal a clip. Selecting it leaves playback and the APC bank untouched, even under **Lock edits**. Search reads the current set in memory, so a missing original can still be located in the matrix. Confirming a match checks the set and the current source references again.
+
+## Animated PNG
+
+Import an animation with the **.apng** extension. **.png** continues to mean a still image. Animated PNGs use the same timing and trim controls as GIFs, including loop and play-once modes. Fluxelier controls repeat behavior and keeps the alpha channel. Scrub in Trim to check a transparent overlay before launching it.
+
+If FFmpeg does not report a duration, Fluxelier can sum available frame delays for animations up to 64 MiB and 512 frames. Duration may remain unknown for larger files or incomplete timing data. Loops use a new FFmpeg pass at the boundary, so short loops on slow storage can show a delay. Use an updated build on every node before deploying a package containing APNGs. The set format remains at schema 47.
 
 ## Preview, select and place
 

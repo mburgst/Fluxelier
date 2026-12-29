@@ -176,7 +176,7 @@ public static partial class SessionPackage
         var kind = extension switch
         {
             ".png" or ".jpg" or ".jpeg" or ".bmp" or ".webp" => SourceKind.Image,
-            ".gif" => SourceKind.Gif,
+            ".gif" or ".apng" => SourceKind.Gif,
             ".glsl" or ".frag" or ".vmshader" => SourceKind.Shader,
             ".mp4" or ".mov" or ".mkv" or ".webm" or ".avi" => SourceKind.Video,
             _ => throw new InvalidDataException("Unsupported package media extension: " + extension)

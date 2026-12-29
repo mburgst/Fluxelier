@@ -2,7 +2,7 @@
 
 **Ultimate VJ is a close match for a Windows operator who wants a free clip mixer. Phosphor VJ is an equally relevant comparison for venues.** It now offers a Windows preview, and its documentation covers multi-computer playback, show transfer and scheduled cues. Resolume remains a paid reference for how operators prepare and repair a show.
 
-This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree at `2fb27fe` (schema 47). See [validation](VALIDATION.md) for what has actually been exercised.
+This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree (schema 47). See [validation](VALIDATION.md) for what has actually been exercised.
 
 ## What makes Fluxelier different
 
@@ -40,6 +40,16 @@ The Ultimate VJ pages reviewed describe multiple mapped outputs and in-clip cue 
 
 There are firmer statements for four features. The [vendor's comparison](https://ultimatevj.com/compare/resolume/) explicitly marks direct camera and capture-card input, MIDI clock input, effect-stack presets and output slice masks as unavailable in the Windows build. Fluxelier supports [DirectShow inputs](LIVE_INPUTS.md), [MIDI clock](TRANSPORT.md), [chain presets](PRESET_LIBRARY.md) and [slice masks](OUTPUT_MAPPING.md). These observations apply to the stated version only.
 
+### Windows 0.1.6 follow-up
+
+The [Windows quickstart](https://ultimatevj.com/docs/windows/quickstart/) lists a global pause shortcut and F1 help. The [media guide](https://ultimatevj.com/docs/windows/media-and-shaders/) lists animated PNGs with transparency. We used those operator needs to design independent controls in Fluxelier.
+
+- **Pause and resume.** [Pause clips](TRANSPORT.md#pause-clips-together) tracks which local clips it paused and shows a count. An individual pause, retrigger or stop takes priority. Shared timelines and live inputs stay independent.
+- **Transparent overlays.** [Animated PNGs](MEDIA_LIBRARY.md#animated-png) use the existing FFmpeg path and package validation. The file extension distinguishes them from still PNGs.
+- **Find actions and media.** The [keyboard reference](CLIP_MATRIX.md#keyboard-reference) searches learned destinations. [Find placements](MEDIA_LIBRARY.md#find-placements) follows a selected source to every matrix placement, including patch inputs. This is useful when the original is on a disconnected drive.
+
+The [mixing guide](https://ultimatevj.com/docs/windows/mixing-and-effects/) also describes protection from column launches per clip, up to 16 clip cue points, autopilot by loop count and nested groups. Fluxelier currently protects whole layers, has eight points per clip and offers beat, time and clip-end advancement. Its A/B buses and matrix groups do not provide nested compositing. Per-clip protection and loop-count plans would require decisions about saved sets and behavior when a column is already queued. Those differences remain open.
+
 ### What we take from it as an idea
 
 Show the next action in context. In the matrix this means a clear distinction between selecting a clip and launching it. The development build already lets operators drag media into the matrix, assign controls in place, edit effect cards, and adjust A/B fades. Before adding more transition names, test whether an operator can find a source, audition it privately and deliberately take it live on a small laptop display.
@@ -61,7 +71,7 @@ The remaining codec gap needs measurements on actual graphics cards and storage.
 
 The development build now covers parts of all four workflows.
 
-1. **Find usable media on a laptop.** [The media tab](MEDIA_LIBRARY.md) filters by missing originals, unused sources or assigned playback copies. Name and path searches run against the set in memory. An overview of affected placements and estimated storage before batch conversion remains open.
+1. **Find usable media on a laptop.** [The media tab](MEDIA_LIBRARY.md) filters by missing originals, unused sources or assigned playback copies. Name and path searches run against the set in memory. The placement search includes patch inputs. Estimating storage before batch conversion remains open.
 2. **Rehearse a schedule.** [Check time](UNATTENDED.md) shows eligible slides per feed and explains gaps for a chosen local date and time. It shares the playback rules and leaves the clocks, decoders and live outputs alone.
 3. **Check a cue before Go.** [Show readiness](SHOW_PREPARATION.md#show-readiness) distinguishes stale node reports from reported errors and shows media and output issues without launching a cue, reconnecting or replaying a command. The operator can test the next cue locally. One useful next step would be a cue summary showing which layers will keep playing alongside the [participating nodes](NODE_CUES.md).
 4. **Recall a workspace on this computer.** [Prepare and Live](SHOW_PREPARATION.md#workspaces) remember the inspector tab, width, visibility and tile size. Operators can switch while playing, keep edits locked and use booth dimming independently. The set stays unchanged.

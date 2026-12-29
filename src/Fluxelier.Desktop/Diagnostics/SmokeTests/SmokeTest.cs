@@ -30,9 +30,24 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
-            if (Program.SmokeScope is "workspaces" or "readiness")
+            if (Program.SmokeScope is "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
             {
-                if (Program.SmokeScope == "workspaces") await VerifyWorkspaces(checks, reportDirectory);
+                if (Program.SmokeScope == "animated-png") await VerifyAnimatedPng(checks, reportDirectory);
+                else if (Program.SmokeScope == "clip-pause") await VerifyGroupPause(checks, reportDirectory);
+                else if (Program.SmokeScope == "shortcuts") await VerifyShortcuts(checks, reportDirectory);
+                else if (Program.SmokeScope == "placements")
+                {
+                    var image = await SmokeStill(reportDirectory, "Finder", "blue");
+                    File.Copy(image.Source, Path.Combine(reportDirectory, "demo-image.png"), overwrite: true);
+                    WindowState = Avalonia.Controls.WindowState.Normal;
+                    await AwaitGroupLayout(() => WindowState == Avalonia.Controls.WindowState.Normal, "the clip finder test window");
+                    await VerifyMatrixClipFinder(reportDirectory, (ok, name) =>
+                    {
+                        if (!ok) throw new InvalidOperationException(name);
+                        checks.Add(name, true);
+                    }, (window, name) => SmokeCapture(window, Path.Combine(reportDirectory, name)));
+                }
+                else if (Program.SmokeScope == "workspaces") await VerifyWorkspaces(checks, reportDirectory);
                 else await VerifyShowReadiness(checks, reportDirectory);
                 await WriteSuccess();
                 return;
@@ -486,6 +501,9 @@ public sealed partial class MainWindow
             await VerifyUnattended(checks, reportDirectory);
             await VerifyWorkspaces(checks, reportDirectory);
             await VerifyShowReadiness(checks, reportDirectory);
+            await VerifyGroupPause(checks, reportDirectory);
+            await VerifyAnimatedPng(checks, reportDirectory);
+            await VerifyShortcuts(checks, reportDirectory);
             await WriteSuccess();
         }
         catch (Exception error)

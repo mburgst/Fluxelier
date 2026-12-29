@@ -160,9 +160,10 @@ public sealed partial class MixerEngine
         SynchronizeAutopilotRuns();
         var started = false;
         var changed = false;
+        var groupPaused = GroupPausedCount > 0;
         foreach (var run in _autopilot)
         {
-            if (HoldAutopilot(run)) continue;
+            if (HoldAutopilot(run, groupPaused)) continue;
             if (run.Next.IsEmpty || run.Next.Any(target => !target.IsCurrent(Project)))
             {
                 if (!ChooseNext(run)) continue;
@@ -221,7 +222,7 @@ public sealed partial class MixerEngine
 
     private long RevisionOf(AutopilotRun run) => run.Layer?.PlaybackRevision ?? _columnRevision;
 
-    private bool HoldAutopilot(AutopilotRun run)
+    private bool HoldAutopilot(AutopilotRun run, bool groupPaused)
     {
         if (run.Revision != RevisionOf(run))
         {
@@ -234,6 +235,7 @@ public sealed partial class MixerEngine
         var held = false;
         if (run.Layer is { } layer) held = KeepsPicture(layer) || OperatorOwns(layer);
         else foreach (var row in Project.Layers) held |= !row.IgnoreColumnLaunch && OperatorOwns(row);
+        held |= groupPaused;
         if (run.Held && !held) ArmAutopilot(run);
         run.Held = held;
         if (run.RetryAt is { } retry && Transport.ReadTime().Seconds >= retry)

@@ -140,6 +140,9 @@ public sealed partial class MainWindow
                 ? "Blackout is on. The picture stays black." : "Master is at zero. The picture stays black."));
         if (_preview.RenderError is { } renderError)
             outputs.Add(new("Program", ReadinessState.Error, renderError));
+        var paused = _engine.GroupPausedCount;
+        if (paused > 0)
+            outputs.Add(new("Clip pause", ReadinessState.Attention, $"{paused} paused together. Press Ctrl+Space in the mixer to resume."));
         var windows = ReadOutputReadiness();
         if (project.Mode == SetMode.Vj && windows.Any(row => row.State == ReadinessState.Observed) &&
             !project.Layers.Any(layer => layer.ActiveClip is not null && !project.Hides(layer) && layer.Opacity > 0))

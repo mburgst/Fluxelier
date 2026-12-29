@@ -24,7 +24,7 @@ public static partial class ThumbnailExtractor
     /// <summary>First decoded frame at a requested source time; ignores the placement's In/Out and poster selection.</summary>
     public static Task<ThumbnailPixels> ExtractFrameAsync(ClipDefinition clip,string executable,double seconds,CancellationToken cancellationToken = default)
     {
-        if (!ClipPlayback.Supports(clip.Kind)) throw new NotSupportedException("Timeline previews require a video or GIF.");
+        if (!ClipPlayback.Supports(clip.Kind)) throw new NotSupportedException("Timeline previews require a video, GIF or APNG.");
         if (!double.IsFinite(seconds) || seconds is < 0 or > ClipPlayback.MaximumSeconds) throw new ArgumentOutOfRangeException(nameof(seconds));
         return ExtractCore(clip,executable,ScrubPreview.Width,ScrubPreview.Height,seconds,cancellationToken);
     }

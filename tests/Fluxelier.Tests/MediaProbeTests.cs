@@ -7,6 +7,20 @@ namespace Fluxelier.Tests;
 public sealed class MediaProbeTests
 {
     [Fact]
+    public void ApngDurationUsesAllFrameDelaysOrStaysUnknown()
+    {
+        static double? Duration(IEnumerable<string> packets) => MediaProbe.Parse(
+            """{"streams":[{"codec_name":"apng","width":4,"height":3}],"packets":[""" +
+            string.Join(",", packets) + "]}", SourceKind.Gif, 1234).DurationSeconds;
+        const string shortDelay = """{"duration_time":"0.125000"}""";
+        Assert.Equal(.625, Duration([shortDelay, """{"duration_time":"0.500000"}"""]));
+        Assert.Null(Duration([shortDelay, "{}"]));
+        Assert.Null(Duration([]));
+        Assert.Equal(64, Duration(Enumerable.Repeat(shortDelay, 512)));
+        Assert.Null(Duration(Enumerable.Repeat(shortDelay, 513)));
+    }
+
+    [Fact]
     public void ParserHandlesRationalFpsFormatDurationFallbackAndNonFiniteValues()
     {
         var metadata = MediaProbe.Parse("""{"streams":[{"codec_name":"h264","width":1920,"height":1080,"avg_frame_rate":"30000/1001","duration":"N/A","pix_fmt":"yuv420p"}],"format":{"duration":"12.5"}}""",SourceKind.Video,4321);

@@ -17,7 +17,8 @@ internal sealed class MediaInspectionWindow : Window
         Ui.Place(root,Ui.Text(resource.Name,21,bold:true),0);
         var summary = Ui.Text(metadata?.Summary ?? "Inspection unavailable",14,metadata is null ? StudioColors.Danger : StudioColors.Accent);
         summary.TextWrapping = Avalonia.Media.TextWrapping.Wrap; Ui.Place(root,summary,0,1);
-        var detail = $"Type: {resource.Kind}\nSource: {resource.Source}\n";
+        var type = resource.Kind.IsAnimatedPng(resource.Source) ? "APNG" : resource.Kind.ToString();
+        var detail = $"Type: {type}\nSource: {resource.Source}\n";
         if (metadata is not null)
             detail += $"\nCodec: {metadata.Codec}\nDimensions: {metadata.Width?.ToString() ?? "—"} × {metadata.Height?.ToString() ?? "—"}\n"+
                 $"Frame rate: {metadata.FrameRate?.ToString("0.###") ?? "—"} fps\nDuration: {metadata.DurationSeconds?.ToString("0.###") ?? "—"} s\n"+

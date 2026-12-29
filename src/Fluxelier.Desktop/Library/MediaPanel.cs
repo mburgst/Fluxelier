@@ -276,7 +276,7 @@ internal sealed class MediaPanel : Grid
             Show([.. page.Entries.Select(entry => entry.Kind is { } kind
                 ? new MediaTile { Name = entry.Name, Clip = new() { Name = entry.Name, Kind = kind, Source = entry.Path } }
                 : new MediaTile { Name = entry.Name, Folder = entry.Path })]);
-            Tell(page.Entries.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "No folders and no videos, images, GIFs or shaders here.", page.Entries.Count == 0 && words.Length == 0 ? "Choose a folder…" : null);
+            Tell(page.Entries.Count > 0 ? null : words.Length > 0 ? "Nothing found." : "No folders, videos, images, GIFs, APNGs or shaders here.", page.Entries.Count == 0 && words.Length == 0 ? "Choose a folder…" : null);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)

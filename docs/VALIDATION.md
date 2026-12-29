@@ -1,5 +1,15 @@
 # Test status of December 29, 2026
 
+## Pause clips, find placements, keyboard reference and animated PNG
+
+The local Windows Release build with the pinned SDK completed without warnings or errors. Focused .NET runs passed 170 tests for playback, media, metadata, packaging and autopilot, followed by all eight group pause tests after adding the Follow case. Those eight include seven cases from the first run.
+
+The apphost scopes used generated media. `clip-pause` passed 10 checks including keyboard repeat, edit lock, group ownership, Readiness and frame identity. `shortcuts` passed 16 reported checks including the two recorded views. `placements` passed 16 checks, `media-browser` 81 and `compact-layout` 187. The full suite already covers the placement search inside its layout run. The separate scope lets developers check just the finder.
+
+The `animated-png` scope passed six checks with a generated translucent animation. It covers duration, a source-time scrub, playback across a loop boundary and the final composited image in Once hold. This exercises the existing FFmpeg path without measuring latency or throughput for short clips on a NAS. Test real show media and the target screens separately.
+
+[The previous Windows run for 05daa3c](https://github.com/mburgst/Fluxelier/actions/runs/52532588757) passed 1,204 .NET tests and 4,120 GPU/UI checks. See the [Windows build history](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml?query=branch%3Amain) for the automated run on the current revision.
+
 ## Prepare and Live workspaces, show readiness
 
 [The Windows run for fee37a3](https://github.com/mburgst/Fluxelier/actions/runs/52529997015) passed 1,204 .NET tests and 4,118 GPU/UI checks. The full sequence exposed a pending display from unattended startup after a set change. The fix and regression checks are included in that run. Locally, `compact-layout` passed 187 checks at 1100 × 720 with simulated 125% scaling, including keyboard access to the Overview and Media pages.

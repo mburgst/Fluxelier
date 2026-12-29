@@ -87,7 +87,7 @@ public sealed partial class MainWindow
                 _engine.IsRecordingGesture ? "Finish the gesture recording to use Look Morph."
                 : _engine.CurrentLookMorph?.IsRunning == true ? "Look Morph is already running."
                 : "Select an available look pair in Perform → Morph.",
-            MidiInputState.Unavailable => _engine.PerformanceLocked ? "Select a loop using Set tempo" : "Select an editable video or GIF loop",
+            MidiInputState.Unavailable => _engine.PerformanceLocked ? "Select a loop using Set tempo" : "Select an editable video, GIF or APNG loop",
             MidiInputState.Applied when feedback.Target?.Action == ControlAction.StartLookMorph => "Four-beat Look Morph started.",
             MidiInputState.Applied => "Control applied", _ => "Unassigned input"
         };

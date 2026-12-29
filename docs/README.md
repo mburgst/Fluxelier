@@ -7,8 +7,8 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Topic | Document |
 | --- | --- |
 | Everything in one place | [Fluxelier in detail](FEATURES.md) |
-| Matrix, tiles and groups | [Clip matrix](CLIP_MATRIX.md) · [Editing and history](EDITING.md) |
-| Tempo, MIDI clock, launch grid and queue | [Beat and launch control](TRANSPORT.md) |
+| Matrix, tiles, groups and keyboard reference | [Clip matrix](CLIP_MATRIX.md) · [Editing and history](EDITING.md) |
+| Tempo, MIDI clock, launch grid, queue and group pause | [Beat and launch control](TRANSPORT.md) |
 | Sources | [Media library](MEDIA_LIBRARY.md) · [Live inputs](LIVE_INPUTS.md) · [YouTube](YOUTUBE_IMPORT.md) · [Shadertoy](SHADERTOY_IMPORT.md) · [Shader textures](SHADER_TEXTURES.md) |
 | Playing clips | [Playback, loops and speed](CLIP_PLAYBACK.md) · [Timeline](CLIP_TIMELINE.md) · [Excerpts and scene detection](CLIP_EXCERPTS.md) · [Preview without going live](PERFORMANCE_PREVIEW.md) |
 | Effects | [Effect chains](EFFECTS.md) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |

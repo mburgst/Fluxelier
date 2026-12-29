@@ -11,6 +11,7 @@ public class MediaTests
     [Theory]
     [InlineData(".png", SourceKind.Image)]
     [InlineData(".gif", SourceKind.Gif)]
+    [InlineData(".apng", SourceKind.Gif)]
     public async Task ImageAndGifYieldFrames(string extension, SourceKind kind)
     {
         var ffmpeg = FfmpegLocator.Find();
@@ -26,7 +27,9 @@ public class MediaTests
             var errors = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
             Assert.True(process.ExitCode == 0, await errors);
-            using var source = new FfmpegFrameSource(MediaImport.FromFile(path), ffmpeg);
+            var imported = MediaImport.FromFile(path);
+            Assert.Equal(kind, imported.Kind);
+            using var source = new FfmpegFrameSource(imported, ffmpeg);
             var watch = Stopwatch.StartNew();
             while (source.Frame.Version < 1 && source.Error is null && watch.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(50);
             Assert.Null(source.Error);
