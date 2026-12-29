@@ -117,6 +117,8 @@ public sealed partial class MainWindow
         await BeginUnattendedStart();
         Check(IsPresentationSet && _engine.PerformanceLocked && OpenOutputs().Count() == 2 && _outputWindow!.WindowState == WindowState.FullScreen &&
             _missingOutputs.Count == 1, "After the countdown the set, its outputs and the edit lock are back", _status.Text);
+        Check(ReadOutputReadiness().Any(item => item.State == ReadinessState.Attention && item.Detail.Contains("Television")),
+            "Readiness reports a waiting screen for the unattended set");
         await Wait(() => _engine.Find(counter.Id)!.ActiveClip is not null && _engine.Find(entrance.Id)!.ActiveClip is not null, "both feeds");
         Check(await Becomes(_outputSurface!, probe => probe.Red > 230 && probe.Green < 25) &&
             await Becomes(_additionalOutputs[entrance.Id].Surface, probe => probe.Blue > 230 && probe.Red < 25), "Both screens show their own feed");
@@ -150,6 +152,11 @@ public sealed partial class MainWindow
         var code = await Task.Run(() => UnattendedSupervisor.Run(program, pauses.Add));
         Check(code == 0 && pauses is [{ TotalSeconds: 3 }], "A program that failed is started again, one that was closed is not", pauses.Count);
 
+        _dirty = false;
+        await OpenNewSet(demo: false);
+        Check(_missingOutputs.Count == 0 && !OpenOutputs().Any() && ReadOutputReadiness() is [{ State: ReadinessState.Unused }] &&
+            plan.Outputs.Count == 3, "A new set drops late screen requests without changing the saved start plan");
+
         await VerifyRemoteControl(Check, Wait, directory);
         checks["Remote control screenshot"] = "remote-control.png";
     }
@@ -157,8 +164,6 @@ public sealed partial class MainWindow
     /// <summary>A phone in the shape of a WebSocket client, only on this computer.</summary>
     private async Task VerifyRemoteControl(Action<bool, string, object?> check, Func<Func<bool>, string, int, Task> wait, string directory)
     {
-        _dirty = false;
-        await OpenNewSet(demo: false);
         _engine.SetClip(_engine.Project.Layers[0].Id, 0, new() { Name = "Aurora", Source = "Aurora", Kind = SourceKind.Generator });
         var layer = _engine.Project.Layers[0];
         OpenRemoteControl();

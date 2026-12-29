@@ -347,7 +347,12 @@ public sealed partial class MainWindow : Window
         _preview.ProgramSpoutOutput?.SetBlackout(_engine.Project.Blackout);
         _preview.ProgramVirtualCamera?.SetBlackout(_engine.Project.Blackout);
         if (kind == ChangeKind.Structure && !ReferenceEquals(_matrixProject, _engine.Project))
+        {
+            // A late display must never open the replacement set on the previous set's behalf.
+            _missingOutputs.Clear();
+            _mediaChecks.Match(_engine.Project);
             _preview.ProgramVirtualCamera?.Invalidate();
+        }
         if (kind == ChangeKind.Structure) _matrixStructureRevision++;
         if (kind is ChangeKind.Structure or ChangeKind.MatrixGroups) CancelMatrixGrouping();
         if (kind is not (ChangeKind.Transport or ChangeKind.PlaybackCompleted or ChangeKind.Preparation or ChangeKind.PlaylistStatus)) { _dirty = true; _revision++; }

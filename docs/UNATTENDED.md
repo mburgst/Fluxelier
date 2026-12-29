@@ -44,7 +44,7 @@ The application menu (**Fluxelier ▾**) has **Unattended start…**. Prepare ev
 
 At every start, a countdown leaves time to cancel. Then Fluxelier opens the set, places the outputs, starts the playback and, if you like, locks the edits and turns on the [phone remote control](REMOTE_CONTROL.md).
 
-- **Screens** are recognized by model, size and position. If Windows numbers them differently after a restart, the outputs still find theirs. The output of a screen that is not connected yet opens as soon as it is switched on.
+- **Screens** are recognized by model, size and position. If Windows numbers them differently after a restart, the outputs still find theirs. A disconnected screen appears under **Readiness → Outputs**. Its window opens when the screen returns while that set is still loaded. Opening another set cancels the pending window without changing the saved startup plan.
 - **Network drives** often appear some time after the sign-in. Fluxelier waits for the file for up to ten minutes.
 - **Broken files** do not stop a feed. It leaves the slide out, goes on with the others and tries again after 30 seconds.
 - **After a crash**, Fluxelier starts again by itself, after 3 seconds and with longer pauses if it keeps failing. Closing the window ends this.
