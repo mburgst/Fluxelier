@@ -314,6 +314,27 @@ public sealed class AutopilotTests
         Assert.Equal(1, layer.Autopilot!.Length);
     }
 
+    [Theory]
+    [InlineData(1, 2.06, true)]  // The control tick skipped the final 50 ms.
+    [InlineData(3, 2.06, false)] // The minimum has not elapsed.
+    [InlineData(1, 2.55, false)] // Do not catch up late.
+    [InlineData(1, 4.06, false)] // Nor after missing an entire pass.
+    public void ClipEndRecognizesOnlyAFreshEligibleBoundary(double minimum, double now, bool changes)
+    {
+        var show = new Show();
+        show.Engine.SetClip(show.Layer.Id, 0, Clip("Loop", SourceKind.Video));
+        show.Engine.SetClip(show.Layer.Id, 1, Clip("Next"));
+        show.Engine.SetAutopilot(new(new(AutopilotOrder.Forward, AutopilotClock.ClipEnd, minimum)));
+        Launch(show, 0);
+        show.Engine.SetAutopilotRunning(true);
+        show.PassTime = _ => new(2 - show.Time.Seconds % 2, 2) { Index = (long)(show.Time.Seconds / 2) };
+        show.Tick();
+        show.To(3.8); // 1.90 seconds at 120 BPM.
+        Assert.Equal(0, show.Layer.ActiveSlot);
+        show.To(now * 2);
+        Assert.Equal(changes ? 1 : 0, show.Layer.ActiveSlot);
+    }
+
     [Fact]
     public void LoopsChangeAtTheirEndIncludingTheFade()
     {

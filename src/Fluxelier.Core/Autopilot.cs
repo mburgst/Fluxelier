@@ -237,6 +237,7 @@ public sealed partial class MixerEngine
         var (beat, seconds) = Transport.ReadTime();
         run.Revision = RevisionOf(run);
         run.LaunchBeat = null;
+        run.LastEndPass = null;
         if (!resume)
         {
             run.FirstPass = null;
@@ -298,7 +299,7 @@ public sealed partial class MixerEngine
         run.Remaining = run.LaunchBeat - beat ?? run.Plan.Clock switch
         {
             AutopilotClock.Beats => run.Due - beat,
-            AutopilotClock.ClipEnd when run.Layer is { } layer => UntilClipEnd(layer, run.Due - seconds, ended, passTime),
+            AutopilotClock.ClipEnd when run.Layer is { } layer => UntilClipEnd(run, layer, run.Due - seconds, ended, passTime),
             AutopilotClock.Passes when run.Layer is { } layer => UntilPasses(run, layer, seconds, ended, passTime),
             _ => run.Due - seconds
         };
@@ -362,7 +363,7 @@ public sealed partial class MixerEngine
         return Math.Max(.001, pass.Remaining + (count - run.Pass) * pass.Length);
     }
 
-    private static double? UntilClipEnd(LayerState layer, double shortest, Func<Guid, bool> ended, Func<LayerState, ClipPassTime?> passTime)
+    private static double? UntilClipEnd(AutopilotRun run, LayerState layer, double shortest, Func<Guid, bool> ended, Func<LayerState, ClipPassTime?> passTime)
     {
         // A one-shot has cleared the layer at its end.
         if (layer.ActiveClip is not { } clip) return 0;
@@ -370,6 +371,15 @@ public sealed partial class MixerEngine
         var once = clip.Playback.Mode != ClipPlayMode.Loop;
         if (once && ended(layer.Id)) return 0;
         if (passTime(layer) is not { Length: > 0 } pass) return shortest > -UnknownClipEndSeconds ? null : 0;
+        // A busy control tick can miss the last frame of a loop. Accept one freshly
+        // observed wrap only. Never catch up older passes or shorten the minimum.
+        var age = Math.Max(0, pass.Length - pass.Remaining);
+        var justWrapped = !once && run.LastEndPass is { } previous && pass.Index == previous + 1 &&
+            run.Source == clip.Source && run.Range?.HasSameDecodeRange(clip.Playback) == true;
+        run.LastEndPass = pass.Index;
+        run.Source = clip.Source;
+        run.Range = clip.Playback;
+        if (justWrapped && age <= .25 && shortest + age <= .001) return 0;
         // A fade is over when the clip ends. Without one the change happens on the last frame instead of the first one of the next pass.
         var lead = Math.Max(layer.TransitionSeconds, .05);
         var passes = once ? 0 : Math.Max(0, Math.Ceiling((shortest - .1 - pass.Remaining) / pass.Length));
@@ -484,6 +494,7 @@ public sealed partial class MixerEngine
         public bool InBeats { get; set; }
         public long? FirstPass { get; set; }
         public long LastPass { get; set; }
+        public long? LastEndPass { get; set; }
         public int Pass { get; set; }
         public ClipPlayback? Range { get; set; }
         public string? Source { get; set; }

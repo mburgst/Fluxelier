@@ -30,11 +30,11 @@ The autopilot is a live control. It is not saved with the set, it is not an undo
 
 Changes after beats fall on multiples of the chosen number, counted from **Sync 1**. All layers with 16 beats therefore change together, at the beginning of a phrase. The transition of the layer applies as usual.
 
-Changes at the end of a clip need a video or GIF with a known length. They start early enough for the transition to finish with the clip. Sources without an end, such as generators and images, change after the shortest time.
+Changes at the end of a clip need a video or GIF with a known length. They start early enough for the transition to finish with the clip. If a busy control tick misses the last frame, the first tick within 250 ms of a single observed loop boundary can still trigger the change once the minimum has elapsed. Earlier missed passes are skipped. Sources without an end, such as generators and images, change after the shortest time.
 
 ## Change after a number of passes
 
-Choose **Passes** and enter a whole number from 1 to 64. Use this plan on individual layers or as the default for the set. Whole columns can change by beats or seconds only. A loop with a count of 2 plays its current pass and one more before advancing. The row shows progress such as **PASS 1/2**.
+Choose **After N passes** and enter a whole number from 1 to 64. Use this plan on individual layers or as the default for the set. Whole columns can change by beats or seconds only. A loop with a count of 2 plays its current pass and one more before advancing. The row shows progress such as **PASS 1/2**.
 
 A pass follows the playback range and direction. In ping-pong each direction counts once. The current pass counts even when you turn the autopilot on halfway through it. A one-shot still plays once. For stills and sources with no usable timing the fallback is ten seconds. The plan is saved, the running count is temporary. Decoder readiness can delay a change. Rehearse short loops from the same storage you will use live.
 

@@ -42,11 +42,15 @@ public sealed partial class MainWindow
         try
         {
             var tab = (Control)((TabItem)_inspector.SelectedItem!).Content!;
-            ScrollViewer? ReadyScroll() => tab.GetVisualDescendants().OfType<ScrollViewer>().SingleOrDefault(view =>
-                view.Classes.Contains("inspectorScroll") && view.GetVisualDescendants().OfType<ScrollContentPresenter>()
-                    .Any(presenter => presenter.Bounds.Height > 0));
+            // The starter view can already have a presenter at the old window size.
+            // Wait for both the native resize and the selected tab's layout.
+            ScrollViewer? ReadyScroll() => Bounds is { Width: 1100, Height: 720 } && tab.IsEffectivelyVisible
+                ? tab.GetVisualDescendants().OfType<ScrollViewer>().SingleOrDefault(view =>
+                    view.Classes.Contains("inspectorScroll") && view.GetVisualDescendants().OfType<ScrollContentPresenter>()
+                        .Any(presenter => presenter.TemplatedParent == view && presenter.Bounds.Height > 0))
+                : null;
             for (var attempt = 0; attempt < 100 && ReadyScroll() is null; ++attempt) await Task.Delay(20);
-            var scroll = ReadyScroll() ?? throw new IOException("Compact Set inspector did not finish its first layout.");
+            var scroll = ReadyScroll() ?? throw new IOException($"Compact Set inspector did not finish layout at 1100 × 720 (actual {Bounds.Size}).");
             var viewport = InspectorViewport(scroll);
             // Text fields have scroll bars of their own.
             var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(item => item.Name == "PART_VerticalScrollBar" && item.TemplatedParent == scroll);
