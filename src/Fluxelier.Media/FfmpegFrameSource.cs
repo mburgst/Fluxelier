@@ -15,6 +15,8 @@ public sealed class FfmpegFrameSource : IDisposable
     private bool _disposed;
     private volatile bool _paused, _ended, _holdLoopBoundary, _atLoopBoundary, _backwards;
     private long _passFrames, _completedLoopPasses, _preparedPasses;
+    private long _publishedPass, _inheritedPasses;
+    private double _initialOffset;
     private MediaTimeline? _mediaTimeline;
     private sealed record BeatRun(BeatLoopClock Clock, long FirstPass);
     // One FFmpeg run: a forward range, one chunk of a reverse range, or the whole file in FFmpeg's own loop.
@@ -51,6 +53,9 @@ public sealed class FfmpegFrameSource : IDisposable
     internal long CurrentBeatPass => Volatile.Read(ref _beatRun) is { } run
         ? (long)Math.Floor(run.Clock.Read().Passes) : 0;
     internal long LoopPass => Playback.LoopBeats is null ? Interlocked.Read(ref _completedLoopPasses) : CurrentBeatPass;
+    // The overlap head starts a new decoder but belongs to the same running clip.
+    internal void ContinuePassesFrom(FfmpegFrameSource previous) =>
+        _inheritedPasses = previous._inheritedPasses + Volatile.Read(ref previous._publishedPass) + 1;
     internal long PreparedPasses => Interlocked.Read(ref _preparedPasses);
     internal BeatLoopClock? ActiveBeatClock => Volatile.Read(ref _beatRun)?.Clock;
     private readonly DecodeSettings _settings;
@@ -103,14 +108,21 @@ public sealed class FfmpegFrameSource : IDisposable
         {
             if (Volatile.Read(ref _beatRun) is not { } run) return null;
             var (passes, rate) = run.Clock.Read();
-            return new((Math.Floor(passes) + 1 - passes) / rate, 1 / rate);
+            return new ClipPassTime((Math.Floor(passes) + 1 - passes) / rate, 1 / rate) { Index = (long)Math.Floor(passes) };
         }
         if ((playback.OutSeconds ?? FileSeconds()) is not { } end || end <= playback.InSeconds) return null;
+        var index = _inheritedPasses + Volatile.Read(ref _publishedPass);
         var position = SourceSeconds;
         // FFmpeg repeats a whole file in one run, which only counts the total time.
-        if (double.IsNaN(position)) position = MediaPositionSeconds % end;
+        if (double.IsNaN(position))
+        {
+            var elapsed = MediaPositionSeconds + _initialOffset;
+            position = elapsed % end;
+            index = (long)Math.Floor(elapsed / end);
+        }
         var speed = Volatile.Read(ref _speed);
-        return new(Math.Max(0, _backwards ? position - playback.InSeconds : end - position) / speed, (end - playback.InSeconds) / speed, _backwards);
+        return new ClipPassTime(Math.Max(0, _backwards ? position - playback.InSeconds : end - position) / speed,
+            (end - playback.InSeconds) / speed, _backwards) { Index = index };
     }
 
     private double? FileSeconds()
@@ -211,6 +223,9 @@ public sealed class FfmpegFrameSource : IDisposable
         _runStop = cancellation; var playback = Playback;
         _ended = false; _atLoopBoundary=false; Error = null;
         var initialOffset = Math.Max(0, (cueSeconds ?? playback.InSeconds) - playback.InSeconds);
+        _initialOffset = initialOffset;
+        _inheritedPasses = 0;
+        Volatile.Write(ref _publishedPass, 0);
         Volatile.Write(ref _beatRun, playback.LoopBeats is { } beats
             ? new(new(_tempoBpm, beats, _paused, initialPass: initialOffset/(playback.OutSeconds!.Value-playback.InSeconds)), 0) : null);
         Interlocked.Exchange(ref _beatPassIndex, 0);
@@ -536,6 +551,7 @@ public sealed class FfmpegFrameSource : IDisposable
                         var seconds = backwards ? Math.Max(startSeconds,stopSeconds!.Value-passFrames*frameInterval) :
                             startSeconds+(passFrames-1)*frameInterval;
                         Volatile.Write(ref _sourceSeconds,nativeLoop ? double.NaN : seconds);
+                        if (passFrames == 1) Volatile.Write(ref _publishedPass, Interlocked.Read(ref _completedLoopPasses));
                         _backwards = backwards;
                         Interlocked.Exchange(ref _passFrames,passFrames);
                         Interlocked.Exchange(ref _framesPublished,published);

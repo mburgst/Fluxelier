@@ -144,7 +144,7 @@ public sealed partial class MainWindow
             Content = name, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(0, 4, 4, 4),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
             Flyout = new MenuFlyout { Items = {
-                search, shortcuts, BuildWorkspaceMenu(), new Separator(),
+                search, shortcuts, BuildWorkspaceMenu(), _layerGroupsMenu, new Separator(),
                 Ui.MenuAction("Phone remote control…", OpenRemoteControl), Ui.MenuAction("Unattended start…", OpenUnattendedStart), new Separator(),
                 Ui.MenuAction("Show readiness…", OpenReadiness),
                 Ui.MenuAction("Show check & diagnostics…", OpenShowCheck), Ui.MenuAction("System info…", () => _ = OpenSystemInfo()) } }
@@ -263,6 +263,9 @@ public sealed partial class MainWindow
         Add("Matrix", "Add eight columns", AddClipColumns, words: "slots bank", when: _addBank.IsEnabled);
         Add("Matrix", vj ? "Add layer" : "Add feed", () => _engine.AddLayer(), words: "row", when: _addLayer.IsEnabled);
         Add("Matrix", vj ? "Remove layer" : "Remove feed", RemoveLayer, words: "row", when: _removeLayer.IsEnabled);
+        Add("Matrix", "Layer groups…", OpenLayerGroups, words: "nested submix solo mute opacity blend", when: vj);
+        Add("Matrix", "Toggle clip protection from column launches", ToggleClipColumnProtection,
+            words: "skip selected clips ignore trigger", when: vj && edit && clip is not null);
         Add("Matrix", "Color groups…", () => _ = OpenMatrixGroups(), words: "name columns areas", when: edit);
         Add("Matrix", "Draw a group over tiles", () => BeginMatrixGrouping(MatrixGroupKind.Area), words: "color area", when: edit);
         Add("Matrix", "Pick clips for a group", () => BeginMatrixGrouping(MatrixGroupKind.Clips), words: "color", when: edit);

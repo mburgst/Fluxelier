@@ -1,10 +1,12 @@
 # Fluxelier – implementation plan
 
+**Development build, schema 48.** [Nested layer mixes](LAYER_GROUPS.md), individual column protection, 16 clip cue points and autopilot after 1–64 passes are implemented. The changes use the existing playback and rendering paths with no additional dependencies. Check group order on each output and rehearse the pass timing with the intended files.
+
 As of December 29, 2026 · latest local release 0.73.0. Fluxelier is a Windows mixer for VJ sets, prepared shows and multi-screen presentations.
 
 ## Status and next work
 
-- **Locating sources and pausing a performance.** The development build adds [source placements](MEDIA_LIBRARY.md#find-placements), [animated PNGs](MEDIA_LIBRARY.md#animated-png), [searchable keyboard help](CLIP_MATRIX.md#keyboard-reference) and [group pause](TRANSPORT.md#pause-clips-together). Schema 47 stays in use. Rehearse short transparent loops on the intended storage and check the pause workflow with the actual controller and lighting cues.
+- **Locating sources and pausing a performance.** The development build adds [source placements](MEDIA_LIBRARY.md#find-placements), [animated PNGs](MEDIA_LIBRARY.md#animated-png), [searchable keyboard help](CLIP_MATRIX.md#keyboard-reference) and [group pause](TRANSPORT.md#pause-clips-together). These workflows first shipped in the schema 47 development tree. Rehearse short transparent loops on the intended storage and check the pause workflow with the actual controller and lighting cues.
 
 - **Workspaces and show readiness.** The development build stores two [layouts](SHOW_PREPARATION.md#workspaces) per computer. Recalling a layout leaves the live mix, edit lock and booth dimming unchanged. The [readiness overview](SHOW_PREPARATION.md#show-readiness) summarizes the latest media check, local outputs and render nodes. The same window offers a separate cue test and live diagnostics. Media scans and cue tests remain explicit. On the show computer, check the intended picture on each physical screen and verify the behavior after a display or node disconnects.
 

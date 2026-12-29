@@ -2,22 +2,36 @@ using System.Text.Json.Serialization;
 
 namespace Fluxelier.Core;
 
-/// <summary>Up to eight places in the source of a clip that a pad, a key or a click jumps to.</summary>
+/// <summary>Up to sixteen places in the source of a clip that a pad, a key or a click jumps to.</summary>
 public sealed record ClipCuePoints(double? One = null, double? Two = null, double? Three = null, double? Four = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Five = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Six = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Seven = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Eight = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Eight = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Nine = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Ten = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Eleven = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Twelve = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Thirteen = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Fourteen = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Fifteen = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Sixteen = null)
 {
-    public const int Count = 8;
+    public const int Count = 16;
 
     public double? At(int index) => index switch
-    { 0 => One, 1 => Two, 2 => Three, 3 => Four, 4 => Five, 5 => Six, 6 => Seven, 7 => Eight, _ => null };
+    {
+        0 => One, 1 => Two, 2 => Three, 3 => Four, 4 => Five, 5 => Six, 6 => Seven, 7 => Eight,
+        8 => Nine, 9 => Ten, 10 => Eleven, 11 => Twelve, 12 => Thirteen, 13 => Fourteen, 14 => Fifteen, 15 => Sixteen,
+        _ => null
+    };
 
     public ClipCuePoints With(int index, double? seconds) => index switch
     {
         0 => this with { One = seconds }, 1 => this with { Two = seconds }, 2 => this with { Three = seconds }, 3 => this with { Four = seconds },
         4 => this with { Five = seconds }, 5 => this with { Six = seconds }, 6 => this with { Seven = seconds }, 7 => this with { Eight = seconds },
+        8 => this with { Nine = seconds }, 9 => this with { Ten = seconds }, 10 => this with { Eleven = seconds }, 11 => this with { Twelve = seconds },
+        12 => this with { Thirteen = seconds }, 13 => this with { Fourteen = seconds }, 14 => this with { Fifteen = seconds }, 15 => this with { Sixteen = seconds },
         _ => throw new ArgumentOutOfRangeException(nameof(index))
     };
 
@@ -40,7 +54,8 @@ public sealed record ClipCuePoints(double? One = null, double? Two = null, doubl
 
 public sealed partial class MixerEngine
 {
-    private bool JumpToSelectedCuePoint(int index) => Project.Mode == SetMode.Vj && SelectedClipCuePointRequested?.Invoke(index) == true;
+    private bool JumpToSelectedCuePoint(int index) => Project.Mode == SetMode.Vj && index is >= 0 and < ClipCuePoints.Count &&
+        SelectedClipCuePointRequested?.Invoke(index) == true;
 
     public bool SetClipCuePoints(Guid layerId, ClipDefinition clip, ClipCuePoints? expected, ClipCuePoints next)
     {

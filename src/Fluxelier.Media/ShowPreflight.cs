@@ -120,7 +120,7 @@ public static class ShowPreflight
         if (snapshot.Mode == SetMode.Vj)
         {
             var fileUses = snapshot.Resources.Where(r => r.Kind.IsFileBacked()).SelectMany(r => uses[r.Id])
-                .Where(use => use.Clip.Patch is not null && !use.Layer.IgnoreColumnLaunch);
+                .Where(use => use.Clip.Patch is not null && use.Layer.CanLaunchByColumn(use.Slot));
             foreach (var column in fileUses.GroupBy(use => use.Slot).OrderBy(column => column.Key))
             {
                 var required = column.Count();

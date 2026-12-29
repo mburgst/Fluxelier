@@ -97,6 +97,7 @@ public static class ProjectStorage
             throw new InvalidDataException($"Expected 1–{limits.MaxLayers} layers.");
         if (project.Layers.Any(l => l is null || l.Id == Guid.Empty) || project.Layers.Select(l => l.Id).Distinct().Count() != project.Layers.Count)
             throw new InvalidDataException("Invalid or duplicate layers.");
+        if (project.Version < 48) LeaveOutSchema48(project);
         if (project.Version < 47) LeaveOutSchema47(project);
         if (!Enum.IsDefined(project.Resolution) || project.Version < 26 && project.Resolution == MediaResolution.UltraHD2160)
             throw new InvalidDataException("Unsupported media resolution.");
@@ -238,6 +239,7 @@ public static class ProjectStorage
         if(project.Version<13 && project.Show is { } show && !show.Cues.IsDefault)
             show.Cues=System.Collections.Immutable.ImmutableArray.CreateRange(show.Cues.Select(c=>c is null ? c! : c with { Follow=null }));
         ShowState.Validate(project);
+        project.ValidateLayerGroups();
         if (project.Version < 24)
         {
             project.Show.A = project.Show.A with { Effects = [], EffectsEnabled = true };
@@ -260,6 +262,9 @@ public static class ProjectStorage
                 { Profiles = [.. project.Outputs.Profiles.Select(p => p with { Slices = [.. p.Slices.Select(s => s with { Mesh = null })] })] };
         foreach (var binding in project.MidiBindings)
         {
+            if (binding.Target.Action == ControlAction.SelectedClipCuePoint &&
+                binding.Target is not { LayerId: null, EffectId: null, MacroId: null, Slot: >= 0 and < ClipCuePoints.Count })
+                throw new InvalidDataException("Invalid clip cue point mapping.");
             if(binding.Target.MacroId is not null && binding.Target.Action!=ControlAction.MacroValue ||
                 binding.Target.Action==ControlAction.MacroValue && !project.Performance.Macros.Any(m=>m.Id==binding.Target.MacroId))throw new InvalidDataException("Invalid macro MIDI target.");
             if (binding.Target.ParameterKey is { } key && (binding.Target.Action != ControlAction.EffectParameter ||
@@ -317,6 +322,25 @@ public static class ProjectStorage
     }
 
     /// <summary>Settings that older files cannot know. Stray values there must not change how an old set looks.</summary>
+    private static void LeaveOutSchema48(MixerProject project)
+    {
+        project.LayerGroups = [];
+        project.MidiBindings?.RemoveAll(binding => binding?.Target is { Action: ControlAction.SelectedClipCuePoint, Slot: >= 8 });
+        if (project.Autopilot?.Plan?.Clock == AutopilotClock.Passes) project.Autopilot = AutopilotSettings.Default;
+        foreach (var layer in project.Layers)
+        {
+            layer.LayerGroupId = null;
+            if (layer.Autopilot?.Clock == AutopilotClock.Passes) layer.Autopilot = null;
+            foreach (var clip in layer.Clips?.OfType<ClipDefinition>() ?? [])
+            {
+                clip.IgnoreColumnLaunch = false;
+                if (clip.CuePoints is { } p)
+                    clip.CuePoints = new ClipCuePoints(p.One, p.Two, p.Three, p.Four, p.Five, p.Six, p.Seven, p.Eight)
+                        is { IsEmpty: false } first ? first : null;
+            }
+        }
+    }
+
     private static void LeaveOutSchema47(MixerProject project)
     {
         static TransitionStyle Known(TransitionStyle style) => style > TransitionStyle.Random ? TransitionStyle.Dissolve : style;

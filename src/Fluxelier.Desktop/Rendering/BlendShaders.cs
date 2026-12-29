@@ -37,19 +37,7 @@ internal static class BlendShaders
             return range>0.0 ? (c-n)*s/range : vec3(0.0);
         }
         vec3 blend(vec3 b, vec3 s) {
-        """ + "\n" + Body(mode) + "\n" + (preserveAlpha ? """
-        }
-        void main() {
-            vec4 source=texture(uTexture,vUv)*uOpacity;
-            vec4 backdrop=texture(uBackdrop,vUv);
-            vec3 s=source.a>0.0 ? clamp(source.rgb/source.a,0.0,1.0) : vec3(0.0);
-            vec3 b=backdrop.a>0.0 ? clamp(backdrop.rgb/backdrop.a,0.0,1.0) : vec3(0.0);
-            float alpha=source.a+backdrop.a*(1.0-source.a);
-            vec3 color=source.rgb*(1.0-backdrop.a)+backdrop.rgb*(1.0-source.a)
-                +source.a*backdrop.a*blend(b,s);
-            outputColor=vec4(clamp(color,0.0,alpha),alpha);
-        }
-        """ : """
+        """ + "\n" + Body(mode) + "\n" + """
         }
         """ + "\n" + (treated is { } style ? $$"""
         uniform vec3 iResolution;
@@ -66,7 +54,18 @@ internal static class BlendShaders
             bool inside=all(greaterThanEqual(point,vec2(0.0))) && all(lessThan(point,vec2(1.0)));
             return inside ? texture(uTexture,point) : vec4(0.0);
         }
-        """ : "vec4 readSource() { return texture(uTexture,vUv); }") + "\n" + """
+        """ : "vec4 readSource() { return texture(uTexture,vUv); }") + "\n" + (preserveAlpha ? """
+        void main() {
+            vec4 source=readSource()*uOpacity;
+            vec4 backdrop=texture(uBackdrop,vUv);
+            vec3 s=source.a>0.0 ? clamp(source.rgb/source.a,0.0,1.0) : vec3(0.0);
+            vec3 b=backdrop.a>0.0 ? clamp(backdrop.rgb/backdrop.a,0.0,1.0) : vec3(0.0);
+            float alpha=source.a+backdrop.a*(1.0-source.a);
+            vec3 color=source.rgb*(1.0-backdrop.a)+backdrop.rgb*(1.0-source.a)
+                +source.a*backdrop.a*blend(b,s);
+            outputColor=vec4(clamp(color,0.0,alpha),alpha);
+        }
+        """ : """
         void main() {
             vec4 source=readSource();
             vec3 backdrop=texture(uBackdrop,vUv).rgb;

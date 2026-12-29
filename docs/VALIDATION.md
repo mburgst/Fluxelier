@@ -1,5 +1,15 @@
 # Test status of December 29, 2026
 
+## Layer groups, clip protection, cue pads and counted passes
+
+Schema 48 follows the [last schema 47 run](https://github.com/mburgst/Fluxelier/actions/runs/52541581248). See the [Windows build history](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml) for the full results by commit.
+
+- Core and media tests cover migration, invalid group trees, edit lock, live values across undo, column queues, cue point 16, pass boundaries, reverse, beat timing and crossfaded loop heads.
+- The **layer-groups** smoke test mixes synthetic red, green and blue layers. It checks nested opacity, mute and solo, A/B routing, window controls and target release.
+- **live-cues** checks the compact inspector and time editor. **column-protection** exercises the inspector and mixed selection on a paused decoder. **autopilot-passes** checks progress and advancement on a generated movie.
+
+These tests exercise local playback and software rendering on CI. Check actual show media, controller mappings, output order and GPU memory on the intended hardware before performing.
+
 ## Pause clips, find placements, keyboard reference and animated PNG
 
 The local Windows Release build with the pinned SDK completed without warnings or errors. Focused .NET runs passed 170 tests for playback, media, metadata, packaging and autopilot, followed by all eight group pause tests after adding the Follow case. Those eight include seven cases from the first run.

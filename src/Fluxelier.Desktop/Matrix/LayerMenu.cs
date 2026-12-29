@@ -34,6 +34,7 @@ public sealed partial class MainWindow
         else
         {
             Add("Transition & autopilot…", () => ShowInspector(SetTab));
+            Add("Layer groups…", OpenLayerGroups);
             menu.Items.Add(new Separator());
             var show = _engine.Project.Show;
             var group = new MenuItem { Header = "A/B group" };

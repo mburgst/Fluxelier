@@ -19,6 +19,12 @@ public static class LaunchGrid
 }
 public sealed record QueuedLaunch(Guid LayerId,Guid ClipId,double Beat,bool FromColumn=false);
 
+public static class ColumnLaunch
+{
+    public static bool CanLaunchByColumn(this LayerState layer, int slot) =>
+        !layer.IgnoreColumnLaunch && layer.Clips.ElementAtOrDefault(slot) is { IgnoreColumnLaunch: false };
+}
+
 public sealed partial class MixerEngine
 {
     private readonly Dictionary<Guid,QueuedLaunch> _queued = [];
@@ -125,9 +131,11 @@ public sealed partial class MixerEngine
     public void LaunchColumn(int slot)
     {
         if (Project.Mode == SetMode.Presentation || slot < 0 || slot >= SlotCount) return;
-        var clips = Project.Layers.Where(l => !l.IgnoreColumnLaunch && l.Clips.ElementAtOrDefault(slot) is not null).Select(l => (Layer:l,Clip:l.Clips[slot]!)).ToArray();
+        var clips = Project.Layers.Where(layer => layer.CanLaunchByColumn(slot)).Select(layer => (Layer: layer, Clip: layer.Clips[slot]!)).ToArray();
         if (clips.Length == 0) return;
-        foreach(var layer in Project.Layers.Where(l => !l.IgnoreColumnLaunch)) _queued.Remove(layer.Id);
+        // Empty cells cancel the previous request as before. Protected cells leave the row and its queue alone.
+        foreach (var layer in Project.Layers)
+            if (!layer.IgnoreColumnLaunch && layer.Clips.ElementAtOrDefault(slot) is null) _queued.Remove(layer.Id);
         RequestLaunches(clips,fromColumn:true);
     }
     private void RequestLaunches(IEnumerable<(LayerState Layer,ClipDefinition Clip)> clips,bool fromColumn=false,bool immediate=false)
@@ -159,6 +167,7 @@ public sealed partial class MixerEngine
             _queued.Remove(pending.LayerId); removed = true;
             if (Find(pending.LayerId) is not { } layer) continue;
             var slot = layer.Clips.FindIndex(c => c?.Id == pending.ClipId); if (slot < 0) continue;
+            if (pending.FromColumn && !layer.CanLaunchByColumn(slot)) continue;
             StartLayer(layer,layer.Clips[slot]!,instant); launched = true;
             if (pending.FromColumn) MarkColumn(slot);
         }

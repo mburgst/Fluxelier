@@ -1,0 +1,22 @@
+# Layer groups
+
+Use a group to mix several VJ layers into one transparent picture before fading or blending that picture over the stage. For example, put the title and its shadow in a group called Titles. Move one fader to fade both without changing the balance between them.
+
+![A Titles group inside Stage with independent opacity, mute and solo](images/layer-groups.webp)
+
+## Build a stack
+
+1. Select the layer in the matrix. Press **Ctrl+K** and search for **Layer groups**, or open the menu on the layer name.
+2. Enter a name and choose **Group selected layer**. **Create group** starts an empty group instead. Assign more layers with the lists on the right. **No group** returns a layer to the main stack.
+3. Choose **Edit** beside a group to put it inside another group, rename it or choose its blend mode. Use the arrow beside its name to collapse the branch. Collapsing only changes this view.
+4. Ride **Opacity**, **M** (mute) or **S** (solo) during the show. These remain available under edit lock. The matrix shows the immediate group beside each member layer.
+
+A group can contain layers and other groups. There are up to eight groups and three levels per set. Names must be unique. Dissolving a group moves its immediate members up one level. Group edits support Undo. Moving a layer between groups keeps its clips and running playback. Live mix changes are independent of structural undo.
+
+## How the picture is assembled
+
+The first member in matrix order anchors the whole group, even when that member is stopped. If layers 1 and 3 form a group, layer 2 is mixed above the combined result. Keep related layers together when you want to preserve the original stacking order. Inside a group each layer blends over the preceding members, starting on transparent black. The group's blend mode and opacity apply once to the finished picture. Muting a parent hides the whole branch. Solo includes the selected branches and individually soloed layers. An empty soloed group cannot hide the show.
+
+With the crossfader enabled, A, B and Outside each collect their own members of a group. The same group controls affect each of these separate mixes. Grouping keeps the existing A/B assignments. Master effects, master opacity and blackout still follow the mix. There is no separate effect rack on a group. Place an adjustment clip above the members it should affect inside the group.
+
+Layer groups are independent of [matrix launch groups](CLIP_MATRIX.md) and inactive in Presentation mode. The renderer reuses one additional RGBA8 backdrop per active depth per surface, up to three, without opening additional media decoders. Check memory use at the intended canvas size and with all outputs open.

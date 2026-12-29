@@ -1,0 +1,111 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Fluxelier.Core;
+
+namespace Fluxelier.Desktop;
+
+public sealed partial class MainWindow
+{
+    private async Task VerifyLayerGroups(Dictionary<string, object> checks, string directory)
+    {
+        void Check(bool success, string label)
+        {
+            if (!success) throw new IOException("Layer groups: " + label);
+            checks["Layer groups · " + label] = true;
+        }
+
+        async Task Color(int red, int green, int blue, string label)
+        {
+            var sample = await ProbeProgramPicture(_preview, .5);
+            bool Close() => Math.Abs(sample.Red - red) < 10 && Math.Abs(sample.Green - green) < 10 && Math.Abs(sample.Blue - blue) < 10;
+            for (var i = 0; i < 40 && !Close(); i++)
+            {
+                await Task.Delay(30);
+                sample = await ProbeProgramPicture(_preview, .5);
+            }
+            if (!Close()) throw new IOException($"{label} expected {red}/{green}/{blue}, got {sample}. {_preview.RenderError}");
+            Check(_preview.RenderError is null, label);
+        }
+
+        var locked = _engine.PerformanceLocked;
+        try
+        {
+            _engine.SetPerformanceLocked(false);
+            var fixture = new MixerEngine();
+            var project = fixture.Project;
+            var rows = project.Layers;
+            var colors = new[] { "red", "lime", "blue" };
+            for (var i = 0; i < colors.Length; i++)
+            {
+                rows[i].Name = new[] { "Backdrop", "Shapes", "Type" }[i];
+                fixture.SetClip(rows[i].Id, 0, await SmokeStill(directory, "Group-" + colors[i], colors[i]));
+            }
+            _engine.Load(project);
+            Select(rows[1].Id, 0, false);
+            foreach (var layer in rows.Take(3)) _engine.Execute(new(ControlAction.LaunchClip, layer.Id));
+            await AwaitGroupLayout(() => rows.Take(3).All(row => _media.FrameFor(row.Id)?.Version > 0), "the three layer group images");
+            var live = _media.FrameFor(rows[2].Id);
+            await Color(0, 0, 255, "Ungrouped top layer");
+            Commands().Single(c => c.Name == "Layer groups…").Run();
+            var window = _layerGroupsWindow ?? throw new IOException("Missing layer groups window.");
+            T Named<T>(string text) where T : Control => window.GetVisualDescendants().OfType<T>()
+                .Single(c => AutomationProperties.GetName(c) == text);
+            var name = Named<TextBox>("New group name");
+            name.Text = "Stage";
+            SmokeClick(SmokeButton(window, "Group selected layer"));
+            var parent = project.LayerGroups.Single();
+            Check(rows[1].LayerGroupId == parent.Id, "One action groups the selected layer");
+            name.Text = "Titles";
+            SmokeClick(SmokeButton(window, "Create group"));
+            var child = project.LayerGroups.Last();
+            Named<ComboBox>("Group for Type").SelectedIndex = 2;
+            Check(rows[2].LayerGroupId == child.Id, "A layer joins a group without launching it");
+            Check(_engine.NestLayerGroup(child.Id, parent.Id), "Nest inside the first group");
+            Named<ValueBar>("Stage opacity").Value = .5;
+            Named<ValueBar>("Titles opacity").Value = .5;
+            await Color(128, 64, 64, "Two isolated mixes apply opacity once per level");
+            Check(_preview.ResidentLayerGroupTargets == 2, "Backdrops are bounded by active nesting depth");
+            Check(!_engine.NestLayerGroup(parent.Id, child.Id), "Cannot create a cycle");
+            await AwaitGroupLayout(() => FitsIn(name, window) && FitsIn(SmokeButton(window, "Close"), window), "the group mixer layout");
+            await SmokeCapture(window, Path.Combine(directory, "layer-groups.png"));
+            checks["layer-groups.png"] = "layer-groups.png";
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            await AwaitGroupLayout(() => Math.Abs(window.ClientSize.Width - window.MinWidth) < 2, "the narrow group mixer");
+            Check(FitsIn(Named<ValueBar>("Stage opacity"), window) && FitsIn(SmokeButton(window, "Close"), window),
+                "Group level and Close remain available on a laptop");
+            _engine.SetPerformanceLocked(true);
+            Check(!name.IsEnabled && !Named<ComboBox>("Group for Shapes").IsEnabled, "Edit lock protects group membership");
+            SmokeClick(Named<Button>("Mute Stage"));
+            await Color(255, 0, 0, "Muting a parent hides its children");
+            SmokeClick(Named<Button>("Mute Stage"));
+            SmokeClick(Named<Button>("Solo Titles"));
+            await Color(0, 0, 64, "Solo a child with both group levels still applied");
+            SmokeClick(Named<Button>("Solo Titles"));
+            _engine.SetPerformanceLocked(false);
+            Check(_engine.DissolveLayerGroup(parent.Id), "Dissolve lifts the nested group");
+            await Color(0, 128, 128, "Dissolve preserves the child level");
+            Check(_engine.Undo() && ReferenceEquals(live, _media.FrameFor(rows[2].Id)), "Undo retains decoder identity");
+            await Color(128, 64, 64, "Undo restores the isolated stack");
+            _engine.SetLayerGroup(rows[1].Id, project.Show.A.Id);
+            _engine.SetLayerGroup(rows[2].Id, project.Show.A.Id);
+            _engine.SetLayerGroup(rows[0].Id, project.Show.A.Id);
+            _engine.SetCrossfadeEnabled(true);
+            _engine.Execute(new(ControlAction.Crossfade), 0);
+            await Color(128, 64, 64, "Nested groups also work on bus A");
+            _engine.Execute(new(ControlAction.Blackout));
+            await Color(0, 0, 0, "Blackout stays final");
+            _engine.Execute(new(ControlAction.Blackout));
+            _engine.Load(new MixerEngine().Project);
+            await AwaitGroupLayout(() => _layerGroupsWindow is null && _preview.ResidentLayerGroupTargets == 0,
+                "closing a previous set's group controls and releasing its targets");
+            Check(_preview.ResidentLayerGroupTargets == 0, "Unused group buffers are released");
+        }
+        finally
+        {
+            _layerGroupsWindow?.Close();
+            _engine.SetPerformanceLocked(locked);
+        }
+    }
+}

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
@@ -58,6 +59,26 @@ public sealed partial class MainWindow
         ColumnProtection.IsChecked=true; Check(layer.IgnoreColumnLaunch,"Inspector checkbox enables column protection");
         _engine.LaunchColumn(1); Check(ReferenceEquals(live,layer.ActiveClip) && layer.PlaybackRevision==revision,"Protected column launch keeps the live source and decoder");
         ColumnProtection.IsChecked=false;
+        Select(layer.Id, 1, false);
+        _clipColumnProtection.IsChecked = true;
+        await Wait(() => clip.IgnoreColumnLaunch && !_columnButtons[1].IsEnabled);
+        _engine.LaunchColumn(1);
+        Check(_columnButtons[0].IsEnabled && !live.IgnoreColumnLaunch && layer.PlaybackRevision == revision &&
+            ReferenceEquals(_media.FrameFor(layer.Id), frame), "Clip protection skips only its own column tile and keeps the paused decoder");
+        SelectModified(layer.Id, 0, KeyModifiers.None);
+        SelectModified(layer.Id, 1, KeyModifiers.Control);
+        var choices = new MenuFlyout();
+        AddStartOptions(choices, layer, clip);
+        var protect = choices.Items.OfType<MenuItem>().Single(item => item.Header as string == "Skip selected clips in columns · 1/2");
+        var before = _engine.UndoCount;
+        protect.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(live.IgnoreColumnLaunch && clip.IgnoreColumnLaunch && _engine.UndoCount == before + 1,
+            "The tile menu protects a mixed selection in one edit");
+        _engine.Undo();
+        Check(!live.IgnoreColumnLaunch && clip.IgnoreColumnLaunch, "Undo restores each tile's previous column setting");
+        Select(layer.Id, 1, false);
+        _clipColumnProtection.IsChecked = false;
+        await Wait(() => !clip.IgnoreColumnLaunch && _columnButtons[1].IsEnabled);
         OpenShowCheck(); var diagnostics=_showCheck!; await diagnostics.Work; Check(diagnostics.Report is { Errors:0 },"Show check inspects valid local media without errors");
         Check(_media.Diagnostics().Single().FirstFrameMilliseconds is >=0 && _preview.CpuTimings.Read().Count>0,"Real decoder first-frame and render callback timings are available");
         await Capture(diagnostics,"show-diagnostics.png"); diagnostics.Width=620; diagnostics.Height=500; await Task.Delay(80);

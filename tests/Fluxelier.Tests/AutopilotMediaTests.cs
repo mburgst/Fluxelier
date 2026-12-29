@@ -45,9 +45,17 @@ public sealed class AutopilotMediaTests
         }
     }
 
-    private static MixerEngine Engine(MediaPool pool, AutopilotPlan plan)
+    private sealed class TestBeatClock : TimeProvider
     {
-        var engine = new MixerEngine();
+        private long _ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _ticks;
+        public void AdvanceBar() => _ticks += TimeSpan.FromSeconds(2).Ticks;
+    }
+
+    private static MixerEngine Engine(MediaPool pool, AutopilotPlan plan, TimeProvider? clock = null)
+    {
+        var engine = new MixerEngine(timeProvider: clock);
         engine.Changed += _ => pool.Synchronize(engine.Project);
         Assert.True(engine.SetAutopilot(new(plan)));
         return engine;
@@ -58,7 +66,10 @@ public sealed class AutopilotMediaTests
     {
         using var movie = await Movie.Create();
         await using var pool = new MediaPool();
-        var engine = Engine(pool, new(AutopilotOrder.Forward, AutopilotClock.Beats, 4));
+        // The real decoders can prepare at different speeds. Advance the test beat
+        // only after observing all three frames for this exact round.
+        var clock = new TestBeatClock();
+        var engine = Engine(pool, new(AutopilotOrder.Forward, AutopilotClock.Beats, 4), clock);
         var layers = engine.Project.Layers.Take(3).ToArray();
         foreach (var layer in layers)
         {
@@ -66,6 +77,8 @@ public sealed class AutopilotMediaTests
             engine.SetClip(layer.Id, 1, movie.Clip("Blue", new(1.1, 1.9)));
         }
         Assert.True(engine.SetAutopilotRunning(true));
+        await Run(engine, pool, () => layers.All(layer => pool.PreparedFrame(layer.Id)?.Version > 0));
+        clock.AdvanceBar();
         await Run(engine, pool, () => layers.All(layer => pool.FrameFor(layer.Id)?.Version > 0));
         for (var round = 0; round < 3; round++)
         {
@@ -73,6 +86,8 @@ public sealed class AutopilotMediaTests
             Assert.All(layers, layer => Assert.Equal(slot, layer.ActiveSlot));
             await Run(engine, pool, () => layers.All(layer => pool.PreparedFrame(layer.Id)?.Version > 0));
             var prepared = layers.Select(layer => pool.PreparedFrame(layer.Id)).ToArray();
+            Assert.All(layers, layer => Assert.Equal(slot, layer.ActiveSlot));
+            clock.AdvanceBar();
             await Run(engine, pool, () => layers[0].ActiveSlot != slot);
             // The same decoder goes on, so there is no black frame and no second start.
             Assert.Equal(prepared, layers.Select(layer => pool.FrameFor(layer.Id)));
@@ -80,6 +95,45 @@ public sealed class AutopilotMediaTests
         }
         Assert.True(engine.SetAutopilotRunning(false));
         await Run(engine, pool, () => layers.All(layer => pool.PreparedFrame(layer.Id) is null));
+    }
+
+    [Fact]
+    public async Task PassesCountWholeFilesReverseAndBeatRanges()
+    {
+        using var movie = await Movie.Create();
+        await using var pool = new MediaPool();
+        var engine = Engine(pool, new(AutopilotOrder.Forward, AutopilotClock.Passes, 2));
+        var layer = engine.Project.Layers[0];
+        engine.SetClip(layer.Id, 0, movie.Clip("Whole", new(Speed: 2)));
+        engine.SetClip(layer.Id, 1, movie.Clip("Reverse", new(.2, 1, Direction: ClipDirection.Reverse)));
+        engine.SetClip(layer.Id, 2, movie.Clip("Beat", new(0, .9, LoopBeats: 2)));
+        engine.Execute(new(ControlAction.LaunchClip, layer.Id));
+        Assert.True(engine.SetAutopilotRunning(true));
+        foreach (var slot in new[] { 0, 1, 2 })
+        {
+            await Run(engine, pool, () => engine.ReadAutopilot(layer.Id).Pass == 1);
+            Assert.Equal(slot, layer.ActiveSlot);
+            await Run(engine, pool, () => engine.ReadAutopilot(layer.Id).Pass == 2);
+            Assert.Equal(slot, layer.ActiveSlot);
+            var prepared = pool.PreparedFrame(layer.Id);
+            await Run(engine, pool, () => layer.ActiveSlot != slot);
+            Assert.Equal((slot + 1) % 3, layer.ActiveSlot);
+            Assert.NotNull(prepared);
+            Assert.Same(prepared, pool.FrameFor(layer.Id));
+        }
+    }
+
+    [Fact]
+    public async Task PassIndexSurvivesTransferOfACrossfadedHead()
+    {
+        using var movie = await Movie.Create();
+        await using var pool = new MediaPool();
+        var engine = Engine(pool, new(AutopilotOrder.Forward, AutopilotClock.Passes, 2));
+        var layer = engine.Project.Layers[0];
+        engine.SetClip(layer.Id, 0, movie.Clip("Crossfade", new(0, 1.5, LoopFadeSeconds: .3)));
+        engine.Execute(new(ControlAction.LaunchClip, layer.Id));
+        await Run(engine, pool, () => pool.LoopCount(layer.Id) >= 2);
+        Assert.Equal(2, pool.PassTime(layer)!.Value.Index);
     }
 
     [Fact]

@@ -32,6 +32,7 @@ public sealed partial class MainWindow
         var tools = new (Action Open, Func<Window?> Window, string[] Actions)[]
         {
             (OpenShow, () => _showWindow, ["Prepare", "Go", "Rehearse…"]),
+            (OpenLayerGroups, () => _layerGroupsWindow, ["Create group", "Group selected layer", "Close"]),
             (OpenOutputMapping, () => _outputEditor, ["Reload / discard draft", "Apply outputs"]),
             (() => OpenPerformance(), () => _performanceWindow, ["Close"])
         };
@@ -42,9 +43,11 @@ public sealed partial class MainWindow
             try
             {
                 ToolWindowPlacement.ConstrainInitialSize(window, area, 1.25);
-                await Task.Delay(100);
-                Check(window.Owner == this && window.Bounds.Height <= 632 && window.Bounds.Width <= 1264,
-                    window.Title + " fits a small, scaled working area");
+                // The native resize and the first layout can arrive on separate dispatcher passes.
+                bool FitsArea() => window.Bounds.Height is > 0 and <= 632 && window.Bounds.Width is > 0 and <= 1264;
+                for (var attempt = 0; attempt < 100 && !FitsArea(); ++attempt) await Task.Delay(20);
+                if (!FitsArea()) throw new IOException($"{window.Title} has bounds {window.Bounds}, client {window.ClientSize}, target {window.Width} × {window.Height} at {window.DesktopScaling}×.");
+                Check(window.Owner == this && FitsArea(), window.Title + " fits a small, scaled working area");
                 var buttons = window.GetVisualDescendants().OfType<Button>().ToArray();
                 Check(tool.Actions.All(label => buttons.Any(button => Equals(button.Content,label) && FitsIn(button,window))),
                     window.Title + " keeps primary actions visible at the reduced height");

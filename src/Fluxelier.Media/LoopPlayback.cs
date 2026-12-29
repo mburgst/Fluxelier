@@ -86,6 +86,7 @@ public sealed partial class MediaPool
         // Transfer the held frame and decoder without restarting the layer.
         var entry = loop.Entry;
         var id = entry.Layer.Id;
+        if (entry.Source.Playback.LoopBeats is null) loop.Head.ContinuePassesFrom(entry.Source);
         loop.Head.HoldLoopBoundary(false);
         _sources[id] = entry with { Source = loop.Head };
         _loops.Remove(id);

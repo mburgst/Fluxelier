@@ -4,15 +4,21 @@ using System.Diagnostics;
 namespace Fluxelier.Core;
 
 public enum AutopilotOrder { Shuffle, Random, Forward, Backward }
-public enum AutopilotClock { Beats, Seconds, ClipEnd }
+public enum AutopilotClock { Beats, Seconds, ClipEnd, Passes }
 
-/// <summary>When clips change, and in which order. With ClipEnd the length is the shortest time in seconds.</summary>
+/// <summary>With ClipEnd the length is the shortest time in seconds. Passes counts traversals of the active range.</summary>
 public sealed record AutopilotPlan(AutopilotOrder Order = AutopilotOrder.Shuffle, AutopilotClock Clock = AutopilotClock.Beats, double Length = 16)
 {
     public const double MaximumBeats = 4096, MaximumSeconds = 24 * 60 * 60;
-    public static double MaximumFor(AutopilotClock clock) => clock == AutopilotClock.Beats ? MaximumBeats : MaximumSeconds;
+    public const int MaximumPasses = 64, PassFallbackSeconds = 10;
+    public static double MaximumFor(AutopilotClock clock) => clock switch
+    {
+        AutopilotClock.Beats => MaximumBeats,
+        AutopilotClock.Passes => MaximumPasses,
+        _ => MaximumSeconds
+    };
     internal bool IsValid => Enum.IsDefined(Order) && Enum.IsDefined(Clock) && Length >= 1 && Length <= MaximumFor(Clock) &&
-        (Clock != AutopilotClock.Beats || Length == Math.Floor(Length));
+        (Clock is not (AutopilotClock.Beats or AutopilotClock.Passes) || Length == Math.Floor(Length));
 }
 
 /// <summary>The plan of a set. Layers can follow one of their own, unless whole columns change together.</summary>
@@ -20,19 +26,26 @@ public sealed record AutopilotSettings(AutopilotPlan Plan, bool WholeColumns = f
 {
     public static AutopilotSettings Default { get; } = new(new AutopilotPlan());
     // The clips of a column end at different times.
-    internal bool IsValid => Plan is { IsValid: true } && (!WholeColumns || Plan.Clock != AutopilotClock.ClipEnd);
+    internal bool IsValid => Plan is { IsValid: true } && (!WholeColumns || Plan.Clock is AutopilotClock.Beats or AutopilotClock.Seconds);
 }
 
 /// <summary>Seconds until the running pass of a clip ends, and the length of a whole pass, both at the present speed.</summary>
 public readonly record struct ClipPassTime(double Remaining, double Length, bool Backwards = false)
 {
+    /// <summary>Zero-based pass of the running decoder, including any transferred loop heads.</summary>
+    public long Index { get; init; }
     /// <summary>Where the picture is between In and Out, from 0 to 1.</summary>
     public double Place => Length > 0 ? Math.Clamp(Backwards ? Remaining / Length : 1 - Remaining / Length, 0, 1) : 0;
 }
 
 /// <param name="Next">The clip that follows on this layer.</param>
 /// <param name="Remaining">Beats or seconds until the change. Null while it is unknown or the autopilot leaves the layer alone.</param>
-public readonly record struct AutopilotStatus(bool Active, ClipDefinition? Next, double? Remaining, bool InBeats, string? Note);
+public readonly record struct AutopilotStatus(bool Active, ClipDefinition? Next, double? Remaining, bool InBeats, string? Note)
+{
+    /// <summary>One-based pass, or zero when there is no measured pass to show.</summary>
+    public int Pass { get; init; }
+    public int TotalPasses { get; init; }
+}
 
 /// <summary>
 /// Launches clips without an operator. Whether it runs belongs to the application, never to a saved set or its history.
@@ -130,9 +143,14 @@ public sealed partial class MixerEngine
             if (run.Suspended) return new(true, null, null, false, "Stopped by hand · launch a clip to continue");
             if (run.RetryAt is not null) return new(true, null, null, false, "There is no other clip for the autopilot");
             ClipDefinition? next = null;
-            foreach (var target in run.Next) if (ReferenceEquals(target.Layer, layer)) next = target.Clip;
+            foreach (var target in run.Next) if (ReferenceEquals(target.Layer, layer) && EligibleNext(run, target)) next = target.Clip;
             if (run.Held) return new(true, next, null, false, "Waiting for a cue, a queued launch or the end of a pause");
-            return new(true, next, run.Next.IsEmpty ? null : run.Remaining is { } left ? Math.Max(0, left) : null, run.InBeats, null);
+            return new(true, next, next is null ? null : run.Remaining is { } left ? Math.Max(0, left) : null, run.InBeats, null)
+            {
+                Pass = run.Pass,
+                TotalPasses = run.Plan.Clock == AutopilotClock.Passes && run.LaunchBeat is null
+                    ? layer.ActiveClip?.Playback.Mode == ClipPlayMode.Loop ? (int)run.Plan.Length : 1 : 0
+            };
         }
         return default;
     }
@@ -147,7 +165,8 @@ public sealed partial class MixerEngine
             if (run.Held || run.Suspended || run.Next.IsEmpty) continue;
             var seconds = run.InBeats ? run.Remaining * 60 / Transport.Bpm : run.Remaining;
             if (run.LaunchBeat is not null || seconds <= AutopilotPreparationSeconds)
-                targets.AddRange(run.Next.Where(target => target.Clip.Kind != SourceKind.Patch && target.Layer.Transition is null && !KeepsPicture(target.Layer)));
+                targets.AddRange(run.Next.Where(target => EligibleNext(run, target) && target.Clip.Kind != SourceKind.Patch &&
+                    target.Layer.Transition is null && !KeepsPicture(target.Layer)));
         }
         return targets;
     }
@@ -164,6 +183,12 @@ public sealed partial class MixerEngine
         foreach (var run in _autopilot)
         {
             if (HoldAutopilot(run, groupPaused)) continue;
+            // The operator may have protected a clip after its next tile was chosen or prepared.
+            if (run.Next.Any(target => !EligibleNext(run, target)))
+            {
+                run.Next = [.. run.Next.Where(target => EligibleNext(run, target))];
+                changed = true;
+            }
             if (run.Next.IsEmpty || run.Next.Any(target => !target.IsCurrent(Project)))
             {
                 if (!ChooseNext(run)) continue;
@@ -207,15 +232,25 @@ public sealed partial class MixerEngine
         _autopilot.Add(run);
     }
 
-    private void ArmAutopilot(AutopilotRun run)
+    private void ArmAutopilot(AutopilotRun run, bool resume = false)
     {
         var (beat, seconds) = Transport.ReadTime();
         run.Revision = RevisionOf(run);
         run.LaunchBeat = null;
+        if (!resume)
+        {
+            run.FirstPass = null;
+            run.Pass = 0;
+        }
         // Changes fall on multiples of the length, so layers with the same length change together, on the bar.
         // A clip launched by hand shortly before such a point stays for the round after it.
         var length = run.Plan.Length;
-        run.Due = run.Plan.Clock == AutopilotClock.Beats ? Transport.RoundAt(beat + length / 2, length) : seconds + length;
+        run.Due = run.Plan.Clock switch
+        {
+            AutopilotClock.Beats => Transport.RoundAt(beat + length / 2, length),
+            AutopilotClock.Passes => seconds + AutopilotPlan.PassFallbackSeconds,
+            _ => seconds + length
+        };
         run.InBeats = run.Plan.Clock == AutopilotClock.Beats;
         run.Remaining = run.Plan.Clock switch { AutopilotClock.Beats => run.Due - beat, AutopilotClock.Seconds => length, _ => null };
     }
@@ -236,7 +271,7 @@ public sealed partial class MixerEngine
         if (run.Layer is { } layer) held = KeepsPicture(layer) || OperatorOwns(layer);
         else foreach (var row in Project.Layers) held |= !row.IgnoreColumnLaunch && OperatorOwns(row);
         held |= groupPaused;
-        if (run.Held && !held) ArmAutopilot(run);
+        if (run.Held && !held) ArmAutopilot(run, resume: true);
         run.Held = held;
         if (run.RetryAt is { } retry && Transport.ReadTime().Seconds >= retry)
         {
@@ -264,6 +299,7 @@ public sealed partial class MixerEngine
         {
             AutopilotClock.Beats => run.Due - beat,
             AutopilotClock.ClipEnd when run.Layer is { } layer => UntilClipEnd(layer, run.Due - seconds, ended, passTime),
+            AutopilotClock.Passes when run.Layer is { } layer => UntilPasses(run, layer, seconds, ended, passTime),
             _ => run.Due - seconds
         };
         if (run.Remaining is not <= 1e-9 || run.Next.Any(target => target.Layer.Transition is not null)) return false;
@@ -297,6 +333,35 @@ public sealed partial class MixerEngine
         return true;
     }
 
+    private static double UntilPasses(AutopilotRun run, LayerState layer, double seconds, Func<Guid, bool> ended,
+        Func<LayerState, ClipPassTime?> passTime)
+    {
+        if (layer.ActiveClip is not { } clip) return 0;
+        var once = clip.Playback.Mode != ClipPlayMode.Loop;
+        if (once && ended(layer.Id)) return 0;
+        if (!ClipPlayback.Supports(clip.Kind) || passTime(layer) is not { Length: > 0 } pass)
+        {
+            run.Pass = 0;
+            return run.Due - seconds;
+        }
+        run.Due = seconds + AutopilotPlan.PassFallbackSeconds;
+        // Arming mid-loop counts the current pass. A range edit or a decoder rewind starts a fresh count.
+        if (run.FirstPass is null || pass.Index < run.LastPass || run.Source != clip.Source ||
+            run.Range?.HasSameDecodeRange(clip.Playback) != true)
+        {
+            run.FirstPass = pass.Index;
+            run.Source = clip.Source;
+            run.Range = clip.Playback;
+        }
+        run.LastPass = pass.Index;
+        var count = once ? 1 : (int)run.Plan.Length;
+        var completed = pass.Index - run.FirstPass.Value;
+        if (completed >= count) return 0;
+        run.Pass = (int)completed + 1;
+        // The estimate only warms the next decoder. Wait for the actual boundary even if the speed changes.
+        return Math.Max(.001, pass.Remaining + (count - run.Pass) * pass.Length);
+    }
+
     private static double? UntilClipEnd(LayerState layer, double shortest, Func<Guid, bool> ended, Func<LayerState, ClipPassTime?> passTime)
     {
         // A one-shot has cleared the layer at its end.
@@ -319,8 +384,14 @@ public sealed partial class MixerEngine
     private IEnumerable<int> AutopilotColumns(AutopilotRun? run)
     {
         for (var slot = 0; slot < SlotCount; slot++)
-            if (Project.Layers.Any(layer => !layer.IgnoreColumnLaunch && IsAutopilotClip(layer.Clips.ElementAtOrDefault(slot), run))) yield return slot;
+            if (Project.Layers.Any(layer => IsColumnCandidate(layer, layer.Clips.ElementAtOrDefault(slot), run))) yield return slot;
     }
+
+    private static bool IsColumnCandidate(LayerState layer, ClipDefinition? clip, AutopilotRun? run) =>
+        !layer.IgnoreColumnLaunch && clip is { IgnoreColumnLaunch: false } && IsAutopilotClip(clip, run);
+
+    private static bool EligibleNext(AutopilotRun run, PreparedClipTarget target) => run.Layer is null
+        ? IsColumnCandidate(target.Layer, target.Clip, run) : IsAutopilotClip(target.Clip, run);
 
     // A camera opens its device only when it starts, so nothing could be ready in time.
     private static bool IsAutopilotClip(ClipDefinition? clip, AutopilotRun? run) =>
@@ -334,8 +405,8 @@ public sealed partial class MixerEngine
         {
             run.NextColumn = slot;
             run.Next = run.Layer is { } single ? [new(Project, single, single.Clips[slot]!)]
-                : [.. Project.Layers.Where(layer => !layer.IgnoreColumnLaunch && !KeepsPicture(layer) &&
-                    IsAutopilotClip(layer.Clips.ElementAtOrDefault(slot), run)).Select(layer => new PreparedClipTarget(Project, layer, layer.Clips[slot]!))];
+                : [.. Project.Layers.Where(layer => !KeepsPicture(layer) &&
+                    IsColumnCandidate(layer, layer.Clips.ElementAtOrDefault(slot), run)).Select(layer => new PreparedClipTarget(Project, layer, layer.Clips[slot]!))];
         }
         if (!run.Next.IsEmpty) return true;
         // The running clip stays. Missing media can come back, for example on a network drive.
@@ -411,6 +482,11 @@ public sealed partial class MixerEngine
         public double? LaunchBeat { get; set; }
         public double? Remaining { get; set; }
         public bool InBeats { get; set; }
+        public long? FirstPass { get; set; }
+        public long LastPass { get; set; }
+        public int Pass { get; set; }
+        public ClipPlayback? Range { get; set; }
+        public string? Source { get; set; }
         public long Revision { get; set; }
         public bool Held { get; set; }
         public bool Suspended { get; set; }

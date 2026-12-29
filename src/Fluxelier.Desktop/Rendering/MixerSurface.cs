@@ -111,6 +111,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             _renderedForMirrors = false;
             RenderError = null; LastEffectPasses = 0; _reducedEffectTargetsUsed = false; RenderedHand = null;
             _patchTargetsUsed = 0;
+            _groupTargetsUsed = 0;
             LastPatchCopies = 0;
             _lumaMeshDepthUsed = false;
             AppliedModelDepth = false;
@@ -208,6 +209,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             RetireUnused(_lutTextures, _usedLutTextures);
             RetireUnusedTitles();
             ReleasePatchTargets(_patchTargetsUsed);
+            ReleaseGroupTargets(_groupTargetsUsed);
             timeline?.Mark(BenchmarkFramePhase.GlCleanupEnd, benchmarkFence);
             var ended = Stopwatch.GetTimestamp();
             CpuTimings.Add(Stopwatch.GetElapsedTime(started, ended).TotalMilliseconds);
@@ -474,6 +476,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     {
         if (_width == width && _height == height) return;
         ReleaseTemporalHistories();
+        ReleaseGroupTargets();
         ReleasePatchTargets();
         foreach (var target in _targets) AttachColorStorage(target, width, height, "GPU framebuffer is incomplete.");
         _width = width; _height = height;
@@ -697,6 +700,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         if (_present is not null) _gl.DeleteProgram(_present.Handle);
         ReleaseReducedEffectTargets(); ReleaseShowTargets(); ReleaseMonitorTargets(); ReleaseTemporalHistories(); ReleasePersonTexture();
         ReleasePatchTargets();
+        ReleaseGroupTargets();
         ReleaseMeshes();
         RetireDepthStages(all: true);
         ReleaseProgramExportTarget();
@@ -740,6 +744,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
         _posterFbo = 0; _posterTexture = 0; Array.Clear(_showTargets); _showWidth=0; _showHeight=0;
         Array.Clear(_reducedEffectTargets); _reducedEffectWidth = 0; _reducedEffectHeight = 0; _reducedEffectTargetsUsed = false;
         Array.Clear(_patchTargets); _patchTargetsUsed = 0;
+        Array.Clear(_groupTargets); _groupDepth = _groupTargetsUsed = 0;
         _lumaMeshDepth = 0; _lumaMeshDepthUsed = false;
         FailPendingCapture("The rendering context was reset. Try capturing again.");
         FailMonitorCapture("Output context closed or reset."); _monitorFbo=_monitorTexture=0; _monitorWidth=_monitorHeight=0; _lastRenderedAt=0;

@@ -213,6 +213,108 @@ public sealed class AutopilotTests
     }
 
     [Fact]
+    public void PassCountFollowsPlaybackThroughSpeedChangesAndPause()
+    {
+        var show = new Show();
+        var layer = show.Layer;
+        var engine = show.Engine;
+        engine.SetClip(layer.Id, 0, Clip("Loop", SourceKind.Video));
+        engine.SetClip(layer.Id, 1, Clip("Next"));
+        Assert.True(engine.SetAutopilot(new(new(AutopilotOrder.Forward, AutopilotClock.Passes, 3))));
+        Launch(show, 0);
+        Assert.True(engine.SetAutopilotRunning(true));
+        var pass = new ClipPassTime(2, 8) { Index = 17 };
+        show.PassTime = _ => pass;
+        show.Tick();
+        var status = engine.ReadAutopilot(layer.Id);
+        Assert.Equal((1, 3, 18d), (status.Pass, status.TotalPasses, status.Remaining!.Value));
+        Assert.Empty(engine.AutopilotPreparations());
+        // Elapsed wall time cannot advance a stalled decoder.
+        show.To(120);
+        Assert.Equal(0, layer.ActiveSlot);
+        pass = new(1, 2) { Index = 18 };
+        show.Tick();
+        Assert.Equal(2, engine.ReadAutopilot(layer.Id).Pass);
+        Assert.Single(engine.AutopilotPreparations());
+        engine.Execute(new(ControlAction.PauseLayer, layer.Id));
+        show.To(140);
+        Assert.Contains("Waiting", engine.ReadAutopilot(layer.Id).Note);
+        Assert.Empty(engine.AutopilotPreparations());
+        engine.Execute(new(ControlAction.PauseLayer, layer.Id));
+        pass = new(4, 8) { Index = 19 };
+        show.Tick();
+        Assert.Equal(3, engine.ReadAutopilot(layer.Id).Pass);
+        Assert.Equal(0, layer.ActiveSlot);
+        // Several skipped boundaries produce just one change.
+        pass = new(7, 8) { Index = 26 };
+        show.Tick();
+        show.Tick();
+        Assert.Equal(1, layer.ActiveSlot);
+        Assert.Equal(0, engine.ReadAutopilot(layer.Id).Pass);
+        show.To(159.9);
+        Assert.Equal(1, layer.ActiveSlot);
+        show.To(160);
+        Assert.Equal(0, layer.ActiveSlot);
+    }
+
+    [Fact]
+    public void ManualStartsOneShotsAndUnknownDurationsHaveDefinedPassBehavior()
+    {
+        var show = new Show();
+        var layer = show.Layer;
+        var engine = show.Engine;
+        engine.SetClip(layer.Id, 0, Clip("Loop", SourceKind.Gif));
+        engine.SetClip(layer.Id, 1, Clip("Once", SourceKind.Video) with { Playback = new(Mode: ClipPlayMode.OnceHold) });
+        engine.SetClip(layer.Id, 2, Clip("No duration", SourceKind.Video));
+        Assert.True(engine.SetLayerAutopilot(layer.Id, new(AutopilotOrder.Forward, AutopilotClock.Passes, 2)));
+        Launch(show, 0);
+        Assert.True(engine.SetAutopilotRunning(true));
+        long index = 0;
+        show.PassTime = _ => new ClipPassTime(.5, 1) { Index = index };
+        show.Tick();
+        index++;
+        show.Tick();
+        Assert.Equal(2, engine.ReadAutopilot(layer.Id).Pass);
+        Launch(show, 0);
+        show.Tick();
+        Assert.Equal(1, engine.ReadAutopilot(layer.Id).Pass);
+        index++;
+        show.Tick();
+        Assert.Equal(0, layer.ActiveSlot);
+        index++;
+        show.Tick();
+        Assert.Equal(1, layer.ActiveSlot);
+        show.Tick();
+        Assert.Equal(1, engine.ReadAutopilot(layer.Id).TotalPasses);
+        show.Ended = _ => true;
+        show.Tick();
+        Assert.Equal(2, layer.ActiveSlot);
+        show.PassTime = _ => null;
+        show.To(2 * AutopilotPlan.PassFallbackSeconds - .1);
+        Assert.Equal(2, layer.ActiveSlot);
+        show.To(2 * AutopilotPlan.PassFallbackSeconds);
+        Assert.Equal(0, layer.ActiveSlot);
+    }
+
+    [Fact]
+    public void PassCountsAreBoundedSerializableAndIndependentOfWholeColumns()
+    {
+        var engine = new MixerEngine();
+        var layer = engine.Project.Layers[0];
+        var plan = new AutopilotPlan(AutopilotOrder.Forward, AutopilotClock.Passes, AutopilotPlan.MaximumPasses);
+        Assert.False(engine.SetAutopilot(new(plan, WholeColumns: true)));
+        Assert.True(engine.SetAutopilot(new(plan)));
+        Assert.True(engine.SetLayerAutopilot(layer.Id, plan with { Length = 1 }));
+        var copy = ProjectStorage.CreateSnapshot(engine.Project);
+        Assert.Equal(plan, copy.Autopilot.Plan);
+        Assert.Equal(1, copy.Layers[0].Autopilot!.Length);
+        Assert.True(engine.Undo());
+        Assert.Null(layer.Autopilot);
+        Assert.True(engine.Redo());
+        Assert.Equal(1, layer.Autopilot!.Length);
+    }
+
+    [Fact]
     public void LoopsChangeAtTheirEndIncludingTheFade()
     {
         var show = new Show();
@@ -442,7 +544,8 @@ public sealed class AutopilotTests
         Assert.Null(project.Layers[0].Autopilot);
 
         foreach (var plan in new AutopilotPlan[] { new(Length: 0), new(Length: 2.5), new(Length: double.NaN), new((AutopilotOrder)9), new(Clock: (AutopilotClock)9),
-                     new(Clock: AutopilotClock.Beats, Length: AutopilotPlan.MaximumBeats + 1) })
+                     new(Clock: AutopilotClock.Beats, Length: AutopilotPlan.MaximumBeats + 1),
+                     new(Clock: AutopilotClock.Passes, Length: 1.5), new(Clock: AutopilotClock.Passes, Length: AutopilotPlan.MaximumPasses + 1) })
         {
             var engine = new MixerEngine();
             Assert.False(engine.SetAutopilot(new(plan)));

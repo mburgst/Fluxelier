@@ -6,7 +6,7 @@ The global tempo is between 30 and 300 BPM, with a default of 120. A tempo chang
 
 The grid is Immediate, the next beat, every 2 beats, the next bar of four, or every 2 or 4 bars. The steps are counted from `Sync 1`, so a launch on every 4 bars lands on the beginning of a phrase. The beat clock runs permanently, independent of active clips, pause and blackout. There is no selectable time signature yet. Tempo and grid are global session values and not undo steps. The phase itself is not stored.
 
-Column buttons above the matrix launch all occupied cells of the respective absolute column. Empty cells let clips that are already running continue. The buttons scroll together with their tiles. Learned MIDI column targets address the respective absolute slot number. Completely empty columns cause no change.
+Column buttons launch the eligible clips of an absolute column. Empty cells and [protected layers or clips](SHOW_PREPARATION.md#column-launch-protection) leave playing clips alone. The buttons scroll together with their tiles. Learned MIDI column targets address the respective absolute slot number. Completely empty columns cause no change.
 
 ## Pause clips together
 
@@ -40,7 +40,7 @@ Without a MIDI clock, Fluxelier can detect tempo and beat in a sound input. Choo
 - `MixerEngine.FollowClock` runs with the 16 ms timer of the control owner. It corrects a phase error of up to 0.2 beats in small steps, so beats do not run backwards. A larger error moves the beat at once and reschedules queued launches like **Sync 1**. Only the position within the bar of four is adopted. A source that knows the beat but not the bar, such as detected music, is only compared with the nearest beat.
 
 - `Core/BeatClock.cs` measures monotonic time through an injectable `TimeProvider`. Tempo changes set a new anchor at the same phase; no wall clock time is used. Next beat/bar always means the next boundary, even for a request exactly on a boundary.
-- `Core/PerformanceTransport.cs` holds at most one `QueuedLaunch` per layer: stable layer ID, clip ID and target beat. A later clip request only replaces this layer. A column launch replaces the entire previous launch plan.
+- `Core/PerformanceTransport.cs` holds at most one `QueuedLaunch` per layer: stable layer ID, clip ID and target beat. A later clip request only replaces this layer. A column with eligible targets replaces pending launches on participating rows and clears unprotected empty rows. Protected destinations retain their previous requests.
 - Queueing changes neither ActiveSlot nor pause, the playback clock or PlaybackRevision. `ChangeKind.Transport` updates the matrix, display and MIDI LEDs but triggers no decoder synchronization and no unsaved mark. When a launch is actually executed, the existing playback path applies.
 - `AdvanceTransport()` runs exclusively on the control owner. All due launches of one pass receive the same playback timestamp and exactly one playback event. A late call launches every due clip once; there are no multiple launches to catch up. Without queued launches, no plan snapshot is created per timer tick.
 - `Desktop/Performance/TransportPanel.cs` calls the scheduler with a 16 ms DispatcherTimer and updates the small beat display. The whole matrix is not refreshed with every tick. UI and MIDI use the same core commands.

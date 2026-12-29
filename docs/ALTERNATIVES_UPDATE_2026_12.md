@@ -2,7 +2,7 @@
 
 **Ultimate VJ is a close match for a Windows operator who wants a free clip mixer. Phosphor VJ is an equally relevant comparison for venues.** It now offers a Windows preview, and its documentation covers multi-computer playback, show transfer and scheduled cues. Resolume remains a paid reference for how operators prepare and repair a show.
 
-This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree (schema 47). See [validation](VALIDATION.md) for what has actually been exercised.
+This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree (schema 48). See [validation](VALIDATION.md) for what has actually been exercised.
 
 ## What makes Fluxelier different
 
@@ -48,7 +48,7 @@ The [Windows quickstart](https://ultimatevj.com/docs/windows/quickstart/) lists 
 - **Transparent overlays.** [Animated PNGs](MEDIA_LIBRARY.md#animated-png) use the existing FFmpeg path and package validation. The file extension distinguishes them from still PNGs.
 - **Find actions and media.** The [keyboard reference](CLIP_MATRIX.md#keyboard-reference) searches learned destinations. [Find placements](MEDIA_LIBRARY.md#find-placements) follows a selected source to every matrix placement, including patch inputs. This is useful when the original is on a disconnected drive.
 
-The [mixing guide](https://ultimatevj.com/docs/windows/mixing-and-effects/) also describes protection from column launches per clip, up to 16 clip cue points, autopilot by loop count and nested groups. Fluxelier currently protects whole layers, has eight points per clip and offers beat, time and clip-end advancement. Its A/B buses and matrix groups do not provide nested compositing. Per-clip protection and loop-count plans would require decisions about saved sets and behavior when a column is already queued. Those differences remain open.
+The [mixing guide](https://ultimatevj.com/docs/windows/mixing-and-effects/) describes per-clip column protection, up to 16 cue points, loop-count advancement and nested groups. Fluxelier now covers those workflows independently. Protecting a clip cancels only a queued column start targeting it. The [16 cue points](CLIP_PLAYBACK.md) belong to each placement. [Autopilot](AUTOPILOT.md) counts directional passes on a layer. [Layer groups](LAYER_GROUPS.md) mix up to three levels separately within each A/B route. These choices describe Fluxelier behavior. The comparison uses public product documentation only.
 
 ### What we take from it as an idea
 

@@ -27,6 +27,8 @@ public sealed partial class MainWindow
     private Expander _padSettings = null!;
     private readonly ComboBox _clipStart = new() { ItemsSource = new[] { "Plays when launched", "Runs while held", "Press on, press off" }, MinHeight = 40, FontSize = 13 };
     private readonly CheckBox _clipInAutopilot = new() { Content = "Autopilot may start this clip", MinHeight = 36 };
+    private const string ClipColumnHelp = "Skip on column launches, including whole-column autopilot. Direct starts, cues and per-layer autopilot still work.";
+    private readonly CheckBox _clipColumnProtection = new() { Content = "Skip this clip in columns", MinHeight = 36 };
     private readonly ComboBox _layerTransition = new() { ItemsSource = TransitionCatalog.All.Select(style => style.Name).ToArray(), MinHeight = 40, MaxDropDownHeight = 420 };
     private readonly NumericUpDown _layerTransitionSeconds = new() { Minimum = 0, Maximum = 10, Increment = .1m, FormatString = "0.0", MinHeight = 40 };
     private readonly ComboBox _layerAutopilot = new() { ItemsSource = new[] { "Follows the plan of the set", "Has its own plan", "Left out" }, MinHeight = 40 };
@@ -91,7 +93,7 @@ public sealed partial class MainWindow
         var header = Ui.Stack(identity, InspectorButtons(_previewClip, _launchClip, _pause), _clipAppearance);
         header.Spacing = 6;
         _color.MinHeight = 40; _color.FontSize = 13;
-        ToolTip.SetTip(_clipStart, "What a click, key or pad does. Columns, cues and the autopilot always start the clip normally.");
+        ToolTip.SetTip(_clipStart, "What a click, key or pad does. Columns, cues and the autopilot ignore this trigger mode.");
         _clipStart.SelectionChanged += (_, _) =>
         {
             if (!_updating && _clipStart.SelectedIndex >= 0 && SelectedClip is { } clip) _engine.SetClipTrigger(_selectedLayer, [clip.Id], (ClipTrigger)_clipStart.SelectedIndex);
@@ -100,8 +102,15 @@ public sealed partial class MainWindow
         {
             if (!_updating && SelectedClip is { } clip) _engine.SetClipAutopilot(_selectedLayer, [clip.Id], _clipInAutopilot.IsChecked == true);
         };
+        ToolTip.SetTip(_clipColumnProtection, ClipColumnHelp);
+        AutomationProperties.SetHelpText(_clipColumnProtection, ClipColumnHelp);
+        _clipColumnProtection.IsCheckedChanged += (_, _) =>
+        {
+            if (!_updating && SelectedClip is { } clip && _engine.Find(_selectedLayer) is { } layer)
+                SetClipColumnProtection(layer, [clip.Id], _clipColumnProtection.IsChecked == true);
+        };
         _padSettings = new Expander { Header = "Start, pad color & MIDI", HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = Ui.Stack(Ui.Field("Start", _clipStart), _clipInAutopilot, Ui.Field("Pad color", _color),
+            Content = Ui.Stack(Ui.Field("Start", _clipStart), _clipColumnProtection, _clipInAutopilot, Ui.Field("Pad color", _color),
                 InspectorButtons(Ui.Button("Learn launch pad or key", () => Learn(new(ControlAction.LaunchClip, _selectedLayer, _selectedSlot))))) };
         var trim = Ui.Button("Trim…", () => _ = EditClipPlayback());
         var poster = Ui.Button("Poster…", () => _ = EditClipPoster());
@@ -125,6 +134,7 @@ public sealed partial class MainWindow
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         Ui.Place(grid, Ui.Card(header, 10), 0);
         _clipInspectorScroll = Ui.InspectorScroll(body);
+        _clipInspectorScroll.SizeChanged += (_, _) => FitCuePads();
         Ui.Place(grid, _clipInspectorScroll, 0, 1);
         return grid;
     }
@@ -262,7 +272,8 @@ public sealed partial class MainWindow
         _clipStart.SelectedIndex = clip is null ? -1 : (int)clip.Trigger;
         _clipInAutopilot.IsChecked = clip is { SkipAutopilot: false } && !liveInput;
         _clipInAutopilot.IsEnabled = !liveInput;
-        _clipStart.IsVisible = _clipInAutopilot.IsVisible = !IsPresentationSet;
+        _clipColumnProtection.IsChecked = clip?.IgnoreColumnLaunch == true;
+        _clipStart.IsVisible = _clipColumnProtection.IsVisible = _clipInAutopilot.IsVisible = !IsPresentationSet;
         if (_clipStart.Parent is Control startField) startField.IsVisible = !IsPresentationSet;
         _trimClipAction.IsVisible = _excerptClipAction.IsVisible = _clipPlaybackCard.IsVisible = clip is not null && ClipPlayback.Supports(clip.Kind);
         _playbackSummary.Text = clip is null || !ClipPlayback.Supports(clip.Kind) ? "" : PlaybackSummary(clip, live && _media.UsesProxy(layer.Id));

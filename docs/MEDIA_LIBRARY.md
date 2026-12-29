@@ -33,7 +33,7 @@ Type to narrow the results. Use **↑** or **↓** and **Enter** to reveal a cli
 
 Import an animation with the **.apng** extension. **.png** continues to mean a still image. Animated PNGs use the same timing and trim controls as GIFs, including loop and play-once modes. Fluxelier controls repeat behavior and keeps the alpha channel. Scrub in Trim to check a transparent overlay before launching it.
 
-If FFmpeg does not report a duration, Fluxelier can sum available frame delays for animations up to 64 MiB and 512 frames. Duration may remain unknown for larger files or incomplete timing data. Loops use a new FFmpeg pass at the boundary, so short loops on slow storage can show a delay. Use an updated build on every node before deploying a package containing APNGs. The set format remains at schema 47.
+If FFmpeg does not report a duration, Fluxelier can sum available frame delays for animations up to 64 MiB and 512 frames. Duration may remain unknown for larger files or incomplete timing data. Loops use a new FFmpeg pass at the boundary, so short loops on slow storage can show a delay. Use an updated build on every node before deploying a package containing APNGs. APNG support itself requires no new set fields.
 
 ## Preview, select and place
 
@@ -98,4 +98,4 @@ The matrix and browser share `ThumbnailCache`. It runs up to two poster jobs at 
 
 ## Persistence
 
-Schema 4 introduced reusable sources. Loading earlier sessions builds the resource list from the clips. Set files store relative paths where possible and keep unplaced sources. The set JSON limit is 4 MiB. Schema 47 distinguishes full-size playback copies. Older assignments keep the small-copy rules. The current build reads sessions 1–47 and packages 6–47. Save a separate copy before sharing a set with older installations.
+Schema 4 introduced reusable sources. Loading earlier sessions builds the resource list from the clips. Set files store relative paths where possible and keep unplaced sources. The set JSON limit is 4 MiB. Schema 47 distinguishes full-size playback copies. Older assignments keep the small-copy rules. The current build writes schema 48 and reads sessions 1–48 and packages 6–48. Save a separate copy before sharing a set with older installations.

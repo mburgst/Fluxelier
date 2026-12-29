@@ -278,9 +278,11 @@ public sealed partial class MainWindow
             _opacity.Value = _layer.Opacity;
             RefreshNote();
             var project = _host._engine.Project;
-            _name.Text = project.NameOf(_layer);
+            var stack = _host.IsPresentationSet ? null : project.LayerGroupFor(_layer.LayerGroupId);
+            _name.Text = stack is null ? project.NameOf(_layer) : $"{_layer.Name} · {stack.Name}";
+            ToolTip.SetTip(_name, _name.Text);
             _muted.IsVisible = project.Hides(_layer);
-            _muted.Text = _layer.Muted ? "MUTED" : _host._compactMatrix.IsChecked ? "HIDDEN" : "HIDDEN BY SOLO";
+            _muted.Text = _layer.Muted ? "MUTED" : _host._compactMatrix.IsChecked || stack is not null ? "HIDDEN" : "HIDDEN BY SOLO";
             _mute.Classes.Set("muted", _layer.Muted);
             _solo.Classes.Set("solo", _layer.Solo);
             AutomationProperties.SetName(_mute, $"{(_layer.Muted ? "Unmute" : "Mute")} {_layer.Name}");
@@ -323,7 +325,7 @@ public sealed partial class MainWindow
 
         /// <summary>Everything a tile shows. Most refreshes change none or one of the visible tiles, and building its texts is the expensive part.</summary>
         private readonly record struct TileLook(int Slot, Guid? Clip, string? Name, SourceKind Kind, string? Source, int Pad, ClipPlayback? Playback,
-            ClipTrigger Trigger, bool SkipAutopilot, bool HasEffects, string? State, IBrush? StateBrush, string? Follows, bool Selected, bool Current, bool Drop, bool Cut,
+            ClipTrigger Trigger, bool SkipAutopilot, bool SkipColumn, bool HasEffects, string? State, IBrush? StateBrush, string? Follows, bool Selected, bool Current, bool Drop, bool Cut,
             bool Picked, MatrixClipGroup? Group, MatrixAreaGroup? Area, string? Input, string? Error, bool Selecting, bool Playlist, bool Locked, bool Grouping);
 
         public void RefreshSlots()
@@ -348,7 +350,8 @@ public sealed partial class MainWindow
                 var clip = slot < _layer.Clips.Count ? _layer.Clips[slot] : null;
                 var active = _layer.ActiveSlot == slot;
                 RefreshTile(i, new(slot, clip?.Id, clip?.Name, clip?.Kind ?? default, clip?.Source, clip?.PadColor ?? -1, clip?.Playback,
-                    clip?.Trigger ?? default, clip?.SkipAutopilot == true, clip?.Effects.Count > 0, active ? activeState : null, active ? activeBrush : null,
+                    clip?.Trigger ?? default, clip?.SkipAutopilot == true, !playlist && clip?.IgnoreColumnLaunch == true,
+                    clip?.Effects.Count > 0, active ? activeState : null, active ? activeBrush : null,
                     clip is null ? null : queued == clip.Id ? "QUEUED" : queued is null && next == clip.Id ? "NEXT" : null,
                     clip is not null && _host._selection.LayerId == _layer.Id && _host._selection.Ids.Contains(clip.Id),
                     _host._selectedLayer == _layer.Id && _host._selectedSlot == slot,
@@ -386,12 +389,13 @@ public sealed partial class MainWindow
             var type = empty ? "" : ClipPresentation.TypeLabel(clip!);
             if (!empty)
             {
-                view.Badge.Text = look.Trigger switch
+                var badge = look.Trigger switch
                 {
                     ClipTrigger.Hold when !look.Playlist => "HOLD",
                     ClipTrigger.Toggle when !look.Playlist => "ON/OFF",
                     _ => clip!.Kind switch { SourceKind.Generator => "GEN", SourceKind.LiveCapture => "INPUT", SourceKind.Spout => "SPOUT", _ => type }
                 };
+                view.Badge.Text = look.SkipColumn ? "⊘ " + badge : badge;
                 view.Badge.Foreground = PadLabelBrushes.GetValueOrDefault(clip!.PadColor, DefaultPadLabelBrush);
             }
             view.State.Text = look.State ?? "";
@@ -425,7 +429,8 @@ public sealed partial class MainWindow
                 {
                     ClipTrigger.Hold => "Runs while you hold it down", ClipTrigger.Toggle => "Start or stop the clip", _ => "Launch clip"
                 };
-            var notes = (look.SkipAutopilot && !look.Playlist ? "\nLeft out of the autopilot" : "") + (look.Area is null ? "" : $"\nArea · {look.Area.Name}") +
+            var notes = (look.SkipColumn ? "\n⊘ Skipped on column launches" : "") +
+                (look.SkipAutopilot && !look.Playlist ? "\nLeft out of the autopilot" : "") + (look.Area is null ? "" : $"\nArea · {look.Area.Name}") +
                 (look.Group is null ? "" : $"\nClip group · {look.Group.Name}");
             var menuHelp = look.Locked || look.Playlist || look.Grouping ? "" : " Shift+F10 opens the menu.";
             AutomationProperties.SetHelpText(button,
@@ -437,7 +442,7 @@ public sealed partial class MainWindow
             }
             if (look.Error is not null)
             {
-                ToolTip.SetTip(button, $"{clip.Name}\nPreview unavailable: {look.Error}\nClick to try playback. Preview shows the source without effects.");
+                ToolTip.SetTip(button, $"{clip.Name}\nPreview unavailable: {look.Error}\nClick to try playback. Preview shows the source without effects." + notes);
                 return;
             }
             var origin = look.Input ?? (clip.Kind == SourceKind.LiveCapture ? "Windows video device" : clip.Source);

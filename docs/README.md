@@ -8,6 +8,7 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | --- | --- |
 | Everything in one place | [Fluxelier in detail](FEATURES.md) |
 | Matrix, tiles, groups and keyboard reference | [Clip matrix](CLIP_MATRIX.md) · [Editing and history](EDITING.md) |
+| Nested mixes, group opacity, mute and solo | [Layer groups](LAYER_GROUPS.md) |
 | Tempo, MIDI clock, launch grid, queue and group pause | [Beat and launch control](TRANSPORT.md) |
 | Sources | [Media library](MEDIA_LIBRARY.md) · [Live inputs](LIVE_INPUTS.md) · [YouTube](YOUTUBE_IMPORT.md) · [Shadertoy](SHADERTOY_IMPORT.md) · [Shader textures](SHADER_TEXTURES.md) |
 | Playing clips | [Playback, loops and speed](CLIP_PLAYBACK.md) · [Timeline](CLIP_TIMELINE.md) · [Excerpts and scene detection](CLIP_EXCERPTS.md) · [Preview without going live](PERFORMANCE_PREVIEW.md) |

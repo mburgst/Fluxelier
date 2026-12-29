@@ -108,15 +108,18 @@ public sealed class LayerAndCrossfaderTests
     }
 
     [Fact]
-    public void EightCuePointsCanBeSetClearedAndTrimmed()
+    public void SixteenCuePointsCanBeSetClearedAndTrimmed()
     {
         var points = Enumerable.Range(0, ClipCuePoints.Count).Aggregate(new ClipCuePoints(), (all, index) => all.With(index, index + 1));
-        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8], Enumerable.Range(0, ClipCuePoints.Count).Select(index => points.At(index)!.Value));
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], Enumerable.Range(0, ClipCuePoints.Count).Select(index => points.At(index)!.Value));
         Assert.Null(points.At(ClipCuePoints.Count));
         Assert.Throws<ArgumentOutOfRangeException>(() => points.With(ClipCuePoints.Count, 1));
         Assert.Equal(new ClipCuePoints(Three: 3, Four: 4, Five: 5), points.Inside(new(3, 6)));
+        Assert.Equal(new ClipCuePoints(Eight: 8, Nine: 9, Ten: 10), points.Inside(new(8, 11)));
+        Assert.Equal(new ClipCuePoints(Sixteen: 16), points.Inside(new(16, 17)));
         Assert.Null(points.Inside(new(20, 30)));
         Assert.True(new ClipCuePoints(Eight: 2).With(7, null).IsEmpty);
+        Assert.True(new ClipCuePoints(Sixteen: 2).With(15, null).IsEmpty);
     }
 
     [Fact]

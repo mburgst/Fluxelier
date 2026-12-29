@@ -17,11 +17,11 @@ public sealed partial class MixerSurface
     internal int ShowTargetAllocationCount { get; private set; }
     internal int ResidentShowTargets=>_showTargets.Count(t=>t.Texture!=0);
     private (uint Fbo,uint Texture) Target(int index)=>index<4 ? _targets[index] :
-        index<PatchTargetOffset ? _showTargets[index-4] : _patchTargets[index-PatchTargetOffset];
+        index<PatchTargetOffset ? _showTargets[index-4] :
+        index<GroupTargetOffset ? _patchTargets[index-PatchTargetOffset] : _groupTargets[index-GroupTargetOffset];
     private int RenderShow()
     {
         var show = engine.Project.Show;
-        var layers = engine.Project.Layers;
         // Defer clearing opaque black until a pass needs to read it.
         var needsBlackBackdrop = true;
         _showTargetsUsed = false;
@@ -33,7 +33,7 @@ public sealed partial class MixerSurface
             if (!_showTargetsUsed && _showWidth != 0) ReleaseShowTargets();
             return result;
         }
-        if (!show.CrossfadeEnabled && TryRenderBatchedVideoLayers(out var batched))
+        if (!show.CrossfadeEnabled && engine.Project.LayerGroups.Count == 0 && TryRenderBatchedVideoLayers(out var batched))
         {
             if (_showWidth != 0) ReleaseShowTargets();
             return batched;
@@ -48,9 +48,7 @@ public sealed partial class MixerSurface
             var position = _performance.Read(new(ControlAction.Crossfade), show.Crossfade);
             MixTargets(5, 6, 2, show.Mix.Shape(position), show.Mix.Style, added: show.Mix.Curve == CrossfadeCurve.Full);
         }
-        foreach (var layer in layers)
-            if (!show.CrossfadeEnabled || layer.GroupId is null)
-                composition = RenderShowLayer(layer, composition, ref needsBlackBackdrop);
+        composition = RenderLayerBranch(null, null, composition, ref needsBlackBackdrop);
         if (needsBlackBackdrop) BindTarget(composition, true, 1);
         if (!_showTargetsUsed && _showWidth != 0) ReleaseShowTargets();
         return composition;
@@ -70,8 +68,7 @@ public sealed partial class MixerSurface
         else sources.Clear();
         try
         {
-            foreach (var layer in engine.Project.Layers)
-                if (layer.GroupId == group.Id) composition = RenderShowLayer(layer, composition, ref needsBlackBackdrop);
+            composition = RenderLayerBranch(group.Id, null, composition, ref needsBlackBackdrop);
         }
         finally { _activeGroupSources = null; }
         if (applyEffects)
@@ -95,7 +92,7 @@ public sealed partial class MixerSurface
         var still = StillScene?.Layers.GetValueOrDefault(layer.Id);
         var frame = still?.Frame ?? media?.FrameFor(layer.Id);
         var presentation = engine.Project.Mode == SetMode.Presentation;
-        var canComposite = presentation || !engine.Project.Show.CrossfadeEnabled;
+        var canComposite = presentation || _groupDepth == 0 && !engine.Project.Show.CrossfadeEnabled;
         if (!fading && canComposite && TryCompositeMedia(layer, clip, frame, backdrop, opacity, ref needsBlackBackdrop, out var composited))
             return composited;
         if (needsBlackBackdrop)
@@ -317,7 +314,8 @@ public sealed partial class MixerSurface
         opacity *= placement.Opacity;
         var moved = placement.IsMoved;
         var key=treatment is { } treat ? $"treated:{treat.Style}:"+BlendProgramKeys[mode] : moved ? "placed:"+BlendProgramKeys[mode] : BlendProgramKeys[mode];
-        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode,placed:moved,treated:treatment?.Style));
+        if (_groupDepth > 0) key = "isolated:" + key;
+        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode,preserveAlpha:_groupDepth > 0,placed:moved,treated:treatment?.Style));
         BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(blend,0); BindInput(Target(source).Texture);
         _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(backdrop).Texture);
         _gl.Uniform1(blend.Uniform("uBackdrop"),1); _gl.Uniform1(blend.Uniform("uOpacity"),(float)opacity);

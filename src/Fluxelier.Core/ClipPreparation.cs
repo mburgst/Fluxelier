@@ -24,6 +24,27 @@ public sealed class ClipPosterDraft(MixerEngine engine,LayerState layer,ClipDefi
 
 public sealed partial class MixerEngine
 {
+    /// <summary>Protect placements in a single row. A stale selection must not apply a partial edit.</summary>
+    public bool SetClipColumnProtection(Guid layerId, IReadOnlyCollection<Guid> clipIds, bool enabled)
+    {
+        if (PerformanceLocked || Project.Mode != SetMode.Vj || Find(layerId) is not { } layer || clipIds.Count == 0) return false;
+        var targets = layer.Clips.OfType<ClipDefinition>().Where(clip => clipIds.Contains(clip.Id)).ToArray();
+        if (targets.Length != clipIds.Count) return false;
+        var changed = targets.Where(clip => clip.IgnoreColumnLaunch != enabled).ToArray();
+        if (changed.Length == 0) return true;
+
+        void Apply(bool protect)
+        {
+            foreach (var clip in changed) clip.IgnoreColumnLaunch = protect;
+            if (protect && QueuedFor(layerId) is { FromColumn: true } queued && changed.Any(clip => clip.Id == queued.ClipId))
+                _queued.Remove(layerId);
+            Changed?.Invoke(ChangeKind.Presentation);
+        }
+        Apply(enabled);
+        RecordEdit("Clip column protection", () => Apply(!enabled), () => Apply(enabled));
+        return true;
+    }
+
     public bool SetClipPoster(Guid layerId,Guid clipId,double? seconds)
     {
         if (PerformanceLocked) return false;

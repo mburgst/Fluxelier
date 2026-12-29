@@ -23,7 +23,7 @@ The autopilot is a live control. It is not saved with the set, it is not an undo
 
 | Setting | Choices |
 | --- | --- |
-| **Change** | After a number of beats, after a time, or at the end of the clip |
+| **Change** | After a number of beats, seconds or passes, or at the end of the clip |
 | **Beats / Seconds** | How long each clip stays. At the end of the clip, this is the shortest time, so that a two-second loop plays several times. |
 | **Order** | **Shuffle** plays each clip once before any clip comes again, **Random** picks freely but never the same clip twice in a row, or from left to right and back |
 | **Change whole columns together** | All layers go to the same column, like a click on **▶ 03** |
@@ -32,12 +32,18 @@ Changes after beats fall on multiples of the chosen number, counted from **Sync 
 
 Changes at the end of a clip need a video or GIF with a known length. They start early enough for the transition to finish with the clip. Sources without an end, such as generators and images, change after the shortest time.
 
+## Change after a number of passes
+
+Choose **Passes** and enter a whole number from 1 to 64. Use this plan on individual layers or as the default for the set. Whole columns can change by beats or seconds only. A loop with a count of 2 plays its current pass and one more before advancing. The row shows progress such as **PASS 1/2**.
+
+A pass follows the playback range and direction. In ping-pong each direction counts once. The current pass counts even when you turn the autopilot on halfway through it. A one-shot still plays once. For stills and sources with no usable timing the fallback is ten seconds. The plan is saved, the running count is temporary. Decoder readiness can delay a change. Rehearse short loops from the same storage you will use live.
+
 ## Layers and clips that behave differently
 
 - **Set → Autopilot** gives the selected layer its own plan or leaves it out. A slow background and a fast foreground are a good start.
 - **Autopilot may start this clip** in the menu of a tile, or under **Clip → Start, pad color & MIDI**, leaves out single clips such as a sponsor logo.
 - Live inputs are never started by themselves, because a camera should not appear by surprise.
-- With whole columns, layers that are protected from column launches keep their clip.
+- With whole columns, a [protected layer or destination clip](SHOW_PREPARATION.md#column-launch-protection) leaves the current clip running. Individual layer plans use the separate autopilot exclusion.
 
 The plan and these settings belong to the set and can be undone.
 

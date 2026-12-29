@@ -240,7 +240,9 @@ Press **F1** to [search shortcuts](docs/CLIP_MATRIX.md#keyboard-reference) by ac
 
 ## Development
 
-The development build writes **set schema 47**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
+Use [layer groups](docs/LAYER_GROUPS.md) to fade a stack of layers with one control or nest the titles inside the stage mix. A clip can [stay out of column launches](docs/SHOW_PREPARATION.md#column-launch-protection) while the rest of its layer responds. Set up to 16 [cue points](docs/CLIP_PLAYBACK.md) for a clip, or let the [autopilot](docs/AUTOPILOT.md) move on after a chosen number of passes.
+
+The development build writes **set schema 48**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
 
 | Project | Purpose |
 | --- | --- |

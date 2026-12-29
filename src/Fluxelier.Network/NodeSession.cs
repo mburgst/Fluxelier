@@ -76,7 +76,7 @@ public sealed partial class NodeSession : IDisposable
                 case NodeAction.StopAll: _engine.StopAll(); break;
                 case NodeAction.CancelQueued: _engine.CancelQueuedLaunches(); break;
                 case NodeAction.LaunchColumn when command.Slot >= 0 && command.Slot < _engine.SlotCount:
-                    if (_engine.Project.Layers.Any(l => !l.IgnoreColumnLaunch && l.Clips.ElementAtOrDefault(command.Slot)?.Kind.IsLiveInput() == true))
+                    if (_engine.Project.Layers.Any(l => l.CanLaunchByColumn(command.Slot) && l.Clips[command.Slot]!.Kind.IsLiveInput()))
                         error = "The column holds a camera or another live input. Start it on the node.";
                     else _engine.LaunchColumn(command.Slot);
                     break;

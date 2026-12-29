@@ -55,10 +55,31 @@ public sealed partial class MainWindow
         return true;
     }
 
-    /// <summary>Both settings apply to all selected clips if the menu was opened on one of them.</summary>
+    private Guid[] StartOptionTargets(LayerState layer, ClipDefinition clip) =>
+        _selection.LayerId == layer.Id && _selection.Ids.Contains(clip.Id) ? [.. _selection.Ids] : [clip.Id];
+
+    private void ToggleClipColumnProtection()
+    {
+        if (SelectedClip is not { } clip || _engine.Find(_selectedLayer) is not { } layer) return;
+        var targets = StartOptionTargets(layer, clip);
+        SetClipColumnProtection(layer, targets, CountProtectedClips(layer, targets) != targets.Length);
+    }
+
+    private static int CountProtectedClips(LayerState layer, Guid[] targets) =>
+        layer.Clips.Count(clip => clip is { IgnoreColumnLaunch: true } && targets.Contains(clip.Id));
+
+    private void SetClipColumnProtection(LayerState layer, Guid[] targets, bool protect)
+    {
+        if (!ReferenceEquals(layer, _engine.Find(layer.Id)) || !_engine.SetClipColumnProtection(layer.Id, targets, protect)) return;
+        var subject = targets.Length == 1 ? "Clip" : $"{targets.Length} clips";
+        SetStatus(subject + (protect ? " excluded from column launches" :
+            layer.IgnoreColumnLaunch ? " included again · layer protection still applies" : " included in column launches") + " · Undo available");
+    }
+
+    /// <summary>These settings apply to all selected clips if the menu was opened on one of them.</summary>
     private void AddStartOptions(MenuFlyout menu, LayerState layer, ClipDefinition clip)
     {
-        Guid[] targets = _selection.LayerId == layer.Id && _selection.Ids.Contains(clip.Id) ? [.. _selection.Ids] : [clip.Id];
+        var targets = StartOptionTargets(layer, clip);
         var start = new MenuItem { Header = "Start" };
         foreach (var (label, trigger) in new[] { ("Plays when launched", ClipTrigger.Normal), ("Runs while held", ClipTrigger.Hold), ("Press on, press off", ClipTrigger.Toggle) })
         {
@@ -68,6 +89,13 @@ public sealed partial class MainWindow
             start.Items.Add(item);
         }
         menu.Items.Add(start);
+        var count = CountProtectedClips(layer, targets);
+        var title = targets.Length == 1 ? "Skip this clip in columns" : $"Skip selected clips in columns · {count}/{targets.Length}";
+        var protection = Ui.MenuAction(title, () => SetClipColumnProtection(layer, targets, count != targets.Length));
+        protection.ToggleType = MenuItemToggleType.CheckBox;
+        protection.IsChecked = count == targets.Length;
+        ToolTip.SetTip(protection, ClipColumnHelp);
+        menu.Items.Add(protection);
         if (clip.Kind.IsLiveInput()) return;
         var autopilot = Ui.MenuAction("Autopilot may start this clip", () => _engine.SetClipAutopilot(layer.Id, targets, clip.SkipAutopilot));
         autopilot.ToggleType = MenuItemToggleType.CheckBox;

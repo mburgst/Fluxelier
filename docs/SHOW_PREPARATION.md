@@ -80,11 +80,15 @@ Drafts follow the same clip within its layer and become invalid after a project,
 
 ## Column launch protection
 
+Use **Skip this clip in columns** for a single placement, or select several clips in one row and use **Skip selected clips in columns**. The tile shows **⊘**. For example, protect the spare title in column 3 so launching that column leaves the current title running. You can still trigger the spare directly, use it in a cue or include it in a per-layer autopilot plan. Search **Ctrl+K** for clip protection to toggle it.
+
+Protecting a queued column target cancels just that target. A pending direct launch or a start on a different clip survives. Undo restores the setting without replaying the cancelled start. Layer protection takes priority over each clip's setting.
+
 **Set → Selected layer → Protect from column launches** protects the selected layer. The matrix marks it with **COLUMN PROTECTED**. Column launches through the UI, MIDI or node control skip this layer; single clip launches, stop and faders stay usable. Enabling it only discards **column** launches of this layer that are already queued, not single clip launches queued independently. Undo does not restore discarded launches.
 
 ## Storage and connection to stage B
 
-Schema **10** introduced `ClipDefinition.PosterSeconds` and `LayerState.IgnoreColumnLaunch`. Older files get automatic posters and unprotected layers. The development build writes schema **47**. Workspaces live in `UserSettings`. The application keeps the last media report in memory for the current set. Neither changes the set format.
+Schema **10** introduced `ClipDefinition.PosterSeconds` and `LayerState.IgnoreColumnLaunch`. Older files get automatic posters and unprotected layers. Schema **48** adds `ClipDefinition.IgnoreColumnLaunch`. Older clips remain eligible. Workspaces live in `UserSettings`. The application keeps the last media report in memory for the current set. Neither changes the set format.
 
 The [performance controls](PERFORMANCE_CONTROLS.md) use the existing target addresses.
 

@@ -137,6 +137,7 @@ public sealed partial class MainWindow : Window
         _engine.HistoryChanged += RefreshHistory;
         _engine.PerformanceLockChanged += RefreshPerformanceLock;
         RefreshHistory();
+        _layerGroupsMenu.Click += (_, _) => OpenLayerGroups();
         _engine.Changed += OnChanged;
         _engine.CueReady=plan=>_media.IsReady(plan);
         _engine.ReadLoopPass = _media.CurrentLoopPass;
@@ -445,6 +446,7 @@ public sealed partial class MainWindow : Window
         _updating = true;
         try
         {
+            _layerGroupsMenu.IsVisible = !IsPresentationSet;
             RefreshGroupPause();
             _master.Value = _engine.Project.MasterOpacity;
             _masterFx.Content = _engine.Project.MasterEffects.Count > 0 ? $"{_engine.Project.MasterEffects.Count} FX" : "FX";

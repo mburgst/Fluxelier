@@ -65,7 +65,7 @@ public sealed partial class MainWindow
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             AutomationProperties.SetName(button, $"Launch column {slot + 1:00}");
-            ToolTip.SetTip(button, $"Launch column {slot + 1:00} · protected layers and empty cells keep playing · follows launch grid");
+            ToolTip.SetTip(button, $"Launch column {slot + 1:00} · skips protected clips, protected layers and empty cells · follows launch grid");
             button.Maps(() => IsPresentationSet ? null : new(ControlAction.LaunchColumn, Slot: slot));
             _columnButtons.Add(button);
         }
@@ -349,7 +349,7 @@ public sealed partial class MainWindow
         {
             var slot = _firstVisibleSlot + i; var button = _slotHeaders[i];
             button.IsEnabled = !IsPresentationSet && _directGroupKind is null &&
-                _engine.Project.Layers.Any(l => !l.IgnoreColumnLaunch && l.Clips.ElementAtOrDefault(slot) is not null);
+                _engine.Project.Layers.Any(layer => layer.CanLaunchByColumn(slot));
         }
     }
 

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -158,10 +159,21 @@ public sealed partial class MainWindow
             Select(layer.Id, 0, false);
             await Task.Delay(80);
             var clipViewport = InspectorViewport(_clipInspectorScroll);
-            Check(_cuePads.Append<Control>(_clipPosition).All(control => FitsIn(control, clipViewport)),
+            bool PadsFit(int start) => _cuePads.Skip(start).Take(8).All(control => FitsIn(control, clipViewport) &&
+                control.Bounds is { Height: >= 33, Width: >= 26 });
+            Check(_cuePads.Length == 16 && FitsIn(_clipPosition, clipViewport) && PadsFit(0),
                 "The position and the cue points of the clip remain visible below the live controls",
                 $"Viewport {clipViewport.Bounds}, position {_clipPosition.TranslatePoint(default, clipViewport)}, " +
                 $"pads {_cuePads[0].TranslatePoint(default, clipViewport)} {_cuePads[0].Bounds.Size}");
+            if (_cuePage.IsVisible)
+            {
+                Check(FitsIn(_cuePage, clipViewport), "The compact cue page control is visible beside the position bar");
+                Click(_cuePage);
+                await Wait(() => PadsFit(8) && !_cuePads[0].IsVisible, "Compact cue page shows positions 9 to 16");
+                Click(_cuePage);
+                await Wait(() => PadsFit(0) && !_cuePads[15].IsVisible, "The original eight points return without launching a clip");
+            }
+            else Check(PadsFit(8), "Both rows of eight clip points fit the inspector together");
             Check(_clipActions.Flyout is MenuFlyout clipMenu && clipMenu.Items.Contains(_sizeAndPositionAction) &&
                 _sizeAndPositionAction.IsVisible && FitsIn(_clipActions, this),
                 "Compact video framing is reachable through the visible clip actions menu");
@@ -431,6 +443,58 @@ public sealed partial class MainWindow
             Check(ReferenceEquals(loopFrame, _media.FrameFor(layer.Id)) && layer.Paused && layer.PlaybackRevision == revision &&
                 tempoClip.Playback.InSeconds == 0 && tempoClip.Playback.LoopBeats == 8,
                 "Clip cue point preserves decoder and pause, with the original In and beat length intact");
+            var cueHistory = _engine.UndoCount;
+            var editingPoints = OpenClipCuePoints(15);
+            await Wait(() => OwnedWindows.OfType<ClipCuePointsWindow>().Any(editor => editor.IsVisible && editor.ClientSize.Width > 0),
+                "The clip cue editor opens on a running, paused clip");
+            var pointEditor = OwnedWindows.OfType<ClipCuePointsWindow>().Single();
+            try
+            {
+                var inputs = pointEditor.GetVisualDescendants().OfType<TextBox>().ToDictionary(input => AutomationProperties.GetName(input)!);
+                var ninth = inputs["Clip cue point 9"];
+                var last = inputs["Clip cue point 16"];
+                var save = SmokeButton(pointEditor, "Save cue points");
+                await Wait(() => inputs.Count == 16 && inputs.Values.All(input => FitsIn(input, pointEditor)) && FitsIn(save, pointEditor),
+                    "The two-column editor shows all sixteen fields with Save in reach");
+                ninth.Text = "1.5";
+                last.Text = "2.35";
+                await SmokeCapture(pointEditor, Path.Combine(directory, "clip-cue-points.png"));
+                checks["clip-cue-points.png"] = "clip-cue-points.png";
+                pointEditor.Width = 430;
+                pointEditor.Height = 420;
+                await Wait(() => pointEditor.ClientSize.Width <= 431 && FitsIn(save, pointEditor) && FitsIn(SmokeButton(pointEditor, "Close"), pointEditor),
+                    "The narrow cue editor keeps Save and Close outside its scrolling fields");
+                last.Text = "-1";
+                Click(save);
+                Check(pointEditor.IsVisible && !editingPoints.IsCompleted && tempoClip.CuePoints == new ClipCuePoints(1.35) && _engine.UndoCount == cueHistory,
+                    "Invalid point 16 leaves every cue point in the draft");
+                last.Text = "2,35";
+                Click(save);
+                await editingPoints;
+            }
+            finally { if (pointEditor.IsVisible) pointEditor.Close(); }
+            Check(tempoClip.CuePoints == new ClipCuePoints(1.35, Nine: 1.5, Sixteen: 2.35) && _engine.UndoCount == cueHistory + 1,
+                "Saving both halves of the clip cue editor is one undo step");
+            var pointPad = new MidiMessage("Cue point test", MidiMessageKind.Note, 0, 100, 127);
+            Learn(new(ControlAction.SelectedClipCuePoint, Slot: 15));
+            HandleMidi(pointPad);
+            HandleMidi(pointPad with { Value = 0 });
+            Check(_engine.Project.MidiBindings.Any(binding => binding.Device == pointPad.Device &&
+                binding.Target == new ControlTarget(ControlAction.SelectedClipCuePoint, Slot: 15)),
+                "MIDI learn accepts the sixteenth clip cue point");
+            _engine.SetPerformanceLocked(true);
+            loopVersion = loopFrame.Version;
+            HandleMidi(pointPad);
+            await Wait(() => loopFrame.Version > loopVersion && ShowsLoopScene(loopFrame, 2),
+                "A learned pad reaches the blue scene at point 16 under edit lock");
+            Check(ReferenceEquals(loopFrame, _media.FrameFor(layer.Id)) && layer.Paused && layer.PlaybackRevision == revision &&
+                tempoClip.Playback.InSeconds == 0 && tempoClip.Playback.LoopBeats == 8,
+                "The upper cue bank uses the same paused decoder and timing");
+            _engine.SetPerformanceLocked(false);
+            loopVersion = loopFrame.Version;
+            Click(_cuePads[0]);
+            await Wait(() => loopFrame.Version > loopVersion && ShowsLoopScene(loopFrame, 1),
+                "The first cue pad still jumps to its original green scene");
             _engine.Execute(new(ControlAction.PauseLayer, layer.Id));
             _engine.SetLayerTransition(layer.Id, .32);
             _engine.SelectCue(second.Id);

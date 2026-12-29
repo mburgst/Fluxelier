@@ -30,9 +30,17 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
-            if (Program.SmokeScope is "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
+            if (Program.SmokeScope is "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
             {
-                if (Program.SmokeScope == "animated-png") await VerifyAnimatedPng(checks, reportDirectory);
+                if (Program.SmokeScope == "cue-pads") await VerifyLiveCueControls(checks, reportDirectory);
+                else if (Program.SmokeScope == "column-protection")
+                {
+                    await CreateClipRangeFixture(_media.FfmpegPath!, Path.Combine(reportDirectory, "clip-ranges.mkv"));
+                    await VerifyShowPreparation(checks, reportDirectory);
+                }
+                else if (Program.SmokeScope == "autopilot-passes") await VerifyAutopilotPasses(checks, reportDirectory);
+                else if (Program.SmokeScope == "layer-groups") await VerifyLayerGroups(checks, reportDirectory);
+                else if (Program.SmokeScope == "animated-png") await VerifyAnimatedPng(checks, reportDirectory);
                 else if (Program.SmokeScope == "clip-pause") await VerifyGroupPause(checks, reportDirectory);
                 else if (Program.SmokeScope == "shortcuts") await VerifyShortcuts(checks, reportDirectory);
                 else if (Program.SmokeScope == "placements")
@@ -504,6 +512,8 @@ public sealed partial class MainWindow
             await VerifyGroupPause(checks, reportDirectory);
             await VerifyAnimatedPng(checks, reportDirectory);
             await VerifyShortcuts(checks, reportDirectory);
+            await VerifyAutopilotPasses(checks, reportDirectory);
+            await VerifyLayerGroups(checks, reportDirectory);
             await WriteSuccess();
         }
         catch (Exception error)

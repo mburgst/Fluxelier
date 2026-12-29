@@ -233,6 +233,10 @@ public sealed class NodePatchTests
         Assert.Equal(issue.Actions[0], Assert.Single(missing.Actions, action => action.Kind == ShowCheckActionKind.RevealClip));
         Assert.Contains(report.Items, i => i.Subject == "File 0 · 1 clip · 5 node patches");
         Assert.Contains("Five files", engine.RemoveResources([ids[4]]).Error);
+        Assert.True(engine.SetClipColumnProtection(b.Id, [b.Clips[0]!.Id], true));
+        Assert.DoesNotContain((await Check()).Items, i => i.Subject.StartsWith("Column "));
+        engine.Undo();
+        Assert.Contains((await Check()).Items, i => i.Subject.StartsWith("Column "));
         Assert.True(engine.SetIgnoreColumnLaunch(b.Id, true));
         Assert.DoesNotContain((await Check()).Items, i => i.Subject.StartsWith("Column "));
     }

@@ -41,9 +41,12 @@ public sealed partial class MainWindow
         Select(_engine.Project.Layers[0].Id, 0, false);
         try
         {
-            await Task.Delay(100);
             var tab = (Control)((TabItem)_inspector.SelectedItem!).Content!;
-            var scroll = tab.GetVisualDescendants().OfType<ScrollViewer>().Single(view => view.Classes.Contains("inspectorScroll"));
+            ScrollViewer? ReadyScroll() => tab.GetVisualDescendants().OfType<ScrollViewer>().SingleOrDefault(view =>
+                view.Classes.Contains("inspectorScroll") && view.GetVisualDescendants().OfType<ScrollContentPresenter>()
+                    .Any(presenter => presenter.Bounds.Height > 0));
+            for (var attempt = 0; attempt < 100 && ReadyScroll() is null; ++attempt) await Task.Delay(20);
+            var scroll = ReadyScroll() ?? throw new IOException("Compact Set inspector did not finish its first layout.");
             var viewport = InspectorViewport(scroll);
             // Text fields have scroll bars of their own.
             var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(item => item.Name == "PART_VerticalScrollBar" && item.TemplatedParent == scroll);

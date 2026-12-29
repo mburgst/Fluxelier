@@ -41,6 +41,8 @@ public sealed record ClipDefinition
     public double? PosterSeconds { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public ClipTrigger Trigger { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IgnoreColumnLaunch { get; set; }
     /// <summary>The autopilot never launches this clip by itself.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool SkipAutopilot { get; set; }
@@ -65,6 +67,8 @@ public sealed class LayerState
     public bool Solo { get; set; }
     public bool IgnoreColumnLaunch { get; set; }
     public Guid? GroupId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? LayerGroupId { get; set; }
     public double TransitionSeconds { get; set; }
     public TransitionStyle TransitionStyle { get; set; } = TransitionStyle.Dissolve;
     public PlaylistSettings Playlist { get; set; } = new();
@@ -124,9 +128,9 @@ public sealed class LayerState
     public ClipDefinition? ActiveClip => ActiveSlot is { } slot && slot >= 0 && slot < Clips.Count ? Clips[slot] : null;
 }
 
-public sealed class MixerProject
+public sealed partial class MixerProject
 {
-    public const int CurrentVersion = 47;
+    public const int CurrentVersion = 48;
     public const int SlotsPerBank = 8;
     public int Version { get; set; } = CurrentVersion;
     public string Name { get; set; } = "Untitled session";
@@ -141,6 +145,7 @@ public sealed class MixerProject
     public LaunchQuantization LaunchQuantization { get; set; } = LaunchQuantization.Immediate;
     public bool MidiPickupEnabled { get; set; }
     public List<LayerState> Layers { get; set; } = [];
+    public List<LayerGroup> LayerGroups { get; set; } = [];
     public List<MidiBinding> MidiBindings { get; set; } = [];
     public List<MediaResource> Resources { get; set; } = [];
     public ImmutableDictionary<string, LiveInputCorrection> LiveInputCorrections { get; set; } =
@@ -160,7 +165,24 @@ public sealed class MixerProject
     /// <summary>Muted, or left out because other layers are on solo.</summary>
     public bool Hides(LayerState layer)
     {
-        if (layer.Muted || Mode == SetMode.Presentation || layer.Solo) return layer.Muted;
+        if (layer.Muted || Mode == SetMode.Presentation) return layer.Muted;
+        var solo = layer.Solo;
+        if (LayerGroups.Count > 0)
+        {
+            for (var group = LayerGroupFor(layer.LayerGroupId); group is not null; group = LayerGroupFor(group.ParentId))
+            {
+                if (group.Muted || group.Opacity <= 0) return true;
+                solo |= group.Solo;
+            }
+            if (!solo)
+                foreach (var group in LayerGroups)
+                {
+                    if (!group.Solo) continue;
+                    foreach (var member in Layers)
+                        if (BranchOf(member, group.ParentId) == group) return true;
+                }
+        }
+        if (solo) return false;
         foreach (var other in Layers) if (other.Solo) return true;
         return false;
     }
