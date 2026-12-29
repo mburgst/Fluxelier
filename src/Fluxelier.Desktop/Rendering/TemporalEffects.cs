@@ -100,6 +100,7 @@ public sealed partial class MixerSurface
         {
             ReleaseTemporalHistories();
             _temporalProject = engine.Project;
+            _branchSources.Clear();
             _masterSources.Clear();
             _groupASources.Clear();
             _groupBSources.Clear();
@@ -127,6 +128,9 @@ public sealed partial class MixerSurface
 
     private void RetireUnusedTemporalHistories()
     {
+        // Dictionary.Remove is safe during enumeration on .NET Core 3 and later.
+        foreach (var (key, branch) in _branchSources)
+            if (branch.Frame != _temporalFrame) _branchSources.Remove(key);
         _unusedTemporal.Clear();
         foreach (var (key, history) in _temporalHistories)
             if (history.VisitedFrame != _temporalFrame) _unusedTemporal.Add(key);
@@ -386,6 +390,8 @@ public sealed partial class MixerSurface
         _groupASources.Clear();
         _groupBSources.Clear();
         _activeGroupSources = null;
+        _branchSources.Clear();
+        Array.Clear(_activeBranches);
         _temporalProject = null;
         _trackMasterTemporalSources = false;
     }

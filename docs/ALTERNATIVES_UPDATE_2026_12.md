@@ -2,7 +2,7 @@
 
 **Ultimate VJ is a close match for a Windows operator who wants a free clip mixer. Phosphor VJ is an equally relevant comparison for venues.** It now offers a Windows preview, and its documentation covers multi-computer playback, show transfer and scheduled cues. Resolume remains a paid reference for how operators prepare and repair a show.
 
-This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree (schema 48). See [validation](VALIDATION.md) for what has actually been exercised.
+This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree (schema 49). See [validation](VALIDATION.md) for what has actually been exercised.
 
 ## What makes Fluxelier different
 
@@ -27,7 +27,7 @@ This review used public product descriptions and manuals. No competing applicati
 | Workflow | Ultimate VJ for Windows 0.1.6 | Fluxelier development build |
 | --- | --- | --- |
 | [Arrange and launch clips](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Multi-selection within a row, column launch, six timing choices, held and toggle triggers, sequencing by time, beats or loop count | [Selection and rightward insertion](CLIP_MATRIX.md), column launch, held and toggle starts. Autopilot by time, beats or clip end, including whole columns. |
-| [Mix layers](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Nested groups, 52 clip transitions, four A/B curves, 24 layer blend modes | A/B groups and outside layers, 35 choices including Cut and Random, four A/B curves, timed fades in beats and a blend mode per clip. |
+| [Mix layers](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Nested groups, 52 clip transitions, four A/B curves, 24 layer blend modes | Nested [group effects](LAYER_GROUPS.md), A/B and Outside routing, 35 transition choices including Cut and Random, four A/B curves, timed fades in beats and 26 blend modes including alpha and luma mattes. |
 | [Build sources](https://ultimatevj.com/docs/windows/media-and-shaders/) | Text animation, color, adjustment clips, generated visuals, custom ISF, GLSL and HLSL | [Media](MEDIA_LIBRARY.md) brings folders, generators and set sources beside the matrix. Editable titles, lower thirds, countdowns, color gradients, adjustment clips and [node patches](NODE_PATCHES.md). |
 | [Play video](https://ultimatevj.com/docs/windows/media-and-shaders/) | GPU paths for DXV3, several Hap variants and ProRes. Hardware decode for H.264, HEVC and AV1 with fallbacks. | Compatible Hap, Hap Alpha and Hap Q movies can use packed textures on supported hardware. CPU unpacking is available. Unsupported movie layouts use FFmpeg. |
 | [Perform and control](https://ultimatevj.com/features/) | Keyboard and MIDI learning, 18 recognized controllers, OSC, local REST, WebSocket and MCP. Audio playback and analysis. | Direct key and MIDI assignment with **Ctrl+M**, six controller profiles, [phone control](REMOTE_CONTROL.md), OSC, MIDI clock and [sound analysis](AUDIO.md). File audio playback is outside the product scope. |
@@ -47,6 +47,10 @@ The [Windows quickstart](https://ultimatevj.com/docs/windows/quickstart/) lists 
 - **Pause and resume.** [Pause clips](TRANSPORT.md#pause-clips-together) tracks which local clips it paused and shows a count. An individual pause, retrigger or stop takes priority. Shared timelines and live inputs stay independent.
 - **Transparent overlays.** [Animated PNGs](MEDIA_LIBRARY.md#animated-png) use the existing FFmpeg path and package validation. The file extension distinguishes them from still PNGs.
 - **Find actions and media.** The [keyboard reference](CLIP_MATRIX.md#keyboard-reference) searches learned destinations. [Find placements](MEDIA_LIBRARY.md#find-placements) follows a selected source to every matrix placement, including patch inputs. This is useful when the original is on a disconnected drive.
+
+### Group effects, mattes and output routing
+
+The public [Windows mixing guide](https://ultimatevj.com/docs/windows/mixing-and-effects/) describes shared group effects and masking. Fluxelier now has an independent rack on each named layer group, including nested groups. Separate alpha and brightness mattes can cut holes in a submix without erasing the stage behind it. The [Windows output guide](https://ultimatevj.com/docs/windows/outputs-spout-ndi-recording/) describes different sources per slice. In Fluxelier, **Use group layers** takes a snapshot of the membership for an entire profile. Per-slice sources and a live link to a changing group remain distinct gaps. The local confirmation on a locked desk is a separate operator safeguard.
 
 The [mixing guide](https://ultimatevj.com/docs/windows/mixing-and-effects/) describes per-clip column protection, up to 16 cue points, loop-count advancement and nested groups. Fluxelier now covers those workflows independently. Protecting a clip cancels only a queued column start targeting it. The [16 cue points](CLIP_PLAYBACK.md) belong to each placement. [Autopilot](AUTOPILOT.md) counts directional passes on a layer. [Layer groups](LAYER_GROUPS.md) mix up to three levels separately within each A/B route. These choices describe Fluxelier behavior. The comparison uses public product documentation only.
 

@@ -1,5 +1,7 @@
 # Project working agreements
 
+- Schema 49 adds layer group effect chains and alpha/luma matte blend modes. Read sessions 1–48 and packages 6–48. Group FX resolve by stable group ID and run on the isolated mix before group opacity and blend. Keep histories separate per group and A/B/Outside route. A matte attenuates both premultiplied color and coverage on isolated targets. The output editor copies membership to a profile draft as explicit layer IDs. The five-second Stop all confirmation is local to the locked desk. Blackout and controller commands stay immediate.
+
 - Schema 48 adds per-placement column protection, up to 16 source cue points, per-layer autopilot pass counts and nested layer groups. Read sessions 1–47 and packages 6–47. Protection cancels only matching queued column targets. Count passes on the existing playback path, never persist progress. LayerGroupId is independent of the A/B GroupId. Mix at the first member per route with a transparent backdrop, one reusable saved target per depth (at most three), master and blackout last. See docs/LAYER_GROUPS.md and docs/AUTOPILOT.md.
 
 - Schema 46 adds the autopilot plan of the set and of a layer, left-out clips and layers, clip start behavior, solo, launch grids of 2 beats and 2 or 4 bars, a transition style per layer, adjustment clips, random modulation waves, schedules for feeds and slides, the screen of a feed, and curved slices. Read sessions 1–45; migrations clear these fields. The running autopilot and cues never enter the set. See docs/AUTOPILOT.md and docs/UNATTENDED.md.

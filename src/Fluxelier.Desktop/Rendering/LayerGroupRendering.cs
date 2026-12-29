@@ -11,6 +11,35 @@ public sealed partial class MixerSurface
     private int _groupDepth, _groupTargetsUsed;
     internal int ResidentLayerGroupTargets => _groupTargets.Count(t => t.Texture != 0);
 
+    // The same group can occur on A, B and Outside in one frame. Their temporal
+    // history and source revisions must remain independent even with identical FX.
+    private sealed class BranchSources
+    {
+        public readonly Guid Identity = Guid.NewGuid();
+        public readonly CompositeSources Inputs = new();
+        public long Frame;
+    }
+    private readonly Dictionary<(Guid Group, Guid? Bus), BranchSources> _branchSources = [];
+    private readonly BranchSources?[] _activeBranches = new BranchSources?[LayerGroup.MaxDepth];
+
+    private void AddGroupInput(TemporalInput input)
+    {
+        _activeGroupSources?.Add(input);
+        for (var depth = 0; depth < _groupDepth; ++depth)
+            _activeBranches[depth]?.Inputs.Add(input);
+    }
+
+    private BranchSources? BeginGroupEffects(LayerGroup group, Guid? bus)
+    {
+        if (group.Effects.Count == 0 || !group.EffectsEnabled && _effectCapture is null) return null;
+        var key = (group.Id, bus);
+        if (!_branchSources.TryGetValue(key, out var sources))
+            _branchSources.Add(key, sources = new());
+        sources.Frame = _temporalFrame;
+        sources.Inputs.BeginFrame();
+        return sources;
+    }
+
     private int RenderLayerBranch(Guid? bus, Guid? parent, int composition, ref bool needsBlack)
     {
         var project = engine.Project;
@@ -37,9 +66,19 @@ public sealed partial class MixerSurface
             BindTarget(2, true, 0);
             var clear = false;
             int submix;
-            _groupDepth++;
-            try { submix = RenderLayerBranch(bus, child.Id, 2, ref clear); }
-            finally { _groupDepth--; }
+            var sources = BeginGroupEffects(child, bus);
+            _activeBranches[_groupDepth++] = sources;
+            try
+            {
+                submix = RenderLayerBranch(bus, child.Id, 2, ref clear);
+                if (sources is not null)
+                {
+                    var input = sources.Inputs.Finish(sources.Identity);
+                    if (!input.EmptyComposite)
+                        submix = ApplyChain(submix, child.Effects, clock.Elapsed.TotalSeconds, child.EffectsEnabled, input);
+                }
+            }
+            finally { _activeBranches[--_groupDepth] = null; }
             composition = submix == 2 ? 3 : 2;
             BlendLayer(submix, saved, composition, child.Blend, child.Opacity, PicturePlacement.Full);
         }

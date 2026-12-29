@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 48.** [Nested layer mixes](LAYER_GROUPS.md), individual column protection, 16 clip cue points and autopilot after 1–64 passes are implemented. The changes use the existing playback and rendering paths with no additional dependencies. Check group order on each output and rehearse the pass timing with the intended files.
+**Development build, schema 49.** [Nested groups](LAYER_GROUPS.md#effects-across-several-layers) now support effect chains, including independent histories across routes. [Mattes](BLENDING.md#matte-modes) shape a picture using coverage or brightness. The output editor copies layer membership to a profile. Edit lock guards Stop all on the local desk. No dependencies were added.
+
+**Schema 48.** [Nested layer mixes](LAYER_GROUPS.md), individual column protection, 16 clip cue points and autopilot after 1–64 passes are implemented. The changes use the existing playback and rendering paths with no additional dependencies. Check group order on each output and rehearse the pass timing with the intended files.
 
 As of December 29, 2026 · latest local release 0.73.0. Fluxelier is a Windows mixer for VJ sets, prepared shows and multi-screen presentations.
 

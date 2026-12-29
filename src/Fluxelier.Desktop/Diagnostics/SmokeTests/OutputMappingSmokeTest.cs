@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
@@ -169,6 +171,73 @@ public sealed partial class MainWindow
         Check(copied.Id!=expanded.Profiles[0].Id && copied.Slices[0].Id!=expanded.Profiles[0].Slices[0].Id && copied.Slices[0].Destination==expanded.Profiles[0].Slices[0].Destination,"Profile copy keeps geometry with independent profile and slice IDs");
         _engine.Load(new MixerEngine().Project);
         Check(_additionalOutputs.Count==0 && _outputSurface.OutputProfileId is null && !editor.ApplyButton.IsEnabled && !editor.Preview.IsVisible,"Project replacement clears local assignments and invalidates draft"); editor.Close();
+        await VerifyLayerGroupRouting(checks, directory);
         checks["Output mapping limitations"]="Generated fixtures on one GPU; no physical multiscreen alignment, projector calibration, cross-node synchronization or 4K throughput claim.";
+    }
+
+    private async Task VerifyLayerGroupRouting(Dictionary<string,object> checks, string directory)
+    {
+        void Check(bool success, string name)
+        {
+            if (!success) throw new IOException("Layer routing: " + name);
+            checks[name] = true;
+        }
+
+        var project = _engine.Project;
+        var original = project.Outputs;
+        var first = project.Layers[0].Id;
+        var third = project.Layers[2].Id;
+        var stage = _engine.CreateLayerGroup("Stage", firstLayer: first)!;
+        var titles = _engine.CreateLayerGroup("Titles", stage.Id, third)!;
+        _engine.CreateLayerGroup("Empty");
+        OpenOutputMapping();
+        var editor = _outputEditor!;
+        try
+        {
+            editor.Width = 1100;
+            editor.Height = 720;
+            var pair = OutputConfiguration.OverlappingPair();
+            var screen = pair.Profiles[0] with { Slices = pair.Profiles[0].Slices.Add(new OutputSlice()) };
+            editor.SetDraft(pair with { Profiles = pair.Profiles.SetItem(0, screen) });
+            editor.Tabs.SelectedIndex = 1;
+            ComboBox? Picker() => editor.GetVisualDescendants().OfType<ComboBox>()
+                .SingleOrDefault(control => AutomationProperties.GetName(control) == "Layer group for routing");
+            await AwaitGroupLayout(() => editor.Bounds is { Width: 1100, Height: 720 } && Picker() is { Bounds.Height: >= 40 },
+                "the compact routing tab");
+            var picker = Picker()!;
+            var copy = SmokeButton(editor, "Use group layers");
+            var before = editor.Draft;
+            Check(picker.Focus(NavigationMethod.Tab) && !copy.IsEnabled, "Routing waits for an explicit group choice");
+            picker.SelectedIndex = 0;
+            Check(copy.IsEnabled && copy.Focus(NavigationMethod.Tab) && FitsIn(copy, editor) && FitsIn(editor.ApplyButton, editor) &&
+                ReferenceEquals(before, editor.Draft), "Keyboard group selection keeps the draft intact and Apply in reach at 1100 by 720");
+            SmokeClick(copy);
+            var routed = editor.Draft;
+            var profile = routed.Profiles[0];
+            Check(profile.UseSelectedLayers && profile.LayerIds.SequenceEqual(new[] { first, third }) &&
+                profile.Slices.SequenceEqual(screen.Slices) && routed.Profiles[1] == before.Profiles[1] &&
+                ReferenceEquals(project.Outputs, original), "Group routing copies nested layers to one profile draft and retains both slices");
+            await SmokeCapture(editor, Path.Combine(directory, "output-group-routing-1100.png"));
+            checks["output-group-routing-1100.png"] = "output-group-routing-1100.png";
+            picker.SelectedIndex = 2;
+            SmokeClick(copy);
+            Check(!copy.IsEnabled && ReferenceEquals(editor.Draft, routed), "An empty group cannot broaden a route to all layers");
+            picker.SelectedIndex = 1;
+            Check(_engine.DissolveLayerGroup(titles.Id), "The selected group can be dissolved outside the mapping editor");
+            SmokeClick(copy);
+            Check(!copy.IsEnabled && ReferenceEquals(editor.Draft, routed), "A stale group leaves the copied layer IDs intact");
+            Check(_engine.AssignLayerGroup(third, null), "The source group membership changes independently");
+            var edits = _engine.UndoCount;
+            SmokeClick(editor.ApplyButton);
+            Check(project.Outputs.Profiles[0].LayerIds.SequenceEqual(new[] { first, third }) && _engine.UndoCount == edits + 1,
+                "Applying routing stores the copied IDs as one edit without following later membership changes");
+            _engine.Undo();
+            Check(ReferenceEquals(project.Outputs, original), "Undo restores the original output routing");
+        }
+        finally
+        {
+            editor.Close();
+            _engine.Load(new MixerEngine().Project);
+        }
     }
 }

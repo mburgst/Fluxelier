@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Fluxelier.Core;
 
 /// <summary>Where a target is, not which one it is. So the mapping of a controller also fits another set with the same arrangement.</summary>
-/// <param name="Layer">Row of the layer. For an effect of a group 0 is A and 1 is B.</param>
+/// <param name="Layer">Row of the layer. For a group effect 0 is A, 1 is B and 2 onwards follow the layer group list.</param>
 /// <param name="Effect">Place in its chain.</param>
 public sealed record PortableTarget(ControlAction Action, int? Layer = null, int Slot = 0, EffectScope? Scope = null, int? Effect = null,
     EffectKind? Kind = null, string? Parameter = null, int? Macro = null);
@@ -46,6 +46,8 @@ public sealed record MidiMappingFile(int Version, IReadOnlyList<PortableBinding>
         yield return (EffectScope.Master, null, 0, project.MasterEffects);
         yield return (EffectScope.Group, 0, 0, project.Show.A.Effects);
         yield return (EffectScope.Group, 1, 0, project.Show.B.Effects);
+        for (var index = 0; index < project.LayerGroups.Count; ++index)
+            yield return (EffectScope.Group, index + 2, 0, project.LayerGroups[index].Effects);
         for (var row = 0; row < project.Layers.Count; row++)
         {
             yield return (EffectScope.Layer, row, 0, project.Layers[row].Effects);

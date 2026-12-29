@@ -12,6 +12,22 @@ internal static class BlendShaders
         uniform sampler2D uTexture;
         uniform sampler2D uBackdrop;
         uniform float uOpacity;
+        """ + "\n" + Source(placed, treated, BlendCatalog.IsMatte(mode)) + "\n" +
+        (BlendCatalog.IsMatte(mode) ? Matte(mode, preserveAlpha) : ColorBlend(mode, preserveAlpha));
+
+    // Multiply the existing premultiplied picture, including its coverage on isolated
+    // targets. Premultiplied RGB already includes the matte's own alpha.
+    private static string Matte(BlendMode mode, bool preserveAlpha) => $$"""
+        void main() {
+            vec4 source=readSource();
+            vec4 backdrop=texture(uBackdrop,vUv);
+            float mask={{(mode == BlendMode.AlphaMatte ? "source.a" : "dot(source.rgb,vec3(.2126,.7152,.0722))")}};
+            float coverage=mix(1.0,clamp(mask,0.0,1.0),uOpacity);
+            outputColor={{(preserveAlpha ? "backdrop*coverage" : "vec4(backdrop.rgb*coverage,1.0)")}};
+        }
+        """;
+
+    private static string ColorBlend(BlendMode mode, bool preserveAlpha) => """
         float dodge(float b, float s) { return b <= 0.0 ? 0.0 : s >= 1.0 ? 1.0 : min(1.0,b/(1.0-s)); }
         float burn(float b, float s) { return b >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0-min(1.0,(1.0-b)/s); }
         float hard(float b, float s) { return s <= .5 ? 2.0*b*s : 1.0-2.0*(1.0-b)*(1.0-s); }
@@ -39,7 +55,9 @@ internal static class BlendShaders
         vec3 blend(vec3 b, vec3 s) {
         """ + "\n" + Body(mode) + "\n" + """
         }
-        """ + "\n" + (treated is { } style ? $$"""
+        """ + "\n" + Composite(preserveAlpha);
+
+    private static string Source(bool placed, TransitionStyle? treated, bool matte) => treated is { } style ? $$"""
         uniform vec3 iResolution;
         uniform float uAmount;
         uniform float uSide;
@@ -47,14 +65,17 @@ internal static class BlendShaders
         {{TransitionShaders.Share}}
         {{TransitionShaders.Treatment(style)}}
         vec4 readSource() { return treated(uTexture, vUv, uSide); }
-        """ : placed ? """
+        """ : placed ? $$"""
         uniform vec4 uPlace;
         vec4 readSource() {
             vec2 point=(vUv-.5-uPlace.yz)/uPlace.x+.5;
             bool inside=all(greaterThanEqual(point,vec2(0.0))) && all(lessThan(point,vec2(1.0)));
-            return inside ? texture(uTexture,point) : vec4(0.0);
+            // A moving transition only modifies the part covered by its rectangle.
+            return inside ? texture(uTexture,point) : vec4({{(matte ? "1.0" : "0.0")}});
         }
-        """ : "vec4 readSource() { return texture(uTexture,vUv); }") + "\n" + (preserveAlpha ? """
+        """ : "vec4 readSource() { return texture(uTexture,vUv); }";
+
+    private static string Composite(bool preserveAlpha) => preserveAlpha ? """
         void main() {
             vec4 source=readSource()*uOpacity;
             vec4 backdrop=texture(uBackdrop,vUv);
@@ -73,7 +94,7 @@ internal static class BlendShaders
             float alpha=clamp(source.a*uOpacity,0.0,1.0);
             outputColor=vec4(clamp(mix(backdrop,blend(backdrop,straight),alpha),0.0,1.0),1.0);
         }
-        """);
+        """;
 
     private static string Channels(string function, bool reverse = false) => reverse
         ? $"return vec3({function}(s.r,b.r),{function}(s.g,b.g),{function}(s.b,b.b));"

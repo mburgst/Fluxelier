@@ -108,7 +108,7 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
 ```
 
 - **Launching.** Click a tile, press a MIDI pad or a key, or launch a column. Clips can also run only while you hold them, or start and stop with the same press. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field, the MIDI clock of a DJ program or the [music itself](docs/AUDIO.md#tempo-from-the-music).
-- **Mixing.** Set the opacity per layer and one of 24 blend modes per clip. Each layer has its own transition between clips, from a dissolve to tiles and glitches. Two groups, A and B, can be crossfaded as a whole.
+- **Mixing.** Set the opacity per layer and one of 26 blend modes per clip. Use an [alpha or luma matte](docs/BLENDING.md#matte-modes) to show a picture through a moving shape. Each layer has its own transition between clips, from a dissolve to tiles and glitches. Two groups, A and B, can be crossfaded as a whole.
 - **Autopilot.** It changes the clips of all layers by itself, on the beat or at the end of a clip. A launch by hand always wins. Layers can have a pace of their own, and single clips can be left out.
 - **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
 - **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO. An **adjustment clip** applies its effects to everything below its layer.
@@ -242,7 +242,9 @@ Press **F1** to [search shortcuts](docs/CLIP_MATRIX.md#keyboard-reference) by ac
 
 Use [layer groups](docs/LAYER_GROUPS.md) to fade a stack of layers with one control or nest the titles inside the stage mix. A clip can [stay out of column launches](docs/SHOW_PREPARATION.md#column-launch-protection) while the rest of its layer responds. Set up to 16 [cue points](docs/CLIP_PLAYBACK.md) for a clip, or let the [autopilot](docs/AUTOPILOT.md) move on after a chosen number of passes.
 
-The development build writes **set schema 48**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
+Open **Layer groups → FX** to process several layers together. In **Layer routing**, **Use group layers** copies all the current members to an output profile. With edits locked, **Stop all** waits for confirmation for five seconds. Blackout stays immediate.
+
+The development build writes **set schema 49**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
 
 | Project | Purpose |
 | --- | --- |

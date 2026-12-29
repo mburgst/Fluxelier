@@ -20,6 +20,24 @@ internal sealed partial class EffectRack : Grid
     private readonly MixerEngine _engine;
     private readonly Action<ControlTarget> _learn;
     private readonly SegmentBar _scope = new("Clip", "Layer", "Master", "A", "B");
+    private sealed record ChainChoice(int Index, Guid? Group, string Label)
+    {
+        public override string ToString() => Index switch
+        {
+            -1 => "Group · " + Label,
+            3 => "A · " + Label,
+            4 => "B · " + Label,
+            _ => Label
+        };
+    }
+
+    private readonly ComboBox _targets = new()
+    {
+        IsVisible = false, MinHeight = 38, MaxDropDownHeight = 340,
+        HorizontalAlignment = HorizontalAlignment.Stretch
+    };
+    private Guid? _selectedGroup;
+    private List<ChainChoice> _choices = [];
     private readonly CheckBox _enabled = new() { Content = "Chain on", IsChecked = true, FontSize = 12, MinHeight = 34 };
     private readonly StackPanel _rows = new() { Spacing = 6 };
     private readonly TextBlock _context = Ui.Text("", 12, StudioColors.Muted);
@@ -69,6 +87,15 @@ internal sealed partial class EffectRack : Grid
         AutomationProperties.SetName(_scope, "Effect chain scope");
         AutomationProperties.SetName(_presets, "Effect chain preset");
         _scope.Chosen += _ => Refresh(_layerId, _clipId);
+        AutomationProperties.SetName(_targets, "Effect chain target");
+        ToolTip.SetTip(_targets, "Choose a clip, layer, group, crossfader bus or the complete program");
+        _targets.SelectionChanged += (_, _) =>
+        {
+            if (_refreshing || _targets.SelectedItem is not ChainChoice choice) return;
+            _selectedGroup = choice.Group;
+            _scope.SelectedIndex = choice.Index;
+            Refresh(_layerId, _clipId);
+        };
         _enabled.IsCheckedChanged += (_, _) => { if (!_refreshing) _engine.SetChainEnabled(_address, _enabled.IsChecked == true); };
 
         _pickerFlyout.Content = Picker;
@@ -107,7 +134,7 @@ internal sealed partial class EffectRack : Grid
         ToolTip.SetTip(ChainActionsButton, "Copy, paste and presets of this chain");
 
         _scope.HorizontalAlignment = HorizontalAlignment.Left;
-        var toolbar = Ui.Columns("*,Auto", _scope, CatalogButton);
+        var toolbar = Ui.Columns("*,Auto", new Grid { Children = { _scope, _targets } }, CatalogButton);
         toolbar.ColumnSpacing = 6;
         var state = Ui.Columns("*,Auto,Auto", _context, _enabled, ChainActionsButton);
         state.ColumnSpacing = 6;
@@ -211,8 +238,58 @@ internal sealed partial class EffectRack : Grid
     /// <summary>Index 3 and 4 are the two groups of the crossfader.</summary>
     public void SelectScope(EffectScope scope, int offset = 0)
     {
+        _selectedGroup = null;
         _scope.SelectedIndex = (int)scope + offset;
         Refresh(_layerId, _clipId);
+    }
+
+    internal void SelectLayerGroup(Guid id)
+    {
+        if (_engine.Project.LayerGroupFor(id) is null) return;
+        _project = _engine.Project;
+        _selectedGroup = id;
+        _scope.SelectedIndex = -1;
+        Refresh(_layerId, _clipId);
+    }
+
+    // A single selector leaves room for the catalog button on a narrow inspector.
+    // Keep an open popup and its selection intact across live fader updates.
+    private void RefreshTargets(bool buses)
+    {
+        var project = _engine.Project;
+        var show = project.Show;
+        var visible = project.Mode == SetMode.Vj && project.LayerGroups.Count != 0;
+        _targets.IsVisible = visible;
+        _scope.IsVisible = !visible;
+        if (_scope.SelectedIndex == -1 && (!visible || !ReferenceEquals(_project, project) ||
+            project.LayerGroupFor(_selectedGroup) is null))
+        {
+            _selectedGroup = null;
+            _scope.SelectedIndex = (int)EffectScope.Clip;
+        }
+        if (!visible) return;
+        var firstGroup = buses ? 5 : 3;
+        var rebuild = _choices.Count != firstGroup + project.LayerGroups.Count ||
+            buses && (_choices[3].Label != show.A.Name || _choices[4].Label != show.B.Name);
+        for (var index = 0; !rebuild && index < project.LayerGroups.Count; ++index)
+        {
+            var choice = _choices[firstGroup + index];
+            var group = project.LayerGroups[index];
+            rebuild = choice.Group != group.Id || choice.Label != group.Name;
+        }
+        if (rebuild)
+        {
+            _choices = [new(0, null, "Clip"), new(1, null, "Layer"), new(2, null, "Master")];
+            if (buses)
+            {
+                _choices.Add(new(3, null, show.A.Name));
+                _choices.Add(new(4, null, show.B.Name));
+            }
+            foreach (var group in project.LayerGroups) _choices.Add(new(-1, group.Id, group.Name));
+            _targets.ItemsSource = _choices;
+        }
+        _targets.SelectedIndex = _scope.SelectedIndex >= 0 ? _scope.SelectedIndex
+            : _choices.FindIndex(choice => choice.Group == _selectedGroup);
     }
 
     public void Refresh(Guid layerId, Guid? clipId)
@@ -229,11 +306,14 @@ internal sealed partial class EffectRack : Grid
             ToolTip.SetTip(_scope[3], show.A.Name);
             ToolTip.SetTip(_scope[4], show.B.Name);
             if (!groups && _scope.SelectedIndex > 2) _scope.SelectedIndex = (int)EffectScope.Clip;
+            RefreshTargets(groups);
+            var nested = _scope.SelectedIndex == -1 ? _engine.Project.LayerGroupFor(_selectedGroup) : null;
             var group = _scope.SelectedIndex switch { 3 => show.A, 4 => show.B, _ => null };
             var address = _scope.SelectedIndex switch
             {
                 (int)EffectScope.Master => new EffectAddress(EffectScope.Master),
                 (int)EffectScope.Layer => new EffectAddress(EffectScope.Layer, layerId),
+                _ when nested is not null => new EffectAddress(EffectScope.Group, GroupId: nested.Id),
                 _ when group is not null => new EffectAddress(EffectScope.Group, GroupId: group.Id),
                 _ => new EffectAddress(EffectScope.Clip, layerId, clipId)
             };
@@ -253,6 +333,7 @@ internal sealed partial class EffectRack : Grid
             {
                 EffectScope.Master => "The complete program",
                 EffectScope.Layer => $"{(layer is null ? "" : _engine.Project.NameOf(layer))} · every clip",
+                EffectScope.Group when nested is not null => "Before group blend",
                 EffectScope.Group => group!.Name + " · before the crossfade",
                 _ => clip?.Name ?? "Select a clip"
             };
@@ -260,6 +341,7 @@ internal sealed partial class EffectRack : Grid
             {
                 EffectScope.Master => "Works on the complete program output",
                 EffectScope.Layer => "Works on every clip of this layer",
+                EffectScope.Group when nested is not null => $"Processes {nested.Name} and its children separately on each active route",
                 EffectScope.Group => "Works on this group before the A/B crossfade",
                 _ => clip is null ? "Clip effects belong to a clip" : $"{clip.Name} · starts together with this clip"
             });

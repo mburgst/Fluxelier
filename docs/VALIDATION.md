@@ -1,5 +1,15 @@
 # Test status of December 29, 2026
 
+## Nested group effects, mattes, routing and Stop all
+
+Schema 49 builds on the [schema 48 baseline](https://github.com/mburgst/Fluxelier/actions/runs/52561941619). The [Windows workflow](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml) reports the full suite per commit.
+
+- Core checks include old groups, effect identity, mapping export, dissolve and undo, bypass, edit lock and matte persistence.
+- **layer-groups** compares the rendered colors before and after each group chain. **mattes** probes alpha and luma on layers, nested mixes, transitions and a patch. **rendering** checks the profile routing draft, keyboard access, Apply and Undo.
+- **workspaces** exercises Stop all with edit lock, cancellation, timeout, immediate blackout and controller commands.
+
+The fixtures do not establish frame timing with live cameras, multiple projectors or actual lighting and MIDI controllers.
+
 ## Layer groups, clip protection, cue pads and counted passes
 
 Schema 48 follows the [last schema 47 run](https://github.com/mburgst/Fluxelier/actions/runs/52541581248). See the [Windows build history](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml) for the full results by commit.

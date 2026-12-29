@@ -5,7 +5,7 @@ public sealed partial class MixerEngine
     public List<EffectDefinition>? EffectsAt(EffectAddress address) => address.Scope switch
     {
         EffectScope.Master => Project.MasterEffects,
-        EffectScope.Group => Project.Show.FindGroup(address.GroupId)?.Effects,
+        EffectScope.Group => Project.Show.FindGroup(address.GroupId)?.Effects ?? Project.LayerGroupFor(address.GroupId)?.Effects,
         EffectScope.Layer => address.LayerId is { } id ? Find(id)?.Effects : null,
         EffectScope.Clip => address.LayerId is { } id ? Find(id)?.Clips.FirstOrDefault(c => c?.Id == address.ClipId)?.Effects : null,
         _ => null
@@ -147,7 +147,7 @@ public sealed partial class MixerEngine
     public bool ChainEnabled(EffectAddress address) => address.Scope switch
     {
         EffectScope.Master => Project.MasterEffectsEnabled,
-        EffectScope.Group => Project.Show.FindGroup(address.GroupId)?.EffectsEnabled == true,
+        EffectScope.Group => Project.Show.FindGroup(address.GroupId)?.EffectsEnabled ?? Project.LayerGroupFor(address.GroupId)?.EffectsEnabled ?? false,
         EffectScope.Layer => address.LayerId is { } id && Find(id)?.EffectsEnabled == true,
         EffectScope.Clip => address.LayerId is { } id && Find(id)?.Clips.FirstOrDefault(c => c?.Id == address.ClipId)?.EffectsEnabled == true,
         _ => false
@@ -166,6 +166,7 @@ public sealed partial class MixerEngine
         else if (address.Scope == EffectScope.Group)
         {
             if (Project.Show.FindGroup(address.GroupId) is { } group) group.EffectsEnabled = enabled;
+            else if (Project.LayerGroupFor(address.GroupId) is { } nested) nested.EffectsEnabled = enabled;
         }
         else if (address.LayerId is { } id && Find(id) is { } layer)
         {

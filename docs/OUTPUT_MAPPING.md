@@ -55,6 +55,14 @@ Open the profile on its display, choose **Preview grid**, and check **Show draft
 
 **Preview grid / color bars / live** only change the editor preview. **Grid on output / Bars on output** explicitly calibrate the profile that is already open. **Test off**, closing the editor and a project change end its test patterns. Master opacity and blackout also act on test patterns. The preview reads the current mix with its own GL surface but launches or seeks no clips and creates no additional decoders.
 
+## Route a group of layers
+
+Choose the output profile, open **Layer routing**, pick a group and choose **Use group layers**. This replaces the draft's selection with all current member layers, including layers in nested groups. Empty or removed groups cannot replace a route. Adjust the individual checkboxes if needed, then apply the draft. Undo restores the previous routing.
+
+![Selecting layers from a nested group for an output profile](images/output-group-routing-1100.webp)
+
+Every slice in this profile uses the same layer selection. The set stores explicit layer IDs. Moving a layer into or out of a group later leaves this list unchanged. Use the button again to refresh it. The selected layers still run through their normal group mix and master processing.
+
 ## Rendering and limits
 
 In the development build, **Slice mask** limits the selected slice to a polygon in profile coordinates. Set three to 16 corner points in the preview and move them by mouse or touch. Concave shapes are valid as well. **Set mask in draft** takes the shape into the draft, and **Apply outputs** applies it to the session as one undo step. The projection shader cuts the slice area along this contour and uses the same render targets.

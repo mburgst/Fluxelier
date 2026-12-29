@@ -133,7 +133,7 @@ public sealed partial class MainWindow : Window
         _resolution.SelectionChanged += (_, _) => { if (!_updating && _resolution.SelectedIndex >= 0) _engine.SetResolution((MediaResolution)_resolution.SelectedIndex); };
         _blend.SelectionChanged += (_, _) => { if (!_updating && _blend.SelectedItem is BlendDescriptor blend && SelectedClip is { } clip) _engine.SetClipBlend(_selectedLayer, clip.Id, blend.Mode); };
         _color.SelectionChanged += (_, _) => { if (!_updating && _color.SelectedIndex >= 0) _engine.SetClipColor(_selectedLayer, _selectedSlot, PadColors.Choices[_color.SelectedIndex].Midi); };
-        Content = new Panel { Children = { BuildLayout(), BuildMappingLayer(), _commandSearch } };
+        Content = new Panel { Children = { BuildLayout(), BuildStopConfirmation(), BuildMappingLayer(), _commandSearch } };
         _engine.HistoryChanged += RefreshHistory;
         _engine.PerformanceLockChanged += RefreshPerformanceLock;
         RefreshHistory();
@@ -320,8 +320,8 @@ public sealed partial class MainWindow : Window
     {
         AutomationProperties.SetName(_master, "Master opacity");
         ToolTip.SetTip(_master, "Brightness of the complete program");
-        var stopAll = Ui.WithIcon(Ui.Button("Stop all", () => _engine.StopAll(), "strip"), IconKind.Stop, IconRoom.IconOnly, 13);
-        ToolTip.SetTip(stopAll, "Stop playback on every layer and cancel queued starts");
+        var stopAll = _stopAllButton = Ui.WithIcon(Ui.Button("Stop all", RequestStopAll, "strip"), IconKind.Stop, IconRoom.IconOnly, 13);
+        ToolTip.SetTip(stopAll, "Stop every layer and cancel queued starts. With edits locked, confirm within five seconds.");
         foreach (var button in new[] { _masterFx, stopAll, _blackout }) button.MinHeight = 44;
         _master.Maps(new ControlTarget(ControlAction.MasterOpacity));
         stopAll.Maps(new ControlTarget(ControlAction.StopAll));
@@ -351,6 +351,9 @@ public sealed partial class MainWindow : Window
 
     private void OnChanged(ChangeKind kind)
     {
+        if (_stopProject is not null && (!ReferenceEquals(_stopProject, _engine.Project) ||
+            kind is ChangeKind.Playback or ChangeKind.PlaybackCompleted && _engine.Project.Layers.All(layer => layer.ActiveClip is null)))
+            CancelStopConfirmation();
         _preview.ProgramSpoutOutput?.SetBlackout(_engine.Project.Blackout);
         _preview.ProgramVirtualCamera?.SetBlackout(_engine.Project.Blackout);
         if (kind == ChangeKind.Structure && !ReferenceEquals(_matrixProject, _engine.Project))
@@ -722,6 +725,7 @@ public sealed partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs args)
     {
+        if (args.Key == Key.Escape && _stopProject is not null) { CancelStopConfirmation(); args.Handled = true; return; }
         if (HandleMappingKey(args)) return;
         if (args.Key == Key.Escape && _learnTarget is not null && _directGroupKind is null) { CancelMidiLearn(); args.Handled = true; return; }
         if (args.Key == Key.Escape && _directGroupKind is not null)

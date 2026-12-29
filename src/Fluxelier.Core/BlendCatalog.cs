@@ -31,7 +31,10 @@ public static class BlendCatalog
         new(BlendMode.Hue, "Hue", "Color", "Use this clip's hue, keeping the backdrop's saturation and luminosity."),
         new(BlendMode.Saturation, "Saturation", "Color", "Use this clip's saturation, keeping the backdrop's hue and luminosity."),
         new(BlendMode.Color, "Color", "Color", "Use this clip's hue and saturation, keeping the backdrop's luminosity."),
-        new(BlendMode.Luminosity, "Luminosity", "Color", "Use this clip's luminosity, keeping the backdrop's hue and saturation.")
+        new(BlendMode.Luminosity, "Luminosity", "Color", "Use this clip's luminosity, keeping the backdrop's hue and saturation."),
+        new(BlendMode.AlphaMatte, "Alpha matte", "Matte", "Show the layers below through the opaque parts of this source. Transparent areas cut holes."),
+        new(BlendMode.LumaMatte, "Luma matte", "Matte", "White reveals the layers below. Black and transparent areas hide them. Gray reveals part of the image.")
     ];
+    public static bool IsMatte(BlendMode mode) => mode is BlendMode.AlphaMatte or BlendMode.LumaMatte;
     public static BlendDescriptor Get(BlendMode mode) => All.First(d => d.Mode == mode);
 }

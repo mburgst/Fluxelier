@@ -123,7 +123,7 @@ public sealed class LayerGroupTests
         e.SetLayerAutopilot(layer.Id, plan);
         e.Project.Version = 47;
         ProjectStorage.Validate(e.Project, new());
-        Assert.Equal(48, e.Project.Version);
+        Assert.Equal(MixerProject.CurrentVersion, e.Project.Version);
         Assert.Empty(e.Project.LayerGroups);
         Assert.Null(layer.LayerGroupId);
         Assert.Null(layer.Autopilot);

@@ -48,6 +48,13 @@ internal sealed class OutputMappingWindow : Window
     internal NumericUpDown BlendGamma { get; }=Number(.25m,4,1,.05m);
     internal NumericUpDown ColorGamma { get; }=Number(.25m,4,1,.05m);
     private readonly CheckBox _selectedLayers=new() { Content="Use only selected layers",MinHeight=40 };
+    private readonly ComboBox _routeGroup = new()
+    {
+        PlaceholderText = "Choose layer group", MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch
+    };
+    private readonly Button _copyGroup;
+    private readonly TextBlock _routeSummary = Ui.Text("", 13, StudioColors.Muted);
+    private readonly StackPanel _groupTools = new() { Spacing = 6 };
     private readonly StackPanel _layerRows=new() { Spacing=6 };
     private readonly Dictionary<Guid,CheckBox> _layers=[];
     private readonly ComboBox _screen=new() { HorizontalAlignment=HorizontalAlignment.Stretch,MinHeight=40 },_previewPattern=new() { ItemsSource=new[] { "Preview grid","Preview color bars","Preview live","Preview safe area" },SelectedIndex=0,MinHeight=40 };
@@ -114,11 +121,11 @@ internal sealed class OutputMappingWindow : Window
         ToolTip.SetTip(LargePreview, "Hides the settings below");
         ToolTip.SetTip(ShowOnOutputs, "Open outputs follow every change at once, so you can align a projector by eye. The set changes only with Apply outputs.");
         Ui.Place(right,Ui.Columns("*,Auto,Auto,Auto",previewTip,ShowOnOutputs,LargePreview,_previewPattern),0,1);
+        _copyGroup = Button("Use group layers", CopyGroupLayers);
         Tabs.ItemsSource = new[]
         {
             new TabItem { Header = "Slices & warp", Content = BuildSliceTab() },
-            new TabItem { Header = "Layer routing", Content = Ui.InspectorScroll(Ui.Stack(_selectedLayers, _layerRows,
-                Ui.Help("Missing layers are identified by their saved IDs. A/B, layer and master effects, and master controls remain shared."))) },
+            new TabItem { Header = "Layer routing", Content = BuildLayerRoutingTab() },
             new TabItem { Header = "Local display", Content = BuildLocalDisplayTab() },
             new TabItem { Header = "Screen matching", Content = BuildScreenMatchingTab() },
             new TabItem { Header = "Slice mask", Content = BuildPolygonTab() }
@@ -153,6 +160,70 @@ internal sealed class OutputMappingWindow : Window
         _engine.PerformanceLockChanged += UpdateOutputs;
         Closed+=(_,_)=> { _engine.Changed-=Changed; _engine.PerformanceLockChanged -= UpdateOutputs; _showDraft(null); foreach(var id in _tested)_pattern(id,OutputTestPattern.Off); };
     }
+
+    private Control BuildLayerRoutingTab()
+    {
+        AutomationProperties.SetName(_routeGroup, "Layer group for routing");
+        _routeGroup.SelectionChanged += (_, _) => UpdateGroupAction();
+        _groupTools.Children.Add(Ui.Columns("*,Auto", _routeGroup, _copyGroup));
+        _groupTools.Children.Add(Ui.Help("Replace the selection for all slices in this profile. Includes subgroups. Later group changes do not update this selection."));
+        return Ui.InspectorScroll(Ui.Stack(Ui.Columns("*,Auto", _selectedLayers, _routeSummary), _groupTools, _layerRows,
+            Ui.Help("Missing layers are identified by their saved IDs. A/B, layer and master effects, and master controls remain shared.")));
+    }
+
+    private IEnumerable<Guid> Members(LayerGroup group) => _project.Layers
+        .Where(layer => _project.BranchOf(layer, group.ParentId) == group).Select(layer => layer.Id);
+
+    private void RefreshRouteGroups()
+    {
+        _routeGroup.SelectedIndex = -1;
+        _groupTools.IsVisible = IsCurrent && _project.Mode == SetMode.Vj && _project.LayerGroups.Count > 0;
+        _routeGroup.ItemsSource = _groupTools.IsVisible ? _project.LayerGroups.Select(group =>
+        {
+            var count = Members(group).Count();
+            return new Choice(group.Id, $"{group.Name} · {count} {(count == 1 ? "layer" : "layers")}");
+        }).ToArray() : Array.Empty<Choice>();
+        UpdateGroupAction();
+    }
+
+    private LayerGroup? RouteGroup => IsCurrent && _project.Mode == SetMode.Vj && _routeGroup.SelectedItem is Choice choice
+        ? _project.LayerGroupFor(choice.Id) : null;
+
+    private void UpdateGroupAction() => _copyGroup.IsEnabled = RouteGroup is { } group && Members(group).Any();
+
+    private void CopyGroupLayers()
+    {
+        if (_loading || RouteGroup is not { } group) return;
+        var ids = Members(group).ToImmutableArray();
+        if (ids.IsEmpty) return;
+        // Update the whole draft selection before the optional live preview sees any change.
+        _loading = true;
+        try
+        {
+            _selectedLayers.IsChecked = true;
+            LoadLayerRows(ids);
+        }
+        finally { _loading = false; }
+        Collect();
+    }
+
+    private void LoadLayerRows(ImmutableArray<Guid> selected)
+    {
+        _layers.Clear();
+        _layerRows.Children.Clear();
+        foreach (var id in _project.Layers.Select(layer => layer.Id).Concat(selected).Distinct())
+        {
+            var name = _project.Layers.FirstOrDefault(layer => layer.Id == id)?.Name ?? "Missing layer · " + id.ToString("N")[..8];
+            var check = new CheckBox { Content = name, MinHeight = 40, IsChecked = selected.Contains(id) };
+            check.IsCheckedChanged += (_, _) => Edit();
+            _layers[id] = check;
+            _layerRows.Children.Add(check);
+        }
+        UpdateRouteSummary(selected.Length);
+    }
+
+    private void UpdateRouteSummary(int count) => _routeSummary.Text = _selectedLayers.IsChecked == true
+        ? $"{count} selected" : "All layers";
 
     private Control BuildSliceTab()
     {
@@ -269,6 +340,7 @@ internal sealed class OutputMappingWindow : Window
         if(Near(nextSlice.Source.X,slice.Source.X) && Near(nextSlice.Source.Y,slice.Source.Y) && Near(nextSlice.Source.Width,slice.Source.Width) && Near(nextSlice.Source.Height,slice.Source.Height))nextSlice=nextSlice with { Source=slice.Source };
         if(nextSlice.Destination.Points().Zip(slice.Destination.Points()).All(pair=>Near(pair.First.X,pair.Second.X) && Near(pair.First.Y,pair.Second.Y)))nextSlice=nextSlice with { Destination=slice.Destination };
         var layers=_layers.Where(p=>p.Value.IsChecked==true).Select(p=>p.Key).ToImmutableArray();
+        UpdateRouteSummary(layers.Length);
         if(layers.SequenceEqual(old.LayerIds))layers=old.LayerIds;
         var previous=old.Calibration;
         double Preserve(double value,double original)=>Near(value,original) ? original : value;
@@ -354,11 +426,8 @@ internal sealed class OutputMappingWindow : Window
         for(var i=0;i<4;i++)EdgeWidths[i].Value=(decimal)(edges[i]*100);
         for(var i=0;i<3;i++)ColorGains[i].Value=(decimal)(gains[i]*100);
         BlendGamma.Value=(decimal)c.BlendGamma; ColorGamma.Value=(decimal)c.Gamma;
-        _layers.Clear(); _layerRows.Children.Clear();
-        foreach(var lid in _project.Layers.Select(l=>l.Id).Concat(p.LayerIds).Distinct()) {
-            var check=new CheckBox { Content=_project.Layers.FirstOrDefault(l=>l.Id==lid)?.Name ?? "Missing layer · "+lid.ToString("N")[..8],MinHeight=40,IsChecked=p.LayerIds.Contains(lid) };
-            check.IsCheckedChanged+=(_,_)=>Edit(); _layers[lid]=check; _layerRows.Children.Add(check);
-        }
+        LoadLayerRows(p.LayerIds);
+        RefreshRouteGroups();
         _slices.ItemsSource=p.Slices.Select(s=>new Choice(s.Id,s.Name)).ToArray(); _loading=false; SelectProfile();
         LoadSlice(p.Slices.Any(s=>s.Id==_sliceId) ? _sliceId : p.Slices[0].Id);
     }
@@ -391,6 +460,8 @@ internal sealed class OutputMappingWindow : Window
     private void Reload() { foreach(var id in _tested)_pattern(id,OutputTestPattern.Off); _tested.Clear(); _project=_engine.Project; _original=Draft=_project.Outputs; Preview.IsVisible=true; LoadConfiguration(); ApplyButton.IsEnabled=true; Status.Text="Draft reloaded from current session."; }
     private void Changed(ChangeKind kind)
     {
+        if (kind is ChangeKind.ShowConfiguration or ChangeKind.Structure or ChangeKind.Presentation or ChangeKind.OutputConfiguration)
+            RefreshRouteGroups();
         if(!IsCurrent) { _showDraft(null); ApplyButton.IsEnabled=false; Status.Text="Project or output settings changed. Reload before applying."; if(!ReferenceEquals(_project,_engine.Project))Preview.IsVisible=false; }
     }
     private void RefreshDisplays() { _screen.ItemsSource=_displays(); _screen.SelectedIndex=0; }

@@ -8,7 +8,7 @@ public enum SourceKind { Generator, Image, Video, Gif, Shader, LiveCapture, Spou
 // Existing numeric values remain stable for older files and tools.
 public enum BlendMode { Normal, Add, Multiply, Screen, Darken, Lighten, Overlay, SoftLight, HardLight,
     ColorDodge, ColorBurn, LinearBurn, LinearLight, VividLight, PinLight, HardMix, Difference, Exclusion,
-    Subtract, Divide, Hue, Saturation, Color, Luminosity }
+    Subtract, Divide, Hue, Saturation, Color, Luminosity, AlphaMatte, LumaMatte }
 public enum ControlAction { LaunchClip, StopLayer, LayerOpacity, MasterOpacity, EffectAmount, Blackout, EffectParameter, EffectMix, EffectEnabled, PauseLayer, Tempo, TapTempo, LaunchColumn, CancelQueued, SyncBeat, PreviousBank, NextBank, MacroValue, Crossfade, CueGo, CueNext, CuePrevious, SelectedClipFourBeats, SelectedClipEightBeats, LookMorph, StartLookMorph, Autopilot, AutopilotNext, MuteLayer, SoloLayer, CrossfadeAuto, StopAll, SelectedClipCuePoint }
 public enum MidiMessageKind { Note, ControlChange }
 public enum ChangeKind { Structure, Playback, Parameter, Mapping, Effects, Bank, Library, Transport, ClipPlayback, PlaybackCompleted, Presentation, Performance, ShowConfiguration, Preparation, OutputConfiguration, MatrixGroups, PlaylistConfiguration, PlaylistStatus, LookMorphValues }
@@ -130,7 +130,7 @@ public sealed class LayerState
 
 public sealed partial class MixerProject
 {
-    public const int CurrentVersion = 48;
+    public const int CurrentVersion = 49;
     public const int SlotsPerBank = 8;
     public int Version { get; set; } = CurrentVersion;
     public string Name { get; set; } = "Untitled session";
@@ -195,6 +195,7 @@ public sealed partial class MixerProject
         IsPortrait(layer) ? OutputConfiguration.ForScreen(layer.Playlist.Screen)!.FramingCanvasSize : Outputs.FramingCanvasSize;
 
     internal IEnumerable<EffectDefinition> EnumerateEffects() => MasterEffects.Concat(Show.A.Effects).Concat(Show.B.Effects)
+        .Concat(LayerGroups.SelectMany(group => group.Effects))
         .Concat(Layers.SelectMany(layer => layer.Effects.Concat(layer.Clips.OfType<ClipDefinition>().SelectMany(clip => clip.Effects))));
 }
 

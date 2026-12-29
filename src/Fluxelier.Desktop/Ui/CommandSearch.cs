@@ -154,7 +154,11 @@ public sealed partial class MainWindow
         return button;
     }
 
-    private void OpenCommandSearch() => _commandSearch.Open(Commands(), FocusManager?.GetFocusedElement());
+    private void OpenCommandSearch()
+    {
+        CancelStopConfirmation();
+        _commandSearch.Open(Commands(), FocusManager?.GetFocusedElement());
+    }
 
     private List<AppCommand> Commands()
     {
@@ -174,7 +178,7 @@ public sealed partial class MainWindow
             if (resume == (_engine.GroupPausedCount > 0)) ToggleGroupPause();
             else SetStatus("The pause state changed. Check the footer before continuing.");
         }, "Ctrl+Space", "pause all resume transport", vj && (resume || _engine.CanPauseClips));
-        Add("Live", "Stop all layers", () => _engine.StopAll(), words: "panic feeds");
+        Add("Live", "Stop all layers", RequestStopAll, words: "panic feeds");
         Add("Live", _engine.AutopilotRunning ? "Autopilot off" : "Autopilot on", () => _autopilotButton.IsChecked = !_engine.AutopilotRunning, words: "automatic random shuffle", when: vj);
         Add("Live", "Next autopilot change", () => _engine.AdvanceAutopilotNow(), words: "skip", when: _engine.AutopilotRunning);
         Add("Live", "Autopilot settings", () => _autopilotSettings.Flyout!.ShowAt(_autopilotSettings), words: "order beats shuffle", when: vj);
@@ -264,6 +268,12 @@ public sealed partial class MainWindow
         Add("Matrix", vj ? "Add layer" : "Add feed", () => _engine.AddLayer(), words: "row", when: _addLayer.IsEnabled);
         Add("Matrix", vj ? "Remove layer" : "Remove feed", RemoveLayer, words: "row", when: _removeLayer.IsEnabled);
         Add("Matrix", "Layer groups…", OpenLayerGroups, words: "nested submix solo mute opacity blend", when: vj);
+        if (vj)
+            foreach (var group in _engine.Project.LayerGroups)
+                Add("Effects", $"Group FX · {group.Name}", () =>
+                {
+                    if (_engine.Project.LayerGroupFor(group.Id) == group) OpenLayerGroupEffects(group.Id);
+                }, words: "layer group effects chain");
         Add("Matrix", "Toggle clip protection from column launches", ToggleClipColumnProtection,
             words: "skip selected clips ignore trigger", when: vj && edit && clip is not null);
         Add("Matrix", "Color groups…", () => _ = OpenMatrixGroups(), words: "name columns areas", when: edit);

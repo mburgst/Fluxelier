@@ -67,7 +67,7 @@ public sealed partial class MixerSurface
                 case PatchNodeKind.Output:
                     working = ReadPatchInput(step.Inputs[0], working, previousTarget);
                     if (_trackMasterTemporalSources) _masterSources.Add(scope);
-                    _activeGroupSources?.Add(scope);
+                    AddGroupInput(scope);
                     var effected = ApplyChain(working, clip.Effects, seconds, clip.EffectsEnabled, scope, clip.Automation, seconds);
                     return ApplyChain(effected, layer.Effects, seconds, layer.EffectsEnabled, scope);
                 default:
@@ -91,15 +91,20 @@ public sealed partial class MixerSurface
 
     private int MixPatchInputs(PatchStep step)
     {
-        var key = PatchMixProgramKeys[step.Node.Blend];
-        if (!_programs.TryGetValue(key, out var blend))
-            _programs[key] = blend = Compile(BlendShaders.Fragment(_es, step.Node.Blend, preserveAlpha: true));
         BindTarget(0, clear: true);
         var current = 0;
         _gl!.Disable(EnableCap.Blend);
+        var mode = step.Node.Blend;
+        var needsBase = BlendCatalog.IsMatte(mode);
         foreach (var pin in step.Inputs)
         {
             if (pin.Level == 0) continue;
+            // A matte needs a picture to cut. The first active input provides it.
+            var operation = needsBase ? BlendMode.Normal : mode;
+            needsBase = false;
+            var key = PatchMixProgramKeys[operation];
+            if (!_programs.TryGetValue(key, out var blend))
+                _programs[key] = blend = Compile(BlendShaders.Fragment(_es, operation, preserveAlpha: true));
             var destination = 1 - current;
             BindTarget(destination);
             Use(blend, 0);

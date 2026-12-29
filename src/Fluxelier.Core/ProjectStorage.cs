@@ -240,6 +240,15 @@ public static class ProjectStorage
             show.Cues=System.Collections.Immutable.ImmutableArray.CreateRange(show.Cues.Select(c=>c is null ? c! : c with { Follow=null }));
         ShowState.Validate(project);
         project.ValidateLayerGroups();
+        foreach (var group in project.LayerGroups)
+        {
+            if (project.Version < 49)
+            {
+                group.Effects = [];
+                group.EffectsEnabled = true;
+            }
+            ValidateEffects(group.Effects, effectIds);
+        }
         if (project.Version < 24)
         {
             project.Show.A = project.Show.A with { Effects = [], EffectsEnabled = true };

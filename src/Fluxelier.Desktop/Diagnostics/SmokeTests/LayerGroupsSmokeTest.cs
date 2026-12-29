@@ -67,9 +67,36 @@ public sealed partial class MainWindow
             await Color(128, 64, 64, "Two isolated mixes apply opacity once per level");
             Check(_preview.ResidentLayerGroupTargets == 2, "Backdrops are bounded by active nesting depth");
             Check(!_engine.NestLayerGroup(parent.Id, child.Id), "Cannot create a cycle");
+            var titles = new EffectAddress(EffectScope.Group, GroupId: child.Id);
+            var stage = new EffectAddress(EffectScope.Group, GroupId: parent.Id);
+            _engine.AddEffect(titles, EffectKind.Invert);
+            await Color(191, 128, 0, "Child FX operate before child opacity");
+            _engine.AddEffect(stage, EffectKind.Invert);
+            await Color(191, 0, 128, "Parent FX process the result of the nested mix");
+            _engine.SetChainEnabled(stage, false);
+            await Color(191, 128, 0, "Bypassing a parent keeps child effects active");
+            Check(ReferenceEquals(live, _media.FrameFor(rows[2].Id)), "Group FX edits keep the original frame");
+
+            SmokeClick(Named<Button>("Effects for Titles"));
+            await AwaitGroupLayout(() => _layerGroupsWindow is null && _inspector.SelectedIndex == EffectsTab &&
+                _effectRack.GetVisualDescendants().OfType<ComboBox>().Any(box =>
+                    AutomationProperties.GetName(box) == "Effect chain target" && box.SelectedItem?.ToString() == "Group · Titles"),
+                "the layer group's FX inspector");
+            var target = _effectRack.GetVisualDescendants().OfType<ComboBox>()
+                .Single(box => AutomationProperties.GetName(box) == "Effect chain target");
+            Check(FitsIn(target, _effectRack) && FitsIn(_effectRack.CatalogButton, _effectRack), "The group target leaves room for the catalog");
+            target.SelectedIndex = 3;
+            Check(target.SelectedItem?.ToString() == "Group · Stage", "The inspector can select a parent by identity");
+            Commands().Single(c => c.Name == "Group FX · Titles").Run();
+            Check(target.SelectedItem?.ToString() == "Group · Titles", "Command search goes directly to a named FX chain");
+            OpenLayerGroups();
+            window = _layerGroupsWindow!;
+            name = Named<TextBox>("New group name");
             await AwaitGroupLayout(() => FitsIn(name, window) && FitsIn(SmokeButton(window, "Close"), window), "the group mixer layout");
             await SmokeCapture(window, Path.Combine(directory, "layer-groups.png"));
             checks["layer-groups.png"] = "layer-groups.png";
+            _engine.SetChainEnabled(titles, false);
+            await Color(128, 64, 64, "Chain bypass leaves both mixes in place");
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             await AwaitGroupLayout(() => Math.Abs(window.ClientSize.Width - window.MinWidth) < 2, "the narrow group mixer");
@@ -94,6 +121,18 @@ public sealed partial class MainWindow
             _engine.SetCrossfadeEnabled(true);
             _engine.Execute(new(ControlAction.Crossfade), 0);
             await Color(128, 64, 64, "Nested groups also work on bus A");
+            _engine.SetChainEnabled(titles, true);
+            await Color(191, 128, 0, "Group FX remain active before the A/B crossfade");
+            _engine.SetLayerGroup(rows[2].Id, project.Show.B.Id);
+            _engine.SetChainEnabled(titles, false);
+            _engine.RemoveEffect(stage, parent.Effects.Single().Id);
+            _engine.SetChainEnabled(stage, true);
+            _engine.AddEffect(stage, EffectKind.Freeze);
+            await ProbeProgramPicture(_preview, .5);
+            Check(_preview.ResidentTemporalTargets == 2, "One Freeze instance owns separate frames on routes A and B");
+            _engine.SetChainEnabled(stage, false);
+            await ProbeProgramPicture(_preview, .5);
+            Check(_preview.ResidentTemporalTargets == 0, "Bypassing a group releases its histories on both routes");
             _engine.Execute(new(ControlAction.Blackout));
             await Color(0, 0, 0, "Blackout stays final");
             _engine.Execute(new(ControlAction.Blackout));

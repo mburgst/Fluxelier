@@ -30,9 +30,15 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
-            if (Program.SmokeScope is "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
+            if (Program.SmokeScope is "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
             {
-                if (Program.SmokeScope == "cue-pads") await VerifyLiveCueControls(checks, reportDirectory);
+                if (Program.SmokeScope == "group-routing")
+                {
+                    _engine.Load(new MixerEngine().Project);
+                    await VerifyLayerGroupRouting(checks, reportDirectory);
+                }
+                else if (Program.SmokeScope == "mattes") await VerifyMattes(checks, reportDirectory);
+                else if (Program.SmokeScope == "cue-pads") await VerifyLiveCueControls(checks, reportDirectory);
                 else if (Program.SmokeScope == "column-protection")
                 {
                     await CreateClipRangeFixture(_media.FfmpegPath!, Path.Combine(reportDirectory, "clip-ranges.mkv"));
@@ -514,6 +520,7 @@ public sealed partial class MainWindow
             await VerifyShortcuts(checks, reportDirectory);
             await VerifyAutopilotPasses(checks, reportDirectory);
             await VerifyLayerGroups(checks, reportDirectory);
+            await VerifyMattes(checks, reportDirectory);
             await WriteSuccess();
         }
         catch (Exception error)

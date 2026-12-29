@@ -166,6 +166,8 @@ public sealed partial class MixerEngine
         foreach(var item in Effects(Project.MasterEffects,"Master"))yield return item;
         foreach (var item in Effects(Project.Show.A.Effects, $"A group ({Project.Show.A.Name})")) yield return item;
         foreach (var item in Effects(Project.Show.B.Effects, $"B group ({Project.Show.B.Name})")) yield return item;
+        foreach (var group in Project.LayerGroups)
+            foreach (var item in Effects(group.Effects, $"Layer group ({group.Name})")) yield return item;
         foreach(var l in Project.Layers) {
             yield return(new(ControlAction.LayerOpacity,l.Id),l.Name+" · opacity");
             foreach(var item in Effects(l.Effects,l.Name))yield return item;

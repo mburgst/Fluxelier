@@ -98,4 +98,4 @@ The matrix and browser share `ThumbnailCache`. It runs up to two poster jobs at 
 
 ## Persistence
 
-Schema 4 introduced reusable sources. Loading earlier sessions builds the resource list from the clips. Set files store relative paths where possible and keep unplaced sources. The set JSON limit is 4 MiB. Schema 47 distinguishes full-size playback copies. Older assignments keep the small-copy rules. The current build writes schema 48 and reads sessions 1–48 and packages 6–48. Save a separate copy before sharing a set with older installations.
+Schema 4 introduced reusable sources. Loading earlier sessions builds the resource list from the clips. Set files store relative paths where possible and keep unplaced sources. The set JSON limit is 4 MiB. Schema 47 distinguishes full-size playback copies. Older assignments keep the small-copy rules. The current build writes schema 49 and reads sessions 1–49 and packages 6–49. Save a separate copy before sharing a set with older installations.

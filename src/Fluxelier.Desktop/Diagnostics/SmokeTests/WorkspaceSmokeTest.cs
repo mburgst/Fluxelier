@@ -111,9 +111,62 @@ public sealed partial class MainWindow
             Check(_engine.PerformanceLocked && ReferenceEquals(project, _engine.Project) && ReferenceEquals(active, layer.ActiveClip) &&
                 ReferenceEquals(frame, _media.FrameFor(layer.Id)) && before == (_engine.UndoCount, _dirty, _revision, _engine.PerformanceLockRevision, project.Blackout),
                 "Workspace changes preserve playback, edit lock, blackout, history and the saved state of the set");
+
+            commands["Use Live workspace"].Run();
+            var stop = Commands().Single(command => command.Name == "Stop all layers");
+            var confirm = SmokeButton(_stopConfirmation, "Stop all now");
+            SmokeClick(_stopAllButton);
+            SmokeClick(_stopAllButton);
+            await WaitForLayout(() => _stopConfirmation.IsVisible && confirm.Bounds.Height >= 44);
+            Check(ReferenceEquals(active, layer.ActiveClip) && ReferenceEquals(frame, _media.FrameFor(layer.Id)) &&
+                _stopTimer.IsEnabled && FitsIn(_stopConfirmation, this) && FitsIn(_keepPlaying, _stopConfirmation) &&
+                FitsIn(confirm, _stopConfirmation) && FitsIn(_blackout, this),
+                "A locked double-click leaves playback running and presents separate stop and cancel actions");
+            using (var picture = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(_stopConfirmation.Bounds.Width),
+                (int)Math.Ceiling(_stopConfirmation.Bounds.Height)), new Vector(96, 96)))
+            {
+                picture.Render(_stopConfirmation);
+                picture.Save(Path.Combine(directory, "stop-confirmation.png"), PngBitmapEncoderOptions.Default);
+                checks["stop-confirmation.png"] = "stop-confirmation.png";
+            }
+            SmokeClick(_blackout);
+            Check(project.Blackout && _stopConfirmation.IsVisible, "Blackout still acts immediately while stop is pending");
+            SmokeClick(_blackout);
+            SmokeClick(_keepPlaying);
+            Check(!_stopConfirmation.IsVisible && !_stopTimer.IsEnabled && ReferenceEquals(active, layer.ActiveClip),
+                "Keeping playback cancels the stop and its timer");
+            stop.Run();
+            Check(_stopConfirmation.IsVisible && ReferenceEquals(active, layer.ActiveClip),
+                "Command search uses the same locked stop confirmation");
+            _stopDeadline = Environment.TickCount64 - 1;
+            SmokeClick(confirm);
+            Check(!_stopConfirmation.IsVisible && ReferenceEquals(active, layer.ActiveClip),
+                "An expired confirmation is harmless even before the next timer tick");
+            stop.Run();
+            _stopDeadline = Environment.TickCount64 - 1;
+            RefreshStopCountdown();
+            Check(!_stopConfirmation.IsVisible && !_stopTimer.IsEnabled && ReferenceEquals(active, layer.ActiveClip),
+                "The countdown dismisses itself without changing playback");
+            stop.Run();
+            _engine.SetPerformanceLocked(false);
+            SmokeClick(confirm);
+            Check(!_stopConfirmation.IsVisible && ReferenceEquals(active, layer.ActiveClip),
+                "Unlocking invalidates an outstanding stop confirmation");
+            SmokeClick(_stopAllButton);
+            Check(!_stopConfirmation.IsVisible && layer.ActiveClip is null, "Stop all remains immediate while unlocked");
+            _engine.Execute(new(ControlAction.LaunchClip, layer.Id, 0));
+            _engine.SetPerformanceLocked(true);
+            stop.Run();
+            SmokeClick(confirm);
+            Check(!_stopConfirmation.IsVisible && layer.ActiveClip is null, "Confirming the command stops playback under edit lock");
+            _engine.Execute(new(ControlAction.LaunchClip, layer.Id, 0));
+            SmokeClick(_stopAllButton);
+            _engine.Execute(new(ControlAction.StopAll));
+            Check(!_stopConfirmation.IsVisible && layer.ActiveClip is null, "A controller stop bypasses and closes the UI confirmation");
         }
         finally
         {
+            CancelStopConfirmation();
             flyout.Hide();
             _engine.SetPerformanceLocked(locked);
             (_settings.PrepareWorkspace, _settings.LiveWorkspace, _settings.InspectorWidth) = saved;

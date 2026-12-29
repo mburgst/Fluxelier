@@ -12,11 +12,18 @@ public sealed partial class MainWindow
     private readonly MenuItem _layerGroupsMenu = new() { Header = "Layer groups…" };
     private LayerGroupsWindow? _layerGroupsWindow;
 
+    private void OpenLayerGroupEffects(Guid id)
+    {
+        if (IsPresentationSet || _engine.Project.LayerGroupFor(id) is null) return;
+        ShowInspector(EffectsTab);
+        _effectRack.SelectLayerGroup(id);
+    }
+
     private void OpenLayerGroups()
     {
         if (IsPresentationSet) return;
         if (_layerGroupsWindow is { } existing) { existing.Activate(); return; }
-        var window = _layerGroupsWindow = new LayerGroupsWindow(_engine, () => _selectedLayer);
+        var window = _layerGroupsWindow = new LayerGroupsWindow(_engine, () => _selectedLayer, OpenLayerGroupEffects);
         window.Closed += (_, _) => _layerGroupsWindow = null;
         window.ShowTool(this, undo: true);
     }
@@ -33,6 +40,7 @@ internal sealed class LayerGroupsWindow : Window
     private readonly MixerEngine _engine;
     private readonly MixerProject _project;
     private readonly Func<Guid> _selectedLayer;
+    private readonly Action<Guid> _openEffects;
     private readonly TextBox _name = new() { PlaceholderText = "New group name", MaxLength = 40, MinHeight = 40 };
     private readonly Button _create, _wrap;
     private readonly StackPanel _rows = Ui.Stack();
@@ -43,9 +51,10 @@ internal sealed class LayerGroupsWindow : Window
     private Guid? _editing;
     private bool _sync;
 
-    internal LayerGroupsWindow(MixerEngine engine, Func<Guid> selectedLayer)
+    internal LayerGroupsWindow(MixerEngine engine, Func<Guid> selectedLayer, Action<Guid> openEffects)
     {
         (_engine, _project, _selectedLayer) = (engine, engine.Project, selectedLayer);
+        _openEffects = openEffects;
         Title = $"{Program.ProductName} · Layer groups";
         (Width, Height, MinWidth, MinHeight) = (860, 710, 680, 440);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -93,7 +102,7 @@ internal sealed class LayerGroupsWindow : Window
     {
         if (!ReferenceEquals(_engine.Project, _project) || _project.Mode != SetMode.Vj) { Close(); return; }
         if (change is ChangeKind.Structure or ChangeKind.ShowConfiguration) Rebuild();
-        else if (change == ChangeKind.Parameter) UpdateMix();
+        else if (change is ChangeKind.Parameter or ChangeKind.Effects) UpdateMix();
     }
 
     private void UpdateMix()
@@ -175,13 +184,21 @@ internal sealed class LayerGroupsWindow : Window
         var members = _project.Layers.Count(layer => _project.BranchOf(layer, group.ParentId) == group);
         var title = Ui.Text(group.Name, 15, StudioColors.Accent, true);
         ToolTip.SetTip(title, group.Name);
-        var caption = Ui.Stack(title, Ui.Text($"{members} {(members == 1 ? "layer" : "layers")} · {group.Blend}", 11, StudioColors.Muted));
+        var caption = Ui.Stack(title, Ui.Text($"{members} {(members == 1 ? "layer" : "layers")} · {BlendCatalog.Get(group.Blend).Name}", 11, StudioColors.Muted));
         caption.Spacing = 1;
         var mute = Ui.Button("M", () => _engine.MixLayerGroup(id, muted: !group.Muted), "strip");
         var solo = Ui.Button("S", () => _engine.MixLayerGroup(id, solo: !group.Solo), "strip");
         var edit = Ui.Button(_editing == id ? "Done" : "Edit", () => { _editing = _editing == id ? null : id; Rebuild(); }, "small");
         edit.IsEnabled = !_engine.PerformanceLocked;
-        foreach (var button in new[] { expand, mute, solo, edit })
+        var fx = Ui.Button("FX", () =>
+        {
+            if (_project.LayerGroupFor(id) != group) return;
+            Close();
+            _openEffects(id);
+        }, "strip");
+        AutomationProperties.SetName(fx, "Effects for " + group.Name);
+        ToolTip.SetTip(fx, "Open this group's chain in the Effects inspector");
+        foreach (var button in new[] { expand, mute, solo, fx, edit })
         {
             button.MinHeight = 40;
             button.MinWidth = 38;
@@ -197,14 +214,22 @@ internal sealed class LayerGroupsWindow : Window
         {
             if (!_sync && args.Property == Slider.ValueProperty) _engine.MixLayerGroup(id, opacity: bar.Value);
         };
+        var shownEffects = -1;
+        var shownEnabled = false;
         _refresh.Add(() =>
         {
             if (bar.Value != group.Opacity) bar.Value = group.Opacity;
             mute.Classes.Set("muted", group.Muted);
             solo.Classes.Set("solo", group.Solo);
             solo.IsEnabled = members > 0 || group.Solo;
+            var count = group.Effects.Count;
+            if (shownEffects == count && shownEnabled == group.EffectsEnabled) return;
+            shownEffects = count;
+            shownEnabled = group.EffectsEnabled;
+            fx.Content = count == 0 ? "FX" : shownEnabled ? $"{count} FX" : "FX off";
+            fx.Foreground = Ui.Brush(count > 0 && shownEnabled ? StudioColors.Accent : StudioColors.Muted);
         });
-        var header = Ui.Columns("40,*,180,42,42,68", expand, caption, bar, mute, solo, edit);
+        var header = Ui.Columns("40,*,150,42,42,64,62", expand, caption, bar, mute, solo, fx, edit);
         var body = Ui.Stack(header);
         if (_editing == id) body.Children.Add(EditGroup(group));
         var card = Ui.Card(body, 9);
@@ -222,14 +247,14 @@ internal sealed class LayerGroupsWindow : Window
             if (!_engine.RenameLayerGroup(group.Id, name.Text ?? "")) _hint.Text = "Choose a different, non-empty name.";
         });
         var remove = Ui.Button("Dissolve", () => _engine.DissolveLayerGroup(group.Id));
-        ToolTip.SetTip(remove, "Move the group's layers and children up one level. Ctrl+Z restores the group.");
+        ToolTip.SetTip(remove, "Lift members one level and remove this group’s effects. Ctrl+Z restores the group.");
         var parent = Membership("Parent of " + group.Name, group.ParentId, group.Id, target => _engine.NestLayerGroup(group.Id, target));
-        var blend = new ComboBox { ItemsSource = Enum.GetValues<BlendMode>(), SelectedItem = group.Blend,
+        var blend = new ComboBox { ItemsSource = BlendCatalog.All, SelectedItem = BlendCatalog.Get(group.Blend),
             HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 38, MaxDropDownHeight = 320 };
         AutomationProperties.SetName(blend, "Group blend");
         blend.SelectionChanged += (_, _) =>
         {
-            if (blend.SelectedItem is BlendMode mode && mode != group.Blend) _engine.SetLayerGroupBlend(group.Id, mode);
+            if (blend.SelectedItem is BlendDescriptor { Mode: var mode } && mode != group.Blend) _engine.SetLayerGroupBlend(group.Id, mode);
         };
         return Ui.Stack(Ui.Columns("*,Auto,Auto", name, rename, remove),
             Ui.Columns("Auto,*,Auto,*", Ui.Text("Parent"), parent, Ui.Text("Blend"), blend));

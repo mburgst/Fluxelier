@@ -33,7 +33,8 @@ public sealed partial class MainWindow
             [BlendMode.HardMix]=[0,0,1], [BlendMode.Difference]=[.5,.3,.4], [BlendMode.Exclusion]=[.62,.54,.56],
             [BlendMode.Subtract]=[0,.3,.4], [BlendMode.Divide]=[2d/7,1,1],
             [BlendMode.Hue]=[.9055,.3055,.4555], [BlendMode.Saturation]=[.3006667,.5673333,.7006667],
-            [BlendMode.Color]=[.771,.371,.471], [BlendMode.Luminosity]=[.129,.529,.729]
+            [BlendMode.Color]=[.771,.371,.471], [BlendMode.Luminosity]=[.129,.529,.729],
+            [BlendMode.AlphaMatte]=[.2,.6,.8], [BlendMode.LumaMatte]=[.078452,.235356,.313808]
         };
         var fixture = new MixerEngine(); var back = fixture.Project.Layers[0]; var front = fixture.Project.Layers[1];
         async Task<ClipDefinition> Solid(string name, string rgba)
@@ -58,10 +59,13 @@ public sealed partial class MainWindow
             _engine.SetClipBlend(front.Id,front.Clips[1]!.Id,descriptor.Mode);
             _engine.Execute(new(ControlAction.LaunchClip,front.Id,1));
             _engine.Execute(new(ControlAction.LayerOpacity,front.Id),.4);
-            await Expect(new[] {.2,.6,.8}.Zip(expected[descriptor.Mode],(b,v)=>.8*b+.2*v).ToArray(),"Blend alpha and opacity "+descriptor.Name);
+            // A matte at 40% leaves 60% unmasked and gates the rest by the source coverage.
+            var matte = descriptor.Mode is BlendMode.AlphaMatte or BlendMode.LumaMatte;
+            await Expect(new[] {.2,.6,.8}.Zip(expected[descriptor.Mode],(b,v)=>(matte ? .6 : .8)*b+.2*v).ToArray(),"Blend alpha and opacity "+descriptor.Name);
             _engine.SetClipBlend(front.Id,front.Clips[2]!.Id,descriptor.Mode);
             _engine.Execute(new(ControlAction.LaunchClip,front.Id,2));
-            await Expect([.2,.6,.8],"Transparent blend preserves backdrop "+descriptor.Name);
+            if (matte) await Expect([.12,.36,.48],"Transparent matte attenuates backdrop "+descriptor.Name);
+            else await Expect([.2,.6,.8],"Transparent blend preserves backdrop "+descriptor.Name);
         }
         // Blend precedes master effects and the final master fader.
         _engine.Execute(new(ControlAction.LayerOpacity,front.Id),1);

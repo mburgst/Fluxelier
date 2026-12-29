@@ -9,7 +9,8 @@ Use a group to mix several VJ layers into one transparent picture before fading 
 1. Select the layer in the matrix. Press **Ctrl+K** and search for **Layer groups**, or open the menu on the layer name.
 2. Enter a name and choose **Group selected layer**. **Create group** starts an empty group instead. Assign more layers with the lists on the right. **No group** returns a layer to the main stack.
 3. Choose **Edit** beside a group to put it inside another group, rename it or choose its blend mode. Use the arrow beside its name to collapse the branch. Collapsing only changes this view.
-4. Ride **Opacity**, **M** (mute) or **S** (solo) during the show. These remain available under edit lock. The matrix shows the immediate group beside each member layer.
+4. Choose **FX** to open that group's chain in the main Effects inspector. The button shows the number of effects, or **FX off** for a bypassed chain.
+5. Ride **Opacity**, **M** (mute) or **S** (solo) during the show. These remain available under edit lock. The matrix shows the immediate group beside each member layer.
 
 A group can contain layers and other groups. There are up to eight groups and three levels per set. Names must be unique. Dissolving a group moves its immediate members up one level. Group edits support Undo. Moving a layer between groups keeps its clips and running playback. Live mix changes are independent of structural undo.
 
@@ -17,6 +18,16 @@ A group can contain layers and other groups. There are up to eight groups and th
 
 The first member in matrix order anchors the whole group, even when that member is stopped. If layers 1 and 3 form a group, layer 2 is mixed above the combined result. Keep related layers together when you want to preserve the original stacking order. Inside a group each layer blends over the preceding members, starting on transparent black. The group's blend mode and opacity apply once to the finished picture. Muting a parent hides the whole branch. Solo includes the selected branches and individually soloed layers. An empty soloed group cannot hide the show.
 
-With the crossfader enabled, A, B and Outside each collect their own members of a group. The same group controls affect each of these separate mixes. Grouping keeps the existing A/B assignments. Master effects, master opacity and blackout still follow the mix. There is no separate effect rack on a group. Place an adjustment clip above the members it should affect inside the group.
+With the crossfader enabled, A, B and Outside each collect their own members of a group. The same group controls affect each of these separate mixes. Grouping keeps the existing A/B assignments. Master effects, master opacity and blackout still follow the mix. A group can use its own [effects](EFFECTS.md) and [matte blend mode](BLENDING.md#matte-modes).
+
+## Effects across several layers
+
+Put a blur on **Titles** to soften the text and shadow together. Add a color correction to its parent **Stage** to grade everything inside Stage. The renderer applies the child chain first, then the child's opacity and blend. The parent effects see the result. A/B effects follow their respective branch before the crossfader.
+
+When layer groups exist, the selector at the top of **Effects** lists the clip, layer, master, available A/B buses and named groups. Pick **Group · Titles** to return to the same chain even after selecting another clip. You can also press **Ctrl+K** and search for **Group FX** and the name. Use **Chain on** to compare with the unprocessed group. Bypassing the parent leaves child effects active. Empty branches do not run effects. Each route keeps separate history for effects such as Echo within the existing per-surface limit.
+
+You can save a preset, copy a chain, assign MIDI and keyboard controls and use Undo. A portable mapping uses group list order after the two A/B slots. Dissolving a group removes its effects and their learned controls. Undo restores both.
+
+To use the current membership on an output, see [layer routing](OUTPUT_MAPPING.md#route-a-group-of-layers).
 
 Layer groups are independent of [matrix launch groups](CLIP_MATRIX.md) and inactive in Presentation mode. The renderer reuses one additional RGBA8 backdrop per active depth per surface, up to three, without opening additional media decoders. Check memory use at the intended canvas size and with all outputs open.

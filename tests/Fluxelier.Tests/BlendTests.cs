@@ -6,6 +6,39 @@ namespace Fluxelier.Tests;
 
 public sealed class BlendTests
 {
+    [Theory]
+    [InlineData(BlendMode.AlphaMatte, 24, "Alpha matte")]
+    [InlineData(BlendMode.LumaMatte, 25, "Luma matte")]
+    public void MattesUseSeparateClipAndGroupControls(BlendMode mode, int code, string name)
+    {
+        Assert.Equal(23, (int)BlendMode.Luminosity);
+        Assert.Equal(code, (int)mode);
+        Assert.True(BlendCatalog.IsMatte(mode));
+        Assert.False(BlendCatalog.IsMatte(BlendMode.Luminosity));
+        Assert.Equal(name, BlendCatalog.Get(mode).Name);
+        var engine = new MixerEngine();
+        var layer = engine.Project.Layers[0];
+        var group = engine.CreateLayerGroup("Cutout", firstLayer: layer.Id)!;
+        engine.SetClip(layer.Id, 0, new() { Kind = SourceKind.Generator, Source = "Grid" });
+        var clip = layer.Clips[0]!;
+        engine.Execute(new(ControlAction.LaunchClip, layer.Id));
+        var revision = layer.PlaybackRevision;
+        Assert.True(engine.SetClipBlend(layer.Id, clip.Id, mode));
+        Assert.Equal(BlendMode.Normal, group.Blend);
+        Assert.True(engine.SetLayerGroupBlend(group.Id, mode));
+        var restored = ProjectStorage.CreateSnapshot(engine.Project);
+        ProjectStorage.Validate(restored, new());
+        Assert.Equal(mode, restored.LayerGroups.Single().Blend);
+        Assert.Equal(mode, restored.Layers[0].Clips[0]!.Blend);
+        Assert.True(engine.Undo());
+        Assert.Equal(BlendMode.Normal, group.Blend);
+        Assert.Equal(mode, clip.Blend);
+        Assert.True(engine.Undo());
+        Assert.Equal(BlendMode.Normal, clip.Blend);
+        Assert.Equal(revision, layer.PlaybackRevision);
+        Assert.Same(clip, layer.ActiveClip);
+    }
+
     [Fact]
     public void ClipModesAreIndependentAndEditsPreservePlaybackAndOtherLiveValues()
     {

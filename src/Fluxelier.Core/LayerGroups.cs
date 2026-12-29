@@ -13,6 +13,8 @@ public sealed class LayerGroup
     [JsonInclude] public double Opacity { get; internal set; } = 1;
     [JsonInclude] public bool Muted { get; internal set; }
     [JsonInclude] public bool Solo { get; internal set; }
+    [JsonInclude] public List<EffectDefinition> Effects { get; internal set; } = [];
+    [JsonInclude] public bool EffectsEnabled { get; internal set; } = true;
 
     public static bool ValidName(string? name) =>
         !string.IsNullOrWhiteSpace(name) && name.Length <= 40 && !name.Any(char.IsControl);
@@ -133,6 +135,7 @@ public sealed partial class MixerEngine
     {
         if (!CanEditLayerGroups || Project.LayerGroupFor(id) is not { } group) return false;
         var index = Project.LayerGroups.IndexOf(group);
+        var bindings = Project.MidiBindings.ToArray();
         var children = Project.LayerGroups.Where(child => child.ParentId == id).ToArray();
         var members = Project.Layers.Where(layer => layer.LayerGroupId == id).ToArray();
         void Apply(bool remove)
@@ -142,6 +145,13 @@ public sealed partial class MixerEngine
             var parent = remove ? group.ParentId : id;
             foreach (var child in children) child.ParentId = parent;
             foreach (var member in members) member.LayerGroupId = parent;
+            if (group.Effects.Count > 0)
+            {
+                if (remove) PruneEffectBindings();
+                else Project.MidiBindings = [.. bindings];
+                _midiGates.Clear();
+                Changed?.Invoke(ChangeKind.Effects);
+            }
             Changed?.Invoke(ChangeKind.ShowConfiguration);
         }
         Apply(true);

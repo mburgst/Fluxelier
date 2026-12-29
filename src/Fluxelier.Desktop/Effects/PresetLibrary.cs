@@ -14,6 +14,7 @@ public sealed partial class MainWindow
         _presetLibraryOpen=true;
         var layer=address.LayerId is { } id ? _engine.Find(id) : null;
         var target=address.Scope switch { EffectScope.Master => "master",EffectScope.Layer => layer?.Name ?? "layer",
+            EffectScope.Group when project.LayerGroupFor(address.GroupId) is { } group => $"Layer group · {group.Name}",
             EffectScope.Group => address.GroupId == project.Show.A.Id ? $"Group A · {project.Show.A.Name}" : $"Group B · {project.Show.B.Name}",
             _ => layer?.Clips.FirstOrDefault(c => c?.Id==address.ClipId)?.Name ?? "clip" };
         var window=new PresetLibraryWindow(store ?? new(PresetLibraryStore.DefaultPath),Capture,target);

@@ -153,6 +153,13 @@ public sealed partial class MainWindow
             sorting.Enabled = false;
             palette.Enabled = true;
             engine.Execute(new(ControlAction.LaunchClip, layer.Id, 1));
+            // In the standalone rendering suite this is the first draw in both
+            // contexts. Finish GL startup before timing an interactive color capture.
+            if (!verifySorting)
+            {
+                await Task.WhenAll(preview.ProbeAsync(), output.ProbeAsync());
+                Check(contexts.All(view => view.Surface.RenderError is null), "Palette inputs render on both surfaces");
+            }
             var dry = await Capture(palette.Id);
             var expected = new[] { 0xAA5500, 0x68372B, 0x00CD00, 0x55FFFF, 0x80FF00, 0x42633A, 0x55AAFF };
             for (var mode = 0; mode < expected.Length; mode++)

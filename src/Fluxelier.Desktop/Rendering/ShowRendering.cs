@@ -295,7 +295,7 @@ public sealed partial class MixerSurface
             frameVersion, layer.HoldsFrame, assisted?.Id, hand, personEffect, person, correction,
             textureId == layer.Id ? layer.MediaSeekRevision(frameVersion) : 0, Framing: clip.Framing);
         if (_trackMasterTemporalSources) _masterSources.Add(input);
-        _activeGroupSources?.Add(input);
+        AddGroupInput(input);
         if (assisted is { Mix: > 0 })
         {
             if (!_suppressCapture) CaptureEffectInput(source, assisted);

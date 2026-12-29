@@ -19,6 +19,14 @@ To keep a different layout, drag the inspector divider, select a tab and choose 
 
 The window adapts the inspector width to the available space. Saved layouts belong to this computer and stay out of sets, packages and Undo. If the settings file cannot be saved, the change lasts until you quit. Switching layouts leaves playback, **Lock edits** and **Booth view** unchanged. The **Prepare** workspace does not prepare a cue, and **Live** does not launch one.
 
+## Confirm Stop all under edit lock
+
+With **Lock edits** on, the toolbar's **Stop all** and **Ctrl+K → Stop all layers** open a five-second confirmation. Choose **Stop all now** to stop playback. **Keep playing**, **Esc**, changing sets, unlocking, losing focus or simply waiting cancels the request. Repeating the original button cannot confirm it. Blackout remains available while the question is open.
+
+![Stop confirmation with separate keep playing and stop actions](images/stop-confirmation.webp)
+
+An unlocked desk stops immediately. Individual layer stops, controller messages, remote commands and automatic stops keep their usual behavior. The confirmation is local to this window.
+
 ## Recovery
 
 After changes, the desktop/node interface writes a separate snapshot to `%LOCALAPPDATA%/VideoMixer/Recovery` on the next free heartbeat and then at most every 20 seconds. Every running instance has a random file and an exclusively held ownership file. At most 16 snapshots are kept, each at most 6 MiB including the project of up to 4 MiB. A full storage shows a visible hint; old, unsaved or damaged files are not removed automatically. No snapshot for an unchanged project, no historical version archive and no copy of the media.
