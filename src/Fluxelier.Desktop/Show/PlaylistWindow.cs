@@ -20,7 +20,6 @@ internal sealed record PlaylistTools(ThumbnailCache Pictures, Action PicturesNee
 /// </summary>
 internal sealed class PlaylistWindow : Window
 {
-    private static readonly string[] TransitionNames = [.. TransitionCatalog.All.Select(entry => entry.Name)];
     private const int MostPictures = 64;
 
     private sealed record FeedChoice(LayerState Layer, string Name) { public override string ToString() => Name; }
@@ -35,8 +34,8 @@ internal sealed class PlaylistWindow : Window
     private readonly ListBox _list = new() { Name = "PlaylistSlides", Background = Ui.Brush(StudioColors.Recessed), CornerRadius = new CornerRadius(6) };
     private readonly ComboBox _screen = new() { Name = "FeedScreen", ItemsSource = new[] { "Landscape", "Portrait", "Portrait · turned right", "Portrait · turned left" } };
     private readonly ComboBox _advance = new() { Name = "SlideAdvance" };
-    private readonly ComboBox _fade = new() { Name = "FeedTransition", ItemsSource = TransitionNames, MaxDropDownHeight = 420 };
-    private readonly ComboBox _slideFade = new() { Name = "SlideTransition", MaxDropDownHeight = 420 };
+    private readonly TransitionPicker _fade = new() { Name = "FeedTransition" };
+    private readonly TransitionPicker _slideFade = new() { Name = "SlideTransition" };
     private readonly NumericUpDown _stillSeconds = Seconds("FeedStillSeconds", fade: false), _slideSeconds = Seconds("SlideSeconds", fade: false);
     private readonly NumericUpDown _fadeSeconds = Seconds("FeedFadeSeconds", fade: true), _slideFadeSeconds = Seconds("SlideFadeSeconds", fade: true);
     private readonly ScheduleFields _feedSchedule = new("FeedSchedule"), _slideSchedule = new("SlideSchedule");
@@ -121,10 +120,11 @@ internal sealed class PlaylistWindow : Window
             e.Handled = true;
         }, RoutingStrategies.Tunnel);
         _screen.SelectionChanged += (_, _) => { ShowScreenHelp(); Edited(slide: false, atOnce: true); };
-        _fade.SelectionChanged += (_, _) => Edited(slide: false, atOnce: true);
+        _fade.Chosen += () => Edited(slide: false, atOnce: true);
         foreach (var number in new[] { _stillSeconds, _fadeSeconds }) number.ValueChanged += (_, _) => Edited(slide: false, atOnce: false);
         _feedSchedule.Edited += () => Edited(slide: false, atOnce: true);
-        foreach (var choice in new[] { _advance, _slideFade }) choice.SelectionChanged += (_, _) => { ShowSlideState(); Edited(slide: true, atOnce: true); };
+        _advance.SelectionChanged += (_, _) => { ShowSlideState(); Edited(slide: true, atOnce: true); };
+        _slideFade.Chosen += () => Edited(slide: true, atOnce: true);
         foreach (var number in new[] { _slideSeconds, _slideFadeSeconds }) number.ValueChanged += (_, _) => Edited(slide: true, atOnce: false);
         _slideSchedule.Edited += () => Edited(slide: true, atOnce: true);
         foreach (var number in new[] { _stillSeconds, _fadeSeconds, _slideSeconds, _slideFadeSeconds }) number.LostFocus += (_, _) => Flush();
@@ -196,7 +196,7 @@ internal sealed class PlaylistWindow : Window
         var defaults = feed?.Playlist ?? PlaylistSettings.Default;
         _screen.SelectedIndex = (int)defaults.Screen;
         _stillSeconds.Value = (decimal)defaults.StillSeconds;
-        _fade.SelectedIndex = StyleIndex(defaults.Transition);
+        _fade.Display(feed, defaults.Transition);
         _fadeSeconds.Value = (decimal)defaults.TransitionSeconds;
         _feedSchedule.Show(defaults.Schedule);
         _refreshing = false;
@@ -227,15 +227,13 @@ internal sealed class PlaylistWindow : Window
         _advance.ItemsSource = clip is not null && ClipPlayback.Supports(clip.Kind) ? new[] { "Until it ends", "For a set time" } : new[] { $"As the feed says · {Number(defaults.StillSeconds)} s", "For a set time" };
         _advance.SelectedIndex = slide.Advance == PlaylistAdvance.Timed ? 1 : 0;
         _slideSeconds.Value = (decimal)(slide.Seconds ?? defaults.StillSeconds);
-        _slideFade.ItemsSource = TransitionNames.Prepend("As the feed says · " + TransitionNames[StyleIndex(defaults.Transition)]).ToArray();
-        _slideFade.SelectedIndex = slide.Transition is { } style ? StyleIndex(style) + 1 : 0;
+        _slideFade.Display(clip, slide.Transition, defaults.Transition);
         _slideFadeSeconds.Value = (decimal?)slide.TransitionSeconds;
         _slideSchedule.Show(slide.Schedule);
         _refreshing = false;
         ShowSlideState();
     }
 
-    private static int StyleIndex(TransitionStyle style) => Math.Max(0, TransitionCatalog.All.ToList().FindIndex(entry => entry.Style == style));
     private static string Number(double seconds) => seconds.ToString("0.##", CultureInfo.CurrentCulture);
 
     /// <summary>Everything that follows playback, the lock or a setting: the state at the top, the marks and what can be used.</summary>
@@ -262,7 +260,7 @@ internal sealed class PlaylistWindow : Window
             var slide = row.Clip.Slide ?? new();
             row.Name.Text = $"{index + 1:00}  {row.Clip.Name}";
             row.Timing.Text = (slide.Advance == PlaylistAdvance.Timed ? Number(slide.Seconds ?? defaults.StillSeconds) + " s" : ClipPlayback.Supports(row.Clip.Kind) ? "Until it ends" : Number(defaults.StillSeconds) + " s") +
-                (slide.Transition is { } own ? " · " + TransitionNames[StyleIndex(own)] : "");
+                (slide.Transition is { } own ? " · " + TransitionCatalog.Get(own).Name : "");
             row.When.Text = slide.Schedule?.Summary;
             row.When.IsVisible = slide.Schedule is not null;
             row.Mark.Text = row.Clip.Id == state.Current?.Id ? "NOW" : row.Clip.Id == state.Next?.Id ? "NEXT" : "";
@@ -345,8 +343,8 @@ internal sealed class PlaylistWindow : Window
     private void ApplyFeed(Guid feed)
     {
         // An empty number or a time that does not exist waits until it is complete. The schedule says so itself.
-        if (_feedSchedule.TryRead(out var schedule) && _stillSeconds.Value is { } still && _fadeSeconds.Value is { } fade)
-            _engine.SetPlaylistDefaults(feed, new((double)still, TransitionCatalog.All[_fade.SelectedIndex].Style, (double)fade, schedule, (FeedScreen)_screen.SelectedIndex));
+        if (_feedSchedule.TryRead(out var schedule) && _stillSeconds.Value is { } still && _fadeSeconds.Value is { } fade && _fade.Selected is { } transition)
+            _engine.SetPlaylistDefaults(feed, new((double)still, transition, (double)fade, schedule, (FeedScreen)_screen.SelectedIndex));
         ShowInherited();
     }
 
@@ -355,7 +353,7 @@ internal sealed class PlaylistWindow : Window
         var timed = _advance.SelectedIndex == 1;
         if (!_slideSchedule.TryRead(out var schedule) || timed && _slideSeconds.Value is null) return;
         var settings = new PlaylistItemSettings(timed ? PlaylistAdvance.Timed : PlaylistAdvance.Default, timed ? (double)_slideSeconds.Value! : null,
-            _slideFade.SelectedIndex > 0 ? TransitionCatalog.All[_slideFade.SelectedIndex - 1].Style : null, (double?)_slideFadeSeconds.Value, schedule);
+            _slideFade.Selected, (double?)_slideFadeSeconds.Value, schedule);
         _engine.SetPlaylistItem(feed, slide, settings == new PlaylistItemSettings() ? null : settings);
     }
 

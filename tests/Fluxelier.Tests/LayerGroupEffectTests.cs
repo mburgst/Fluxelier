@@ -20,7 +20,7 @@ public sealed class LayerGroupEffectTests
         engine.RenameLayerGroup(group.Id, "Titles");
         var copy = ProjectStorage.CreateSnapshot(engine.Project);
         ProjectStorage.Validate(copy, new());
-        Assert.Equal(49, copy.Version);
+        Assert.Equal(MixerProject.CurrentVersion, copy.Version);
         Assert.Empty(copy.Show.A.Effects);
         Assert.Empty(copy.Show.B.Effects);
         Assert.Empty(copy.LayerGroupFor(parent.Id)!.Effects);

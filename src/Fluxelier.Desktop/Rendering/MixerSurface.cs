@@ -164,25 +164,36 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             MediaSharing?.BeginFrame(this, sharesVjBatch, productionCycle);
             timeline?.Mark(BenchmarkFramePhase.GlMediaReady, benchmarkFence);
             PruneResources();
+            _showTargetsUsed = false;
             BeginTemporalFrame();
             var compositionStarted = BenchmarkSamples is null ? 0 : Stopwatch.GetTimestamp();
             PreparePresentationGraphics();
             timeline?.Mark(BenchmarkFramePhase.GlResourcePrepEnd, benchmarkFence);
-            var canvas = RenderOutputCanvas(width, height, timeline, benchmarkFence);
-            _gl.Disable(EnableCap.Blend);
-            // The lamps need only a small picture, so they do not change the size of the canvas.
-            RenderProgramExports(spout, camera, recorder, still, ProgramLeds, canvas, exportWidth, exportHeight);
+            uint canvas = 0;
+            if (SplitOutput)
+            {
+                // A mapped output or its editor, never the Program export surface.
+                RenderSlicePasses(fb, fullWidth, fullHeight);
+                BenchmarkSamples?.RecordComposition(compositionStarted);
+            }
+            else
+            {
+                canvas = RenderOutputCanvas(width, height, timeline, benchmarkFence);
+                _gl.Disable(EnableCap.Blend);
+                // The lamps need only a small picture, so they do not change the size of the canvas.
+                RenderProgramExports(spout, camera, recorder, still, ProgramLeds, canvas, exportWidth, exportHeight);
+                BenchmarkSamples?.RecordComposition(compositionStarted);
+                var presentationStarted = BenchmarkSamples is null ? 0 : Stopwatch.GetTimestamp();
+                timeline?.Mark(BenchmarkFramePhase.GlPresentationStart, benchmarkFence);
+                _gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)fb);
+                _gl.Viewport(0, 0, (uint)fullWidth, (uint)fullHeight);
+                _gl.ClearColor(0, 0, 0, 1); _gl.Clear(ClearBufferMask.ColorBufferBit);
+                if(_outputConfig.Enabled)PresentMapped(canvas,fullWidth,fullHeight);
+                else PresentUnwarped(canvas, (fullWidth - viewWidth) / 2, (fullHeight - viewHeight) / 2, viewWidth, viewHeight, OutputMaster);
+                timeline?.Mark(BenchmarkFramePhase.GlPresentationEnd, benchmarkFence);
+                BenchmarkSamples?.RecordPresentation(presentationStarted);
+            }
             FailPendingCapture("This effect has no live input. Launch its clip and unmute its layer, or enter a color manually.");
-            BenchmarkSamples?.RecordComposition(compositionStarted);
-            var presentationStarted = BenchmarkSamples is null ? 0 : Stopwatch.GetTimestamp();
-            timeline?.Mark(BenchmarkFramePhase.GlPresentationStart, benchmarkFence);
-            _gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)fb);
-            _gl.Viewport(0, 0, (uint)fullWidth, (uint)fullHeight);
-            _gl.ClearColor(0, 0, 0, 1); _gl.Clear(ClearBufferMask.ColorBufferBit);
-            if(_outputConfig.Enabled)PresentMapped(canvas,fullWidth,fullHeight);
-            else PresentUnwarped(canvas, (fullWidth - viewWidth) / 2, (fullHeight - viewHeight) / 2, viewWidth, viewHeight, OutputMaster);
-            timeline?.Mark(BenchmarkFramePhase.GlPresentationEnd, benchmarkFence);
-            BenchmarkSamples?.RecordPresentation(presentationStarted);
             CompleteProbe(fullWidth, fullHeight);
             CaptureOutput(canvas,fb,fullWidth,fullHeight);
             RenderOneThumbnail(fb, fullWidth, fullHeight);
@@ -201,6 +212,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             timeline?.Mark(BenchmarkFramePhase.GlMediaSubmitEnd, benchmarkFence);
             if (!_reducedEffectTargetsUsed) ReleaseReducedEffectTargets();
             else if (!_lumaMeshDepthUsed) ReleaseLumaMeshDepth();
+            if (!_showTargetsUsed && _showWidth != 0) ReleaseShowTargets();
             RetireUnusedPersonSample();
             RetireUnusedTemporalHistories();
             RetireDepthStages(all: !completed || engine.Project.Blackout);

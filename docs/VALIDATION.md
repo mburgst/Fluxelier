@@ -1,4 +1,13 @@
-# Test status of December 29, 2026
+# Test status of December 30, 2026
+
+## Slice inputs, output presets and transitions
+
+Schema 50 follows the [schema 49 run](https://github.com/mburgst/Fluxelier/actions/runs/52574578847). See the [Windows workflow](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml) for the full results by commit.
+
+- Core and media tests cover route migration, invalid and missing IDs, nested membership, readiness, paused Undo, portable sets, preset limits, independent destinations and transition persistence.
+- **slice-routing** checks order across overlapping inputs, layer selection, group changes, Freeze histories, master, blackout, the monitor image and keyboard navigation at 1100 × 720. **profile-presets** checks the review dialog, cancellation, edit lock, live draft, Apply and Undo. The full rendering suite also checks that a routed window cannot borrow another output's composition.
+- **live-operation** exercises the transition search, twenty new A/B styles at both ends and halfway, distinguishable patterns, layer treatments and playback. **presentation** compares the treated midpoint against the general path, checks for shader work at the switch and exercises both slide overrides and inheritance.
+- These checks use generated media. Rehearse on the intended output hardware. Multiple sources on one projector may require several composition passes. The software renderer on CI does not establish a frame rate on that rig.
 
 ## Nested group effects, mattes, routing and Stop all
 

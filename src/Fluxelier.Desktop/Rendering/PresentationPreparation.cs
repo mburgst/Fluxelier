@@ -44,10 +44,14 @@ public sealed partial class MixerSurface
                 TryFindMediaCompositeStage(layer, current, out var outgoingStage) && outgoingStage is null;
             var style = prepared.Clip.Slide?.Transition ?? layer.Playlist.Transition;
             var seconds = prepared.Clip.Slide?.TransitionSeconds ?? layer.Playlist.TransitionSeconds;
-            var fadeProgramKey = simpleFade ? PresentationMediaFadeKey : PlaylistMixKey;
+            // Optical treatments mix the completed pictures with a style-specific program,
+            // even for plain file slides. Warm the same program that MixTargets will draw.
+            var treated = TransitionCatalog.Treats(style);
+            var fadeProgramKey = treated ? TreatedMixKey(style) : simpleFade ? PresentationMediaFadeKey : PlaylistMixKey;
             if (style != TransitionStyle.Cut && seconds > 0 && !_programs.ContainsKey(fadeProgramKey))
             {
-                if (simpleFade) PresentationMediaFadeProgram();
+                if (treated) TreatedMixProgram(style);
+                else if (simpleFade) PresentationMediaFadeProgram();
                 else PlaylistMixProgram();
                 return;
             }

@@ -29,7 +29,7 @@ public sealed partial class MainWindow
     private readonly CheckBox _clipInAutopilot = new() { Content = "Autopilot may start this clip", MinHeight = 36 };
     private const string ClipColumnHelp = "Skip on column launches, including whole-column autopilot. Direct starts, cues and per-layer autopilot still work.";
     private readonly CheckBox _clipColumnProtection = new() { Content = "Skip this clip in columns", MinHeight = 36 };
-    private readonly ComboBox _layerTransition = new() { ItemsSource = TransitionCatalog.All.Select(style => style.Name).ToArray(), MinHeight = 40, MaxDropDownHeight = 420 };
+    private readonly TransitionPicker _layerTransition = new();
     private readonly NumericUpDown _layerTransitionSeconds = new() { Minimum = 0, Maximum = 10, Increment = .1m, FormatString = "0.0", MinHeight = 40 };
     private readonly ComboBox _layerAutopilot = new() { ItemsSource = new[] { "Follows the plan of the set", "Has its own plan", "Left out" }, MinHeight = 40 };
     private readonly AutopilotPlanFields _layerPlan = new() { Name = "LayerAutopilotPlan" };
@@ -167,10 +167,9 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(_layerTransition, "Transition between clips");
         AutomationProperties.SetName(_layerTransitionSeconds, "Transition duration in seconds");
         ToolTip.SetTip(_layerTransitionSeconds, "Seconds from one clip to the next. 0 cuts.");
-        _layerTransition.HorizontalAlignment = HorizontalAlignment.Stretch;
-        _layerTransition.SelectionChanged += (_, _) =>
+        _layerTransition.Chosen += () =>
         {
-            if (!_updating && _layerTransition.SelectedIndex >= 0) _engine.SetLayerTransitionStyle(_selectedLayer, TransitionCatalog.All[_layerTransition.SelectedIndex].Style);
+            if (!_updating && _layerTransition.Selected is { } style) _engine.SetLayerTransitionStyle(_selectedLayer, style);
         };
         _layerTransitionSeconds.ValueChanged += (_, _) =>
         {
@@ -198,8 +197,7 @@ public sealed partial class MainWindow
     private void RefreshLayerSettings(LayerState layer)
     {
         _layerTransitionFields.IsVisible = _layerAutopilotFields.IsVisible = !IsPresentationSet;
-        for (var i = 0; i < TransitionCatalog.All.Count; i++) if (TransitionCatalog.All[i].Style == layer.TransitionStyle) _layerTransition.SelectedIndex = i;
-        ToolTip.SetTip(_layerTransition, TransitionCatalog.Get(layer.TransitionStyle).Hint);
+        _layerTransition.Display(layer, layer.TransitionStyle);
         if (!_layerTransitionSeconds.IsKeyboardFocusWithin) _layerTransitionSeconds.Value = (decimal)layer.TransitionSeconds;
         _layerAutopilot.SelectedIndex = layer.SkipAutopilot ? 2 : layer.Autopilot is null ? 0 : 1;
         // Whole columns change together, so a layer cannot keep its own time.

@@ -49,8 +49,32 @@ internal static class TransitionShaders
             if ({{Is(TransitionStyle.Wipe)}}) return reveal(vUv.x, uAmount, 0.035);
             if ({{Is(TransitionStyle.WipeUp)}}) return reveal(vUv.y, uAmount, 0.05);
             if ({{Is(TransitionStyle.WipeDiagonal)}}) return reveal((vUv.x + 1.0 - vUv.y) * 0.5, uAmount, 0.04);
+            if ({{Is(TransitionStyle.Chevron)}}) return reveal((vUv.x + abs(vUv.y - 0.5) * 0.8) / 1.4, uAmount, 0.018);
+            if ({{Is(TransitionStyle.Wave)}}) {
+                float crest = sin(vUv.x * 12.56637 - uAmount * 6.2831853);
+                return reveal((vUv.y + 0.1 * (1.0 + crest)) / 1.2, uAmount, 0.03);
+            }
+            if ({{Is(TransitionStyle.Staircase)}}) return reveal((floor(vUv.x * 12.0) / 11.0 + vUv.y) * 0.5, uAmount, 0.008);
+            if ({{Is(TransitionStyle.Zipper)}}) {
+                float row = floor(vUv.y * 16.0);
+                float across = mod(row, 2.0) < 1.0 ? vUv.x : 1.0 - vUv.x;
+                return reveal(across * 0.65 + row / 15.0 * 0.35, uAmount, 0.008);
+            }
             if ({{Is(TransitionStyle.Split)}}) return reveal(abs(vUv.x - 0.5) * 2.0, uAmount, 0.03);
             if ({{Is(TransitionStyle.Iris)}}) return reveal(length(centered) / length(vec2(aspect, 1.0) * 0.5), uAmount, 0.03);
+            if ({{Is(TransitionStyle.Corners)}}) {
+                vec2 corner = min(vUv, 1.0 - vUv) * vec2(aspect, 1.0);
+                return reveal(length(corner) / length(vec2(aspect, 1.0) * 0.5), uAmount, 0.025);
+            }
+            if ({{Is(TransitionStyle.Cross)}}) return reveal(min(abs(vUv.x - 0.5), abs(vUv.y - 0.5)) * 2.0, uAmount, 0.025);
+            if ({{Is(TransitionStyle.Star)}}) {
+                // Fold the ten edges into a single half-point and measure distance along its normal.
+                float radius = length(centered);
+                float angle = radius > 0.0 ? atan(centered.x, centered.y) : 0.0;
+                float wedge = abs(mod(angle + 0.6283185, 1.256637) - 0.6283185);
+                return reveal(radius * cos(1.256637 - wedge) / length(vec2(aspect, 1.0) * 0.5), uAmount, 0.014);
+            }
+            if ({{Is(TransitionStyle.Rings)}}) return reveal(fract(length(centered) * 6.0), uAmount, 0.055);
             if ({{Is(TransitionStyle.Clock)}}) return reveal(fract(atan(centered.x, centered.y) / 6.2831853), uAmount, 0.004);
             if ({{Is(TransitionStyle.Blinds)}}) return reveal(fract(vUv.x * 12.0), uAmount, 0.06);
             if ({{Is(TransitionStyle.Checker)}}) {
@@ -59,6 +83,28 @@ internal static class TransitionShaders
                 return reveal(fract(fields.x), clamp(uAmount * 2.0 - second, 0.0, 1.0), 0.05);
             }
             if ({{Is(TransitionStyle.Tiles)}}) return appear(cellNoise(floor(vUv * vec2(floor(9.0 * aspect + 0.5), 9.0)) + 7.0), 0.2);
+            if ({{Is(TransitionStyle.Halftone)}}) {
+                vec2 dots = centered * 18.0;
+                float distanceToDot = length(fract(dots + 0.5) - 0.5) * 1.41421356;
+                return reveal(mix(distanceToDot, vUv.x, 0.38), uAmount, 0.025);
+            }
+            if ({{Is(TransitionStyle.Lattice)}}) {
+                vec2 axes = vec2(centered.x + centered.y, centered.x - centered.y);
+                vec2 strips = abs(fract(axes * 6.0 + 0.5) - 0.5);
+                return reveal(min(strips.x, strips.y) * 2.0, uAmount, 0.04);
+            }
+            if ({{Is(TransitionStyle.Weave)}}) {
+                vec2 fields = centered * 8.0;
+                vec2 ribbon = abs(fract(fields) - 0.5);
+                float across = mod(floor(fields.x) + floor(fields.y), 2.0);
+                return reveal(mix(ribbon.x, ribbon.y, across) * 2.0, uAmount, 0.04);
+            }
+            if ({{Is(TransitionStyle.Rain)}}) {
+                float column = floor(centered.x * 20.0);
+                float delay = cellNoise(vec2(column, 17.0)) * 0.45;
+                float row = floor((1.0 - vUv.y) * 20.0) / 19.0;
+                return reveal(mix(delay, 1.0, row), uAmount, 0.016);
+            }
             // The grain has the same size on every output.
             if ({{Is(TransitionStyle.Grain)}}) return appear(cellNoise(floor(vUv * vec2(360.0 * aspect, 360.0)) + 3.0), 0.12);
             if ({{Is(TransitionStyle.Luma)}}) return appear(1.0 - brightness, 0.35);
@@ -159,6 +205,28 @@ internal static class TransitionShaders
             vec4 blue = texture(picture, folded(uv - drift));
             return vec4(red.r, green.g, blue.b, max(red.a, max(green.a, blue.a)));
             """,
+        TransitionStyle.Monochrome => """
+            vec4 color = texture(picture, uv);
+            float gray = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
+            return vec4(mix(color.rgb, vec3(gray), swell), color.a);
+            """,
+        TransitionStyle.Negative => """
+            vec4 color = texture(picture, uv);
+            return vec4(mix(color.rgb, vec3(color.a) - color.rgb, swell), color.a);
+            """,
+        TransitionStyle.Lens => """
+            float lens = 1.0 - smoothstep(0.0, 0.5 * min(aspect, 1.0), length(centered));
+            return texture(picture, mix(uv, vec2(0.5), lens * 0.82 * swell));
+            """,
+        TransitionStyle.Whip => """
+            float pan = (side < 0.5 ? 0.07 : -0.07) * swell;
+            vec4 sum = vec4(0.0);
+            for (int tap = -4; tap <= 4; tap++) {
+                float offset = pan + float(tap) * 0.012 * swell;
+                sum += textureLod(picture, folded(uv + vec2(offset, 0.0)), 0.0);
+            }
+            return sum / 9.0;
+            """,
         TransitionStyle.Melt => """
             return texture(picture, side < 0.5 ? vec2(uv.x, min(uv.y + meltDrop(uv.x, aspect), 1.0)) : uv);
             """,
@@ -200,7 +268,7 @@ internal static class TransitionShaders
 
     /// <summary>Styles that place pictures, apart from Push, which keeps its own path with exact filtering.</summary>
     internal static string UsesPlacement { get; } =
-        string.Join(" || ", new[] { TransitionStyle.PushUp, TransitionStyle.Slide, TransitionStyle.Zoom, TransitionStyle.Dip }.Select(Is));
+        string.Join(" || ", TransitionCatalog.Varied.Where(style => style != TransitionStyle.Push && TransitionCatalog.Moves(style)).Select(Is));
 
     /// <summary>Mixes two finished pictures. For layers of a mix both already contain everything below the layer.</summary>
     internal static string Mix(bool es) => ShaderLibrary.Header(es) + $$"""

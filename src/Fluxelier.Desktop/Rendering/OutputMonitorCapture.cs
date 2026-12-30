@@ -52,7 +52,16 @@ public sealed partial class MixerSurface
             var scale=Math.Min(request.Width/(double)fullWidth,request.Height/(double)fullHeight);
             var areaW=Math.Max(1,(int)Math.Round(fullWidth*scale)); var areaH=Math.Max(1,(int)Math.Round(fullHeight*scale));
             var x=(request.Width-areaW)/2; var y=(request.Height-areaH)/2;
-            if(_outputConfig.Enabled)PresentMapped(source,areaW,areaH,x,y);
+            if (SplitOutput)
+            {
+                // The reusable composition texture now contains only the last pass.
+                // Sample the finished presentation once without advancing any effect twice.
+                gl.BindFramebuffer(FramebufferTarget.ReadFramebuffer, (uint)fb);
+                gl.BlitFramebuffer(0, 0, fullWidth, fullHeight, x, y, x + areaW, y + areaH,
+                    ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Linear);
+                gl.BindFramebuffer(FramebufferTarget.Framebuffer, _monitorFbo);
+            }
+            else if(_outputConfig.Enabled)PresentMapped(source,areaW,areaH,x,y);
             else {
                 var w=Math.Max(1,Math.Min(areaW,(int)(areaH*16d/9))); var h=Math.Max(1,(int)(w*9d/16));
                 PresentUnwarped(source,x+(areaW-w)/2,y+(areaH-h)/2,w,h,OutputMaster);

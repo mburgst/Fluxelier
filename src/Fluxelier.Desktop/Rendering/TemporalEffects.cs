@@ -11,7 +11,10 @@ public sealed partial class MixerSurface
     private const double TemporalStep = 1d / 60;
     private readonly Dictionary<TemporalHistoryKey, TemporalHistory> _temporalHistories = [];
     private readonly List<TemporalHistoryKey> _unusedTemporal = new(MaxTemporalInstances);
-    private readonly CompositeSources _masterSources = new(), _groupASources = new(), _groupBSources = new();
+    private readonly CompositeSources _defaultMaster = new(), _defaultA = new(), _defaultB = new();
+    private CompositeSources _masterSources => _activePass?.Master ?? _defaultMaster;
+    private CompositeSources _groupASources => _activePass?.A ?? _defaultA;
+    private CompositeSources _groupBSources => _activePass?.B ?? _defaultB;
     private CompositeSources? _activeGroupSources;
     private MixerProject? _temporalProject;
     private long _temporalFrame;
@@ -27,7 +30,7 @@ public sealed partial class MixerSurface
         return (history.SampledVersion, history.CutoutMaskReady, history.SampleTime - history.PlateStarted);
     }
 
-    private readonly record struct TemporalHistoryKey(Guid Effect, Guid Branch, EffectKind Kind);
+    private readonly record struct TemporalHistoryKey(Guid Effect, Guid Branch, EffectKind Kind, Guid Route = default);
 
     private readonly record struct TemporalInput(Guid Branch, Guid Layer, ClipDefinition? Clip, string? Source,
         ClipPlayback? Range, long Revision, VideoFrame? Frame, GpuProgram? Program, long FrameVersion = 0, bool Paused = false,
@@ -101,6 +104,7 @@ public sealed partial class MixerSurface
             ReleaseTemporalHistories();
             _temporalProject = engine.Project;
             _branchSources.Clear();
+            foreach (var pass in _slicePasses) pass.Clear();
             _masterSources.Clear();
             _groupASources.Clear();
             _groupBSources.Clear();
@@ -111,6 +115,12 @@ public sealed partial class MixerSurface
         {
             _groupASources.Clear();
             _groupBSources.Clear();
+            foreach (var pass in _slicePasses)
+            {
+                pass.A.Clear();
+                pass.B.Clear();
+                if (!SplitOutput) pass.Master.Clear();
+            }
         }
         _trackMasterTemporalSources = !engine.Project.Blackout && engine.Project.MasterEffectsEnabled && HasActiveMasterHistory();
     }
@@ -148,12 +158,12 @@ public sealed partial class MixerSurface
         var cutout = difference && effect.Parameter("output") >= .5;
         var filePlate = cutout && input.Clip?.Kind is SourceKind.Video or SourceKind.Gif && effect.Parameter("reference") >= .5;
         var backgroundCutout = cutout && (cameraDifference || filePlate);
-        var key = new TemporalHistoryKey(effect.Id, input.Branch, effect.Kind);
+        var key = new TemporalHistoryKey(effect.Id, input.Branch, effect.Kind, HistoryRoute);
         if (!_temporalHistories.TryGetValue(key, out var history))
         {
             // Rendering the outgoing branch precedes the incoming branch. Its old history can move
             // to the transition ID without being shared with the newly launched source.
-            var previousKey = new TemporalHistoryKey(effect.Id, input.Layer, effect.Kind);
+            var previousKey = new TemporalHistoryKey(effect.Id, input.Layer, effect.Kind, HistoryRoute);
             if (input.Branch != input.Layer && _temporalHistories.TryGetValue(previousKey, out var outgoing) &&
                 outgoing.Input.SameSource(input))
             {
@@ -389,6 +399,7 @@ public sealed partial class MixerSurface
         _masterSources.Clear();
         _groupASources.Clear();
         _groupBSources.Clear();
+        foreach (var pass in _slicePasses) pass.Clear();
         _activeGroupSources = null;
         _branchSources.Clear();
         Array.Clear(_activeBranches);

@@ -13,6 +13,10 @@ internal sealed class OutputWarpPad : DrawnControl
     private const double CornerRadius = 10, PointRadius = 6, Reach = 28;
     private static readonly Pen CurvePen = new(Ui.Brush(StudioColors.Accent), 1.2), EdgePen = new(Ui.Brush(StudioColors.Accent), 2), HandlePen = new(Ui.Brush(StudioColors.Recessed), 3);
 
+    private static readonly Pen NeighborPen = new(Ui.Brush(StudioColors.Muted), 1.5, DashStyle.Dash);
+    internal OutputProfile? Profile { get; set; }
+    internal Guid SliceId { get; set; }
+    internal event Action<Guid>? SlicePicked;
     public OutputQuad Quad { get; set; } = new();
     public OutputMesh? Mesh { get; set; }
     public double Aspect { get; set; } = 16d / 9;
@@ -60,6 +64,14 @@ internal sealed class OutputWarpPad : DrawnControl
     {
         // Takes presses beside the small points as well.
         context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
+        if (Profile is { } profile)
+            foreach (var slice in profile.Slices)
+            {
+                if (slice.Id == SliceId || !slice.Enabled || slice.Mesh is not null || slice.Mask is not null) continue;
+                var other = slice.Destination.Points();
+                for (var i = 0; i < 4; i++)
+                    context.DrawLine(NeighborPen, ToPixel(other[i]), ToPixel(other[(i + 1) % 4]));
+            }
         if (Mesh is { } mesh)
         {
             for (var row = 0; row < mesh.Rows; row++) Line(step => mesh.At(step, (double)row / (mesh.Rows - 1)), row == 0 || row == mesh.Rows - 1);
@@ -115,6 +127,33 @@ internal sealed class OutputWarpPad : DrawnControl
         return true;
     }
 
+    // Only the plain, visible quads have exact outlines in this overlay.
+    // Moving a handle always wins. The list still reaches hidden and covered slices.
+    internal bool PickSlice(OutputPoint point)
+    {
+        if (Profile is not { } profile) return false;
+        for (var i = profile.Slices.Length - 1; i >= 0; i--)
+        {
+            var slice = profile.Slices[i];
+            if (!slice.Enabled || slice.Mesh is not null || slice.Mask is not null) continue;
+            var corners = slice.Destination.Points();
+            var inside = true;
+            for (var index = 0; index < 4; index++)
+            {
+                var a = corners[index];
+                var b = corners[(index + 1) % 4];
+                if ((b.X - a.X) * (point.Y - a.Y) >= (b.Y - a.Y) * (point.X - a.X)) continue;
+                inside = false;
+                break;
+            }
+            if (!inside) continue;
+            if (slice.Id == SliceId) return false;
+            SlicePicked?.Invoke(slice.Id);
+            return true;
+        }
+        return false;
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
@@ -123,7 +162,13 @@ internal sealed class OutputWarpPad : DrawnControl
         var nearest = Handles().MinBy(Distance);
         Selected = Distance(nearest) <= Reach ? nearest : -1;
         InvalidateVisual();
-        if (Selected < 0) return;
+        if (Selected < 0)
+        {
+            var area = Area;
+            if (area.Width > 0 && area.Height > 0)
+                e.Handled = PickSlice(new((position.X - area.X) / area.Width, (position.Y - area.Y) / area.Height));
+            return;
+        }
         Focus();
         _dragging = true;
         e.Pointer.Capture(this);

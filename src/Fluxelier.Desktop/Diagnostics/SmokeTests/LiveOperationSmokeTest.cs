@@ -71,9 +71,9 @@ public sealed partial class MainWindow
             {
                 _engine.SetLayerTransition(top.Id, 0);
                 _engine.Execute(new(ControlAction.LaunchClip, top.Id, 1));
-                await Task.Delay(80);
+                await WaitForStill(0, 255, 0, style);
                 _engine.SetLayerTransitionStyle(top.Id, style);
-                _engine.SetLayerTransition(top.Id, 1.2);
+                _engine.SetLayerTransition(top.Id, 2);
                 _engine.Execute(new(ControlAction.LaunchClip, top.Id, 2));
                 var (white, seen) = (false, 0);
                 for (var clock = Stopwatch.StartNew(); top.Transition is not null && clock.ElapsedMilliseconds < 6000; await Task.Delay(10))
@@ -82,8 +82,9 @@ public sealed partial class MainWindow
                     white |= Is(await ProbeProgramPicture(_preview, .5), 255, 255, 255);
                     seen++;
                 }
-                await Task.Delay(100);
-                Check(seen > 3 && _preview.RenderError is null && Is(await ProbeProgramPicture(_preview, .5), 0, 0, 255) && (style != TransitionStyle.Flash || white),
+                await Wait(() => top.Transition is null, "end of " + style);
+                await WaitForStill(0, 0, 255, style);
+                Check(seen > 3 && _preview.RenderError is null && (style != TransitionStyle.Flash || white),
                     $"{TransitionCatalog.Get(style).Name} leaves the layers below it alone", $"{seen} {_preview.RenderError}");
             }
             _engine.SetLayerTransition(top.Id, 0);
@@ -141,6 +142,36 @@ public sealed partial class MainWindow
             var wipe = new CrossfadeSettings(TransitionStyle.Wipe);
             Check(Is(await At(.5, wipe, .1), 0, 255, 0) && Is(await At(.5, wipe, .9), 255, 0, 0), "The crossfader uses the looks of the transitions");
             Check(Is(await At(.5, new(TransitionStyle.Flash)), 255, 255, 255) && Is(await At(1, new(TransitionStyle.Flash)), 0, 255, 0), "Looks that change the picture work between the groups");
+            // Hold the A/B value still so every new transition is sampled at exactly the same stages.
+            var patterns = new List<byte[]>();
+            foreach (var style in Enum.GetValues<TransitionStyle>().Where(style => style is >= TransitionStyle.Chevron and <= TransitionStyle.FlyIn))
+            {
+                var name = TransitionCatalog.Get(style).Name;
+                var settings = new CrossfadeSettings(style);
+                var start = await At(0, settings);
+                var end = await At(1, settings);
+                var middle = await At(.5, settings);
+                Check(Is(start, 255, 0, 0) && Is(end, 0, 255, 0) && _preview.RenderError is null,
+                    $"{name} preserves the two endpoints", _preview.RenderError);
+                if (TransitionCatalog.Treats(style))
+                {
+                    var expected = style switch
+                    {
+                        TransitionStyle.Monochrome => Is(middle, 118, 118, 118),
+                        TransitionStyle.Negative => Is(middle, 128, 128, 255),
+                        _ => Is(middle, 128, 128, 0)
+                    };
+                    Check(expected, $"{name} mixes the two colors halfway", middle);
+                    continue;
+                }
+                var pixels = (await _preview.CaptureOutputAsync(160, 90, default)).Rgb;
+                var pattern = new byte[160 * 90];
+                for (var index = 0; index < pattern.Length; index++)
+                    pattern[index] = pixels[3 * index] > 220 ? (byte)1 : pixels[3 * index + 1] > 220 ? (byte)2 : (byte)0;
+                Check(pattern.Contains((byte)1) && pattern.Contains((byte)2) && !patterns.Any(previous => previous.SequenceEqual(pattern)),
+                    $"{name} shows both pictures in a distinct arrangement");
+                patterns.Add(pattern);
+            }
             _engine.SetTempo(240);
             _engine.SetCrossfadeSettings(new(Beats: 1));
             _engine.Execute(CrossfadeTarget, 0);
@@ -169,6 +200,18 @@ public sealed partial class MainWindow
         }
         static bool Is(FrameProbe probe, double red, double green, double blue) =>
             Math.Abs(probe.Red - red) < 40 && Math.Abs(probe.Green - green) < 40 && Math.Abs(probe.Blue - blue) < 40;
+        async Task WaitForStill(int r, int g, int b, TransitionStyle style)
+        {
+            var timer = Stopwatch.StartNew();
+            while (true)
+            {
+                var pixel = await ProbeProgramPicture(_preview, .5);
+                if (Is(pixel, r, g, b)) return;
+                if (timer.ElapsedMilliseconds > 6000)
+                    throw new IOException($"{style}: expected {r}/{g}/{b}, got {pixel} {_preview.RenderError}");
+                await Task.Delay(15);
+            }
+        }
         static bool Shows(ClipTile tile, string text) => tile.GetVisualDescendants().OfType<TextBlock>().Any(block => block.IsVisible && block.Text == text);
 
         var red = await SmokeStill(directory, "Red", "red");
@@ -197,18 +240,20 @@ public sealed partial class MainWindow
             _engine.SetLayerTransition(bottom.Id, 0);
             _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 0));
             await Wait(() => _media.FrameFor(bottom.Id)?.Version > 0, "first still");
-            for (var attempt = 0; attempt < 100 && !Is(await ProbeProgramPicture(_preview, .5), 255, 0, 0); attempt++) await Task.Delay(30);
+            await WaitForStill(255, 0, 0, style);
             _engine.SetLayerTransitionStyle(bottom.Id, style);
             _engine.SetLayerTransition(bottom.Id, 3);
             _engine.Execute(new(ControlAction.LaunchClip, bottom.Id, 2));
             var together = false;
+            var samples = new List<string>();
             for (var clock = Stopwatch.StartNew(); !together && clock.ElapsedMilliseconds < 6000; await Task.Delay(10))
             {
                 var incoming = await ProbeProgramPicture(_preview, x, y);
                 var outgoing = await ProbeProgramPicture(_preview, oldX, oldY);
                 together = Is(incoming, 0, 0, 255) && Is(outgoing, 255, 0, 0);
+                if (samples.Count < 8) samples.Add($"{clock.ElapsedMilliseconds}ms: {incoming.Red:F0}/{incoming.Blue:F0}, {outgoing.Red:F0}/{outgoing.Blue:F0}");
             }
-            Check(together, $"{TransitionCatalog.Get(style).Name} shows both clips at their places");
+            Check(together, $"{TransitionCatalog.Get(style).Name} shows both clips at their places", string.Join(" · ", samples) + " " + _preview.RenderError);
             await Wait(() => bottom.Transition is null, "end of the transition");
             await Task.Delay(100);
             Check(Is(await ProbeProgramPicture(_preview, oldX, oldY), 0, 0, 255), $"{TransitionCatalog.Get(style).Name} ends with the new clip alone");
@@ -324,7 +369,31 @@ public sealed partial class MainWindow
         await Task.Delay(700);
         Check(bottom.SkipAutopilot && bottom.ActiveSlot == stays, "The Set tab leaves a layer out");
         _layerAutopilot.SelectedIndex = 1;
-        _layerTransition.SelectedItem = "Iris";
+        var transitionMenu = (Flyout)_layerTransition.Flyout!;
+        transitionMenu.ShowAt(_layerTransition);
+        await Wait(() => transitionMenu.IsOpen && _layerTransition.Results.ItemCount == TransitionCatalog.All.Count, "transition picker");
+        var previousStyle = bottom.TransitionStyle;
+        var previousEdits = _engine.UndoCount;
+        _layerTransition.Family.SelectedItem = "Shapes";
+        if (transitionMenu.Content is Control panel)
+        {
+            await Task.Delay(160);
+            using var image = new RenderTargetBitmap(new PixelSize((int)panel.Bounds.Width, (int)panel.Bounds.Height), new Vector(96, 96));
+            image.Render(panel);
+            image.Save(Path.Combine(directory, "transition-picker.png"), PngBitmapEncoderOptions.Default);
+        }
+        _layerTransition.Query.Text = "five pointed";
+        Check(_layerTransition.Results.ItemCount == 1 && _layerTransition.Results.SelectedItem?.ToString() == "Star" &&
+            bottom.TransitionStyle == previousStyle && _engine.UndoCount == previousEdits, "Filtering names and descriptions leaves the layer untouched");
+        _layerTransition.Query.Text = "no such shape";
+        SmokeKey(_layerTransition.Query, Key.Enter);
+        Check(transitionMenu.IsOpen && _layerTransition.Results.ItemCount == 0 && bottom.TransitionStyle == previousStyle, "An empty search never runs a stale result");
+        SmokeKey(_layerTransition.Query, Key.Escape);
+        Check(!transitionMenu.IsOpen && _engine.UndoCount == previousEdits, "Escape closes the search without an edit");
+        transitionMenu.ShowAt(_layerTransition);
+        await Wait(() => transitionMenu.IsOpen && _layerTransition.Results.ItemCount == TransitionCatalog.All.Count, "reset transition search");
+        _layerTransition.Query.Text = "iris";
+        SmokeKey(_layerTransition.Query, Key.Enter);
         Check(!bottom.SkipAutopilot && bottom.Autopilot is not null && _layerPlan.IsVisible && bottom.TransitionStyle == TransitionStyle.Iris,
             "The Set tab gives a layer its own plan and transition");
         await SmokeCapture(this, Path.Combine(directory, "layer-settings.png"));

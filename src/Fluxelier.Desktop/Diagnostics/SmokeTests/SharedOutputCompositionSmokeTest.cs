@@ -229,6 +229,14 @@ public sealed partial class MainWindow
             Check(sharing.CanvasReads == reads && singleLayer.R < corrected.R - 20,
                 "A layer selection cannot sample the other window's canvas");
 
+            var slice = new OutputSlice { Input = OutputSliceSource.Layer, InputId = front.Id };
+            Apply(right with { Slices = [slice] });
+            before = rightSurface.TotalFrames;
+            await WaitFor(() => rightSurface.TotalFrames > before + 4, "A routed full-screen slice renders locally");
+            var singleSlice = await CaptureCompositedPixel(rightSurface, .5);
+            Check(sharing.CanvasReads == reads && Math.Abs(singleSlice.R - singleLayer.R) <= 2,
+                "A full-screen layer slice cannot borrow a different composition");
+
             Apply(right);
             await WaitFor(() => sharing.CanvasReads > reads + 3, "Matching routing resumes sharing");
             engine.Execute(new(ControlAction.Blackout));

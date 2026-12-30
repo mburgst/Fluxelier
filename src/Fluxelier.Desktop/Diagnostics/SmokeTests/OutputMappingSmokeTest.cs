@@ -79,6 +79,50 @@ public sealed partial class MainWindow
             var top=e.Project.Layers[1]; e.SetClip(top.Id,0,MediaImport.FromFile(bluePath)); e.Execute(new(ControlAction.LaunchClip,top.Id));
             Profile(p=p with { UseSelectedLayers=true,LayerIds=[l.Id] }); Profile(q=q with { UseSelectedLayers=true,LayerIds=[top.Id] });
             await Pixel(a,.5,.5,.5,.5,0,"First profile selects stable lower layer ID"); await Pixel(b,.5,.5,0,0,1,"Second profile selects independent upper layer content");
+            OutputSlice Band(double left, double right, OutputSliceSource input, Guid? id = null) => new()
+            {
+                Input = input, InputId = id,
+                Destination = new() { TopLeft = new(left, 0), BottomLeft = new(left, 1), TopRight = new(right, 0), BottomRight = new(right, 1) }
+            };
+            var lower = Band(0, 1, OutputSliceSource.Layer, l.Id);
+            var program = Band(.25, 1, OutputSliceSource.Program);
+            var insetLower = Band(.5, .75, OutputSliceSource.Layer, l.Id);
+            var mapped = p with { Slices = [lower, program, insetLower] };
+            Profile(mapped);
+            await Pixel(a, .125, .25, .125, .25, 0, "A slice can select a single layer");
+            await Pixel(a, .375, .25, 0, 0, 1, "Program overrides the profile selection in the middle pass");
+            await Pixel(a, .625, .25, .5, .25, 0, "Repeating a source above another preserves overlap order");
+            var monitor = await a.CaptureOutputAsync(160, 90, CancellationToken.None);
+            int Channel(int x, int channel) => monitor.Rgb[(22 * 160 + x) * 3 + channel];
+            Check(Channel(20, 1) is > 55 and < 75 && Channel(60, 2) > 250 &&
+                Channel(100, 0) is > 115 and < 140 && Channel(140, 2) > 250,
+                "The monitor samples all passes once with upright orientation");
+            e.Execute(new(ControlAction.MasterOpacity), .5);
+            await Pixel(a, .375, .25, 0, 0, .5, "Split projection applies master exactly once");
+            e.Execute(new(ControlAction.Blackout));
+            await Pixel(a, .625, .25, 0, 0, 0, "Blackout covers every slice input");
+            e.Execute(new(ControlAction.Blackout));
+            e.Execute(new(ControlAction.MasterOpacity), 1);
+            var stage = e.CreateLayerGroup("Stage")!;
+            var nested = e.CreateLayerGroup("Backdrop", stage.Id, top.Id)!;
+            var group = Band(.5, 1, OutputSliceSource.Group, stage.Id);
+            Profile(p with { Slices = [Band(0, .5, OutputSliceSource.Profile), group] });
+            var freeze = e.AddEffect(new(EffectScope.Master), EffectKind.Freeze)!;
+            await Pixel(a, .25, .25, .5, .25, 0, "The profile input keeps its selected layer with master history");
+            await Pixel(a, .75, .25, 0, 0, 1, "Group input includes nested members under independent master history");
+            Check(a.ResidentTemporalTargets == 2, "Two slice inputs have independent Freeze targets");
+            e.RemoveEffect(new(EffectScope.Master), freeze.Id);
+            e.AssignLayerGroup(top.Id, null);
+            await Pixel(a, .75, .25, 0, 0, 0, "Removing a member updates the corresponding slice immediately");
+            Check(a.ResidentTemporalTargets == 0, "Unused routed histories retire together");
+            e.AssignLayerGroup(l.Id, nested.Id);
+            await Pixel(a, .75, .25, .5, .25, 0, "Group input follows new nested members without remapping");
+            e.DissolveLayerGroup(stage.Id);
+            var invert = e.AddEffect(new(EffectScope.Master), EffectKind.Invert)!;
+            await Pixel(a, .75, .25, 0, 0, 0, "Missing group stays black under master Invert");
+            e.RemoveEffect(new(EffectScope.Master), invert.Id);
+            Profile(p with { Slices = [lower with { InputId = top.Id }] });
+            await Pixel(a, .5, .5, 0, 0, 1, "A full-screen slice can override a selected profile");
             Profile(p=p with { LayerIds=[Guid.NewGuid()] }); await Pixel(a,.5,.5,0,0,0,"Missing layer IDs never fall back to another layer");
             a.TestPattern=OutputTestPattern.ColorBars; await Pixel(a,.42,.5,0,1,0,"Calibration bars are evaluated in canvas coordinates");
             e.Execute(new(ControlAction.MasterOpacity),.5); await Pixel(a,.42,.5,0,.5,0,"Calibration respects master opacity");

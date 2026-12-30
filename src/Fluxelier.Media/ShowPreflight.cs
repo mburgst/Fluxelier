@@ -5,12 +5,12 @@ namespace Fluxelier.Media;
 public enum CheckSeverity { Info, Warning, Error }
 public enum ShowCheckActionKind
 {
-    SystemInfo, InspectResource, RelinkResource, PreviewLiveInput, RevealClip, TrimClip, ChoosePoster, RevealCue
+    SystemInfo, InspectResource, RelinkResource, PreviewLiveInput, RevealClip, TrimClip, ChoosePoster, RevealCue, RevealSlice
 }
 public sealed record ShowCheckAction(ShowCheckActionKind Kind, Guid? ResourceId = null, Guid? LayerId = null,
-    Guid? ClipId = null, Guid? CueId = null)
+    Guid? ClipId = null, Guid? CueId = null, Guid? SliceId = null)
 {
-    public bool EditsSet => Kind is ShowCheckActionKind.RelinkResource or ShowCheckActionKind.TrimClip or ShowCheckActionKind.ChoosePoster;
+    public bool EditsSet => Kind is ShowCheckActionKind.RelinkResource or ShowCheckActionKind.TrimClip or ShowCheckActionKind.ChoosePoster or ShowCheckActionKind.RevealSlice;
 }
 public sealed record ShowCheckItem(CheckSeverity Severity,string Subject,string Detail)
 {
@@ -29,6 +29,9 @@ public static class ShowPreflight
     {
         var items=new List<ShowCheckItem>(); var cache=new MediaProbeCache(probe);
         cancellation.ThrowIfCancellationRequested();
+        foreach (var (profile, slice, reason) in snapshot.Outputs.InputWarnings(snapshot))
+            items.Add(new(CheckSeverity.Warning, $"{profile.Name} / {slice.Name}", reason)
+                { Actions = [new(ShowCheckActionKind.RevealSlice, SliceId: slice.Id)] });
         var uses = ResourceCatalog.EnumerateUses(snapshot).ToLookup(use => use.ResourceId);
         var placements = snapshot.Layers.Sum(layer => layer.Clips.Count(clip => clip is not null));
         if(snapshot.Resources.Any(r=>r.Kind is SourceKind.Video or SourceKind.Gif or SourceKind.Image) && (ffmpeg is null || !File.Exists(ffmpeg)))

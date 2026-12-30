@@ -183,10 +183,36 @@ public sealed partial class MainWindow
                 Check(a.WarmedPresentationFrame is null && a.ResidentMediaTextures == 0,
                     "Stopping presentation releases the prepared and active GPU textures");
 
+                // Optical treatments require their own shader, even for two plain stills.
+                engine.Execute(new(ControlAction.Blackout));
+                engine.SetPlaylistItem(first.Id, blue.Id, new(PlaylistAdvance.Timed, 8, TransitionStyle.Negative, 2));
+                engine.StartPlaylist(first.Id, red.Id);
+                await Wait(() => first.ActiveClip == red && pool.PreparedFrame(first.Id) is { } next &&
+                    ReferenceEquals(a.WarmedPresentationFrame, next), "negative transition warm-up", Tick);
+                var beforeNegative = a.BenchmarkSamples.ReadFeedFrames().Length;
+                clock.Seconds += 1;
+                Tick();
+                clock.Seconds += 1;
+                var negative = await a.ProbeAsync();
+                var negativeFrames = a.BenchmarkSamples.ReadFeedFrames().Skip(beforeNegative).ToArray();
+                if (first.Transition?.Style != TransitionStyle.Negative || negative.Red is <= 114 or >= 140 ||
+                    negative.Blue is <= 114 or >= 140 || negative.Green <= 240 || negativeFrames.Length == 0 ||
+                    negativeFrames.Any(frame => frame.ShaderCompileCpu != 0))
+                    throw new IOException($"Negative midpoint: {first.Transition?.Style}, {negative}, frames={negativeFrames.Length}, compile={negativeFrames.Sum(f => f.ShaderCompileCpu)}, {a.RenderError}");
+                checks["Negative warms its own shader and inverts both slides at the midpoint"] = true;
+                var directNegative = await a.CaptureOutputAsync(160, 90, default);
+                bloom = engine.AddEffect(effectAddress, EffectKind.Bloom)!;
+                bloom.Amount = 0;
+                var referenceNegative = await a.CaptureOutputAsync(160, 90, default);
+                Check(directNegative.Rgb.Zip(referenceNegative.Rgb, (x, y) => Math.Abs(x - y)).Max() <= 2,
+                    "Prepared Negative agrees with the general layer blend");
+                engine.RemoveEffect(effectAddress, bloom.Id);
+                engine.StopAll();
+                Tick();
+
                 // Compare the one-pass Push with the general path at a fractional pixel offset.
                 var opaque = MediaImport.FromFile(Path.Combine(directory, "demo-video.mp4"));
                 var transparent = MediaImport.FromFile(Path.Combine(directory, "media-composite-alpha.mkv"));
-                engine.Execute(new(ControlAction.Blackout));
                 engine.Execute(new(ControlAction.LayerOpacity, first.Id), .64);
                 engine.SetClip(first.Id, 6, opaque);
                 engine.SetClip(first.Id, 7, transparent);
@@ -301,11 +327,26 @@ public sealed partial class MainWindow
         Check(menu.Playlist.StillSeconds == PlaylistSettings.Default.StillSeconds, "A typed number waits until it is complete");
         await Wait(() => menu.Playlist.StillSeconds == 2.5, "the number of the feed");
         Check(_engine.UndoCount == 1, "It becomes one step");
-        Named<ComboBox>(playlists,"FeedTransition").SelectedItem = "Push";
+        async Task ChooseTransition(string control, string query)
+        {
+            var picker = Named<TransitionPicker>(playlists, control);
+            var flyout = (Flyout)picker.Flyout!;
+            flyout.ShowAt(picker);
+            await Wait(() => flyout.IsOpen && picker.Results.ItemCount > 0, "transition choices");
+            picker.Query.Text = query;
+            SmokeKey(picker.Query, Key.Enter);
+            await Wait(() => !flyout.IsOpen, "transition chosen");
+        }
+        await ChooseTransition("FeedTransition", "push");
         Check(menu.Playlist.Transition == TransitionStyle.Push, "A choice counts at once");
         playlists.Pages.SelectedIndex = 0;
         await Task.Delay(100);
-        Named<ComboBox>(playlists,"SlideTransition").SelectedItem = "Soft wipe";
+        await ChooseTransition("SlideTransition", "halftone");
+        Check(menu.Clips[0]!.Slide?.Transition == TransitionStyle.Halftone, "The slide picker sets a new pattern independently of its feed");
+        await ChooseTransition("SlideTransition", "use feed");
+        Check(menu.Clips[0]!.Slide?.Transition is null && menu.Playlist.Transition == TransitionStyle.Push,
+            "The slide can follow its feed again without pinning a specific style");
+        await ChooseTransition("SlideTransition", "soft wipe");
         Named<ComboBox>(playlists,"SlideAdvance").SelectedIndex = (int)PlaylistAdvance.Timed;
         Named<NumericUpDown>(playlists,"SlideSeconds").Value = 4m;
         playlists.Flush();

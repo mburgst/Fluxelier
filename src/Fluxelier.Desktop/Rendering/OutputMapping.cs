@@ -64,9 +64,6 @@ public sealed partial class MixerSurface
     internal (int Width,int Height) CompositionPixels=>(_width,_height);
     internal Guid? ActivePlaylistFeed => engine.Project.Mode == SetMode.Presentation
         ? engine.AssignedPlaylistFeed ?? PlaylistFeedId ?? engine.Project.Layers.FirstOrDefault()?.Id : null;
-    private bool IncludesLayer(LayerState layer) => engine.Project.Mode == SetMode.Presentation
-        ? ActivePlaylistFeed == layer.Id
-        : _outputProfile is not { UseSelectedLayers:true } selected || selected.LayerIds.Contains(layer.Id);
     private void ReadOutputConfiguration()
     {
         _outputConfig = OutputOverride ?? engine.Project.Outputs;
@@ -98,6 +95,7 @@ public sealed partial class MixerSurface
                 return new MappedSlice(slice, map, OutputFraming.SampleScale(_outputConfig, _outputProfile, slice),
                     slice.Mesh is null ? bounds : FullCanvas.Source, mask, slice.Mesh?.Triangulate(map));
             }).ToArray();
+        PlanSlicePasses();
         _canPresentUnwarped = !_hasColorCorrection && !_hasSoftEdges && _mappedSlices is [var only] &&
             only.Slice.Source == FullCanvas.Source && only.Slice.Destination == FullCanvas.Destination &&
             only.Slice.QuarterTurns == 0 && !only.Slice.FlipX && !only.Slice.FlipY && only.Scale == new OutputPoint(1, 1) && only.Mask.Length == 0 && only.Mesh is null;
@@ -138,8 +136,10 @@ public sealed partial class MixerSurface
         var scissor = false;
         try
         {
-            foreach (var mapped in _mappedSlices)
+            var end = _activePass?.End ?? _mappedSlices.Length;
+            for (var index = _activePass?.Start ?? 0; index < end; index++)
             {
+                var mapped = _mappedSlices[index];
                 var (slice, map, scale, bounds, mask, mesh) = mapped;
                 var program = mesh is null
                     ? CachedProgram("output:map", static es => OutputMappingShader.Fragment(es, bent: false))

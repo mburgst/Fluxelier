@@ -32,17 +32,24 @@ Group effects apply in VJ mode while **Enable A/B mixing** is active. The render
 
 ## Transitions
 
-**Set → Transition** chooses how the clips of the selected layer follow each other, and **Seconds** how long it takes. Playlists have the same choice per feed and per slide.
+Open **Set → Transition** to choose how clips on the selected layer change. Use **Seconds** for duration. Playlists offer the same transitions per feed and per slide. A slide can also follow its feed.
+
+Search by name, family or description. For example, type **lens** or filter to **Motion**. Use ↑ and ↓ to browse, Enter to choose or Esc to close. The A/B look picker offers the styles that can be scrubbed manually.
+
+![Filtering the transition picker to Shapes](images/transition-picker.webp)
 
 | Kind | Transitions |
 | --- | --- |
-| Simple | Cut, Dissolve, Dip (fades out, then in), Flash, Random |
-| Edges | Soft wipe, Wipe up, Diagonal wipe, Split, Closing frame, Iris, Diamond, Clock, Fan, Spiral, Blinds, Bars |
-| Movement | Push, Push up, Slide over, Zoom |
-| Patterns | Checkerboard, Tiles, Grain, Clouds, Bright first, Burn, Melt, Glitch |
-| Image effects | Color split, Mosaic, Soft focus, Ripple, Swirl, Rush |
+| Basics | Cut, Dissolve, Dip, Random |
+| Wipes | Soft wipe, Wipe up, Diagonal wipe, Chevron, Wave, Staircase, Zipper, Split, Closing frame |
+| Shapes | Iris, Diamond, Corners, Cross, Star, Rings, Clock, Fan, Spiral |
+| Patterns | Blinds, Bars, Checkerboard, Tiles, Halftone, Lattice, Weave, Rain |
+| Texture | Grain, Clouds, Burn, Melt, Glitch |
+| Color | Flash, Bright first, Color split, Monochrome, Negative |
+| Distortion | Mosaic, Soft focus, Ripple, Swirl, Rush, Lens, Whip pan |
+| Motion | Push, Push right, Push up, Push down, Slide over, Zoom, Inset, Fly in |
 
-**Random** picks from the 33 transitions other than Cut and Random. The style belongs to the layer, so a clip that is launched later uses it as well. The movement transitions move the clips including their effects.
+**Random** picks from the 53 transitions other than Cut and Random. The style belongs to the layer, so a clip that is launched later uses it as well. The movement transitions move the clips including their effects.
 
 ## Cut and fade when clips change
 
@@ -126,8 +133,8 @@ For fades/A/B, the renderer needs three additional RGBA8 targets at the respecti
 
 ## Storage and limits
 
-Schema **24** adds the two group effect chains including bypass. Older sets get two empty, enabled effect chains with the existing group IDs, names and layer assignments. Before schema 12, A/B is off, all layers are Outside, the fade is a cut and the cue list is empty. Before schema 13, loop fade and Follow are off. The development build reads sessions 1–25 and packages 6–25. Newly saved sets and packages need a build with schema 25 support, also on nodes. Preset format 2 and node protocol 1 still apply.
+Schema **24** adds the two group effect chains including bypass. Older sets get two empty, enabled effect chains with the existing group IDs, names and layer assignments. Before schema 12, A/B is off, all layers are Outside, the fade is a cut and the cue list is empty. Before schema 13, loop fade and Follow are off. The development build reads sessions 1–50 and packages 6–50. Newly saved sets and packages need a build with schema 50 support, also on nodes. Preset format 2 and node protocol 1 still apply.
 
 Preparation, outgoing sources, due cue starts, loop heads, Follow countdowns and Now/Next are runtime state. Loading, recovery and portable packages start none of this automatically. The new interface uses the shared owner, history and MIDI pickup; regular tests work without physical controllers and without a real LAN.
 
-Fade curves in beats and additional transition types remain further work. Stage D adds [media deployment](NODE_DEPLOYMENT.md) from 0.34 and [jointly prepared node cues](NODE_CUES.md) from 0.35. Their Go starts immediately instead of on the local grid; existing follow actions continue locally afterwards. From 0.36, [Timed Go](NODE_TIMING.md) adds monotonic clock measurement and common future node start times. Remote A/B control and frame lock remain open. Eight synthetic 360p sources and two GL surfaces are functional tests, not a promise for eight real 4K videos.
+Stage D adds [media deployment](NODE_DEPLOYMENT.md) from 0.34 and [jointly prepared node cues](NODE_CUES.md) from 0.35. Their Go starts immediately instead of on the local grid; existing follow actions continue locally afterwards. From 0.36, [Timed Go](NODE_TIMING.md) adds monotonic clock measurement and common future node start times. Remote A/B control and frame lock remain open. Eight synthetic 360p sources and two GL surfaces are functional tests, not a promise for eight real 4K videos.

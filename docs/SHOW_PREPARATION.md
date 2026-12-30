@@ -41,6 +41,8 @@ Click **Readiness** in the footer, choose **Fluxelier ▾ → Show readiness…*
 
 ![Show readiness overview with reports for media, local outputs and render nodes](images/readiness.webp)
 
+With output mapping enabled in VJ mode, **Outputs** also flags visible slices with missing sources or empty groups. A fresh check offers **Show slice…** to select the affected profile and slice. Finish any open mapping draft before following that link. Hidden slices and Presentation feeds skip these VJ checks.
+
 Hover over **Readiness** to see a summary for each group. The footer shows the most urgent state. An error takes precedence over a warning, and a recent report for one output cannot clear an unknown status elsewhere.
 
 | State | How to read it |

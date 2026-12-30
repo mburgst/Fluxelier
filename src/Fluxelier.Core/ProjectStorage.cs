@@ -260,6 +260,15 @@ public static class ProjectStorage
         if (project.Version < 25 && project.Performance is { } performance) performance.LookMorphPair = null;
         PerformanceTargets.Validate(project);
         if(project.Version<14)project.Outputs=new();
+        if (project.Version < 50 && project.Outputs is { Profiles.IsDefaultOrEmpty: false } legacy &&
+            legacy.Profiles.All(p => p is { Slices.IsDefaultOrEmpty: false } && p.Slices.All(s => s is not null)))
+            project.Outputs = legacy with
+            {
+                Profiles = [.. legacy.Profiles.Select(p => p with
+                {
+                    Slices = [.. p.Slices.Select(s => s with { Input = OutputSliceSource.Profile, InputId = null })]
+                })]
+            };
         if(!OutputConfiguration.IsValid(project.Outputs))throw new InvalidDataException("Invalid output canvas, profiles or slice geometry.");
         if(project.Version<15)project.Outputs=project.Outputs with {
             Profiles=System.Collections.Immutable.ImmutableArray.CreateRange(project.Outputs.Profiles.Select(p=>p with {

@@ -48,8 +48,42 @@ public sealed record OutputQuad
         }
     }
 }
+public enum OutputSliceSource { Profile, Program, Layer, Group }
+
 public sealed record OutputSlice
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public OutputSliceSource Input { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? InputId { get; init; }
+
+    internal bool ValidInput => Input switch
+    {
+        OutputSliceSource.Profile or OutputSliceSource.Program => InputId is null,
+        OutputSliceSource.Layer or OutputSliceSource.Group => InputId is { } id && id != Guid.Empty,
+        _ => false
+    };
+
+    // Missing references survive a round trip and Undo. Never substitute a different source.
+    public bool HasSource(MixerProject project)
+    {
+        if (Input == OutputSliceSource.Layer)
+        {
+            foreach (var layer in project.Layers) if (layer.Id == InputId) return true;
+            return false;
+        }
+        return Input != OutputSliceSource.Group || project.LayerGroupFor(InputId) is not null;
+    }
+
+    public bool Includes(MixerProject project, OutputProfile profile, LayerState layer) => Input switch
+    {
+        OutputSliceSource.Profile => !profile.UseSelectedLayers || profile.LayerIds.Contains(layer.Id),
+        OutputSliceSource.Program => true,
+        OutputSliceSource.Layer => layer.Id == InputId,
+        OutputSliceSource.Group => project.LayerGroupFor(InputId) is { } group && project.BranchOf(layer, group.ParentId) == group,
+        _ => false
+    };
+
     public Guid Id { get; init; }=Guid.NewGuid();
     public string Name { get; init; }="Slice";
     public bool Enabled { get; init; }=true;
@@ -86,6 +120,24 @@ public sealed record OutputConfiguration
         Enabled ? (CanvasWidth, CanvasHeight) : (DefaultWidth, DefaultHeight);
     public ImmutableArray<OutputProfile> Profiles { get; init; }=[new()];
     public static bool ValidSize(int width,int height)=>width is >=16 and <=MaxDimension && height is >=16 and <=MaxDimension && (long)width*height<=MaxPixels;
+    // Only check saved bindings. Playback, mute and solo are deliberate live choices.
+    public IEnumerable<(OutputProfile Profile, OutputSlice Slice, string Reason)> InputWarnings(MixerProject project)
+    {
+        if (!Enabled || project.Mode != SetMode.Vj) yield break;
+        foreach (var profile in Profiles)
+        foreach (var slice in profile.Slices)
+        {
+            if (!slice.Enabled) continue;
+            if (!slice.HasSource(project))
+                yield return (profile, slice, $"Missing {slice.Input.ToString().ToLowerInvariant()}. This slice stays black.");
+            else if (slice.Input == OutputSliceSource.Group && !project.Layers.Any(l => slice.Includes(project, profile, l)))
+                yield return (profile, slice, "The selected group has no layers.");
+            else if (slice.Input == OutputSliceSource.Profile && profile.UseSelectedLayers &&
+                profile.LayerIds.Any(id => !project.Layers.Any(layer => layer.Id == id)))
+                yield return (profile, slice, "The profile selection contains missing layers.");
+        }
+    }
+
     public static bool IsValid(OutputConfiguration? value)
     {
         if(value is null || !ValidSize(value.CanvasWidth,value.CanvasHeight) || value.Profiles.IsDefaultOrEmpty || value.Profiles.Length>MaxProfiles)return false;
@@ -95,7 +147,7 @@ public sealed record OutputConfiguration
                 profile.LayerIds.IsDefault || profile.LayerIds.Length>64 || profile.LayerIds.Any(id=>id==Guid.Empty) || profile.LayerIds.Distinct().Count()!=profile.LayerIds.Length ||
                 profile.UseSelectedLayers && profile.LayerIds.IsEmpty || profile.Slices.IsDefaultOrEmpty || profile.Slices.Length>MaxSlices || profile.Calibration?.IsValid!=true)return false;
             foreach(var slice in profile.Slices)
-                if(slice is null || slice.Id==Guid.Empty || !ids.Add(slice.Id) || !ShowState.ValidName(slice.Name) || slice.Source?.IsValid!=true ||
+                if(slice is null || !slice.ValidInput || slice.Id==Guid.Empty || !ids.Add(slice.Id) || !ShowState.ValidName(slice.Name) || slice.Source?.IsValid!=true ||
                     slice.Destination?.IsValid!=true || slice.QuarterTurns is <0 or >3 || !Enum.IsDefined(slice.Fit) ||
                     slice.Mask is { IsValid: false } || slice.Mesh is { IsValid: false } || !OutputHomography.TryCreate(slice.Destination,out _))return false;
         }

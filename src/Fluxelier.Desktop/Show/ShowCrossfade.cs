@@ -8,7 +8,7 @@ namespace Fluxelier.Desktop;
 internal sealed partial class ShowWindow
 {
     private static readonly ControlTarget CrossfadeTarget = new(ControlAction.Crossfade);
-    private readonly ComboBox _mixStyle = new() { ItemsSource = CrossfadeSettings.Styles.Select(entry => entry.Name).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 40 };
+    private readonly TransitionPicker _mixStyle = new(crossfader: true);
     private readonly ComboBox _mixCurve = new() { ItemsSource = CrossfadeSettings.Curves.Select(entry => entry.Name).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 40 };
     private readonly NumericUpDown _mixBeats = new() { Minimum = (decimal)CrossfadeSettings.ShortestFade, Maximum = (decimal)CrossfadeSettings.LongestFade, Increment = 1, FormatString = "0.##", MinHeight = 40 };
     private Button _fadeOver = null!, _resumeMix = null!;
@@ -25,10 +25,10 @@ internal sealed partial class ShowWindow
         ToolTip.SetTip(_mixCurve, "The curve “Both full in the middle” adds both pictures and works with the look Dissolve");
         void Apply()
         {
-            if (_refreshing || _mixStyle.SelectedIndex < 0 || _mixCurve.SelectedIndex < 0 || _mixBeats.Value is not { } beats) return;
-            _engine.SetCrossfadeSettings(new(CrossfadeSettings.Styles[_mixStyle.SelectedIndex].Style, CrossfadeSettings.Curves[_mixCurve.SelectedIndex].Curve, (double)beats));
+            if (_refreshing || _mixStyle.Selected is not { } style || _mixCurve.SelectedIndex < 0 || _mixBeats.Value is not { } beats) return;
+            _engine.SetCrossfadeSettings(new(style, CrossfadeSettings.Curves[_mixCurve.SelectedIndex].Curve, (double)beats));
         }
-        _mixStyle.SelectionChanged += (_, _) => Apply();
+        _mixStyle.Chosen += Apply;
         _mixCurve.SelectionChanged += (_, _) => Apply();
         _mixBeats.ValueChanged += (_, _) => Apply();
         _fadeOver = Ui.WithIcon(Button("Fade over", () => _engine.FadeCrossfader()), IconKind.Swap);
@@ -46,7 +46,7 @@ internal sealed partial class ShowWindow
         var mix = show.Mix;
         _enabled.IsChecked = show.CrossfadeEnabled;
         Crossfader.Value = show.Crossfade;
-        _mixStyle.SelectedIndex = CrossfadeSettings.Styles.ToList().FindIndex(entry => entry.Style == mix.Style);
+        _mixStyle.Display(show, mix.Style);
         _mixCurve.SelectedIndex = CrossfadeSettings.Curves.ToList().FindIndex(entry => entry.Curve == mix.Curve);
         if (!_mixBeats.IsKeyboardFocusWithin) _mixBeats.Value = (decimal)mix.Beats;
         _fadeOver.IsEnabled = show.CrossfadeEnabled;

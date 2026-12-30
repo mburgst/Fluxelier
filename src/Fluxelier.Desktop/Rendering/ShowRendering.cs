@@ -24,18 +24,15 @@ public sealed partial class MixerSurface
         var show = engine.Project.Show;
         // Defer clearing opaque black until a pass needs to read it.
         var needsBlackBackdrop = true;
-        _showTargetsUsed = false;
         if (engine.Project.Mode == SetMode.Presentation)
         {
             var feed = ActivePlaylistFeed is { } id ? engine.Find(id) : null;
             var result = feed is null ? 2 : RenderShowLayer(feed, 2, ref needsBlackBackdrop);
             if (needsBlackBackdrop) BindTarget(result, true, 1);
-            if (!_showTargetsUsed && _showWidth != 0) ReleaseShowTargets();
             return result;
         }
         if (!show.CrossfadeEnabled && engine.Project.LayerGroups.Count == 0 && TryRenderBatchedVideoLayers(out var batched))
         {
-            if (_showWidth != 0) ReleaseShowTargets();
             return batched;
         }
         var composition = 2;
@@ -50,7 +47,6 @@ public sealed partial class MixerSurface
         }
         composition = RenderLayerBranch(null, null, composition, ref needsBlackBackdrop);
         if (needsBlackBackdrop) BindTarget(composition, true, 1);
-        if (!_showTargetsUsed && _showWidth != 0) ReleaseShowTargets();
         return composition;
     }
 
@@ -104,7 +100,7 @@ public sealed partial class MixerSurface
         var moving = fading && !presentation && TransitionCatalog.Moves(transition!.Style);
         var (oldPlace, newPlace) = moving ? TransitionCatalog.Place(transition!.Style, progress) : (PicturePlacement.Full, PicturePlacement.Full);
         var treating = fading && !presentation && TransitionCatalog.Treats(transition!.Style);
-        if (fading && canComposite && !moving && !TransitionCatalog.Treats(transition!.Style) && TryCompositeMediaFade(layer, clip, frame, transition!, progress, backdrop, opacity, out var blended))
+        if (fading && canComposite && !moving && !treating && TryCompositeMediaFade(layer, clip, frame, transition!, progress, backdrop, opacity, out var blended))
             return blended;
         var alternate = backdrop == 2 ? 3 : 2;
         var outgoingTarget = presentation ? alternate : 4;
@@ -345,9 +341,10 @@ public sealed partial class MixerSurface
         }
         Draw();
     }
+    private static string TreatedMixKey(TransitionStyle style) => "show:treated:" + style;
     private GpuProgram TreatedMixProgram(TransitionStyle style)
     {
-        var key = "show:treated:" + style;
+        var key = TreatedMixKey(style);
         if (!_programs.TryGetValue(key, out var mix)) _programs[key] = mix = Compile(TransitionShaders.TreatedMix(_es, style));
         return mix;
     }

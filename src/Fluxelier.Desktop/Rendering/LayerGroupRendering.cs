@@ -19,7 +19,7 @@ public sealed partial class MixerSurface
         public readonly CompositeSources Inputs = new();
         public long Frame;
     }
-    private readonly Dictionary<(Guid Group, Guid? Bus), BranchSources> _branchSources = [];
+    private readonly Dictionary<(Guid Group, Guid? Bus, Guid Route), BranchSources> _branchSources = [];
     private readonly BranchSources?[] _activeBranches = new BranchSources?[LayerGroup.MaxDepth];
 
     private void AddGroupInput(TemporalInput input)
@@ -32,7 +32,7 @@ public sealed partial class MixerSurface
     private BranchSources? BeginGroupEffects(LayerGroup group, Guid? bus)
     {
         if (group.Effects.Count == 0 || !group.EffectsEnabled && _effectCapture is null) return null;
-        var key = (group.Id, bus);
+        var key = (group.Id, bus, HistoryRoute);
         if (!_branchSources.TryGetValue(key, out var sources))
             _branchSources.Add(key, sources = new());
         sources.Frame = _temporalFrame;

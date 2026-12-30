@@ -30,13 +30,14 @@ public sealed partial class MixerSurface
         if (!ShareVjComposition || width != _width || height != _height) return false;
         var config = OutputOverride ?? engine.Project.Outputs;
         return config.Enabled && (OutputProfileId is not { } id ||
-            config.Profiles.Any(profile => profile.Id == id && !profile.UseSelectedLayers));
+            config.Profiles.Any(profile => profile.Id == id && !profile.UseSelectedLayers &&
+                !profile.Slices.Any(slice => slice.Enabled && slice.Input != OutputSliceSource.Profile)));
     }
 
     private int CountShareableCanvasLayers(int width, int height)
     {
         var project = engine.Project;
-        if (!ShareVjComposition || !_paceSharedUploads || !_outputConfig.Enabled || _missingOutput ||
+        if (SplitOutput || !ShareVjComposition || !_paceSharedUploads || !_outputConfig.Enabled || _missingOutput ||
             _outputProfile is { UseSelectedLayers: true } || project.Show.CrossfadeEnabled ||
             (project.MasterEffectsEnabled && project.MasterEffects.Count != 0) || _performance.HasOverrides ||
             width > 1920 || height > 1080) return 0;

@@ -1,6 +1,4 @@
-# Output profiles, mapping and screen matching · 0.39
-
-![Output mapping with three profiles on one canvas](images/output-mapping.webp)
+# Output profiles, mapping and screen matching
 
 Stage D begins with a shared virtual canvas, independent output profiles and local four-point mapping. Desktop and node use the same renderer and the same stored profiles. Since 0.34, [node deployment](NODE_DEPLOYMENT.md) can provide a set including media and select the profile ID on activation. The monitor choice stays local; opening a set or package manually remains possible.
 
@@ -61,7 +59,32 @@ Choose the output profile, open **Layer routing**, pick a group and choose **Use
 
 ![Selecting layers from a nested group for an output profile](images/output-group-routing-1100.webp)
 
-Every slice in this profile uses the same layer selection. The set stores explicit layer IDs. Moving a layer into or out of a group later leaves this list unchanged. Use the button again to refresh it. The selected layers still run through their normal group mix and master processing.
+Slices set to **Profile** use this list of stable layer IDs. Moving a layer into or out of a group later leaves the list unchanged. Use the button again to refresh it.
+
+## Choose an input per slice
+
+In VJ mode open **Slices & warp**. For a side-by-side layout, select a straight slice without a mask and choose **Split L/R**. Each half gets the original source crop, framing and input. The right half is selected so you can change its input immediately. Choose **Preview live** to check it. Set **Fit** if you want to keep the picture's proportions. Click inside a dashed outline to select another visible, straight slice. Use the list for curves, masks and covered slices.
+
+![Two slices on one screen with the right slice following a group](images/output-mapping.webp)
+
+| Input | What the slice shows |
+| --- | --- |
+| Profile | The selection in **Layer routing**, initially all layers |
+| Program | The full layer mix, even if the profile uses selected layers |
+| L1, L2, … | One layer, identified by its saved ID even if the order changes |
+| Group | All current members and subgroups, following membership changes |
+
+All options keep mute, solo, group processing, A/B and master controls. A deleted layer or group appears as missing and its slice stays black. Undo the deletion or pick a different source. Readiness flags missing sources and empty groups. **Show slice…** in the check report visits the affected slice when the editor has no pending changes. Presentation uses its assigned feed and retains the VJ choices for later.
+
+## Reuse a screen layout
+
+1. Choose **Presets…**, enter a name and use **Save as…** to write a `.output.json` file from the current draft. It holds the output size, slice layout, visibility, framing, curves, masks and screen matching.
+2. Select the destination profile and use **Presets… → Load preset…**. Check the preview of changes. For a private review leave **Show draft on outputs** off.
+3. **Load into draft** keeps the destination profile name and ID, canvas size, layer selection and local monitor. Slice IDs and inputs stay with their positions. Extra incoming slices inherit **Profile**. A shorter preset removes the surplus slices in the draft. Check the assignments before choosing **Apply outputs**.
+
+![Review of a screen preset before loading it into the draft](images/output-preset-review.webp)
+
+Preset files are limited to 128 KiB. They contain no media or display assignments. The set stores the result of Apply and can run without the preset file.
 
 ## Rendering and limits
 
@@ -73,6 +96,7 @@ In the development build, **Slice mask** limits the selected slice to a polygon 
 - An inverse homography in a dedicated GLSL pass avoids the diagonal distortion of a plain bilinear corner interpolation. Existing composition targets are reused; the mapping needs no additional full-frame render targets. GL objects are created and destroyed only in context callbacks.
 - A curved slice is drawn as triangles, eight steps between two points, with the perspective of its corners. A flat slice with points looks the same as one without. The points can leave the output, and what lies outside is cut off.
 - With active mapping, the program preview is limited to a total budget of 960×540 pixels and the editor preview to 512×288; the aspect ratio is preserved. Generators/shaders still receive the same logical canvas coordinates. Pixel-dependent effects and sampling can look different in the reduced preview. Sources keep the chosen decode quality. Slice framing fits a canvas crop; an individual media fit per clip remains a separate function.
+- Consecutive visible slices with the same input share a composition pass. Each change of input costs another pass, up to eight, reusing the existing canvas targets and decoders. Keeping related slices together can save GPU work where overlap order permits. Effect histories are separate per pass and share the existing per-window limits. Monitoring samples the finished projection.
 - Every output context has its own composition/effect textures. Large canvases and several windows need GPU memory and processing time accordingly. Synthetic tests are no promise for several 4K videos or for projector or multi-computer synchronization.
 - A removed assigned profile stays black with a render diagnostic until an existing profile is chosen. A project change closes additional windows and resets the primary output to the full canvas. Disconnecting from a controller does not change the local output.
 - Still open: interactive remote editing of the geometry, black level compensation and frame lock. Deployment, prepared node cues, coordinated starts and shared media time are implemented separately; local panorama geometry alone does not synchronize separate computers. Synthetic tests are no physical proof for several computers or projectors.
@@ -80,6 +104,8 @@ In the development build, **Slice mask** limits the selected slice to a polygon 
 ## Persistence and responsibility
 
 Schema **15** adds immutable profile calibration and slice framing to the OutputConfiguration/Profile/Slice values from schema 14. It reads sessions 1–14 and packages 6–15. Schema 14 keeps geometry and routing and gets neutral corrections and Stretch; before schema 14, mapping stays disabled. Newly saved sets and packages need Fluxelier 0.39+, also on nodes. Preset 2 and node protocol 1 stay unchanged. Copied profiles get independent profile/slice IDs; their immutable calibration values can be replaced independently.
+
+Schema **50** stores VJ slice inputs. Earlier sets open with **Profile** on every slice. Update desktop and nodes together before using newly saved sets. Output preset format 1 is independent of the set version.
 
 Schema **46** stores the curve of a slice. Older versions of Fluxelier cannot open such a set.
 

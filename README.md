@@ -20,7 +20,7 @@
 
 | Area | What you get |
 | --- | --- |
-| **Matrix and layers** | Up to 8 layers with up to 64 clips each, a blend mode per clip, solo and mute, 35 transition choices including Cut and Random, A/B groups, launches in time with the set tempo |
+| **Matrix and layers** | Up to 8 layers with up to 64 clips each, a blend mode per clip, solo and mute, 55 transition choices including Cut and Random, A/B groups, launches in time with the set tempo |
 | **Sources** | Video including Hap, GIF and APNG animations, images, animated text, gradients, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
 | **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX |
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
@@ -108,7 +108,7 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
 ```
 
 - **Launching.** Click a tile, press a MIDI pad or a key, or launch a column. Clips can also run only while you hold them, or start and stop with the same press. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field, the MIDI clock of a DJ program or the [music itself](docs/AUDIO.md#tempo-from-the-music).
-- **Mixing.** Set the opacity per layer and one of 26 blend modes per clip. Use an [alpha or luma matte](docs/BLENDING.md#matte-modes) to show a picture through a moving shape. Each layer has its own transition between clips, from a dissolve to tiles and glitches. Two groups, A and B, can be crossfaded as a whole.
+- **Mixing.** Set the opacity per layer and one of 26 blend modes per clip. Use an [alpha or luma matte](docs/BLENDING.md#matte-modes) to show a picture through a moving shape. Each layer has its own [transition](docs/SHOW_PLAYBACK.md#transitions). Search by name or description, or pick a family such as Motion. Two groups, A and B, can be crossfaded as a whole.
 - **Autopilot.** It changes the clips of all layers by itself, on the beat or at the end of a clip. A launch by hand always wins. Layers can have a pace of their own, and single clips can be left out.
 - **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
 - **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO. An **adjustment clip** applies its effects to everything below its layer.
@@ -172,11 +172,13 @@ A cue stores which clip starts on which layer, optionally with a look for the fa
 
 Without further setup, **Open output** shows the whole mix in one window. For several screens or a projection surface, use **Output profiles & mapping…** under **▾** next to **Open output**.
 
-![Output mapping with three profiles on one canvas](docs/images/output-mapping.webp)
+![Two slices on one screen with the right slice following a group](docs/images/output-mapping.webp)
 
 - The **canvas** is the shared picture, for example 5760 × 1080 for three screens.
 - A **profile** describes one screen or projector: its resolution, the layers it shows and its color correction.
 - A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface, and add a curve for pillars and domes. Soft edges blend overlapping projectors.
+- In VJ mode, **Split L/R** places two copies side by side. Give the right slice a different layer, a group that follows membership changes, or the whole Program. Switch to **Preview live** to see the mix.
+- **Presets…** saves the screen layout and calibration for another set. Review the new layout and local inputs before applying it. [Slice inputs and output presets](docs/OUTPUT_MAPPING.md#choose-an-input-per-slice)
 
 Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, light up [LED strips and matrices](docs/LED_LAMPS.md) with WLED or Art-Net, or be recorded as an MP4 file with up to 1080p and 60 frames per second.
 
@@ -244,7 +246,7 @@ Use [layer groups](docs/LAYER_GROUPS.md) to fade a stack of layers with one cont
 
 Open **Layer groups → FX** to process several layers together. In **Layer routing**, **Use group layers** copies all the current members to an output profile. With edits locked, **Stop all** waits for confirmation for five seconds. Blackout stays immediate.
 
-The development build writes **set schema 49**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
+The development build writes **set schema 50**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
 
 | Project | Purpose |
 | --- | --- |

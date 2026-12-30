@@ -9,7 +9,7 @@ public sealed partial class MixerSurface
     private const int MaxDepthStages = 8;
     private static readonly Dictionary<EffectKind, string> ModelDepthProgramKeys = Enum.GetValues<EffectKind>()
         .Where(ModelDepthEffects.Supports).ToDictionary(kind => kind, kind => "model-depth:" + kind);
-    private readonly Dictionary<(Guid Effect, Guid Branch), DepthStage> _depthStages = [];
+    private readonly Dictionary<(Guid Effect, Guid Branch, Guid Route), DepthStage> _depthStages = [];
     private (uint Fbo, uint Texture) _depthSampleTarget;
     private (int Width, int Height) _depthSampleSize;
     private uint _depthTexture;
@@ -36,7 +36,7 @@ public sealed partial class MixerSurface
     private int RenderModelDepth(ModelDepthWorker worker, int source, EffectDefinition effect, TemporalInput input)
     {
         var (width, height) = ModelDepthDetector.InputSize(_width, _height);
-        var key = (effect.Id, input.Branch);
+        var key = (effect.Id, input.Branch, HistoryRoute);
         var stage = _depthStages.GetValueOrDefault(key);
         if (stage is not null && (!ReferenceEquals(stage.Project, engine.Project) || !stage.Input.SameSource(input) ||
             stage.Size != (width, height) || stage.Canvas != (_width, _height)))

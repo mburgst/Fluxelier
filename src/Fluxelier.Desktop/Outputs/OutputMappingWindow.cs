@@ -11,7 +11,7 @@ using Fluxelier.Media;
 
 namespace Fluxelier.Desktop;
 
-internal sealed class OutputMappingWindow : Window
+internal sealed partial class OutputMappingWindow : Window
 {
     private const int SmallPreview = 512 * 288;
     private readonly MixerEngine _engine;
@@ -98,7 +98,7 @@ internal sealed class OutputMappingWindow : Window
             LoadConfiguration(); Status.Text="New layout draft · review source regions, overlap and display calibration before Apply."; templates.SelectedIndex=0;
         };
         Ui.Place(left,Ui.Stack(Ui.Row(Button("Add",AddProfile),Button("Copy",CopyProfile),Button("Remove",RemoveProfile)),
-            templates,
+            Ui.Columns("*,Auto", templates, BuildProfilePresets()),
             Field("Profile name",_name),Ui.Columns("*,*",Field("Output width",_width),Field("Output height",_height))),0,2);
         Ui.Place(body,left,0);
         var right = new Grid { RowDefinitions = new RowDefinitions("2*,Auto,5*"), RowSpacing = 8 };
@@ -117,7 +117,7 @@ internal sealed class OutputMappingWindow : Window
         AutomationProperties.SetName(_previewPattern, "Editor preview pattern");
         const string warpTip = "Drag corners and curve points, or use the arrow keys.";
         var previewTip = Ui.Help(warpTip);
-        ToolTip.SetTip(previewTip, "Arrow keys move the last corner or point by one pixel of the output, with Shift by ten.");
+        ToolTip.SetTip(previewTip, "Click a dashed slice to select it. Arrows move the selected point one output pixel, Shift moves it ten.");
         ToolTip.SetTip(LargePreview, "Hides the settings below");
         ToolTip.SetTip(ShowOnOutputs, "Open outputs follow every change at once, so you can align a projector by eye. The set changes only with Apply outputs.");
         Ui.Place(right,Ui.Columns("*,Auto,Auto,Auto",previewTip,ShowOnOutputs,LargePreview,_previewPattern),0,1);
@@ -154,6 +154,10 @@ internal sealed class OutputMappingWindow : Window
         CurveSmooth.IsCheckedChanged += (_, _) => { if (!_loading && Slice.Mesh is { } mesh) SetMesh(mesh with { Smooth = CurveSmooth.IsChecked == true }); };
         ShowOnOutputs.IsCheckedChanged += (_, _) => { UpdateOutputs(); Collect(); };
         Warp.MeshEdited += SetMesh;
+        Warp.SlicePicked += id =>
+        {
+            if (!_loading && Collect()) LoadSlice(id);
+        };
         SliceFit.SelectionChanged+=(_,_)=>Edit();
         _previewPattern.SelectionChanged+=(_,_)=>Preview.TestPattern=_previewPattern.SelectedIndex switch { 0=>OutputTestPattern.Grid,1=>OutputTestPattern.ColorBars,3=>OutputTestPattern.SafeArea,_=>OutputTestPattern.Off };
         Warp.Edited+=quad=>SetWarp(quad); RefreshDisplays(); LoadConfiguration(); _engine.Changed+=Changed;
@@ -166,7 +170,7 @@ internal sealed class OutputMappingWindow : Window
         AutomationProperties.SetName(_routeGroup, "Layer group for routing");
         _routeGroup.SelectionChanged += (_, _) => UpdateGroupAction();
         _groupTools.Children.Add(Ui.Columns("*,Auto", _routeGroup, _copyGroup));
-        _groupTools.Children.Add(Ui.Help("Replace the selection for all slices in this profile. Includes subgroups. Later group changes do not update this selection."));
+        _groupTools.Children.Add(Ui.Help("Use the current group members for slices set to Profile. To follow future changes, choose a group on the slice itself."));
         return Ui.InspectorScroll(Ui.Stack(Ui.Columns("*,Auto", _selectedLayers, _routeSummary), _groupTools, _layerRows,
             Ui.Help("Missing layers are identified by their saved IDs. A/B, layer and master effects, and master controls remain shared.")));
     }
@@ -257,7 +261,7 @@ internal sealed class OutputMappingWindow : Window
         }
         var curve = Ui.Columns("*,Auto", Field("Curve · points across × down", Curve, "Curve points"), CurveSmooth);
         CurveSmooth.VerticalAlignment = VerticalAlignment.Bottom;
-        var form = Ui.Stack(Ui.Columns("*,Auto", _sliceName, _sliceEnabled), source, framing, curve, corners,
+        var form = Ui.Stack(BuildSliceInputRow(), source, framing, curve, corners,
             Ui.Help("Later slices cover earlier ones. Keep all four corners inside the output and the shape convex."));
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         Ui.Place(layout, selector, 0);
@@ -329,7 +333,9 @@ internal sealed class OutputMappingWindow : Window
         if(_loading)return true;
         var old=Profile; var slice=Slice;
         double Value(NumericUpDown n)=>(double)(n.Value ?? -1)/100;
-        var nextSlice=slice with { Name=(_sliceName.Text ?? "").Trim(),Enabled=_sliceEnabled.IsChecked==true,
+        var input = SliceInput.SelectedItem as SliceInputChoice;
+        var nextSlice=slice with { Input=input?.Kind ?? slice.Input,InputId=input is null ? slice.InputId : input.Id,
+            Name=(_sliceName.Text ?? "").Trim(),Enabled=_sliceEnabled.IsChecked==true,
             Source=new(Value(_source[0]),Value(_source[1]),Value(_source[2]),Value(_source[3])),Destination=new() {
                 TopLeft=new(Value(_corners[0]),Value(_corners[1])),TopRight=new(Value(_corners[2]),Value(_corners[3])),
                 BottomRight=new(Value(_corners[4]),Value(_corners[5])),BottomLeft=new(Value(_corners[6]),Value(_corners[7])) },
@@ -368,6 +374,9 @@ internal sealed class OutputMappingWindow : Window
     private void UpdatePreview()
     {
         Preview.OutputOverride=Draft with { Enabled=true }; Preview.OutputProfileId=_profileId;
+        UpdateSliceActions();
+        Warp.Profile = Profile;
+        Warp.SliceId = _sliceId;
         Warp.Quad=Slice.Destination; Warp.Mesh=Slice.Mesh; Warp.Aspect=Profile.Width/(double)Profile.Height; Warp.InvalidateVisual();
         Warp.Step = new(1d / Profile.Width, 1d / Profile.Height);
         _polygon.Quad = Warp.Quad; _polygon.Aspect = Warp.Aspect; _polygon.InvalidateVisual();
@@ -434,6 +443,7 @@ internal sealed class OutputMappingWindow : Window
     private void LoadSlice(Guid id)
     {
         _sliceId=id; _loading=true; var s=Slice; _sliceName.Text=s.Name; _sliceEnabled.IsChecked=s.Enabled;
+        LoadSliceInputs(s);
         double[] src=[s.Source.X,s.Source.Y,s.Source.Width,s.Source.Height]; for(var i=0;i<4;i++)_source[i].Value=(decimal)(src[i]*100);
         var points=s.Destination.Points(); for(var i=0;i<4;i++) { _corners[2*i].Value=(decimal)(points[i].X*100); _corners[2*i+1].Value=(decimal)(points[i].Y*100); }
         _turns.SelectedIndex=s.QuarterTurns; _flipX.IsChecked=s.FlipX; _flipY.IsChecked=s.FlipY; SliceFit.SelectedIndex=(int)s.Fit; ReadCurve(); _loading=false; SelectSlice(); Warp.Deselect(); UpdatePreview();
@@ -461,7 +471,15 @@ internal sealed class OutputMappingWindow : Window
     private void Changed(ChangeKind kind)
     {
         if (kind is ChangeKind.ShowConfiguration or ChangeKind.Structure or ChangeKind.Presentation or ChangeKind.OutputConfiguration)
+        {
             RefreshRouteGroups();
+            if (IsCurrent && !_loading)
+            {
+                _loading = true;
+                try { LoadSliceInputs(Slice); }
+                finally { _loading = false; }
+            }
+        }
         if(!IsCurrent) { _showDraft(null); ApplyButton.IsEnabled=false; Status.Text="Project or output settings changed. Reload before applying."; if(!ReferenceEquals(_project,_engine.Project))Preview.IsVisible=false; }
     }
     private void RefreshDisplays() { _screen.ItemsSource=_displays(); _screen.SelectedIndex=0; }

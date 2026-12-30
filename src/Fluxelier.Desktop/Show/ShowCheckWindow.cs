@@ -199,6 +199,7 @@ internal sealed partial class ShowCheckWindow : Window
             ShowCheckActionKind.RevealClip => "Show in matrix",
             ShowCheckActionKind.TrimClip => "Trim & playback…",
             ShowCheckActionKind.ChoosePoster => "Choose poster…",
+            ShowCheckActionKind.RevealSlice => "Show slice…",
             ShowCheckActionKind.RevealCue => "Show cue",
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };

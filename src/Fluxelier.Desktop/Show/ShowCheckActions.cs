@@ -18,6 +18,12 @@ public sealed partial class MainWindow
             case ShowCheckActionKind.SystemInfo:
                 await OpenSystemInfo(owner);
                 break;
+            case ShowCheckActionKind.RevealSlice:
+                if (action.SliceId is not { } sliceId || !_engine.Project.Outputs.Profiles.Any(p => p.Slices.Any(s => s.Id == sliceId)))
+                    return "This slice is no longer in the set. Run the check again.";
+                OpenOutputMapping();
+                if (_outputEditor?.RevealSlice(sliceId) != true) return "Finish the open mapping draft before visiting another slice.";
+                break;
             case ShowCheckActionKind.RevealCue:
                 if (action.CueId is not { } cueId || !_engine.Project.Show.Cues.Any(cue => cue.Id == cueId))
                     return "This cue is no longer in the set. Run the check again.";

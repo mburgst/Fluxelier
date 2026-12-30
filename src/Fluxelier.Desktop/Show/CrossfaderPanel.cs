@@ -50,7 +50,22 @@ public sealed partial class MainWindow
             group.IsEnabled = !engine.PerformanceLocked;
             menu.Items.Add(group);
         }
-        Choices("Look", CrossfadeSettings.Styles.Select(entry => (entry.Style, entry.Name)), mix.Style, style => mix with { Style = style });
+        var current = TransitionCatalog.Get(mix.Style);
+        var looks = new MenuItem { Header = "Look · " + current.Name, IsEnabled = !engine.PerformanceLocked };
+        foreach (var family in CrossfadeSettings.Styles.GroupBy(entry => entry.Family).OrderBy(group => group.Key))
+        {
+            var group = new MenuItem { Header = family.Key == current.Family ? family.Key + " · " + current.Name : family.Key };
+            foreach (var entry in family)
+            {
+                var item = Ui.MenuAction(entry.Name, () => engine.SetCrossfadeSettings(engine.Project.Show.Mix with { Style = entry.Style }));
+                item.ToggleType = MenuItemToggleType.Radio;
+                item.IsChecked = entry.Style == current.Style;
+                ToolTip.SetTip(item, entry.Hint);
+                group.Items.Add(item);
+            }
+            looks.Items.Add(group);
+        }
+        menu.Items.Add(looks);
         Choices("Curve", CrossfadeSettings.Curves, mix.Curve, curve => mix with { Curve = curve });
         Choices("Length of a fade", new[] { .5, 1, 2, 4, 8, 16, 32 }.Select(beats => (beats, $"{beats:0.##} {(beats == 1 ? "beat" : "beats")}")), mix.Beats, beats => mix with { Beats = beats });
         menu.Items.Add(new Separator());

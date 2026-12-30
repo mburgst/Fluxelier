@@ -45,18 +45,21 @@ public sealed partial class MixerSurface
         if (!hasOutgoing && !hasIncoming) return true;
         var alternate = backdrop == 2 ? 3 : 2;
         if (hasOutgoing) TransferOutgoingTexture(layer.Id, transition.Id, outgoing!);
-        if (hasOutgoing && hasIncoming && engine.Project.Mode == SetMode.Presentation &&
+        var feed = engine.Project.Mode == SetMode.Presentation;
+        if (hasOutgoing && hasIncoming && feed && !TransitionCatalog.Treats(transition.Style) &&
             outgoingStage is null && incomingStage is null)
         {
             CompositePresentationFade(layer.Id, clip.Kind, frame!, transition, outgoing!, backdrop, progress, opacity);
             return true;
         }
+        // A feed is a single layer over black. A treatment needs both pictures separately
+        // but can use the same media shader and textures that draw the steady slides.
         if (hasOutgoing)
         {
             CompositeMedia(transition.Id, transition.Clip.Kind, outgoing!, backdrop, hasIncoming ? 0 : alternate,
-                opacity, outgoingStage, sample: false);
+                opacity, outgoingStage, sample: false, onBlack: feed);
         }
-        if (hasIncoming) CompositeMedia(layer.Id, clip.Kind, frame!, backdrop, alternate, opacity, incomingStage);
+        if (hasIncoming) CompositeMedia(layer.Id, clip.Kind, frame!, backdrop, alternate, opacity, incomingStage, onBlack: feed);
         if (hasOutgoing && hasIncoming) MixTargets(0, alternate, backdrop, progress, transition.Style);
         else destination = alternate;
         return true;
