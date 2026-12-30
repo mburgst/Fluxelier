@@ -31,14 +31,14 @@
 | --- | --- |
 | **Matrix and layers** | Up to 8 layers with up to 64 clips each, a blend mode per clip, solo and mute, 55 transition choices including Cut and Random, A/B groups, launches in time with the set tempo |
 | **Sources** | Video including Hap, GIF and APNG animations, images, animated text, gradients, generators, live cameras, Spout, GLSL, ISF and Shadertoy shaders, YouTube import |
-| **Effects** | 81 GPU effects per clip, layer, group and master, plus local cutouts and depth estimation with ONNX |
+| **Effects** | 86 effects and filters for clips, layers, groups and the master, an isolated effect demo, plus local cutouts and depth estimation with ONNX |
 | **Node patches** | Wire sources, effects and mixers freely and launch the result as a clip |
 | **Show** | Prepare and Live workspaces, readiness overview, cues with Prepare/Go and Follow, rehearsal, recovery, edit lock |
 | **Autopilot** | Changes the clips by itself, on the beat, after a time or at the end of a clip |
 | **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates, on landscape and upright screens |
 | **Unattended** | Opens a set at the start, places the outputs on their screens, plays, and restarts after a crash |
 | **Control** | MIDI and key learn with pickup, [11 built-in controller profiles](docs/MIDI_CONTROL.md), phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
-| **Output** | Multiple windows, slices, warping and curves, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, recording as MP4 |
+| **Output** | Multiple windows, slices, warping and curves, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, MP4 and ProRes 422 MOV recording |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
 The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits. All documents are listed in the [documentation index](docs/README.md).
@@ -86,7 +86,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 | **Toolbar** (top) | **Fluxelier ▾** with command search, remote control, unattended start and diagnostics, undo, **Open ▾**, **Save ▾**, **Add**, **Media**, **Show**, **Perform**, **Nodes**, **Lock edits**, **Booth view** and **Open output** |
 | **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
 | **Layer controls** | **M** mutes, **S** solos, **■** stops and **FX** opens the layer effects. Drag the bar below these buttons to adjust opacity. |
-| **Program** (top right) | The live mix and its frame rate. **Workspaces** switches layouts, **● Rec** records the mix and **•••** offers still images and scopes. |
+| **Program** (top right) | The live mix and its frame rate. **Workspaces** switches layouts, **● Rec** records the mix and **•••** offers recording formats, still images and scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
 | **Inspector** (right) | Choose **Clip** to preview or trim, **Effects** to edit a chain, **Macros** for live controls, **Media** to browse sources, **Audio** for sound input, **MIDI** for devices and mappings, or **Set** for mode, quality and layer settings. Drag the divider to widen the panel. |
 | **Bottom bar** | Tempo with **Tap**, launch grid, **Autopilot**, clip speed and beat length |
@@ -129,6 +129,8 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
 - **Autopilot.** It changes the clips of all layers by itself, on the beat or at the end of a clip. A launch by hand always wins. Layers can have a pace of their own, and single clips can be left out.
 - **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
 - **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO. An **adjustment clip** applies its effects to everything below its layer.
+
+Choose **+ Effect → Try first** to [preview effects](docs/EFFECTS.md#try-an-effect) on a separate generator. Search for a control such as **ring depth** to find **Polar warp**. Compare the original with the effect, then choose **Add effect** to apply it. **Ctrl+K → Try clip effects…** opens the same preview for a selected clip.
 
 Expand an effect and try [Mix blend](docs/EFFECTS.md#mix-an-effect-with-its-input). For example, choose **Screen** to brighten a dark scene with a blurred copy of itself. Use **Mix** to fade the glow in.
 
@@ -175,7 +177,7 @@ A cue stores which clip starts on which layer, optionally with a look for the fa
 - **Rehearse…** plays the transition in a separate preview. **Follow** starts the next cue automatically after seconds or beats.
 - The left side assigns layers to group A or B for the crossfader and sets a fade time per layer.
 - Open [**Readiness**](docs/SHOW_PREPARATION.md#show-readiness) in the footer to review the show without starting a scan. Choose **Check media now** to find missing files and range problems. **Next cue → Test next cue** checks the selected cue locally without putting it on air.
-- If the application closes unexpectedly, it offers to [restore the set](docs/SHOW_PREPARATION.md#recovery) on the next start.
+- If the application closes unexpectedly, it offers to [restore the set](docs/SHOW_PREPARATION.md#recovery) on the next start. **Save ▾ → Recovery options…** shows the last snapshot and lets you choose an interval from 5 to 300 seconds.
 
 [Show](docs/SHOW_PLAYBACK.md) · [Show preparation](docs/SHOW_PREPARATION.md)
 
@@ -199,7 +201,7 @@ Without further setup, **Open output** shows the whole mix in one window. For se
 - In VJ mode, **Split L/R** places two copies side by side. Give the right slice a different layer, a group that follows membership changes, or the whole Program. Switch to **Preview live** to see the mix.
 - **Presets…** saves the screen layout and calibration for another set. Review the new layout and local inputs before applying it. [Slice inputs and output presets](docs/OUTPUT_MAPPING.md#choose-an-input-per-slice)
 
-Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, light up [LED strips and matrices](docs/LED_LAMPS.md) with WLED or Art-Net, or be recorded as an MP4 file with up to 1080p and 60 frames per second.
+Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, light up [LED strips and matrices](docs/LED_LAMPS.md) with WLED or Art-Net, or be recorded at up to 1080p and 60 frames per second. **Program → ••• → Recording format…** estimates space per hour. Use MP4 for optional sound or ProRes 422 MOV for video editing.
 
 [Output mapping](docs/OUTPUT_MAPPING.md) · [Spout](docs/SPOUT_DEPTH.md) · [Virtual camera](docs/VIRTUAL_CAMERA.md) · [LED lamps](docs/LED_LAMPS.md) · [Recording](docs/RECORDING.md)
 

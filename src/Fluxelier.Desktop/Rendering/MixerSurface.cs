@@ -290,7 +290,8 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             or EffectKind.ReliefLight or EffectKind.GoldenHour or EffectKind.MatteEditorial or EffectKind.BleachBypass
             or EffectKind.VintageGlass or EffectKind.AnamorphicStreaks or EffectKind.TiltShift
             or EffectKind.PixelSorting or EffectKind.RetroPalette or EffectKind.LumaMesh
-            or EffectKind.AlphaContour or EffectKind.DirectionalBlur or EffectKind.RadialBlur or EffectKind.VhsGlitch)
+            or EffectKind.AlphaContour or EffectKind.DirectionalBlur or EffectKind.RadialBlur or EffectKind.VhsGlitch
+            or EffectKind.AutoScroll or EffectKind.PolarWarp or EffectKind.CameraShake or EffectKind.Stipple or EffectKind.BlockShuffle)
             && !BeatModulation.Supports(effect.Kind);
     }
 

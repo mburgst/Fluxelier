@@ -100,6 +100,7 @@ internal sealed partial class EffectRack : Grid
 
         _pickerFlyout.Content = Picker;
         _pickerFlyout.Opened += (_, _) => Picker.Open();
+        _pickerFlyout.Closed += (_, _) => Picker.EndDemo();
         Picker.Chosen += AddEffect;
         Picker.Status += message => Status?.Invoke(message);
         _pickerFlyout.Placement = PlacementMode.LeftEdgeAlignedTop;
@@ -170,6 +171,19 @@ internal sealed partial class EffectRack : Grid
             .ToLookup(binding => _engine.ResolveMidiTarget(binding.Target));
         var performance = _engine.Project.Performance;
         _driven = [.. performance.Macros.SelectMany(macro => macro.Bindings).Select(binding => binding.Target), .. performance.Drivers.Select(driver => driver.Target)];
+    }
+
+    internal void TryClipEffects(Guid clipId)
+    {
+        var target = _address;
+        var project = _engine.Project;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (target.Scope != EffectScope.Clip || target.ClipId != clipId || target != _address ||
+                !ReferenceEquals(project, _engine.Project) || !CatalogButton.IsEffectivelyVisible || !CatalogButton.IsEnabled) return;
+            _pickerFlyout.ShowAt(CatalogButton);
+            if (_pickerFlyout.IsOpen) Picker.BeginDemo();
+        }, DispatcherPriority.Loaded);
     }
 
     private void AddEffect(EffectKind kind, bool stay)
@@ -345,7 +359,16 @@ internal sealed partial class EffectRack : Grid
                 EffectScope.Group => "Works on this group before the A/B crossfade",
                 _ => clip is null ? "Clip effects belong to a clip" : $"{clip.Name} · starts together with this clip"
             });
+            Picker.Destination.Text = _address.Scope switch
+            {
+                EffectScope.Master => "Master · Program",
+                EffectScope.Group => "Group · " + (nested?.Name ?? group?.Name),
+                EffectScope.Layer => _context.Text,
+                _ => "Clip · " + clip?.Name
+            };
+            ToolTip.SetTip(Picker.Destination, Picker.Destination.Text);
             var editable = effects is not null && !_engine.PerformanceLocked;
+            if (!editable || effects!.Count >= EffectCatalog.MaxPerChain) _pickerFlyout.Hide();
             _enabled.IsEnabled = editable;
             _enabled.IsChecked = _engine.ChainEnabled(_address);
             CatalogButton.IsEnabled = editable && effects!.Count < EffectCatalog.MaxPerChain;

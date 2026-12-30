@@ -195,6 +195,29 @@ public static class EffectParameters
         new("style", "Style", 0, Type: EffectParameterType.Choice, Choices: ["Zoom", "Spin"]),
         new("centerX", "Center X · from left", .5),
         new("centerY", "Center Y · from top", .5)];
+    private static readonly EffectParameterDescriptor[] AutoScroll = [
+        new("direction", "Direction", 0, 0, 360, "°"),
+        new("speed", "Speed", .125, 0, 2, " tiles/s") { NumberFormat = "0.##" },
+        new("offset", "Offset", 0),
+        new("tiles", "Tiles per axis", 0, 1, 8, "×"),
+        new("edges", "Edges", 0, Type: EffectParameterType.Choice, Choices: ["Wrap", "Mirror"])];
+    private static readonly EffectParameterDescriptor[] PolarWarp = [
+        new("centerX", "Center X", .5), new("centerY", "Center Y", .5),
+        new("rotation", "Rotation", 0, 0, 360, "°"),
+        new("radius", "Ring depth", .4, 10, 110, "% short edge"),
+        new("copies", "Copies per turn", 0, Type: EffectParameterType.Choice, Choices: ["1", "2", "3", "4", "5", "6", "7", "8"])];
+    private static readonly EffectParameterDescriptor[] CameraShake = [
+        new("speed", "Speed", .36, 0, 20, " Hz"),
+        new("axis", "Axis", .5, Type: EffectParameterType.Choice, Choices: ["Horizontal", "Both", "Vertical"]),
+        new("roll", "Roll", .25, 0, 12, "°")];
+    private static readonly EffectParameterDescriptor[] Stipple = [
+        new("spacing", "Dot spacing", .25, .6, 6, "% short edge"),
+        new("jitter", "Scatter", .68), new("size", "Dot size", .65),
+        new("ground", "Ground", 0, Type: EffectParameterType.Choice, Choices: ["Black", "White", "Transparent"])];
+    private static readonly EffectParameterDescriptor[] BlockShuffle = [
+        new("density", "Density", .4), new("size", "Block size", .42, 1, 20, "% short edge"),
+        new("speed", "Updates", .25, 0, 32, "/s"),
+        new("split", "Channel split", .22)];
     private static readonly EffectParameterDescriptor[] BeatStutter = [
         new("rate", "Cycle", .4, Type: EffectParameterType.Choice, Choices: ["¼ beat", "½ beat", "1 beat", "2 beats", "4 beats", "8 beats"]),
         new("hold", "Hold", .68)];
@@ -213,6 +236,8 @@ public static class EffectParameters
 
     public static IReadOnlyList<EffectParameterDescriptor> For(EffectKind kind) => kind switch {
         EffectKind.BeatPulse => Pulse, EffectKind.BeatMotion => Motion,
+        EffectKind.AutoScroll => AutoScroll, EffectKind.PolarWarp => PolarWarp, EffectKind.CameraShake => CameraShake,
+        EffectKind.Stipple => Stipple, EffectKind.BlockShuffle => BlockShuffle,
         EffectKind.LightLeak => LightLeak, EffectKind.TiltShift => TiltShift,
         EffectKind.Crt => Crt, EffectKind.Vhs => Vhs, EffectKind.VhsGlitch => VhsGlitch, EffectKind.Dither1Bit => Dither,
         EffectKind.FilmGrain => Grain, EffectKind.FilmLook => Film, EffectKind.Vignette => Vignette,

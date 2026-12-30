@@ -35,6 +35,16 @@ This review used public product descriptions and manuals. No competing applicati
 | [Map and share video](https://ultimatevj.com/docs/windows/outputs-spout-ndi-recording/) | Independent outputs, warp up to 24 × 24, edge blending, Spout2, NDI and Art-Net | [Mapping](OUTPUT_MAPPING.md) with up to 24 × 24 points, polygon masks, per-slice routing, reusable profile presets, color correction and soft edges. Spout, virtual camera, Art-Net and DDP for [LEDs](LED_LAMPS.md). |
 | [Move a show](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) | Folder search, relinking, portable collection and autosave | Review relinking suggestions, create a [portable package](SESSION_PACKAGES.md) and [deploy to a node](NODE_DEPLOYMENT.md). |
 
+### Trying effects, recording and recovering a set
+
+The Windows manual for Ultimate VJ 0.1.6 was the source for this comparison. The implementations, controls, test patterns and shader math are original to Fluxelier. No competitor source, media or binaries were used.
+
+| Operator task | Documented in Ultimate VJ | Available in Fluxelier |
+| --- | --- | --- |
+| Explore a visual | [Mixing and effects](https://ultimatevj.com/docs/windows/mixing-and-effects/) describes movement, radial effects, stippling and block displacement. | [Try first](EFFECTS.md#try-an-effect) uses a separate animated generator. Find Auto scroll, Polar warp, Camera shake, Stipple or Block shuffle by name, control or choice. These are independent interpretations of the techniques. |
+| Record for editing | [Recording](https://ultimatevj.com/docs/windows/outputs-spout-ndi-recording/) lists video-only ProRes 422 and 4444. | [ProRes 422 MOV](RECORDING.md#choosing-a-format) uses the existing FFmpeg installation and 8-bit Program source. A size estimate helps with disk planning. ProRes 4444 and recording alpha remain open. |
+| Limit lost work | [Set storage](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) describes adjustable recovery snapshots every 5–300 seconds. | [Recovery options](SHOW_PREPARATION.md#recovery) offers this range, a last-write status and a manual snapshot. Separate instance leases keep two desks from sharing a recovery file. |
+
 ### Decoding, device setup and local fragments
 
 The [Windows media guide](https://ultimatevj.com/docs/windows/media-and-shaders/) lists hardware decoding and multiple shader languages. Fluxelier can now show which playback path delivered a picture for each source and isolate software retries or errors during a rehearsal. Local GLSL fragments with one color output can reuse the existing inspector and portable controls. HLSL, additional input textures and multi-pass rendering remain outside this import.

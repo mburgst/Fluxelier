@@ -60,19 +60,32 @@ public sealed class RecoveryStorage : IDisposable
         }
         return entries.OrderByDescending(e=>e.SavedAt).ToArray();
     }
-    public Task WriteAsync(MixerProject project,CancellationToken cancellation=default)
+    /// <summary>Returns the time in the snapshot only after the atomic replacement succeeds.</summary>
+    public async Task<DateTimeOffset> WriteAsync(MixerProject project, CancellationToken cancellation = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed,this);
-        // Freeze on the control owner before any await. Playback is deliberately not resumed.
-        var snapshot=ProjectStorage.CreateSnapshot(project);
-        foreach(var layer in snapshot.Layers) layer.ActiveSlot=null;
-        var bytes=JsonSerializer.SerializeToUtf8Bytes(new Envelope(1,DateTimeOffset.UtcNow,ProjectStorage.Serialize(snapshot)));
-        if(bytes.Length>MaximumBytes) throw new InvalidDataException("Recovery snapshot exceeds 6 MiB.");
-        return WriteBytes(bytes,cancellation);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancellation.ThrowIfCancellationRequested();
+        // Only freeze the live object here. Take the slot in request order and always continue off the control owner,
+        // even when WaitAsync completes immediately. Never hand a mutable project to the worker.
+        var frozen = ProjectStorage.Serialize(project);
+        var savedAt = DateTimeOffset.UtcNow;
+        await _serial.WaitAsync(cancellation).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            cancellation.ThrowIfCancellationRequested();
+            var snapshot = ProjectStorage.Deserialize(frozen);
+            foreach (var layer in snapshot.Layers) layer.ActiveSlot = null;
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new Envelope(1, savedAt, ProjectStorage.Serialize(snapshot)));
+            if (bytes.Length > MaximumBytes) throw new InvalidDataException("Recovery snapshot exceeds 6 MiB.");
+            await WriteBytes(bytes, cancellation);
+            return savedAt;
+        }
+        finally { _serial.Release(); }
     }
+
     private async Task WriteBytes(byte[] bytes,CancellationToken cancellation)
     {
-        await _serial.WaitAsync(cancellation);
         var temporary=PathFor(_id)+"."+Guid.NewGuid().ToString("N")+".tmp";
         try {
             ObjectDisposedException.ThrowIf(_disposed,this); cancellation.ThrowIfCancellationRequested();
@@ -84,7 +97,7 @@ public sealed class RecoveryStorage : IDisposable
             }
             cancellation.ThrowIfCancellationRequested(); File.Move(temporary,PathFor(_id),overwrite:true);
         }
-        finally { if(File.Exists(temporary)) File.Delete(temporary); _serial.Release(); }
+        finally { if(File.Exists(temporary)) File.Delete(temporary); }
     }
     public RecoveryClaim Claim(RecoveryEntry entry)
     {
@@ -121,7 +134,7 @@ public sealed class RecoveryStorage : IDisposable
     }
     public async Task AdoptAsync(RecoveryClaim claim)
     {
-        await _serial.WaitAsync();
+        await _serial.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try {
             ObjectDisposedException.ThrowIf(_disposed,this);
             if(!string.Equals(claim.Path,PathFor(claim.Id),OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
@@ -134,7 +147,7 @@ public sealed class RecoveryStorage : IDisposable
     }
     public async Task ClearAsync()
     {
-        await _serial.WaitAsync();
+        await _serial.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try { ObjectDisposedException.ThrowIf(_disposed,this); File.Delete(PathFor(_id)); }
         finally { _serial.Release(); }
     }

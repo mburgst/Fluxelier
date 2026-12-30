@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 52.** [Video decoding](VIDEO_DECODING.md) offers opt-in D3D11 with serial software fallback. [Controller profiles](MIDI_CONTROL.md) cover eleven layouts with a searchable setup guide. [Local GLSL fragments](LOCAL_SHADERS.md) share the embedded ISF stage and GPU checks. No schema or dependency changes.
+**Development build, schema 52.** [Try first](EFFECTS.md#try-an-effect) previews effects on an isolated generator. Five new stage effects use the existing single-pass path. [Recovery](SHOW_PREPARATION.md#recovery) supports a manual snapshot and an adjustable interval. [Recording](RECORDING.md) offers ProRes 422 MOV via the existing FFmpeg path. All changes keep the current file formats for sets and presets. Use a matching build to open sets with the new effect kinds.
+
+**Schema 52.** [Video decoding](VIDEO_DECODING.md) offers opt-in D3D11 with serial software fallback. [Controller profiles](MIDI_CONTROL.md) cover eleven layouts with a searchable setup guide. [Local GLSL fragments](LOCAL_SHADERS.md) share the embedded ISF stage and GPU checks. No schema or dependency changes.
 
 **Schema 52.** [Text motion](MEDIA_LIBRARY.md#animated-titles) scales an existing glyph texture on the clip clock. The inspector can reuse title styles and swap gradient stops. The [matrix overview](CLIP_MATRIX.md#matrix-overview) separates browsing from controller assignment. Dragging supports one-step duplication and vertical scrolling.
 

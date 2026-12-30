@@ -187,6 +187,10 @@ public sealed partial class MainWindow
         Add("Live", "Cancel queued starts", () => _engine.CancelQueuedLaunches(), when: vj);
         Add("Live", _boothMode ? "Booth view off" : "Booth view on", () => _boothButton.IsChecked = !_boothMode, words: "dim dark");
         Add("Live", _engine.PerformanceLocked ? "Unlock edits" : "Lock edits", () => _engine.SetPerformanceLocked(!_engine.PerformanceLocked), words: "protect");
+        Add("Live", "Recording format…", OpenRecordingFormat, words: "ProRes MOV MP4 video size frame rate storage estimate", when: CanConfigureRecording);
+        Add("Live", "Record sound", ToggleRecordingSound, words: "MP4 audio recording", when: CanConfigureRecording && !_settings.RecordProRes);
+        Add("Live", "Recording folder…", () => _ = ChooseRecordingFolder(), words: "video destination");
+        Add("Live", "Open recording folder", () => _ = OpenRecordingFolder(), words: "video destination");
         Add("Live", _preview.ProgramRecorder is null ? "Record Program" : "Stop recording", () => _ = ToggleRecording(), "F9", "video capture", _recordButton.IsEnabled);
         Add("Live", "Save still image", () => _ = SaveStill(), "F8", "screenshot picture");
 
@@ -209,6 +213,8 @@ public sealed partial class MainWindow
         Add("Set", "New empty set", () => _ = OpenNewSet(demo: false), "Ctrl+N", when: edit);
         Add("Set", "Demo set", () => _ = OpenNewSet(demo: true), words: "example", when: edit);
         Add("Set", "Recovery…", () => _ = OpenRecovery(), words: "backup crash snapshot", when: edit);
+        Add("Set", "Recovery options…", OpenRecoveryOptions, words: "backup interval autosave crash snapshots");
+        Add("Set", "Save recovery snapshot now", SaveRecoveryNow, words: "backup autosave crash", when: CanSaveRecoveryNow);
         Add("Set", vj ? "Switch to Presentation mode" : "Switch to VJ mode", () => _setMode.SelectedIndex = vj ? 1 : 0, words: "signage feeds playlists", when: edit);
 
         Add("Add", "Media files…", () => _ = ImportMedia(), "Ctrl+I", "import video image gif apng shader", edit);
@@ -237,6 +243,13 @@ public sealed partial class MainWindow
             Add("Media", "Find placements…", FindPlacementsFor(selectedSources), words: "where used selected sources clips patches");
 
         Add("Clip", "Launch · " + clip?.Name, LaunchSelected, "Enter", when: clip is not null);
+        if (edit && clip is not null && clip.Effects.Count < EffectCatalog.MaxPerChain)
+            Add("Effects", "Try clip effects…", () =>
+            {
+                if (_engine.PerformanceLocked || !ReferenceEquals(clip, SelectedClip)) return;
+                OpenEffectInspector(EffectScope.Clip);
+                _effectRack.TryClipEffects(clip.Id);
+            }, words: "preview demo browser generator prism");
         Add("Clip", "Trim & playback…", () => _ = EditClipPlayback(), words: "loop speed in out reverse", when: edit && clip is not null && ClipPlayback.Supports(clip.Kind));
         Add("Clip", "Size & position…", () => _ = EditClipFraming(), words: "crop scale move rotate", when: edit && clip is not null && ClipFraming.Supports(clip.Kind));
         Add("Clip", "Camera move…", () => _ = EditCameraMove(), words: "ken burns pan zoom", when: edit && clip is not null && ClipFraming.Supports(clip.Kind));

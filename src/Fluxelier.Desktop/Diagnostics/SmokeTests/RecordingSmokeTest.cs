@@ -82,6 +82,48 @@ public sealed partial class MainWindow
         Check(await IsUpright(video, 1), "Recording shows Program upright");
         var stillInfo = await MediaProbe.ReadAsync(SourceKind.Image, still!, FfmpegLocator.FindProbe());
         Check((stillInfo.Width, stillInfo.Height) == (1920, 1080) && await IsUpright(still!, 0), "Still image shows Program upright in full size");
+
+        // Drafting a different size and container must not change the next F9 until Apply.
+        OpenRecordingFormat();
+        var chooser = _recordingFormatWindow!;
+        var estimate = chooser.Estimate.Text;
+        chooser.Resolution.SelectedIndex = 1;
+        chooser.FrameRate.SelectedIndex = 1;
+        chooser.ProRes.IsChecked = true;
+        Check(chooser.Estimate.Text != estimate && NextRecordingFormat == new RecordingFormat(720, 30, false),
+            "Recording format previews storage before Apply");
+        chooser.Close();
+        Check(NextRecordingFormat == new RecordingFormat(720, 30, false), "Cancel preserves MP4 settings");
+
+        // Simulate the saved MP4 preference without opening an input.
+        SetRecordSound(true);
+        OpenRecordingFormat();
+        chooser = _recordingFormatWindow!;
+        chooser.ProRes.IsChecked = true;
+        Check(chooser.Apply.Content is "Apply without sound", "ProRes selection explains the MP4 sound preference");
+        await SmokeCapture(chooser, Path.Combine(directory, "recording-format.png"));
+        Click(chooser.Apply);
+        Check(_recordingFormatWindow is null && _settings.RecordProRes && !_recordSound.IsEnabled &&
+            _recordSound.IsChecked == false && _settings.Audio.Record, "MOV disables sound and preserves the MP4 choice");
+
+        Click(_recordButton);
+        Check(await Until(() => _preview.ProgramRecorder is not null, 30), "Rec starts a ProRes recording", _status.Text);
+        var mov = _preview.ProgramRecorder!;
+        OpenRecordingFormat();
+        Check(_recordingFormatWindow is null && !mov.HasSound && Path.GetExtension(mov.FilePath) == ".mov" &&
+            mov.EncoderName.Contains("ProRes", StringComparison.Ordinal), "MOV uses the new encoder and locks the active format");
+        Check(await Until(() => mov.Duration.TotalSeconds >= .3, 15), "ProRes receives Program frames", mov.Error);
+        Click(_recordButton);
+        Check(await Until(() => _finishingRecording is null && _recordButton.IsEnabled, 30) && mov.Error is null,
+            "ProRes recording closes", _status.Text);
+        Check(await IsUpright(mov.FilePath, 0), "MOV shows Program upright");
+        OpenRecordingFormat();
+        chooser = _recordingFormatWindow!;
+        chooser.Mp4.IsChecked = true;
+        Click(chooser.Apply);
+        Check(!_settings.RecordProRes && _recordSound.IsEnabled && _recordSound.IsChecked == true,
+            "Returning to MP4 restores its sound setting");
+        SetRecordSound(false);
         _engine.StopAll();
     }
 

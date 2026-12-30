@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Fluxelier.Core;
 using Fluxelier.Media;
 using Xunit;
@@ -7,6 +8,26 @@ namespace Fluxelier.Tests;
 
 public sealed class ProgramRecorderTests
 {
+    [Fact]
+    public async Task RecordingFormatDefaultsToMp4AndSurvivesRestartOnThisComputer()
+    {
+        var folder = Directory.CreateTempSubdirectory("Fluxelier-recording-settings-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "settings.json");
+            await File.WriteAllTextAsync(path, """{"RecordingHeight":720,"RecordingFramesPerSecond":60}""");
+            var settings = UserSettings.Load(path);
+            Assert.False(settings.RecordProRes);
+            settings.RecordProRes = true;
+            Assert.True(await settings.SaveAsync());
+            var loaded = UserSettings.Load(path);
+            Assert.True(loaded.RecordProRes);
+            Assert.Equal(720, loaded.RecordingHeight);
+            Assert.Equal(60, loaded.RecordingFramesPerSecond);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     [Fact]
     public async Task RecordsUprightFramesInRealTimeAndClosesAPlayableFile()
     {
@@ -55,6 +76,67 @@ public sealed class ProgramRecorderTests
                 16 * 16 * 3, TimeSpan.FromSeconds(20), CancellationToken.None, pixels => frame = pixels.ToArray(), _ => { });
             Assert.True(frame[2] > 180 && frame[0] < 80, "The upper half must stay blue.");
             Assert.True(frame[^3] > 180 && frame[^1] < 80, "The lower half must stay red.");
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Theory]
+    [InlineData(720, 30, 4.5, 29.4)]
+    [InlineData(720, 60, 6.75, 58.8)]
+    [InlineData(1080, 30, 8.1, 66.15)]
+    [InlineData(1080, 60, 12.15, 132.3)]
+    public void StorageEstimatesFollowTheChosenFormat(int height, int rate, double mp4, double mov)
+    {
+        var compact = new RecordingFormat(height, rate, false);
+        var editing = compact with { ProRes = true };
+        Assert.Equal(".mp4", compact.Extension);
+        Assert.Equal(".mov", editing.Extension);
+        Assert.Equal(mp4, compact.GigabytesPerHour, 2);
+        Assert.Equal(mov, editing.GigabytesPerHour, 2);
+    }
+
+    [Fact]
+    public async Task ProResRecordsOneStandard422VideoStreamAndRejectsAudio()
+    {
+        var ffmpeg = FfmpegLocator.Find()!;
+        var format = new RecordingFormat(720, 60, true);
+        var encoder = await RecordingEncoder.FindAsync(ffmpeg, format, CancellationToken.None);
+        Assert.Equal("prores_ks", encoder.Name);
+        var folder = Directory.CreateTempSubdirectory("Fluxelier-prores-").FullName;
+        try
+        {
+            var path = RecordingFiles.Next(folder, DateTime.Now, format.Extension);
+            Assert.Throws<ArgumentException>("sound", () => new ProgramRecorder(ffmpeg, encoder, path,
+                format.Height, format.Rate, new RecordingSound()));
+            Assert.False(File.Exists(path));
+            var recorder = new ProgramRecorder(ffmpeg, encoder, path, format.Height, format.Rate);
+            try
+            {
+                var start = Stopwatch.GetTimestamp();
+                for (var index = 0; index < 3; index++)
+                {
+                    Assert.True(recorder.TryRent(out var pixels));
+                    Array.Fill(pixels, (byte)(index * 100));
+                    recorder.Submit(pixels, start + index * Stopwatch.Frequency / format.Rate);
+                }
+            }
+            finally { await recorder.StopAsync(); }
+            Assert.Null(recorder.Error);
+            Assert.False(recorder.HasSound);
+            var metadata = await ExternalProcess.RunAsync(FfmpegLocator.FindProbe()!, ["-v", "error", "-show_entries",
+                "stream=codec_name,codec_tag_string,profile,pix_fmt,color_space,color_range,width,height,r_frame_rate", "-of", "json", path],
+                null, TimeSpan.FromSeconds(20));
+            using var json = JsonDocument.Parse(metadata);
+            var stream = Assert.Single(json.RootElement.GetProperty("streams").EnumerateArray());
+            Assert.Equal("prores", stream.GetProperty("codec_name").GetString());
+            Assert.Equal("apcn", stream.GetProperty("codec_tag_string").GetString());
+            Assert.Equal("Standard", stream.GetProperty("profile").GetString());
+            Assert.Equal("yuv422p10le", stream.GetProperty("pix_fmt").GetString());
+            Assert.Equal("bt709", stream.GetProperty("color_space").GetString());
+            Assert.Equal("tv", stream.GetProperty("color_range").GetString());
+            Assert.Equal(1280, stream.GetProperty("width").GetInt32());
+            Assert.Equal(720, stream.GetProperty("height").GetInt32());
+            Assert.Equal("60/1", stream.GetProperty("r_frame_rate").GetString());
         }
         finally { Directory.Delete(folder, true); }
     }

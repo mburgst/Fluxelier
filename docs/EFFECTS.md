@@ -1,5 +1,20 @@
 # Effect chains · Fluxelier
 
+## Try an effect
+
+Choose a clip, layer, group or the master in **Effects**, then open **+ Effect**. With a clip selected, **Ctrl+K → Try clip effects…** opens the demo directly. Check the target below the preview before adding an effect.
+
+- In the regular list a click or **Enter** adds the selected effect. Hold **Shift** to keep browsing. Use the star to remember a favorite on this computer.
+- Choose **Try first** before browsing to keep the chain untouched. Select effects with a click or the arrow keys. **Show original** and **Show effect** compare a moving Prism generator with the selected effect. The demo has its own playback and history. It uses no media from your set.
+- Search for **ring depth** to find Polar warp by its control, or **stipple transparent** for a particular choice. **Ctrl+F** selects the query. A search covers all categories.
+- In the demo, **Add effect** or **Ctrl+Enter** applies the choice to the current chain. **Esc** dismisses the picker. **Exit demo** returns to one-click additions.
+
+![Effect search and isolated preview in the Effects inspector](images/effect-browser.webp)
+
+For neutral defaults, **Prism · example settings** shows a visible adjustment. Displacement uses the built-in Rings generator. **Add with defaults** and **Ctrl+Enter** always insert the usual rack defaults without the example adjustments.
+
+The demo skips Strobe, Hand cutout, depth models, local masks, LUTs and custom shader imports. The preview uses a built-in picture. Effects based on transparency can look different on a keyed clip. Each comparison starts a new instance of the effect, so it clears temporal history in the demo.
+
 ## Mix an effect with its input
 
 Expand a card in **Effects**. Under **Mix blend**, choose how the processed picture combines with the picture entering that card. Try **Blur** with **Screen** for a soft glow or **Freeze** with **Difference** to see what moved since the frame was held. A collapsed card shows its active blend beside the effect name.
@@ -54,9 +69,22 @@ Clip and layer effects use the respective playback time of the layer. Pause stop
 - **Freeze** holds the first image after activation. **Beat Stutter** captures one image per beat subdivision and holds it for the configured share of the grid. **Learn on/off** and **Learn** assign the bypass and controls by MIDI. **Motion Particles** estimates the direction from two reduced images and puts particles on top. The direction can be inaccurate with fast changes or areas with little texture.
 - **Custom filters → Import ISF or GLSL…** accepts [single-pass local shaders](LOCAL_SHADERS.md) up to 64 KiB including controls. An optional image input filters the incoming picture. The desktop compiles each embedded stage on the GPU before insertion. [ISF reference](https://docs.isf.video/ref_json)
 - **Position on image…** opens a still image of the effect input for **Vignette** and **Tilt-Shift**. The handles change the center and radius, or the position, width and angle of the focus band. **Apply** applies the position in one undo step.
-- **Add…** groups individual effects by category and searches names and descriptions. The star stores local favorites. **Recent** shows the stages added last in the running app. The control shows the stored value, effective value, driver and MIDI pickup.
+- **+ Effect** groups individual effects by category and searches names, descriptions, controls and choices. The star stores local favorites. **Last used** shows the stages added last in the running app. The control shows the stored value, effective value, driver and MIDI pickup.
 
-## Effect catalog with 81 entries
+## Effect catalog with 86 entries
+
+### Auto scroll, Polar warp and Camera shake
+
+- **Auto scroll** moves a tiled picture to the right at 0°, up at 90° or left at 180°. Each copy takes four seconds to travel its own width at the default speed. Set **Tiles per axis** to 2× for four copies. **Wrap** works well with seamless textures. For footage with visibly different left and right edges, **Mirror** alternates the direction of adjacent copies. Set **Speed** to zero and move **Offset** to position the tiles manually.
+- **Polar warp** wraps the source from left to right around **Center X** and **Center Y**. **Rotation** places the join and **Copies per turn** repeats the picture up to eight times in a full turn. **Ring depth** sets how far the picture extends radially as a percentage of the short canvas edge. Successive rings reflect back through the source. Try a scrolling title before Polar warp.
+- **Camera shake** combines a horizontal and vertical shake with a small roll. **Travel** scales the displacement and roll together. Choose a single **Axis** and set **Roll** to 0° for motion in only one direction. Mirroring at the edges keeps the frame filled.
+
+### Stipple and Block shuffle
+
+- **Stipple** uses brightness to vary colored dot radii. **Dot spacing** sets the grid relative to the short canvas edge, with a two-pixel minimum. **Scatter** offsets the dots within their cells. Black and white grounds preserve the input matte. Use **Transparent** to show the layers underneath through the gaps.
+- **Block shuffle** displaces rectangular parts of the picture. **Density** selects the proportion of affected blocks and **Travel** changes the displacement. **Channel split** separates red and blue inside the shifted blocks. Set **Updates** to zero for a fixed pattern while the source plays through it.
+
+Each of these effects uses one GPU pass and the ordinary chain controls. Zero amount, zero mix and bypass skip the pass. Moving patterns use the existing playback clock, so a clip or layer pause holds them in place. Changing a rate during playback recalculates the pattern from the current time and can move it immediately. These effects use the existing set and preset formats. Open sets that include them on a build that recognizes all five names.
 
 ### Displacement
 

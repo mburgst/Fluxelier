@@ -30,9 +30,12 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
-            if (Program.SmokeScope is "video-decoding" or "matrix-overview" or "matrix-drag" or "effect-blends" or "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
+            if (Program.SmokeScope is "effect-browser" or "stage-effects" or "recovery-options" or "video-decoding" or "matrix-overview" or "matrix-drag" or "effect-blends" or "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
             {
-                if (Program.SmokeScope == "video-decoding") await VerifyVideoDecoding(checks, reportDirectory);
+                if (Program.SmokeScope == "effect-browser") await VerifyEffectBrowser(checks, reportDirectory);
+                else if (Program.SmokeScope == "stage-effects") await VerifyStageEffects(checks, reportDirectory);
+                else if (Program.SmokeScope == "recovery-options") await VerifyRecoveryOptions(checks, reportDirectory);
+                else if (Program.SmokeScope == "video-decoding") await VerifyVideoDecoding(checks, reportDirectory);
                 else if (Program.SmokeScope == "matrix-overview") await VerifyMatrixOverview(checks, reportDirectory);
                 else if (Program.SmokeScope == "matrix-drag") await VerifyMatrixDrag(checks, reportDirectory);
                 else if (Program.SmokeScope == "effect-blends") await VerifyEffectBlends(checks, reportDirectory);
@@ -502,6 +505,9 @@ public sealed partial class MainWindow
             await VerifyMatrixOverview(checks, reportDirectory);
             await VerifyMatrixDrag(checks, reportDirectory);
             await VerifyVideoDecoding(checks, reportDirectory);
+            await VerifyRecoveryOptions(checks, reportDirectory);
+            await VerifyStageEffects(checks, reportDirectory);
+            await VerifyEffectBrowser(checks, reportDirectory);
             await VerifyOutputCalibration(checks, reportDirectory);
             await VerifyNodeDeployment(checks, reportDirectory);
             await VerifyNodeCues(checks, reportDirectory);

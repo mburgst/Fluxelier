@@ -17,7 +17,9 @@ public sealed partial class MainWindow
         ToolTip.SetTip(export, "Includes the entire media library. Open the package on another computer with Open.");
         var flyout = new MenuFlyout { Items = {
             save, Ui.MenuAction("Save session as…", () => _ = SaveProject(saveAs: true)), export,
-            new Separator(), EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())) } };
+            new Separator(), EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())),
+            Ui.MenuAction("Recovery options…", OpenRecoveryOptions),
+            Ui.MenuAction("Save recovery snapshot now", SaveRecoveryNow) } };
         return Ui.BarMenu("Save ▾", IconKind.Save, flyout, tip: "Save this set or take it along as a package");
     }
 

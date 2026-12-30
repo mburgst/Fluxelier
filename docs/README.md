@@ -12,10 +12,10 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Tempo, MIDI clock, launch grid, queue and group pause | [Beat and launch control](TRANSPORT.md) |
 | Sources | [Media library](MEDIA_LIBRARY.md) · [Video decoding](VIDEO_DECODING.md) · [Local ISF and GLSL](LOCAL_SHADERS.md) · [Animated titles](MEDIA_LIBRARY.md#animated-titles) · [Live inputs](LIVE_INPUTS.md) · [YouTube](YOUTUBE_IMPORT.md) · [Shadertoy](SHADERTOY_IMPORT.md) · [Shader textures](SHADER_TEXTURES.md) |
 | Playing clips | [Playback, loops and speed](CLIP_PLAYBACK.md) · [Timeline](CLIP_TIMELINE.md) · [Excerpts and scene detection](CLIP_EXCERPTS.md) · [Preview without going live](PERFORMANCE_PREVIEW.md) |
-| Effects | [Effect chains](EFFECTS.md) · [Mix blend](EFFECTS.md#mix-an-effect-with-its-input) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
+| Effects | [Try an effect](EFFECTS.md#try-an-effect) · [Effect chains](EFFECTS.md) · [Mix blend](EFFECTS.md#mix-an-effect-with-its-input) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
 | Effect graphs on a tile | [Node patches](NODE_PATCHES.md) |
 | Preparing a show | [Prepare and Live workspaces](SHOW_PREPARATION.md#workspaces) · [Show readiness](SHOW_PREPARATION.md#show-readiness) · [Media checks and diagnostics](SHOW_PREPARATION.md#show-check--diagnostics) |
-| Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Transitions](SHOW_PLAYBACK.md#transitions) · [Recovery](SHOW_PREPARATION.md#recovery) |
+| Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Transitions](SHOW_PLAYBACK.md#transitions) · [Recovery and snapshot interval](SHOW_PREPARATION.md#recovery) |
 | Clips that change by themselves | [Autopilot](AUTOPILOT.md) |
 | Playlists for screens | [Presentation mode](PRESENTATION.md) · [Check a schedule without starting playback](UNATTENDED.md#check-a-time-before-opening) |
 | Schedule, start without an operator | [Running without an operator](UNATTENDED.md) |
@@ -27,7 +27,7 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 
 | Topic | Document |
 | --- | --- |
-| Recording and still images | [Recording Program](RECORDING.md) |
+| Recording and still images | [Recording Program](RECORDING.md) · [MP4 and ProRes 422](RECORDING.md#choosing-a-format) |
 | Projectors and screens | [Output profiles, slice inputs and presets](OUTPUT_MAPPING.md#choose-an-input-per-slice) · [Mesh editing](OUTPUT_MAPPING.md#find-and-adjust-a-single-point) · [Screen matching](OUTPUT_MAPPING.md) |
 | Other applications | [Spout and depth effects](SPOUT_DEPTH.md) · [Virtual camera](VIRTUAL_CAMERA.md) |
 | LED strips and matrices | [LED lamps](LED_LAMPS.md) |

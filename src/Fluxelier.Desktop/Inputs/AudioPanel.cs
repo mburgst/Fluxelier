@@ -104,7 +104,6 @@ public sealed partial class MainWindow
         var levels = Ui.Stack(Ui.Columns("*,Auto", Ui.Text("Levels → macros", 13, StudioColors.Text, true), perform), bands, sensitivity, response);
 
         _recordSound.IsCheckedChanged += (_, _) => { if (!_updating) SetRecordSound(_recordSound.IsChecked == true); };
-        ToolTip.SetTip(_recordSound, "Rec (F9) adds this sound to the video");
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
         Ui.Place(layout, Ui.Card(input, 8), 0);
@@ -291,7 +290,11 @@ public sealed partial class MainWindow
         var updating = _updating;
         _updating = true;
         _audioTempo.IsChecked = _settings.Audio.Tempo;
-        _recordSound.IsChecked = _settings.Audio.Record;
+        _recordSound.IsChecked = !_settings.RecordProRes && _settings.Audio.Record;
+        _recordSound.Content = _settings.RecordProRes ? "Sound requires MP4" : "Sound in recordings";
+        _recordSound.IsEnabled = CanConfigureRecording && !_settings.RecordProRes;
+        ToolTip.SetTip(_recordSound, _settings.RecordProRes ? "ProRes MOV is video only · choose MP4 in Recording format"
+            : "Rec (F9) adds this sound to the video");
         var names = _engine.Project.Performance.Macros.Select(macro => macro.Name).Prepend("No macro").ToArray();
         for (var band = 0; band < _bandMacros.Length; band++)
         {

@@ -15,7 +15,8 @@ public enum EffectKind
     GoldenHour, MatteEditorial, BleachBypass, Halation, VintageGlass, AnamorphicStreaks, HslColorMixer,
     LightLeak, TiltShift, SlitScan, PixelSorting, RetroPalette, LumaMesh,
     AlphaContour, DirectionalBlur, RadialBlur, ColorCurves, Freeze, BeatStutter, CubeLut, MotionParticles, IsfFilter,
-    DepthFog, DepthFocus, DepthMap, VhsGlitch, DepthMask, ColorReplace, Displacement
+    DepthFog, DepthFocus, DepthMap, VhsGlitch, DepthMask, ColorReplace, Displacement,
+    AutoScroll, PolarWarp, CameraShake, Stipple, BlockShuffle
 }
 
 public sealed record EffectDefinition
@@ -79,6 +80,11 @@ public static class EffectCatalog
         new(EffectKind.Sharpen, "Sharpen", "Strength", .3, "Enhance local contrast with a four-neighbor unsharp filter."),
         new(EffectKind.Twirl, "Twirl", "Turn · 50% = neutral", .65, "Twist the image around its center, fading towards the edges."),
         new(EffectKind.WaveDistortion, "Wave distortion", "Amplitude", .3, "Animate a horizontal ripple using the clip/layer or master clock."),
+        new(EffectKind.AutoScroll, "Auto scroll", "Strength", 1, "Move repeating tiles in any direction. Choose wrap or mirror edges and set speed to zero to position the tiles by hand."),
+        new(EffectKind.PolarWarp, "Polar warp", "Strength", 1, "Wrap the picture into concentric rings around a movable center. Turn the seam and repeat the image around each ring."),
+        new(EffectKind.CameraShake, "Camera shake", "Travel", .35, "Shake and roll the frame with adjustable speed and horizontal or vertical bias. Reflected edges fill the frame."),
+        new(EffectKind.Stipple, "Stipple", "Strength", 1, "Scatter colored ink dots across the image. Choose a black ground, white paper or transparent gaps for layering."),
+        new(EffectKind.BlockShuffle, "Block shuffle", "Travel", .52, "Break the signal into displaced rectangular blocks. Control corruption density, hold rate and color separation."),
         new(EffectKind.Displacement, "Displacement", "Strength", .25, "Distort the input using a local image or a built-in generator. Red and green control horizontal and vertical offsets."),
         new(EffectKind.LumaKey, "Luma key", "Cutoff", .2, "Remove dark pixels or invert the key to remove bright pixels."),
         new(EffectKind.ChromaKey, "Chroma key", "Tolerance", .12, "Remove a selected RGB color with a soft edge and optional spill suppression."),

@@ -20,10 +20,15 @@ public sealed class UserSettings
     public const int MaximumRecentSets = 8;
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true };
     private string? _path;
+    private readonly Lock _saveGate = new();
+    private long _requested, _published;
 
     public List<string> RecentSets { get; set; } = [];
     /// <summary>New video decoders can use D3D11 on this machine. Existing players keep their current path.</summary>
     public bool PreferHardwareDecoding { get; set; }
+    public bool RecordProRes { get; set; }
+    public const int MinimumRecoveryInterval = 5, DefaultRecoveryInterval = 20, MaximumRecoveryInterval = 300;
+    public int RecoveryIntervalSeconds { get; set; } = DefaultRecoveryInterval;
     public int RecordingHeight { get; set; } = 1080;
     public int RecordingFramesPerSecond { get; set; } = 30;
     public string? RecordingFolder { get; set; }
@@ -62,6 +67,8 @@ public sealed class UserSettings
         settings.Remote = (settings.Remote ?? new()).Checked();
         settings.Unattended = (settings.Unattended ?? new()).Checked();
         settings.Leds = (settings.Leds ?? new()).Checked();
+        if (settings.RecoveryIntervalSeconds is < MinimumRecoveryInterval or > MaximumRecoveryInterval)
+            settings.RecoveryIntervalSeconds = DefaultRecoveryInterval;
         if (settings.RecordingHeight is not (720 or 1080)) settings.RecordingHeight = 1080;
         if (settings.RecordingFramesPerSecond is not (30 or 60)) settings.RecordingFramesPerSecond = 30;
         return settings;
@@ -79,17 +86,43 @@ public sealed class UserSettings
         RecentSets.RemoveAll(set => string.Equals(set, path, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>These conveniences may never interrupt the mixer. False means that the file could not be written.</summary>
-    public bool Save()
+    public bool Save() => _path is null || Publish(_path, ++_requested, JsonSerializer.Serialize(this, Format));
+
+    /// <summary>Freeze settings on their owner before handing the disk write to a worker.</summary>
+    public Task<bool> SaveAsync()
     {
-        if (_path is null) return true;
-        var temporary = _path + ".tmp";
+        if (_path is not { } path) return Task.FromResult(true);
+        var request = ++_requested;
+        var json = JsonSerializer.Serialize(this, Format);
+        return Task.Run(() => Publish(path, request, json));
+    }
+
+    private bool Publish(string path, long request, string json)
+    {
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var published = false;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(temporary, JsonSerializer.Serialize(this, Format));
-            File.Move(temporary, _path, overwrite: true);
-            return true;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(temporary, json);
+            lock (_saveGate)
+            {
+                // A newer save on the owner can reach the file before a scheduled write.
+                if (request < _published) return true;
+                File.Move(temporary, path, overwrite: true);
+                _published = request;
+                published = true;
+                return true;
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        finally
+        {
+            if (!published)
+            {
+                try { File.Delete(temporary); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
+        }
     }
 }

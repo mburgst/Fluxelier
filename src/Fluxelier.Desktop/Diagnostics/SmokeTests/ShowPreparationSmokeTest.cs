@@ -94,7 +94,9 @@ public sealed partial class MainWindow
         using(var crashed=new RecoveryStorage(recoveryRoot)) await crashed.WriteAsync(_engine.Project);
         _recovery=new RecoveryStorage(recoveryRoot); _dirty=false;
         try {
-            var recover=OpenRecovery(); var dialog=OwnedWindows.OfType<RecoveryWindow>().Single();
+            var recover=OpenRecovery();
+            await Wait(() => OwnedWindows.OfType<RecoveryWindow>().Any(w => w.IsVisible));
+            var dialog=OwnedWindows.OfType<RecoveryWindow>().Single();
             dialog.Entries.SelectedItem=dialog.Entries.Items.Cast<object>().Single();
             Click(dialog.DeleteButton);
             var confirmation = dialog.OwnedWindows.Single(window => window.Title == "Delete recovery snapshot?");
@@ -106,6 +108,8 @@ public sealed partial class MainWindow
                 "Cancelling recovery deletion leaves the snapshot selected and restorable");
             await Capture(dialog,"recovery.png"); Click(dialog.RestoreButton); await recover;
             Check(_dirty && _projectPath is null && _engine.Project.Layers.All(l=>l.ActiveClip is null),"Recovery opens an unsaved stopped session with Save as semantics");
+            Check(CurrentRecovery && _recoverySavedAt is not null && _recoveryRevision == _revision,
+                "Adoption retains the saved timestamp for the recovered set");
             Check(_recovery.List().Count==0 && Directory.GetFiles(recoveryRoot,"*.recovery.json").Length==1,"Recovery adopts the durable snapshot without deleting it or releasing its lease");
             await ClearRecovery(); Check(Directory.GetFiles(recoveryRoot,"*.recovery.json").Length==0,"Clearing recovery removes only this instance snapshot");
         } finally { _recovery.Dispose(); _recovery=null; }

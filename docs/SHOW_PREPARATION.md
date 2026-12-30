@@ -29,11 +29,22 @@ An unlocked desk stops immediately. Individual layer stops, controller messages,
 
 ## Recovery
 
-After changes, the desktop/node interface writes a separate snapshot to `%LOCALAPPDATA%/VideoMixer/Recovery` on the next free heartbeat and then at most every 20 seconds. Every running instance has a random file and an exclusively held ownership file. At most 16 snapshots are kept, each at most 6 MiB including the project of up to 4 MiB. A full storage shows a visible hint; old, unsaved or damaged files are not removed automatically. No snapshot for an unchanged project, no historical version archive and no copy of the media.
+Open **Save ▾ → Recovery options…** to see the last successful snapshot of this set, any pending changes and the next automatic update. A failed write leaves the previous snapshot and its timestamp in place. You can keep the window open while working.
 
-At startup, available snapshots are offered; **Save ▾ → Recovery…** opens the list again later. Other running instances are left out. **Restore selected** checks the content, asks about changes in the current session if necessary and opens the restored project **stopped, as an unsaved project without a target file**. The exclusively held ownership file is transferred to the current instance; the existing persistent snapshot is kept without a gap in deletion or writing. Restore therefore also works when the recovery storage is completely full. The next Save asks for a target. An outdated list entry is rejected; faulty files are kept for a deliberate decision. **Delete selected snapshot** explicitly removes only the chosen recovery snapshot. **Keep for later** does not change it.
+![Recovery options with the last successful snapshot, a manual save button and the automatic interval](images/recovery-options.webp)
 
-A successful save without changes in the meantime, a confirmed project change or closing normally after Save/Discard only removes the snapshot of the own instance. Cancel keeps it. Clips do not resume automatically, no new network connections are made and uncertain node commands are not repeated. Recovery never overwrites the original session file. Snapshot files contain local media paths and project values, but no runtime decoder data, API keys or pairing invitations. A power failure right before the next snapshot can lose the most recent changes; atomic replacement is no guarantee against every hardware fault.
+The desktop and node take the first automatic snapshot after a change as soon as the writer is free. Further snapshots require new changes and wait at least **20 seconds** between attempts by default. Enter **5 to 300** whole seconds and choose **Apply** to change the interval on this computer. **Default** fills in 20 seconds. Apply it to keep that choice. Unchanged sets skip automatic writes.
+
+Choose **Save recovery snapshot now** in the window, the **Save ▾** menu or **Ctrl+K** to refresh the copy immediately, even for an unchanged set. The original file, unsaved mark, Undo history and playback stay as they were. A snapshot holds set data and local media paths. Use a portable package to back up media as well.
+
+After a crash, choose a snapshot at startup or open **Save ▾ → Recovery…** later. Unattended startup skips this prompt. Other running instances keep their snapshots private.
+
+- **Restore selected** checks the snapshot, asks about current changes when needed and opens the recovered set stopped. The next Save asks for a filename. Clips stay stopped, no network connections open and uncertain node commands are never replayed.
+- **Keep for later** leaves the snapshot in place. **Delete snapshot…** asks for confirmation before removing the selected copy. If the file changed since the list opened, refresh the list and review it again.
+
+Each instance owns one temporary file under `%LOCALAPPDATA%/VideoMixer/Recovery` and replaces it atomically. An exclusive lease transfers on restore, so the existing copy stays on disk even when all 16 slots are full. Each snapshot holds up to 6 MiB including the set of up to 4 MiB. Full storage produces a warning. Old and damaged snapshots remain for your review. Runtime decoder data, API keys and pairing invitations stay out of these files.
+
+Saving the set without further changes, confirming a set change or closing normally after Save or Discard clears this instance's copy. Cancelling leaves it intact. Changes after the latest successful snapshot can be lost. Sudden power loss or hardware failure can still damage files.
 
 ## Show readiness
 

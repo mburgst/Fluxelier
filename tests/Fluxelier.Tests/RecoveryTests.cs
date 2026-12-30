@@ -11,11 +11,12 @@ public sealed class RecoveryTests : IDisposable
     {
         var e=new MixerEngine(); e.SeedDemo(); e.Project.Name="Original"; var original=ProjectStorage.Serialize(e.Project);
         using var reader=new RecoveryStorage(_root);
+        DateTimeOffset savedAt;
         using(var writer=new RecoveryStorage(_root)) {
-            var write=writer.WriteAsync(e.Project); e.Project.Name="Later"; await write;
+            var write=writer.WriteAsync(e.Project); e.Project.Name="Later"; savedAt=await write;
             Assert.Empty(reader.List());
         }
-        var entry=Assert.Single(reader.List()); Assert.Equal("Original",entry.Name);
+        var entry=Assert.Single(reader.List()); Assert.Equal("Original",entry.Name); Assert.Equal(savedAt,entry.SavedAt);
         using var claim=reader.Claim(entry); var loaded=claim.Read(e.Limits); Assert.All(loaded.Layers,l=>Assert.Null(l.ActiveSlot));
         Assert.NotNull(e.Project.Layers[0].ActiveClip); Assert.Equal("Later",e.Project.Name);
         using var second=new RecoveryStorage(_root); Assert.Empty(second.List());
@@ -64,5 +65,64 @@ public sealed class RecoveryTests : IDisposable
         Assert.Equal(bytes,File.ReadAllBytes(original)); using var observer=new RecoveryStorage(_root); Assert.Equal(15,observer.List().Count);
         e.Project.Name="Restored edit"; await store.WriteAsync(e.Project); Assert.Equal(16,Directory.GetFiles(_root,"*.recovery.json").Length);
         await store.ClearAsync(); Assert.False(File.Exists(original)); Assert.Equal(15,Directory.GetFiles(_root,"*.recovery.json").Length);
+    }
+
+    [Fact]
+    public async Task ClearCannotOvertakeAScheduledWrite()
+    {
+        using var store = new RecoveryStorage(_root);
+        var engine = new MixerEngine();
+        engine.SeedDemo();
+        var pending = store.WriteAsync(engine.Project);
+        var clear = store.ClearAsync();
+        await Task.WhenAll(pending, clear);
+        Assert.Empty(Directory.GetFiles(_root, "*.recovery.json"));
+        Assert.Empty(Directory.GetFiles(_root, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData(4, 20)]
+    [InlineData(5, 5)]
+    [InlineData(137, 137)]
+    [InlineData(300, 300)]
+    [InlineData(301, 20)]
+    public async Task IntervalLivesOnThisComputerAndRejectsOutOfRangeValues(int seconds, int expected)
+    {
+        var path = Path.Combine(_root, "settings.json");
+        var settings = UserSettings.Load(path);
+        Assert.Equal(20, settings.RecoveryIntervalSeconds);
+        settings.RecoveryIntervalSeconds = seconds;
+        Assert.True(await settings.SaveAsync());
+        Assert.Equal(expected, UserSettings.Load(path).RecoveryIntervalSeconds);
+    }
+
+    [Fact]
+    public async Task ADeferredPreferenceCannotOverwriteANewerSave()
+    {
+        var path = Path.Combine(_root, "settings.json");
+        var settings = UserSettings.Load(path);
+        settings.RecoveryIntervalSeconds = 35;
+        var pending = settings.SaveAsync();
+        settings.RecoveryIntervalSeconds = 36;
+        settings.RecordingFramesPerSecond = 60;
+        Assert.True(settings.Save());
+        Assert.True(await pending);
+        var restored = UserSettings.Load(path);
+        Assert.Equal(36, restored.RecoveryIntervalSeconds);
+        Assert.Equal(60, restored.RecordingFramesPerSecond);
+        Assert.Empty(Directory.GetFiles(_root, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task AFailedPreferenceWriteStaysLocal()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "settings.json");
+        Directory.CreateDirectory(path); // A folder cannot be replaced by a file.
+        var settings = UserSettings.Load(path);
+        settings.RecoveryIntervalSeconds = 80;
+        Assert.False(await settings.SaveAsync());
+        Assert.Equal(80, settings.RecoveryIntervalSeconds);
+        Assert.Empty(Directory.GetFiles(_root, "*.tmp"));
     }
 }

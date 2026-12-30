@@ -1,5 +1,14 @@
 # Test status of December 30, 2026
 
+## Effect browser, stage effects, recording and recovery
+
+The [dc9a759 baseline](https://github.com/mburgst/Fluxelier/actions/runs/52841636073) passed 1,390 .NET tests and 4,506 GPU/UI checks. [Windows runs](https://github.com/mburgst/Fluxelier/actions) show the results by revision. Schema 52 stays unchanged.
+
+- **effect-browser** opens the actual rack, searches for named controls and choices, compares a generator with and without Bloom, skips file imports and Strobe, checks the built-in displacement map and color examples, opens a clip demo from command search and undoes live additions.
+- **stage-effects** uses a generated color and transparency ramp. The tests exercise rendering, alpha, bypass and timing. Unit tests cover the effect descriptors and storage.
+- **recording** tests the format dialog, sound preferences and a short Program recording. Encoder tests inspect MOV with FFprobe. File size estimates do not establish throughput on a particular disk or sustained real-time encoding.
+- **recovery-options** checks interval editing, snapshot status and a manual save. Recovery tests use temporary storage. These checks cover application behavior under simulated failure, without cutting power or disconnecting a NAS.
+
 ## Video decoding, controller profiles and local GLSL
 
 The previous [819606a Windows run](https://github.com/mburgst/Fluxelier/actions/runs/52825467182) passed 1,317 .NET tests and 4,477 GPU/UI checks. See [Windows runs](https://github.com/mburgst/Fluxelier/actions) for the current revision. Schema 52 stays unchanged.
