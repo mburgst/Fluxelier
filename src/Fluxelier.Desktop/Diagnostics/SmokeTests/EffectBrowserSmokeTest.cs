@@ -109,7 +109,7 @@ public sealed partial class MainWindow
             await AwaitGroupLayout(() => list.IsOpen && picker.Demo is not null, "preview from command search");
             Check(picker.Destination.Text == "Clip · Live fixture" && !_engine.PerformanceLocked,
                 "Command search opens a demo for the selected clip");
-            await Search("brightness", EffectKind.Brightness);
+            await Search("brightness gain", EffectKind.Brightness);
             picker.Search.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.Control });
             await Task.Delay(140);
             Check(!list.IsOpen && picker.Demo is null && clip.Effects.Single() is { Kind: EffectKind.Brightness, Amount: .5 },
