@@ -299,7 +299,7 @@ public sealed partial class MainWindow
         if (patchDecoders > 0) rows.Add($"{patchDecoders} / {MediaPool.MaximumPatchDecoders} patch file decoders in use");
         foreach (var layer in _engine.Project.Layers)
             if (_media.PatchFor(layer.Id)?.Error is { } patchError) rows.Add($"{layer.Name} / {layer.ActiveClip?.Name} · {patchError}");
-        rows.AddRange(decoders.Select(d=>$"{d.Layer} / {d.Clip}: "+(d.Error is not null ? "ERROR · "+d.Error :
+        rows.AddRange(decoders.Select(d=>$"{d.Layer} / {d.Clip} · {d.Decoder} · "+(d.Error is not null ? "ERROR · "+d.Error :
             $"{(d.Paused ? "paused" : d.Ended ? "held / ended" : d.Frames==0 ? "loading" : "playing")} · first {(d.FirstFrameMilliseconds is { } ms ? $"{ms:0} ms" : "pending")} · pipe {d.PipeWaitMilliseconds:0.0} ms · {d.Frames} frames")));
         if(_preview.RenderError is { } error)rows.Add("Program error: "+error);
         rows.AddRange(_engine.Project.Layers.Where(l=>l.ActiveClip?.Playback is { LoopFadeSeconds: >0 } or { LoopBeats: not null })

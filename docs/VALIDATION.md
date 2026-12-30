@@ -1,5 +1,14 @@
 # Test status of December 30, 2026
 
+## Video decoding, controller profiles and local GLSL
+
+The previous [819606a Windows run](https://github.com/mburgst/Fluxelier/actions/runs/52825467182) passed 1,317 .NET tests and 4,477 GPU/UI checks. See [Windows runs](https://github.com/mburgst/Fluxelier/actions) for the current revision. Schema 52 stays unchanged.
+
+- The decoder tests cover hardware selection, rejected pixel formats, opt-in settings, the first-frame fallback path and video loops. The **video-decoding** smoke scope checks the window with synthetic diagnostic rows. The example timings in the screenshot are illustrative.
+- A separate local check on AMD Radeon Graphics used three generated 640 × 360, 30 fps clips of one second each. Fluxelier published at least 35 frames per clip. H.264 and HEVC used D3D11 with NV12. AV1 switched to software on this machine. This establishes function for those samples only. It does not establish hardware AV1, P010 decoding, 4K performance or latency.
+- **midi-mappings** checks the guide. Unit tests exercise the layout, LED messages and repeated control presses. No physical controller was used.
+- **generators** exercises a local GLSL source and filter with original test shaders. Windows CI uses software rendering. Shader compatibility depends on the device and dialect.
+
 ## Animated titles and matrix navigation
 
 Schema 52 follows [b934dcc on Windows](https://github.com/mburgst/Fluxelier/actions/runs/52817481864) with 1,301 .NET tests and 4,424 GPU/UI checks on schema 51. See [Windows runs](https://github.com/mburgst/Fluxelier/actions) for the results by commit.

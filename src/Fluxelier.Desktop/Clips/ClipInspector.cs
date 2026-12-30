@@ -86,7 +86,7 @@ public sealed partial class MainWindow
         });
         _blend.FontSize = 13; EditOnly(_blend);
         AutomationProperties.SetName(_blend, "Selected clip blend mode");
-        _clipFx = Ui.Button("Clip effects", () => OpenEffectInspector(EffectScope.Clip));
+        _clipFx = Ui.Button("Clip effects", OpenClipControls);
         _clipFx.MinHeight = 40;
         _clipFx.Padding = new Thickness(8, 4);
         _clipAppearance = Ui.Columns("Auto,*,Auto", Ui.Text("Blend", 12, StudioColors.Muted), _blend, _clipFx);
@@ -215,6 +215,12 @@ public sealed partial class MainWindow
         { RefreshClipInspector(layer,SelectedClip); _pause.IsEnabled = false; }
     }
 
+    private void OpenClipControls()
+    {
+        OpenEffectInspector(EffectScope.Clip);
+        if (SelectedClip?.Effects.FirstOrDefault() is { Isf: not null } shader) _effectRack.Expand(shader.Id);
+    }
+
     private void RefreshClipInspector(LayerState layer, ClipDefinition? clip)
     {
         if (!ReferenceEquals(_shownClip, clip))
@@ -262,7 +268,10 @@ public sealed partial class MainWindow
         var blendHelp = clip is null ? "Select a clip to edit its blend mode." : BlendCatalog.Get(clip.Blend).Description;
         ToolTip.SetTip(_blend, blendHelp);
         AutomationProperties.SetHelpText(_blend, blendHelp);
-        _clipFx.Content = clip is not null && GeneratorCatalog.DrawnBy(clip) is not null ? "Shader controls" : clip?.Effects.Count > 0 ? $"Clip effects · {clip.Effects.Count}" : "Add clip effects";
+        var localShader = clip?.Effects.FirstOrDefault()?.Isf;
+        _clipFx.Content = localShader is { FromGlsl: true } ? "GLSL controls" :
+            clip is not null && GeneratorCatalog.DrawnBy(clip) is not null ? "Shader controls" :
+            clip?.Effects.Count > 0 ? $"Clip effects · {clip.Effects.Count}" : "Add clip effects";
         _setLayerName.Text = $"{(IsPresentationSet ? "Feed" : "Layer")} · {_engine.Project.NameOf(layer)}";
         ToolTip.SetTip(_setLayerName, layer.Name);
         ColumnProtection.IsChecked=layer.IgnoreColumnLaunch;

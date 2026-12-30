@@ -26,7 +26,7 @@ public static class ClipPresentation
             SourceKind.Image => "IMAGE", SourceKind.Video => "VIDEO",
             SourceKind.Gif => clip.Kind.IsAnimatedPng(clip.Source) ? "APNG" : "GIF",
             SourceKind.Shader => "SHADER",
-            _ when GeneratorCatalog.DrawnBy(clip) is not null => "ISF",
+            _ when GeneratorCatalog.DrawnBy(clip)?.Isf is { } shader => shader.FromGlsl ? "GLSL" : "ISF",
             _ when GeneratorCatalog.IsTitle(clip.Source) => "TEXT",
             _ when ColorFill.Supports(clip) => "COLOR",
             _ when GeneratorCatalog.IsAdjustment(clip) => "ADJUST",

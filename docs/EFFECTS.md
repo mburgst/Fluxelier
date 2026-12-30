@@ -52,7 +52,7 @@ Clip and layer effects use the respective playback time of the layer. Pause stop
 - **Directional Blur** blurs along an angle. **Radial Blur** works around a movable center and offers zoom and spin blur.
 - **Color Curves** offers one curve each for luma, red, green and blue. Drag one of the five control points vertically in the diagram or set it with the slider. **3D LUT** loads a local `.cube` file with a 3D table of 2³ to 33³. Color values are interpolated tetrahedrally and processed as SDR in the effect chain. Both effects can limit the correction to a part of the image with **Choose PNG mask…**.
 - **Freeze** holds the first image after activation. **Beat Stutter** captures one image per beat subdivision and holds it for the configured share of the grid. **Learn on/off** and **Learn** assign the bypass and controls by MIDI. **Motion Particles** estimates the direction from two reduced images and puts particles on top. The direction can be inaccurate with fast changes or areas with little texture.
-- **Custom filters → Import ISF filter…** takes GLSL with an ISF header, an input named `inputImage` and one render pass. Float, bool, choice values and RGBA color are supported. The local file may be up to 32 KiB in size. The build checks the shader on the GPU before adopting it and stores the source text including metadata in the session and preset. Multi-pass shaders, further sources, audio inputs and GLSL directives are outside this import format. [ISF reference](https://docs.isf.video/ref_json)
+- **Custom filters → Import ISF or GLSL…** accepts [single-pass local shaders](LOCAL_SHADERS.md) up to 64 KiB including controls. An optional image input filters the incoming picture. The desktop compiles each embedded stage on the GPU before insertion. [ISF reference](https://docs.isf.video/ref_json)
 - **Position on image…** opens a still image of the effect input for **Vignette** and **Tilt-Shift**. The handles change the center and radius, or the position, width and angle of the focus band. **Apply** applies the position in one undo step.
 - **Add…** groups individual effects by category and searches names and descriptions. The star stores local favorites. **Recent** shows the stages added last in the running app. The control shows the stored value, effective value, driver and MIDI pickup.
 
@@ -369,7 +369,7 @@ Assessment based on the existing render architecture; the following functions ar
 | --- | --- | --- |
 | Larger Gaussian blur, further glow variants | The Bloom multi-pass path has been available since 0.24; additional quality/resolution levels need their own tests | The current Blur stays a simple filter; Bloom does not change it |
 | Motion blur | Temporally weighted multisampling and separate load measurements | Build on the limited time-based effect path |
-| Multi-pass effect shaders | Single-pass ISF filters are available; multi-pass needs resource limits, versioning and diagnostics | After the multi-parameter and multi-pass model |
+| Multi-pass effect shaders | Single-pass ISF and GLSL filters are available. Multiple passes need resource limits, versioning and diagnostics | After the multi-parameter and multi-pass model |
 
 These families can in principle be implemented in C#/OpenGL without additional commercial packages. For high-quality results, they need the architecture work mentioned and their own pixel/performance tests; they should not be hidden as another meaning of a single Amount control.
 
@@ -392,4 +392,4 @@ Named preset files and undo/redo for structural/manual parameter changes have be
 3. A shared GPU composition result for preview and output, profiling with 1/2/4/8 videos and long chains.
 4. Multi-pass effect shaders with an explicit uniform contract, diagnostics and resource limits.
 
-These stages are planned and not implemented yet. The local `mainImage` import is a source without input textures; effects with an input image use the ISF filter import.
+These stages are planned and not implemented yet. The local `mainImage` import has a [separate texture workflow](SHADER_TEXTURES.md). Use [ISF or GLSL](LOCAL_SHADERS.md) to filter the incoming picture.

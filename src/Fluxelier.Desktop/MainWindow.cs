@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         _media = Program.SmokeReport is null ? new() : new(_testLiveCapture = new());
+        _media.PreferHardwareDecoding = _settings.PreferHardwareDecoding;
         AppLog.Write("Building mixer window");
         Title = $"{Program.ProductName} {Program.Version} · Live visual instrument";
         Width = 1460; Height = 930; MinWidth = 1100; MinHeight = 720;
@@ -167,6 +168,7 @@ public sealed partial class MainWindow : Window
         Closing += (_, e) => { if (!_closing) { e.Cancel = true; if (!_confirmingClose && !_recoveryDialog) _ = ConfirmClose(); } };
         Closed += (_, _) => { _closing = true; CloseRecording(); StopAudio(); _ = StopRemote(); CloseLeds(); CloseVirtualCamera(); CloseSpout(); CloseMappedOutputs(); _auditionWindow?.Close(); _liveInputWindow?.Close(); _nodesWindow?.Close(); _ = StopNodeHost(); _importCancellation?.Cancel(); _heartbeat.Stop(); _transportTimer?.Stop(); _midiMappingsWindow?.Close(); _thumbnails.Dispose(); _outputWindow?.Close(); _midi.Dispose(); _media.Dispose(); AppLog.Write("Closed cleanly"); };
         Closed += (_,_) => _showCheck?.Close();
+        Closed += (_, _) => _videoDecoding?.Close();
         FaultGuard.Kept += ShowFault;
         Closed += (_, _) => FaultGuard.Kept -= ShowFault;
         Closed += (_,_) => _performanceWindow?.Close();

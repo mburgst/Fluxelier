@@ -7,11 +7,12 @@ public sealed record EffectParameterDescriptor(string Key,string Label,double De
     double Minimum = 0,double Maximum = 100,string Unit = "%",EffectParameterType Type = EffectParameterType.Number,
     string[]? Choices = null)
 {
+    internal string NumberFormat { get; init; } = "0.#";
     public string UniformName { get; } = "u_"+Key;
     public double Normalize(double value) => Type == EffectParameterType.Choice
         ? Math.Round(Math.Clamp(value,0,1)*(Choices!.Length-1))/(Choices.Length-1) : Math.Clamp(value,0,1);
     public string Format(double value) => Type == EffectParameterType.Choice ? Choices![(int)Math.Round(Normalize(value)*(Choices.Length-1))]
-        : $"{Minimum+value*(Maximum-Minimum):0.#}{Unit}";
+        : (Minimum + value * (Maximum - Minimum)).ToString(NumberFormat) + Unit;
 }
 
 public static class EffectParameters

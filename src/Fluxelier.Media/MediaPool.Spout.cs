@@ -76,6 +76,8 @@ public sealed partial class MediaPool
         private readonly string _sender = clip.Source;
         private VideoFrame? _held;
 
+        internal DecoderDiagnostic Diagnostic => new(layer.Name, clip.Name, null, 0,
+            Frame?.Version ?? 0, layer.Paused, false, Error) { Decoder = "Spout" };
         internal SpoutInput? Receiver => receiver;
         internal string? Error => problem ?? receiver?.Error;
         internal string Status => Error ?? (layer.Paused && _held is not null ? "Paused · Spout frame held" : receiver?.Status ?? "Spout unavailable");

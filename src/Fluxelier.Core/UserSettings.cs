@@ -22,6 +22,8 @@ public sealed class UserSettings
     private string? _path;
 
     public List<string> RecentSets { get; set; } = [];
+    /// <summary>New video decoders can use D3D11 on this machine. Existing players keep their current path.</summary>
+    public bool PreferHardwareDecoding { get; set; }
     public int RecordingHeight { get; set; } = 1080;
     public int RecordingFramesPerSecond { get; set; } = 30;
     public string? RecordingFolder { get; set; }

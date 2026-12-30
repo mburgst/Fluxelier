@@ -34,6 +34,8 @@ public sealed class FfmpegFrameSource : IDisposable
     private Task<double?>? _fileSeconds;
     private HapMovie? _movie;
     private bool _movieSearched;
+    private volatile PlaybackDecoder _decoder;
+    internal PlaybackDecoder Decoder => GivesTextures ? PlaybackDecoder.Hap : _decoder;
     private volatile bool _takesTextures;
     private double _frameRate;
     public double MediaPositionSeconds=>Volatile.Read(ref _mediaPosition);
@@ -79,6 +81,8 @@ public sealed class FfmpegFrameSource : IDisposable
         bool measureFileFrames, double tempoBpm = 120)
     {
         _paused = paused; _settings = settings ?? new(640, 360);
+        _decoder = _settings.PreferHardwareDecoding && clip.Kind == SourceKind.Video
+            ? PlaybackDecoder.Checking : PlaybackDecoder.Cpu;
         _takesTextures = _settings.TakesTextures && clip.Kind == SourceKind.Video && _settings is { NativeSize: false, ScaleWholeSource: false };
         _frameRate = _settings.FramesPerSecond;
         // An upright feed swaps both sides.
@@ -262,13 +266,14 @@ public sealed class FfmpegFrameSource : IDisposable
             if (dedicatedReader) task.GetAwaiter().GetResult();
             else await task;
         }
+        MediaMetadata? metadata = null;
         if (_settings.NativeSize && _nativeSize is null)
         {
             try
             {
                 var probe = MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), cancellation, inspectImageOrientation: true);
                 await Settle(probe);
-                var info = await probe;
+                var info = metadata = await probe;
                 var width = (info.SwapsDisplayAxes ? info.Height : info.Width) ?? 0;
                 var height = (info.SwapsDisplayAxes ? info.Width : info.Height) ?? 0;
                 if (width is < 1 or > DecodeSettings.NativeEdgeLimit || height is < 1 or > DecodeSettings.NativeEdgeLimit ||
@@ -285,6 +290,29 @@ public sealed class FfmpegFrameSource : IDisposable
             }
         }
         var movie = _takesTextures ? OpenMovie() : null;
+        if (movie is null && _decoder == PlaybackDecoder.Checking)
+        {
+            // Resolve the actual decoder input (including a playback copy) on this worker only.
+            try
+            {
+                if (metadata is null)
+                {
+                    var probe = MediaProbe.ReadAsync(_clip.Kind, _clip.Source, FfmpegLocator.FindProbe(), cancellation);
+                    await Settle(probe);
+                    metadata = await probe;
+                }
+                if (cancellation.IsCancellationRequested) return;
+                _decoder = PlaybackDecoder.Choose(metadata, OperatingSystem.IsWindows());
+                if (metadata.DurationSeconds.HasValue) _fileSeconds = Task.FromResult(metadata.DurationSeconds);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                if (cancellation.IsCancellationRequested) return;
+                // Inspection is optional. Do not lose ordinary playback when ffprobe is unavailable.
+                _decoder = new("CPU", "Could not check the video format for D3D11.");
+            }
+        }
+        var route = _decoder;
         var (frameWidth, frameHeight) = movie is null ? _nativeSize ?? (_settings.Width, _settings.Height) : (movie.Width, movie.Height);
         var samples = Frame.DecodeSamples;
         if (samples is not null) Volatile.Write(ref samples.WorkerStarted, Stopwatch.GetTimestamp());
@@ -348,13 +376,14 @@ public sealed class FfmpegFrameSource : IDisposable
             void Add(params string[] values) { foreach (var value in values) start.ArgumentList.Add(value); }
             Add("-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2");
             if (_settings.NativeSize || _settings.ScaleWholeSource) Add("-max_pixels", DecodeSettings.NativePixelLimit.ToString(CultureInfo.InvariantCulture));
+            route.ConfigureInput(start);
             if (segment.NativeLoop) Add("-stream_loop", "-1");
             if (_clip.Kind == SourceKind.Gif) Add("-ignore_loop", "1");
             if (seek.Start>0) Add("-ss",seek.Start.ToString("R",CultureInfo.InvariantCulture));
             if (seek.Duration is { } inputDuration) Add("-t",inputDuration.ToString("R",CultureInfo.InvariantCulture));
             var motion = segment.Backwards ? $",trim=end_frame={framesPerReverseChunk+1},reverse" : "";
             Add("-protocol_whitelist", "file,pipe", "-i", _clip.Source, "-map", "0:v:0", "-an", "-sn", "-dn", "-filter_threads", "1",
-                "-vf", seek.Filter+$"fps={_settings.FramesPerSecond},{picture}{motion}");
+                "-vf", route.TransferFilter+seek.Filter+$"fps={_settings.FramesPerSecond},{picture}{motion}");
             if (temporal && segment.Stop is { } end) Add("-t", (end-segment.Start).ToString("R",CultureInfo.InvariantCulture));
             if (_clip.Kind == SourceKind.Image) Add("-frames:v", "1");
             Add("-f", "rawvideo", "-pix_fmt", "rgba", "-threads", "1", "pipe:1");
@@ -471,6 +500,8 @@ public sealed class FfmpegFrameSource : IDisposable
                 var stopSeconds = segment.Stop;
                 readAhead = movie is not null || nativeLoop && _settings.ReadAheadOneFrame;
                 Pass? pass = null;
+                passFrames = 0;
+                var timedOut = false;
                 try
                 {
                     cancellation.ThrowIfCancellationRequested();
@@ -494,7 +525,7 @@ public sealed class FfmpegFrameSource : IDisposable
                         cancellation.ThrowIfCancellationRequested();
                         _process = process;
                     }
-                    passFrames = 0; var discardedLast=false;
+                    var discardedLast=false;
                     var output = process?.StandardOutput.BaseStream;
                     var firstPicture = movie?.FrameAt(startSeconds) ?? 0;
                     var pictures = movie is null ? 0 : (stopSeconds is { } last ? movie.FrameAt(last) : movie.Frames) - firstPicture;
@@ -503,6 +534,11 @@ public sealed class FfmpegFrameSource : IDisposable
                         var pacingStarted = samples is null ? 0 : Stopwatch.GetTimestamp();
                         await Ready(beforeReading: true);
                         cancellation.ThrowIfCancellationRequested();
+                        // Cover only the first actual pipe read. A prepared or paused pass can legitimately wait
+                        // for a long time before this point. The timer owns only this pass's process.
+                        using var deadline = passFrames == 0 && route.TransferFormat is not null
+                            ? new CancellationTokenSource(TimeSpan.FromSeconds(5)) : null;
+                        using var onTimeout = deadline?.Token.Register(static state => TryKill((Process?)state), process) ?? default;
                         var readStarted=Stopwatch.GetTimestamp();
                         var read = 0;
                         var readCalls = 0;
@@ -518,6 +554,14 @@ public sealed class FfmpegFrameSource : IDisposable
                             if (samples is not null) readCalls++;
                             if (count == 0) break;
                             read += count;
+                        }
+                        if (deadline is not null)
+                        {
+                            onTimeout.Dispose();
+                            timedOut = deadline.IsCancellationRequested;
+                            if (timedOut) throw new IOException("D3D11 did not produce its first frame in time.");
+                            if (read != buffer.Length) throw new IOException("D3D11 returned no complete frame.");
+                            if (ReferenceEquals(_decoder, route)) _decoder = route.Confirmed();
                         }
                         if (read != buffer.Length) {
                             // A one-shot still holds its actual final frame when late frames were skipped.
@@ -586,6 +630,13 @@ public sealed class FfmpegFrameSource : IDisposable
                     var detail = await pass.Errors;
                     if (process is { ExitCode: not 0 } || passFrames == 0)
                         throw new IOException(string.IsNullOrWhiteSpace(detail) ? "No frames in the selected range. Check In/Out against the media duration." : detail);
+                }
+                catch (IOException) when (!cancellation.IsCancellationRequested && route.TransferFormat is not null && passFrames == 0)
+                {
+                    // Nothing from this segment has reached the mixer. Retire this process in finally before
+                    // opening the same range once in software. Never restart a partially played segment.
+                    route = _decoder = PlaybackDecoder.Fallback(timedOut);
+                    continue;
                 }
                 finally
                 {

@@ -262,10 +262,15 @@ internal sealed class ValueBar : Slider
         flyout.ShowAt(this);
     }
 
-    /// <summary>Finds the position whose text has the typed number. The text of a bar always rises or falls with its position.</summary>
+    // Linear controls can convert a typed number directly without searching rounded display strings.
+    internal Func<double, double>? FromUnits { get; set; }
+
+    /// <summary>Convert a typed number to a slider position. Nonlinear controls use the monotonic label function.</summary>
     internal double? Parse(string? text)
     {
-        if (Number(text) is not { } wanted || Number(_format(0)) is not { } first || Number(_format(1)) is not { } last || first == last) return null;
+        if (Number(text) is not { } wanted || !double.IsFinite(wanted)) return null;
+        if (FromUnits is { } convert) return Math.Clamp(convert(wanted), 0, 1);
+        if (Number(_format(0)) is not { } first || Number(_format(1)) is not { } last || first == last) return null;
         var rising = last > first;
         if (rising ? wanted <= first : wanted >= first) return 0;
         if (rising ? wanted >= last : wanted <= last) return 1;

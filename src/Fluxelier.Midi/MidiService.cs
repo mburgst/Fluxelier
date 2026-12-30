@@ -60,7 +60,7 @@ public sealed class MidiService : IDisposable
             var names = outputs.Select(output => output.Name).ToArray();
             foreach (var output in outputs)
             {
-                if (ControllerProfile.For(output.Name) is not { } profile || !profile.Prefers(output.Name, names)) { output.Dispose(); continue; }
+                if (ControllerProfile.For(output.Name) is not { SendsFeedback: true } profile || !profile.Prefers(output.Name, names)) { output.Dispose(); continue; }
                 try
                 {
                     output.PrepareForEventsSending();

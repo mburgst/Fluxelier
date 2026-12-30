@@ -147,7 +147,8 @@ public sealed partial class MainWindow
                 search, shortcuts, BuildWorkspaceMenu(), _layerGroupsMenu, new Separator(),
                 Ui.MenuAction("Phone remote control…", OpenRemoteControl), Ui.MenuAction("Unattended start…", OpenUnattendedStart), new Separator(),
                 Ui.MenuAction("Show readiness…", OpenReadiness),
-                Ui.MenuAction("Show check & diagnostics…", OpenShowCheck), Ui.MenuAction("System info…", () => _ = OpenSystemInfo()) } }
+                Ui.MenuAction("Show check & diagnostics…", OpenShowCheck),
+                Ui.MenuAction("Video decoding…", OpenVideoDecoding), Ui.MenuAction("System info…", () => _ = OpenSystemInfo()) } }
         };
         AutomationProperties.SetName(button, "Application menu");
         ToolTip.SetTip(button, "Workspaces, show readiness, command search and application tools");
@@ -213,7 +214,7 @@ public sealed partial class MainWindow
         Add("Add", "Media files…", () => _ = ImportMedia(), "Ctrl+I", "import video image gif apng shader", edit);
         Add("Add", "From YouTube…", () => _ = OpenYoutubeImport(), words: "import link download", when: edit);
         Add("Add", "From Shadertoy…", () => _ = OpenShadertoyImport(), words: "import link glsl", when: edit);
-        Add("Add", "ISF shader…", () => _ = ImportIsf(), words: "import effect glsl", when: edit && vj);
+        Add("Add", "ISF or GLSL shader…", () => _ = ImportIsf(), words: "import effect fragment main mainImage local controls", when: edit && vj);
         if (edit && vj)
         {
             foreach (var name in GeneratorCatalog.Names.Where(name => name != GeneratorCatalog.LayersBelow))
@@ -249,6 +250,7 @@ public sealed partial class MainWindow
         Add("Window", "Phone remote control…", OpenRemoteControl, words: "tablet mobile qr browser");
         Add("Window", "Unattended start…", OpenUnattendedStart, words: "autostart signage kiosk boot windows");
         Add("MIDI", "Map controls to MIDI and keys", () => SetMapping(true), "Ctrl+M", "learn assign controller keyboard", edit);
+        Add("MIDI", "Controller profiles…", OpenControllerProfiles, words: "pads fader hardware device MIDI guide");
         Add("MIDI", "MIDI mappings…", () => OpenMidiMappings(), words: "controller keyboard keys learn");
         Add("MIDI", "Load mappings…", () => _ = ImportMidiMappings(), words: "controller file import", when: edit);
         Add("MIDI", "Save mappings…", () => _ = ExportMidiMappings(), words: "controller file export");
@@ -257,6 +259,7 @@ public sealed partial class MainWindow
         list.AddRange(WorkspaceCommands());
         Add("Window", "Show readiness…", OpenReadiness, words: "preflight media outputs screens nodes checklist status");
         Add("Window", "Show check & diagnostics…", OpenShowCheck, words: "performance fps test");
+        Add("Window", "Video decoding…", OpenVideoDecoding, words: "hardware acceleration d3d11 d3d11va gpu ffmpeg cpu fallback h264 hevc av1 hap");
         Add("Window", "System info…", () => _ = OpenSystemInfo(), words: "gpu version driver");
         Add("Window", "Keyboard shortcuts…", OpenShortcuts, "F1", "help keys");
         foreach (var (name, tab) in new[] { ("Clip", ClipTab), ("Effects", EffectsTab), ("Macros", MacrosTab), ("Media", MediaTab), ("Audio", AudioTab), ("MIDI", MidiTab), ("Set", SetTab) })

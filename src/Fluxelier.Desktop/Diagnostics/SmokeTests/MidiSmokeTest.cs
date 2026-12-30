@@ -175,6 +175,34 @@ public sealed partial class MainWindow
         _midiStatus.Text = midiStatus;
         Width = width; Height = height; WindowState = windowState;
         await Capture(this,"midi-pickup.png");
+        var beforeGuide = (_revision, _dirty, _engine.UndoCount, _engine.Project.SlotBank, _engine.LastMidiFeedback);
+        Click(ButtonIn(this, "Controller profiles…"));
+        var guide = _controllerProfiles!;
+        await AwaitGroupLayout(() => guide.IsVisible && guide.Bounds.Width > 0, "the controller reference");
+        var models = guide.GetVisualDescendants().OfType<ListBox>().Single();
+        var filter = guide.GetVisualDescendants().OfType<TextBox>().Single();
+        Check(models.Items.Count == Fluxelier.Midi.ControllerProfile.All.Count, "All built-in controller profiles have a guide");
+        filter.Text = "Korg macro";
+        guide.UpdateLayout();
+        Check(models.Items.Count == 1 && guide.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "Input only"),
+            "Search matches manufacturer and action across different parts of a profile");
+        SmokeKey(filter, Key.Escape);
+        Check(filter.Text == "" && guide.IsVisible, "Escape clears the controller filter before closing");
+        await Capture(guide, "controller-profiles.png");
+        checks["Controller profile guide"] = "controller-profiles.png";
+        guide.Width = 650;
+        guide.Height = 400;
+        filter.Text = "programmer standalone";
+        guide.UpdateLayout();
+        Check(models.Items.Count == 1 && FitsIn(ButtonIn(guide, "Close"), guide) &&
+            guide.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "Novation · Launchpad Pro MK1"),
+            "A compact controller guide locates the standalone Launchpad Pro port");
+        filter.Text = "no such hardware";
+        Check(models.Items.Count == 0 && models.SelectedItem is null, "An empty search never leaves the previous controller selected");
+        Click(ButtonIn(guide, "Clear"));
+        SmokeKey(filter, Key.Escape);
+        Check(_controllerProfiles is null && beforeGuide == (_revision, _dirty, _engine.UndoCount, _engine.Project.SlotBank, _engine.LastMidiFeedback),
+            "Browsing offline controller profiles preserves the set, controller bank and last input");
         Check(_preview.RenderError is null && _outputSurface.RenderError is null,"MIDI editing leaves both GPU surfaces healthy");
         checks["MIDI mappings screenshot"] = "midi-mappings.png"; checks["MIDI pickup screenshot"] = "midi-pickup.png";
         checks["MIDI mapping dialog at 1100 by 720 screenshot"] = "midi-mappings-1100.png";

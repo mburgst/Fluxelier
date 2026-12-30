@@ -14,13 +14,25 @@ public abstract class ControllerProfile
     public static ApcMiniProfile ApcMini { get; } = new();
     public static IReadOnlyList<ControllerProfile> All { get; } =
         [ApcMini, new ApcMiniFirstProfile(), new Apc40Profile(), new LaunchpadProfile("Launchpad Mini MK3", "LPMiniMK3", 0x0D),
-            new LaunchpadProfile("Launchpad X", "LPX", 0x0C), new LaunchpadProfile("Launchpad Pro MK3", "LPProMK3", 0x0E)];
+            new LaunchpadProfile("Launchpad X", "LPX", 0x0C), new LaunchpadProfile("Launchpad Pro MK3", "LPProMK3", 0x0E),
+            new LegacyLaunchpadProfile(LaunchpadModel.Original), new LegacyLaunchpadProfile(LaunchpadModel.S),
+            new LegacyLaunchpadProfile(LaunchpadModel.Mk2), new LegacyLaunchpadProfile(LaunchpadModel.Pro),
+            new NanoKontrolProfile()];
 
     public static ControllerProfile? For(string device) => All.FirstOrDefault(profile => profile.IsDevice(device));
     public static ControlTarget? ResolveAny(MidiMessage message, MixerProject project) => For(message.Device)?.Resolve(message, project);
 
     public abstract string Name { get; }
     public abstract bool IsDevice(string device);
+    public virtual bool SendsFeedback => true;
+
+    // Match a whole model name with an optional numeric device ID. Similar models can use other layouts.
+    protected static bool NamedPort(string device, string name)
+    {
+        if (!device.StartsWith(name, StringComparison.OrdinalIgnoreCase)) return false;
+        var tail = device.AsSpan(name.Length);
+        return tail.IsEmpty || tail is [' ', >= '1' and <= '9'] or [' ', '1', >= '0' and <= '6'];
+    }
     /// <summary>System exclusive data without its first byte F0, sent after connecting.</summary>
     public virtual IReadOnlyList<byte[]> Greeting => [];
     /// <summary>Sent before the program lets go of the controller.</summary>
@@ -201,7 +213,8 @@ public sealed class LaunchpadProfile(string name, string port, byte model) : Con
 
     public override ControlTarget? Resolve(MidiMessage message, MixerProject project)
     {
-        if (!IsDevice(message.Device) || message.Channel != 0 || message.Value == 0) return null;
+        // Release CC buttons through ApplyMidi so the next press can fire.
+        if (!IsDevice(message.Device) || message.Channel != 0 || message is { Kind: MidiMessageKind.Note, Value: 0 }) return null;
         var (row, column) = (message.Number / 10, message.Number % 10);
         if (message.Kind == MidiMessageKind.Note) return row is >= 1 and <= 8 && column is >= 1 and <= 8 ? Launch(project, 8 - row, column - 1) : null;
         return message.Number switch

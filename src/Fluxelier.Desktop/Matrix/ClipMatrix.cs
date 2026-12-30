@@ -665,7 +665,7 @@ public sealed partial class MainWindow
             if (!result.Success) { SetStatus(result.Error!); return; }
             SelectPlaced(layerId, slot, result.ClipIds);
             SetStatus($"Imported {batch.Clips.Count} clip(s) from slot {slot+1}."+ImportWarnings(batch));
-            if (batch.Clips is [{ Effects.Count: > 0 }]) OpenEffectInspector(EffectScope.Clip);
+            if (batch.Clips is [{ Effects.Count: > 0 }]) OpenClipControls();
     });
 
     // Defer launch until mouse release. A drag or modifier-selection must never launch a clip.

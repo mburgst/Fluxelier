@@ -87,6 +87,13 @@ internal sealed partial class EffectRack
             _body = Ui.Stack(header, amount, _details);
             _body.Spacing = _details.Spacing = 4;
             Child = _body;
+            if (effect.Isf is { FromGlsl: true } glsl)
+            {
+                var kind = glsl.NeedsImage ? "Image filter" : "Generator";
+                var source = Ui.Text($"GLSL · {kind} · Saved in set", 12, StudioColors.Muted);
+                ToolTip.SetTip(source, "The set contains this shader. Reimport to pick up changes to the original file.");
+                _details.Children.Add(source);
+            }
             AddParameters();
             AddInputs();
             _details.Children.Add(Number(effect.Kind == EffectKind.HandCutout ? "Opacity" : "Mix", _descriptor.Name + " mix", 1, 0, null,
@@ -198,8 +205,13 @@ internal sealed partial class EffectRack
         private Control Build(EffectParameterDescriptor parameter)
         {
             if (parameter.Type != EffectParameterType.Choice)
-                return Number(parameter.Label, _descriptor.Name + " / " + parameter.Label, parameter.Default, parameter.Minimum < 0 ? .5 : 0, parameter.Format,
-                    ControlAction.EffectParameter, parameter.Key, state => state.Parameter(parameter.Key), out _);
+            {
+                var control = Number(parameter.Label, _descriptor.Name + " / " + parameter.Label, parameter.Default, parameter.Minimum < 0 ? .5 : 0, parameter.Format,
+                    ControlAction.EffectParameter, parameter.Key, state => state.Parameter(parameter.Key), out var bar);
+                if (parameter.Maximum > parameter.Minimum)
+                    bar.FromUnits = number => (number - parameter.Minimum) / (parameter.Maximum - parameter.Minimum);
+                return control;
+            }
 
             var target = Target(ControlAction.EffectParameter, parameter.Key);
             var choice = new ComboBox { ItemsSource = parameter.Choices, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 34 };

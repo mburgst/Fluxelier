@@ -15,6 +15,8 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     private long _mediaGeneration;
     private SetMode _mode;
     public string? FfmpegPath { get; }
+    /// <summary>Snapshot when creating a source. Toggling this never retires an active or prepared player.</summary>
+    public bool PreferHardwareDecoding { get; set; }
     public bool MeasureFileFrames { get; init; }
     public int ActiveDecoderCount => _sources.Count + _liveLayers.Values.Where(e => e.Lease is { IsTerminal: false })
         .Select(e => e.Clip.Source).Distinct(StringComparer.Ordinal).Count() +
@@ -112,6 +114,7 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
             // 32 pool threads, and everything else, including the next launch, would wait for the pool to grow.
             UseDedicatedFrameReader = OperatingSystem.IsWindows() && ClipPlayback.Supports(clip.Kind),
             ReadAheadOneFrame = readAhead,
+            PreferHardwareDecoding = PreferHardwareDecoding,
             TakesTextures = textures && mode == SetMode.Vj && (layer is null || PersonMatteEffectFor(clip, layer) is null)
         };
         var previous = mode == SetMode.Presentation ? PlaylistRetirements(feed) : _retiring.Select(r => r.Completion);
@@ -175,20 +178,27 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     public string? ErrorFor(Guid layerId) => _liveLayers.TryGetValue(layerId, out var live) ? live.Error :
         _spoutLayers.TryGetValue(layerId, out var spout) ? spout.Error : _patches.TryGetValue(layerId, out var patch) ? patch.Error :
         _sources.GetValueOrDefault(layerId)?.Source.Error;
-    public IReadOnlyList<DecoderDiagnostic> Diagnostics() => _sources.Values.Select(e=>new DecoderDiagnostic(e.Layer.Name,e.Clip.Name,
-        e.Source.FirstFrameMilliseconds,e.Source.LastPipeWaitMilliseconds,e.Source.FramesPublished,e.Layer.Paused,e.Source.Ended,e.Source.Error))
+    public IReadOnlyList<DecoderDiagnostic> Diagnostics() => _sources.Values
+        .Select(e => Describe(e.Layer, e.Clip.Name, e.Source))
         .Concat(_liveLayers.Values.Select(e => new DecoderDiagnostic(e.Layer.Name, e.Clip.Name, null, 0,
-            e.Lease?.Frame?.Version ?? 0, e.Layer.Paused, false, e.Error)))
+            e.Lease?.Frame?.Version ?? 0, e.Layer.Paused, false, e.Error)
+            { Decoder = "Camera" }))
+        .Concat(_spoutLayers.Values.Select(layer => layer.Diagnostic))
         .Concat(PatchDiagnostics()).ToArray();
+
+    private static DecoderDiagnostic Describe(LayerState layer, string clip, FfmpegFrameSource source)
+    {
+        var path = source.Decoder;
+        return new(layer.Name, clip, source.FirstFrameMilliseconds, source.LastPipeWaitMilliseconds, source.FramesPublished,
+            layer.Paused, source.Ended, source.Error) { Decoder = path.Name, DecodeNote = path.Note };
+    }
 
     private IEnumerable<DecoderDiagnostic> PatchDiagnostics()
     {
         foreach (var patch in _patches.Values)
             foreach (var input in patch.Sources)
                 if (input.Decoder is { } decoder)
-                    yield return new(patch.Layer.Name, $"{patch.Clip.Name} / {input.Clip.Name}",
-                        decoder.FirstFrameMilliseconds, decoder.LastPipeWaitMilliseconds, decoder.FramesPublished,
-                        patch.Layer.Paused, decoder.Ended, decoder.Error);
+                    yield return Describe(patch.Layer, $"{patch.Clip.Name} / {input.Clip.Name}", decoder);
     }
     public bool Ended(Guid layerId) => _sources.TryGetValue(layerId, out var entry) && entry.Source.Ended;
 
@@ -370,4 +380,8 @@ public sealed partial class MediaPool : IDisposable, IAsyncDisposable
     }
 }
 
-public sealed record DecoderDiagnostic(string Layer,string Clip,double? FirstFrameMilliseconds,double PipeWaitMilliseconds,long Frames,bool Paused,bool Ended,string? Error);
+public sealed record DecoderDiagnostic(string Layer,string Clip,double? FirstFrameMilliseconds,double PipeWaitMilliseconds,long Frames,bool Paused,bool Ended,string? Error)
+{
+    public string Decoder { get; init; } = "CPU";
+    public string? DecodeNote { get; init; }
+}

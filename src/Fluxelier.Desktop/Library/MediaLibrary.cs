@@ -115,9 +115,9 @@ public sealed partial class MainWindow
     }
     private Task ImportLibraryPaths(string[] paths) => PrepareImport(paths,ResourceCatalog.Maximum,batch =>
     {
-        // An ISF shader belongs to its clip and has no file that the library could keep.
+        // An embedded shader belongs to its clip and has no file that the library could keep.
         var files = batch.Clips.Where(clip => clip.Kind != SourceKind.Generator).ToArray();
-        if (files.Length == 0) { SetStatus("Drop ISF shaders into the matrix. They become clips of their own."); return; }
+        if (files.Length == 0) { SetStatus("Drop ISF and GLSL main() files into the matrix to create editable shader clips."); return; }
         var result = _engine.AddResources(files);
         if (!result.Success) { SetStatus(result.Error!); return; }
         _browser.Select(result.ResourceIds);

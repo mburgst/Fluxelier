@@ -72,6 +72,8 @@ Filtering drops hidden items from the selection. Switching between **Files**, **
 
 ## Playback copies
 
+Before converting every file, try [D3D11 video decoding](VIDEO_DECODING.md) with a representative mix. It can play compatible originals without making additional files.
+
 **For a set on a NAS**, keep the original paths reachable. Fluxelier checks both files against their recorded sizes and modification times. If either check fails, the next launch tries the original. A local playback copy cannot replace an offline original. For a self-contained transfer, [export a portable package](SESSION_PACKAGES.md) with the original media. Packages omit playback copies and their paths.
 
 ### Creating video proxies
@@ -112,7 +114,7 @@ Local imports check the files in the background. The status line reports skipped
 
 The matrix and browser share `ThumbnailCache`. It runs up to two poster jobs at once and evicts old, offscreen entries when the cache grows beyond 192. The browser requests the rows in view and one extra row on each side. Hover previews use a separate cache of up to 24 video strips.
 
-**Manage** also offers [YouTube](YOUTUBE_IMPORT.md) and [Shadertoy](SHADERTOY_IMPORT.md) imports. A [`.vmshader` bundle](SHADER_TEXTURES.md) keeps its embedded images and attribution. Drop ISF shaders directly into the matrix. They become generator or adjustment clips with the shader stored in the set.
+**Manage** also offers [YouTube](YOUTUBE_IMPORT.md) and [Shadertoy](SHADERTOY_IMPORT.md) imports. A [`.vmshader` bundle](SHADER_TEXTURES.md) keeps its embedded images and attribution. Drop [local ISF or GLSL fragments](LOCAL_SHADERS.md) into the matrix to create generator or adjustment clips with the shader stored in the set.
 
 ## Persistence
 

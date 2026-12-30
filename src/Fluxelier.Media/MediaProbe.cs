@@ -64,7 +64,7 @@ public static class MediaProbe
         Add("-show_entries", entries, "-of", "json", path);
         using var process = Process.Start(start) ?? throw new IOException("Media inspection did not start.");
         using var killOnCancel = timeout.Token.Register(() => {
-            try { if (!process.HasExited) process.Kill(entireProcessTree:true); }
+            try { if (!process.HasExited) process.Kill(); }
             catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
         });
         var output = ReadBounded(process.StandardOutput,64*1024,timeout.Token);
@@ -80,7 +80,7 @@ public static class MediaProbe
         { throw new TimeoutException("Media inspection exceeded 8 seconds."); }
         finally
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree:true); } catch (InvalidOperationException) { }
+            try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { }
             await process.WaitForExitAsync();
             try { await Task.WhenAll(output,errors); } catch { /* Observed above, or cancelled during cleanup. */ }
         }

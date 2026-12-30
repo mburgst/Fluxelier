@@ -16,7 +16,7 @@ public static class MediaImport
             cancellation.ThrowIfCancellationRequested();
             var path = inputs[i];
             try { clips.Add(FromFile(path)); }
-            catch (Exception error) when (error is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
             { errors.Add(Path.GetFileName(path) + ": " + error.Message); }
             if (i % 16 == 0 || i == inputs.Length-1) progress?.Report(new(i+1,inputs.Length,Path.GetFileName(path)));
         }
@@ -54,7 +54,7 @@ public static class MediaImport
         path = Path.GetFullPath(path);
         if (!File.Exists(path)) throw new FileNotFoundException("Media file not found.", path);
         var kind = KindOf(path) ?? throw new NotSupportedException($"Unsupported format: {Path.GetExtension(path).ToLowerInvariant()}");
-        if (kind == SourceKind.Shader && IsfFilter.IsIsf(path, () => File.ReadAllText(path))) return FromIsf(IsfFilter.Read(path));
+        if (kind == SourceKind.Shader && LocalShader.Embedded(path) is { } embedded) return FromIsf(embedded);
         var asset = ShaderAsset.IsBundle(path) ? ShaderAsset.Load(path) : null;
         return new() { Name = string.IsNullOrWhiteSpace(asset?.Name) ? Path.GetFileNameWithoutExtension(path) : asset.Name, Kind = kind, Source = path,
             OriginUrl = string.IsNullOrWhiteSpace(asset?.OriginUrl) ? null : ShadertoyLink.Parse(asset.OriginUrl).Url,

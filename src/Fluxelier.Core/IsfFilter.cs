@@ -25,6 +25,7 @@ public sealed partial record IsfFilter
     [JsonIgnore] public ImmutableArray<EffectParameterDescriptor> Parameters { get; }
     /// <summary>False for a generator, which draws without a picture below it.</summary>
     [JsonIgnore] public bool NeedsImage { get; }
+    [JsonIgnore] public bool FromGlsl { get; }
 
     [GeneratedRegex(@"^(?!gl_)(?!.*__)[A-Za-z_][A-Za-z0-9_]{0,62}$", RegexOptions.CultureInvariant)]
     private static partial Regex Identifier();
@@ -52,6 +53,7 @@ public sealed partial record IsfFilter
             using var json = JsonDocument.Parse(source[2..comment].ToString(), new() { MaxDepth = 8, AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Invalid ISF metadata.");
+            FromGlsl = root.TryGetProperty("FLUXELIER_SOURCE", out var sourceType) && sourceType.ValueKind == JsonValueKind.String && sourceType.ValueEquals("GLSL");
             if (root.TryGetProperty("IMPORTED", out var imported) && Any(imported)) throw new InvalidDataException("This ISF shader loads pictures of its own, which is not supported.");
             if (root.TryGetProperty("PASSES", out var passes) && !SinglePass(passes)) throw new InvalidDataException("This ISF shader needs several passes or a buffer that keeps its picture. Only shaders with one pass are supported.");
             var controls = ImmutableArray.CreateBuilder<IsfInput>();
@@ -114,7 +116,8 @@ public sealed partial record IsfFilter
             if (!(minimum >= -1e6 && maximum <= 1e6)) throw new InvalidDataException("Invalid ISF range.");
             if (maximum <= minimum) maximum = minimum + 1;
             // Some shaders start outside their own range. Their first picture is then the nearest one inside.
-            return new(name, title, (Math.Clamp(start ?? minimum, minimum, maximum) - minimum) / (maximum - minimum), minimum, maximum, "");
+            return new(name, title, (Math.Clamp(start ?? minimum, minimum, maximum) - minimum) / (maximum - minimum), minimum, maximum, "")
+                { NumberFormat = "0.####" };
         }
         switch (type)
         {

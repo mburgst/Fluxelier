@@ -11,6 +11,7 @@ public sealed record DecodeSettings(int Width, int Height, int FramesPerSecond =
     internal bool UseDedicatedFrameReader { get; init; }
     internal bool NativeSize { get; init; }
     internal bool ScaleWholeSource { get; init; }
+    public bool PreferHardwareDecoding { get; init; }
     internal bool ReadAheadOneFrame { get; init; }
     /// <summary>Hap videos deliver the textures of their file instead of pixels in this size.</summary>
     internal bool TakesTextures { get; init; }

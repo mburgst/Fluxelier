@@ -35,7 +35,43 @@ A value outside the configured range cannot be reached. Adjust the software valu
 
 ## Controllers and mapping files
 
-The built-in profiles cover Akai APC mini, APC mini mk2 and APC40 mkII, and Novation Launchpad Mini MK3, Launchpad X and Launchpad Pro MK3. They provide default assignments and pad feedback. Learned mappings take precedence. A bank change moves the matrix view and the controller bank. Scrolling the matrix alone keeps the controller bank. A learned column launch uses an absolute slot number.
+Open **MIDI → Controller profiles…** or search with **Ctrl+K**. The guide lists eleven models and puts connected inputs first. Search for a model, a port or a control such as **macro**. Press **Down** to browse the results. **Ctrl+F** returns to the search and **Esc** clears it before closing. You can inspect the supported hardware offline and with editing locked.
+
+![Searching the controller guide and checking the CC layout](images/controller-profiles.webp)
+
+A matching WinMM input receives its built-in assignments automatically. Selecting a model in the guide only shows its reference. It never switches a device layout, starts a clip or writes mappings. The lights section reports whether Fluxelier opened an output for that model. A matching port alone cannot verify the device layout or the LEDs.
+
+### Supported devices
+
+- Akai APC mini, APC mini mk2 and APC40 mkII use columns for layers. The faders below the pads mix the corresponding layers.
+- Novation Launchpad Mini MK3, Launchpad X and Launchpad Pro MK3 use Programmer mode. On Launchpads the rows are layers and the columns launch slots of the current bank.
+- Four earlier Launchpads support grid launches, layer stops on the right and bank navigation with the left and right arrows. Select the matching layout on the hardware and use channel 1 before playing. These profiles send pad lights without a mode switch.
+
+| Novation device and protocol reference | Layout | Top left / stop layer 1 | Lights |
+| --- | --- | --- | --- |
+| [Launchpad MK1](https://fael-downloads-prod.focusrite.com/customer/prod/downloads/launchpad-programmers-reference.pdf) and [Launchpad S](https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/novation/downloads/10753/launchpad-s-prm.pdf) | X-Y | Note 0 / note 8 | Amber loaded, green playing, red queued |
+| [Launchpad MK2](https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/novation/downloads/10529/launchpad-mk2-programmers-reference-guide-v1-02.pdf) | Session | Note 81 / note 89 | Dim loaded, pulsing playing, flashing queued |
+| [Launchpad Pro MK1](https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launchpad%20Pro%20Programmers%20Reference%20Guide%201.01.pdf) | Programmer | Note 81 / CC 89 | Green playing, orange queued |
+
+For **Launchpad Pro MK1**, the built-in profile uses only the standalone port pair named `MIDIIN2 (Launchpad Pro)` and `MIDIOUT2 (Launchpad Pro)`, including numbered device names. The first pair belongs to the DAW and the third serves external MIDI equipment. Learned inputs on other ports remain available.
+
+### Korg nanoKONTROL2
+
+Set the device to **CC mode**, channel 1. The [Korg parameter guide](https://cdn.korg.com/us/support/download/files/c8d0cd6808e12d3672845cadcdbbfe9b.pdf) describes the configurable controls. Match the device to this Fluxelier layout or learn your own assignments. Fluxelier leaves the device settings and lamps alone. Use **Pick up faders / knobs** to prevent jumps.
+
+| Controls | CC numbers | Action |
+| --- | --- | --- |
+| Sliders | 0–7 | Layer opacity 1–8 |
+| Knobs | 16–23 | Macros 1–8 |
+| Solo | 32–39 | Toggle solo per layer |
+| Mute | 48–55 | Toggle mute per layer |
+| Track left / right | 58 / 59 | Previous / next bank |
+
+Use the full 0–127 range for sliders and knobs. Set the buttons to momentary with 127 on press and 0 on release. The record and transport controls are available for custom mappings.
+
+### Ports and mapping files
+
+Learned mappings take precedence. A bank change moves the matrix view and the controller bank. Scrolling the matrix alone keeps the controller bank. A learned column launch uses an absolute slot number.
 
 Windows devices are identified by WinMM name. Two devices with the same name cannot be distinguished. The application watches for port changes after connecting. **MIDI → ⋯ → Reconnect devices** refreshes the list manually. [MIDI clock](TRANSPORT.md#tempo-from-a-midi-clock) uses a separate, optional device choice on this computer.
 
@@ -83,4 +119,4 @@ Choose **Perform → Morph → Learn MIDI start**, press a MIDI pad or CC button
 
 Schema 6 introduced pickup and bank navigation. Schema 47 stores the knob type. Older sets open with absolute controls. Mapping files have their own version 1. Saving a set keeps its learned assignments, including those for the keyboard.
 
-`MidiControlTests` and `MidiKnobTests` cover pickup, takeover, controller profiles, range edits, mapping transfers, automatic knob detection and manual overrides. The desktop GPU/UI suite uses synthetic inputs to check the overlay, assignments, search, removal, undo and effects on the output. These checks do not establish physical controller compatibility, LED behavior, USB reconnection or tolerance to device noise.
+`StudioControllerTests`, `MidiControlTests` and `MidiKnobTests` cover pickup, takeover, controller profiles, range edits, mapping transfers, automatic knob detection and manual overrides. The desktop GPU/UI suite uses synthetic inputs to check the overlay, assignments, search, removal, undo and effects on the output. These checks do not establish physical controller compatibility, LED behavior, USB reconnection or tolerance to device noise.

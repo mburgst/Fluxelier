@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         _learnStatus.Bind(IsVisibleProperty, _learnStatus.GetObservable(TextBlock.TextProperty, text => !string.IsNullOrEmpty(text)));
         _midiFeedback.TextTrimming = TextTrimming.None;
         _midiPickupEnabled.IsCheckedChanged += (_,_) => { if (!_updating) _engine.SetMidiPickup(_midiPickupEnabled.IsChecked == true); };
-        ToolTip.SetTip(_midiPickupEnabled,"Avoid jumps: move absolute CC controls to the current software value before taking control. Applies to learned controls and APC faders. Off = direct response.");
+        ToolTip.SetTip(_midiPickupEnabled,"Avoid jumps: move absolute CC controls to the current software value before taking control. Applies to learned controls and built-in profiles. Off = direct response.");
         var manage = Ui.Button("Mappings…", () => OpenMidiMappings());
         ToolTip.SetTip(manage, "All mappings of this set with their range and direction");
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, Items = {
@@ -36,7 +36,11 @@ public sealed partial class MainWindow
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 6 };
         Ui.Place(layout, Ui.Card(header, 8), 0);
-        var details = Ui.Stack(Ui.Card(_midiFeedback, 8), Ui.Card(BuildMidiClockPanel(), 8));
+        var profiles = Ui.Button("Controller profiles…", OpenControllerProfiles);
+        profiles.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        profiles.MinHeight = 40;
+        ToolTip.SetTip(profiles, "Check detected devices, built-in controls and setup instructions");
+        var details = Ui.Stack(Ui.Card(_midiFeedback, 8), profiles, Ui.Card(BuildMidiClockPanel(), 8));
         details.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         Ui.Place(layout, Ui.InspectorScroll(details), 0, 1);
         return layout;

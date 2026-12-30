@@ -37,7 +37,7 @@
 | **Autopilot** | Changes the clips by itself, on the beat, after a time or at the end of a clip |
 | **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates, on landscape and upright screens |
 | **Unattended** | Opens a set at the start, places the outputs on their screens, plays, and restarts after a crash |
-| **Control** | MIDI and key learn with pickup, a profile for the Akai APC mini mk2, phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
+| **Control** | MIDI and key learn with pickup, [11 built-in controller profiles](docs/MIDI_CONTROL.md), phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
 | **Output** | Multiple windows, slices, warping and curves, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, recording as MP4 |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
@@ -72,6 +72,12 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture. **● Rec** above the preview records the mix as a video.
 5. Press **Autopilot** below the matrix and let Fluxelier change the clips.
 6. Start your own set with **Open ▾ → New empty set** and save it with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer.
+
+### Set up your computer
+
+- Press **Ctrl+K**, open [Video decoding](docs/VIDEO_DECODING.md) and enable **Prefer D3D11** to try hardware decoding on Windows. The window shows the path used by each playing clip. Leaving it off keeps the existing playback settings.
+- Search for [Controller profiles](docs/MIDI_CONTROL.md) to check the required MIDI port, pad layout or fader assignment before the show.
+- Open **Add → ISF or GLSL shader…** to bring in a [local fragment](docs/LOCAL_SHADERS.md). A fragment can generate a picture or filter the layers below it. Its supported controls appear in the inspector.
 
 ## Main window
 
@@ -266,7 +272,7 @@ The development build writes **set schema 52**. Update the desktop and render no
 | --- | --- |
 | `src/Fluxelier.Core` | Mixing logic, sets, cues and undo, independent of UI, MIDI and FFmpeg |
 | `src/Fluxelier.Media` | Decoders, live inputs, import, Spout, LED lamps and ONNX models |
-| `src/Fluxelier.Midi` | MIDI devices and the controller profile |
+| `src/Fluxelier.Midi` | MIDI devices and controller profiles |
 | `src/Fluxelier.Network` | Node protocol, phone remote control, OSC, discovery and clock alignment |
 | `src/Fluxelier.Desktop` | Avalonia interface and OpenGL renderer, grouped into folders by feature |
 | `src/Fluxelier.Node` | Lightweight launcher for a render node |

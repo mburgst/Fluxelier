@@ -49,6 +49,7 @@ public sealed partial class MainWindow
 
     private void RefreshMidiClockSources()
     {
+        _controllerProfiles?.RefreshPorts();
         // A device that is not connected stays selectable, so the choice survives until it is plugged in again.
         var devices = _midi.Devices.Concat(_midiClockDevice is { } chosen ? [chosen] : []).Distinct().ToArray();
         var updating = _updating;

@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 52.** [Text motion](MEDIA_LIBRARY.md#animated-titles) scales an existing glyph texture on the clip clock. The inspector can reuse title styles and swap gradient stops. The [matrix overview](CLIP_MATRIX.md#matrix-overview) separates browsing from controller assignment. Dragging supports one-step duplication and vertical scrolling.
+**Development build, schema 52.** [Video decoding](VIDEO_DECODING.md) offers opt-in D3D11 with serial software fallback. [Controller profiles](MIDI_CONTROL.md) cover eleven layouts with a searchable setup guide. [Local GLSL fragments](LOCAL_SHADERS.md) share the embedded ISF stage and GPU checks. No schema or dependency changes.
+
+**Schema 52.** [Text motion](MEDIA_LIBRARY.md#animated-titles) scales an existing glyph texture on the clip clock. The inspector can reuse title styles and swap gradient stops. The [matrix overview](CLIP_MATRIX.md#matrix-overview) separates browsing from controller assignment. Dragging supports one-step duplication and vertical scrolling.
 
 **Schema 51.** [Effect blends](EFFECTS.md#mix-an-effect-with-its-input) combine each stage with its own input. [Group routing](LAYER_GROUPS.md#route-a-whole-group) applies to all current members in one step. [Dense meshes](OUTPUT_MAPPING.md#find-and-adjust-a-single-point) allow 24 × 24 points per slice with keyboard selection and individual reset. Effect presets with non-Normal modes use format 3. No new dependencies.
 

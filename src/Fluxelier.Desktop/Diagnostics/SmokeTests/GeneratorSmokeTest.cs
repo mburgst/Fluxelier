@@ -197,6 +197,74 @@ public sealed partial class MainWindow
             await Task.Delay(80);
             Check(!_colorCard.IsVisible && Equals(_clipFx.Content, "Shader controls"), "The Clip tab leads to the controls of the shader", _clipFx.Content);
             await Capture("isf-clip.png");
+
+            var panel = _engine.Project.Layers[2];
+            var source = Path.Combine(folder, "Split.frag");
+            var invalid = Path.Combine(folder, "Invalid.glsl");
+            await File.WriteAllTextAsync(source, """
+                #version 300 es
+                precision mediump float;
+                uniform vec2 u_resolution;
+                uniform float brightness = 0.25;
+                uniform vec3 tint = vec3(1.0, 0.5, 0.25);
+                in vec2 v_texcoord;
+                layout(location = 0) out vec4 picture;
+                void main() {
+                    // Probe positions are in the fitted preview. Paint constant halves in canvas coordinates.
+                    float x = gl_FragCoord.x / u_resolution.x;
+                    float a = mix(0.25, 0.75, step(0.5, v_texcoord.x));
+                    float b = mix(0.25, 0.75, step(0.5, x));
+                    picture = abs(x - v_texcoord.x) < 0.003 ? vec4(tint.r * brightness, a, b, 1.0) : vec4(1.0);
+                }
+                """);
+            await File.WriteAllTextAsync(invalid, "void main() { gl_FragColor = missing; }");
+            await ImportPaths([source, invalid], panel.Id, 0);
+            Check(panel.Clips[0]?.Effects[0].Isf is { FromGlsl: true, NeedsImage: false } && panel.Clips[1] is null &&
+                _status.Text!.Contains("Invalid", StringComparison.Ordinal), "Only a compiled GLSL fragment reaches the matrix", _status.Text);
+            ValueBar? Brightness() => _effectRack.GetVisualDescendants().OfType<ValueBar>().SingleOrDefault(bar => bar.Label == "brightness");
+            await Wait(() => _inspector.SelectedIndex == EffectsTab && Brightness()?.IsEffectivelyVisible == true, "GLSL uniforms open in the effect inspector");
+            Launch(panel, 0);
+            (left, right) = (await _preview.ProbeAtAsync(.25, .5), await _preview.ProbeAtAsync(.75, .5));
+            Check(_preview.RenderError is null && Math.Abs(left.Red - 64) < 4 && Math.Abs(left.Green - 64) < 4 &&
+                Math.Abs(right.Green - 191) < 4 && Math.Abs(left.Blue - 64) < 4 && Math.Abs(right.Blue - 191) < 4,
+                "GLSL uses its default value, normalized coordinates and resolution", new { left, right, _preview.RenderError });
+            var panelRevision = panel.PlaybackRevision;
+            var brightness = Brightness()!;
+            Check(brightness.Format(brightness.Value) == .25.ToString("0.####") &&
+                brightness.Parse("0,12345") == .12345 && brightness.Parse("0.12345") == .12345 &&
+                brightness.Parse("-1") == 0 && brightness.Parse("2") == 1, "GLSL controls display fractions and accept precise typed values");
+            brightness.Value = brightness.Parse("0.75")!.Value;
+            _engine.EndEditGroup();
+            var brighter = await _preview.ProbeAtAsync(.25, .5);
+            Check(Math.Abs(brighter.Red - 191) < 4 && panel.PlaybackRevision == panelRevision, "Changing an imported control keeps playback", brighter);
+            Check(_engine.Undo() && Math.Abs((await _preview.ProbeAtAsync(.25, .5)).Red - 64) < 4,
+                "Undo restores the GLSL uniform");
+            ShowInspector(ClipTab);
+            Check(Equals(_clipFx.Content, "GLSL controls") && _clipState.Text!.Contains("GLSL"), "The clip identifies the embedded GLSL generator");
+            SmokeClick(_clipFx);
+            await Wait(() => _effectRack.GetVisualDescendants().OfType<TextBlock>().Any(label =>
+                label.IsEffectivelyVisible && label.Text == "GLSL · Generator · Saved in set"), "The shader card identifies the saved source");
+            var card = _effectRack.GetVisualDescendants().OfType<TextBlock>()
+                .Single(label => label.Text == "GLSL · Generator · Saved in set").GetVisualAncestors().OfType<Border>().First();
+            await SmokeCapture(card, Path.Combine(directory, "glsl-controls.png"));
+            checks["glsl-controls.png"] = "glsl-controls.png";
+
+            var filterLayer = _engine.Project.Layers[3];
+            var filterFile = Path.Combine(folder, "Flip.glsl");
+            await File.WriteAllTextAsync(filterFile, """
+                #ifdef GL_ES
+                precision highp float;
+                #endif
+                varying vec2 uv;
+                uniform sampler2D u_tex0;
+                void main(void) { gl_FragColor = texture2D(u_tex0, vec2(1.0 - uv.x, uv.y)); }
+                """);
+            await ImportPaths([filterFile], filterLayer.Id, 0);
+            Check(filterLayer.Clips[0] is { } adjusted && GeneratorCatalog.IsAdjustment(adjusted), "GLSL with one image becomes an adjustment clip", _status.Text);
+            Launch(filterLayer, 0);
+            (left, right) = (await _preview.ProbeAtAsync(.25, .5), await _preview.ProbeAtAsync(.75, .5));
+            Check(_preview.RenderError is null && Math.Abs(left.Green - 191) < 4 && Math.Abs(right.Blue - 64) < 4,
+                "GLSL samples the layers below using legacy texture coordinates", new { left, right, _preview.RenderError });
         }
         finally
         {

@@ -129,7 +129,7 @@ public static class EffectCatalog
         new(EffectKind.BeatStutter, "Beat Stutter", "Strength", 1, "Sample and hold a frame on each beat subdivision. The Hold control sets how long it replaces the live image."),
         new(EffectKind.CubeLut, "3D LUT", "Strength", 1, "Grade the image with a local 3D .cube table."),
         new(EffectKind.MotionParticles, "Motion Particles", "Travel", .72, "Draw colored particles along motion estimated from successive frames."),
-        new(EffectKind.IsfFilter, "Import ISF shader…", "Strength", 1, "Use a local ISF shader with its own controls. It changes the picture or draws a new one over it."),
+        new(EffectKind.IsfFilter, "Import ISF or GLSL…", "Strength", 1, "Choose a local ISF or GLSL main() shader. Use one image input to filter the picture or no image to draw a new one."),
         new(EffectKind.DepthFog, "Depth Fog", "Density", .8, "Use estimated distance to tint the background while keeping foreground objects clear."),
         new(EffectKind.DepthFocus, "Depth Focus", "Blur radius", .65, "Set a relative focus distance and soften objects in front of and behind it."),
         new(EffectKind.DepthMap, "Depth Map", "Strength", 1, "Show model-estimated depth with nearer objects brighter than farther ones."),
