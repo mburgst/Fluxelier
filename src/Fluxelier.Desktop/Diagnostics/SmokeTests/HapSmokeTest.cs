@@ -45,7 +45,9 @@ public sealed partial class MainWindow
             fixture.SetClip(layer.Id, index, direct with { Name = name, Playback = new(0, null, ClipPlayMode.OnceHold) });
             fixture.SetClip(layer.Id, index + 4, decoded with { Name = name + " decoded", Playback = new(0, null, ClipPlayMode.OnceHold) });
         }
-        fixture.SetClip(layer.Id, 3, await Encode("fast.mov", "-f", "lavfi", "-i", "testsrc2=size=256x256:rate=60:duration=2", "-c:v", "hap"));
+        // A fixed mark makes the geometry check independent of the current animation frame.
+        const string square = "testsrc2=size=256x256:rate=60:duration=2,drawbox=x=88:y=88:w=80:h=80:color=red:t=fill";
+        fixture.SetClip(layer.Id, 3, await Encode("fast.mov", "-f", "lavfi", "-i", square, "-c:v", "hap"));
         _engine.Load(fixture.Project);
         (below, layer) = (_engine.Project.Layers[0], _engine.Project.Layers[1]);
         void Launch(int slot) => _engine.Execute(new(ControlAction.LaunchClip, layer.Id, slot));
@@ -95,12 +97,19 @@ public sealed partial class MainWindow
             Launch(3);
             await Wait(() => Frame() is { Version: > 0 }, "A square video starts");
             await Task.Delay(100);
-            var (side, middle) = (await _preview.ProbeAtAsync(.1, .5), await _preview.ProbeAtAsync(.5, .5));
-            Check(side.Green > 185 && side.Red < 6 && middle.Fingerprint != side.Fingerprint, "It keeps its shape and leaves the sides free", side);
+            var left = await _preview.ProbeAtAsync(.1, .5);
+            var middle = await _preview.ProbeAtAsync(.5, .5);
+            var right = await _preview.ProbeAtAsync(.9, .5);
+            static bool Background(FrameProbe pixel) => pixel.Green is > 185 and < 200 && pixel.Red < 6 && pixel.Blue < 6;
+            Check(Background(left) && Background(right) && middle.Red > 235 && middle.Green < 15 && middle.Blue < 15,
+                "It keeps its shape and leaves the sides free", new { left, middle, right });
             var (published, clock) = (_media.Diagnostics().Single().Frames, Stopwatch.StartNew());
             await Task.Delay(1000);
             var rate = (_media.Diagnostics().Single().Frames - published) / clock.Elapsed.TotalSeconds;
             Check(rate is > 40 and < 75, "It plays with the 60 pictures per second of its file", rate);
+            // Fingerprint covers the entire frame, regardless of the probe position.
+            Check((await _preview.ProbeAtAsync(.5, .5)).Fingerprint != middle.Fingerprint,
+                "The square Hap animation changes on screen across the rate measurement");
 
             var clip = layer.Clips[3]!;
             _engine.SetClipPlayback(layer.Id, clip.Id, new(.2, 1.2, ClipPlayMode.Loop) { Direction = ClipDirection.Reverse });
