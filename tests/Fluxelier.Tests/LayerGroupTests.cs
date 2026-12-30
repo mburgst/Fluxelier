@@ -113,6 +113,80 @@ public sealed class LayerGroupTests
     }
 
     [Fact]
+    public void RouteBranchPublishesOneEditAndUndoRestoresEachBusWithoutTouchingTheShow()
+    {
+        var engine = new MixerEngine();
+        var project = engine.Project;
+        var rows = project.Layers;
+        var show = project.Show;
+        var root = engine.CreateLayerGroup("Stage", firstLayer: rows[0].Id)!;
+        var parent = engine.CreateLayerGroup("Text", root.Id, rows[1].Id)!;
+        var child = engine.CreateLayerGroup("Names", parent.Id, rows[2].Id)!;
+        engine.SetLayerGroup(rows[0].Id, show.A.Id);
+        engine.SetLayerGroup(rows[1].Id, show.B.Id);
+        engine.SetLayerGroup(rows[3].Id, show.B.Id);
+        engine.SetClip(rows[1].Id, 0, new() { Kind = SourceKind.Generator, Source = "Rings" });
+        engine.Execute(new(ControlAction.LaunchClip, rows[1].Id));
+        engine.Execute(new(ControlAction.PauseLayer, rows[1].Id));
+        var active = rows[1].ActiveClip;
+        var revision = rows[1].PlaybackRevision;
+        var before = engine.UndoCount;
+        var routes = new List<Guid?[]>();
+        engine.Changed += change =>
+        {
+            if (change == ChangeKind.ShowConfiguration) routes.Add(rows.Take(4).Select(row => row.GroupId).ToArray());
+        };
+
+        Assert.True(engine.RouteLayerGroup(root.Id, show.A.Id));
+        Assert.False(show.CrossfadeEnabled);
+        Assert.Equal(new Guid?[] { show.A.Id, show.A.Id, show.A.Id, show.B.Id }, Assert.Single(routes));
+        Assert.True(engine.RouteLayerGroup(root.Id, show.A.Id));
+        Assert.Single(routes);
+        Assert.Equal(before + 1, engine.UndoCount);
+        Assert.Same(active, rows[1].ActiveClip);
+        Assert.Equal(revision, rows[1].PlaybackRevision);
+        Assert.Equal(child.Id, rows[2].LayerGroupId);
+
+        engine.MixLayerGroup(parent.Id, opacity: .35);
+        engine.Execute(new(ControlAction.MasterOpacity), .72);
+        Assert.True(engine.Undo());
+        Assert.Equal(new Guid?[] { show.A.Id, show.B.Id, null, show.B.Id }, routes[1]);
+        Assert.Same(active, rows[1].ActiveClip);
+        Assert.Equal(revision, rows[1].PlaybackRevision);
+        Assert.Equal(.35, parent.Opacity);
+        Assert.Equal(.72, project.MasterOpacity);
+        engine.StopAll();
+        Assert.True(engine.Redo());
+        Assert.Null(rows[1].ActiveClip);
+        Assert.Equal(routes[0], routes[2]);
+        Assert.True(engine.RouteLayerGroup(parent.Id, null));
+        Assert.Equal(new Guid?[] { show.A.Id, null, null, show.B.Id }, routes[3]);
+        Assert.True(engine.AssignLayerGroup(rows[3].Id, child.Id));
+        Assert.Equal(show.B.Id, rows[3].GroupId);
+    }
+
+    [Fact]
+    public void GroupRoutingRejectsEmptyUnknownLockedAndPresentationTargets()
+    {
+        var engine = new MixerEngine();
+        var project = engine.Project;
+        var layer = project.Layers[0];
+        var empty = engine.CreateLayerGroup("Empty")!;
+        var group = engine.CreateLayerGroup("Stage", firstLayer: layer.Id)!;
+        var before = engine.UndoCount;
+        Assert.False(engine.RouteLayerGroup(empty.Id, project.Show.A.Id));
+        Assert.False(engine.RouteLayerGroup(Guid.NewGuid(), project.Show.A.Id));
+        Assert.False(engine.RouteLayerGroup(group.Id, group.Id));
+        engine.SetPerformanceLocked(true);
+        Assert.False(engine.RouteLayerGroup(group.Id, project.Show.B.Id));
+        engine.SetPerformanceLocked(false);
+        project.Mode = SetMode.Presentation;
+        Assert.False(engine.RouteLayerGroup(group.Id, project.Show.A.Id));
+        Assert.Null(layer.GroupId);
+        Assert.Equal(before, engine.UndoCount);
+    }
+
+    [Fact]
     public void Schema47DropsAllNewGroupAndPassSettings()
     {
         var e = new MixerEngine();

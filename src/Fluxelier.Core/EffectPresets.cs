@@ -6,6 +6,8 @@ namespace Fluxelier.Core;
 
 public sealed record EffectPresetStage(EffectKind Kind, double Amount, double Mix = 1, bool Enabled = true)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BlendMode MixBlend { get; init; }
     public ImmutableDictionary<string,double> Parameters { get; init; } = ImmutableDictionary<string,double>.Empty;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ImageMaskData? ImageMask { get; init; }
@@ -21,12 +23,17 @@ public sealed record EffectPresetStage(EffectKind Kind, double Amount, double Mi
 public sealed record EffectPreset(string Name, IReadOnlyList<EffectPresetStage> Effects, bool ChainEnabled = true, int Version = 2)
 {
     public override string ToString() => Name;
-    public static EffectPreset Capture(string name, IEnumerable<EffectDefinition> effects, bool enabled) =>
-        new(name, effects.Select(e => new EffectPresetStage(e.Kind, e.Amount, e.Mix, e.Enabled)
-            { Parameters = e.Parameters, ImageMask = e.ImageMask, CustomPalette = e.CustomPalette, Lut = e.Lut, Isf = e.Isf,
-                DisplacementMap = e.DisplacementMap }).ToArray(), enabled);
+    public static EffectPreset Capture(string name, IEnumerable<EffectDefinition> effects, bool enabled)
+    {
+        var stages = effects.Select(e => new EffectPresetStage(e.Kind, e.Amount, e.Mix, e.Enabled)
+        {
+            MixBlend = e.MixBlend, Parameters = e.Parameters, ImageMask = e.ImageMask, CustomPalette = e.CustomPalette,
+            Lut = e.Lut, Isf = e.Isf, DisplacementMap = e.DisplacementMap
+        }).ToArray();
+        return new(name, stages, enabled, stages.Any(s => s.MixBlend != BlendMode.Normal) ? 3 : 2);
+    }
     public List<EffectDefinition> Instantiate() => Effects.Select(e => new EffectDefinition {
-        Kind = e.Kind, Amount = e.Amount, Mix = e.Mix, Enabled = e.Enabled, Parameters = e.Parameters, ImageMask = e.ImageMask,
+        Kind = e.Kind, Amount = e.Amount, Mix = e.Mix, MixBlend = e.MixBlend, Enabled = e.Enabled, Parameters = e.Parameters, ImageMask = e.ImageMask,
         CustomPalette = e.CustomPalette, Lut = e.Lut, Isf = e.Isf, DisplacementMap = e.DisplacementMap }).ToList();
 }
 
@@ -118,10 +125,12 @@ public static class EffectPresetStorage
     public static void Validate(EffectPreset preset)
     {
         if (preset is null) throw new InvalidDataException("Missing effect preset.");
-        if (preset.Version is < 1 or > 2) throw new InvalidDataException("Unsupported effect preset version.");
+        if (preset.Version is < 1 or > 3) throw new InvalidDataException("Unsupported effect preset version.");
         if (string.IsNullOrWhiteSpace(preset.Name) || preset.Name.Length > 128) throw new InvalidDataException("Preset name must contain 1–128 characters.");
         if (preset.Effects is null || preset.Effects.Count > EffectCatalog.MaxPerChain || preset.Effects.Any(e => e is null))
             throw new InvalidDataException($"A preset can contain at most {EffectCatalog.MaxPerChain} effects.");
+        if (preset.Version < 3 && preset.Effects.Any(e => e.MixBlend != BlendMode.Normal))
+            throw new InvalidDataException("Effect blends require preset version 3.");
         ValidateEffects(preset.Instantiate());
     }
     public static void ValidateEffects(IEnumerable<EffectDefinition> effects)

@@ -1159,6 +1159,8 @@ internal sealed partial class PatchEditorWindow : Window
             (value, gesture) => ChangeEffect(descriptor.Parameter, current => current with { Amount = value }, gesture)));
         _inspector.Children.Add(NumberSlider(new("mix", "Wet / dry", 1), stage.Mix,
             (value, gesture) => ChangeEffect("Wet / dry", current => current with { Mix = value }, gesture)));
+        _inspector.Children.Add(Ui.Field("Mix blend", Combo(BlendCatalog.EffectModes.Select(blend => new Choice(blend.Name, blend.Mode)),
+            stage.MixBlend, value => ChangeEffect("Mix blend", current => current with { MixBlend = (BlendMode)value! }))));
         var effect = NodePatch.CreateEffect(node);
         foreach (var parameter in EffectParameters.For(effect))
         {

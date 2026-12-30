@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     private static void SmokeKey(InputElement target, Key key, PhysicalKey physical = PhysicalKey.None, KeyModifiers modifiers = KeyModifiers.None, bool down = true) =>
         target.RaiseEvent(new KeyEventArgs { RoutedEvent = down ? KeyDownEvent : KeyUpEvent, Key = key, PhysicalKey = physical, KeyModifiers = modifiers });
 
-    private static async Task SmokeCapture(Window window, string path)
+    private static async Task SmokeCapture(Visual window, string path)
     {
         await Task.Delay(150);
         using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height), new Vector(96, 96));

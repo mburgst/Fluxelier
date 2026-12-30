@@ -1,10 +1,22 @@
 # Effect chains · Fluxelier
 
+## Mix an effect with its input
+
+Expand a card in **Effects**. Under **Mix blend**, choose how the processed picture combines with the picture entering that card. Try **Blur** with **Screen** for a soft glow or **Freeze** with **Difference** to see what moved since the frame was held. A collapsed card shows its active blend beside the effect name.
+
+![The Invert card set to Multiply in the Effects inspector](images/effect-blend.webp)
+
+- **Amount** and the effect parameters control the processing. **Mix** fades from the input at 0% to the chosen blend at 100%. **Normal** gives the processed picture alone at full mix. **Reset** returns the card to Normal and restores its default controls.
+- The 24 color choices apply to one stage. The next stage receives its result. The clip's own blend with lower layers stays independent. The two matte modes operate on lower layers and are available only for compositing. **Hand cutout** supplies a camera image and has an opacity control instead.
+- Patch effect nodes offer the same choice. The set, copies and [presets](PRESET_LIBRARY.md) keep it. A preset with a custom blend requires format 3. Earlier sets and presets use Normal.
+
+The renderer combines straight RGB where both inputs have coverage. It applies the wet alpha to the result before fading between premultiplied images. A key can still remove a pixel completely. If either picture has zero coverage, the stage uses the ordinary wet/dry fade. The blend runs in the final effect pass and adds no render target. Non-Normal modes bypass the fused media shortcut. Temporal effects keep their original history update.
+
 ## Contract
 
 A source first passes through its clip chain and then through the layer chain. It is then mixed into the composition with the layer opacity and the blend mode of the clip. With A/B active, every finished group image receives its own effect chain before the crossfader. Outside layers are added afterwards. The master chain processes the finished composition, followed by master opacity and blackout. [Group effects](SHOW_PLAYBACK.md#editing-group-effects)
 
-Every chain contains at most 16 `EffectDefinition` instances. The regular effects run in list order. Hand cutout processes the camera source before the chains. Every instance has a stable ID, type, Enabled, Amount, Mix and named parameters. Parameters are normalized (0–1), values that are not finite are rejected. A disabled effect or Mix = 0 needs no effect pass. An entire chain can be disabled as well.
+Every chain contains at most 16 `EffectDefinition` instances. The regular effects run in list order. Hand cutout processes the camera source before the chains. Every instance has a stable ID, type, Enabled, Amount, Mix, MixBlend and named parameters. Parameters are normalized (0–1), values that are not finite are rejected. A disabled effect or Mix = 0 needs no effect pass. An entire chain can be disabled as well.
 
 Clip, layer and group chains belong to their respective stable ID. Clip changes do not affect any layer/master chain. Editing an inactive clip does not start it. Changes to active chains take effect live. Copying duplicates parameters and order with new IDs. Removing a clip, layer or effect instance removes orphaned MIDI mappings.
 

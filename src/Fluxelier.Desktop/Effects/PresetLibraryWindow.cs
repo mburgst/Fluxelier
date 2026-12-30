@@ -183,6 +183,7 @@ internal sealed class PresetLibraryWindow : Window
             foreach(var (stage,index) in p.Preset.Effects.Select((s,i) => (s,i)))
             {
                 var info=$"{(stage.Enabled ? "On" : "Bypassed")} · amount {stage.Amount:P0} · wet {stage.Mix:P0}";
+                if (stage.MixBlend != BlendMode.Normal) info += " · " + BlendCatalog.Get(stage.MixBlend).Name;
                 var name=$"{index+1:00}  {EffectCatalog.Get(stage.Kind).Name}";
                 var row=Ui.Card(Ui.Columns("*,Auto",Ui.Text(name,13,bold:true),Ui.Text(info,12,StudioColors.Muted)),8);
                 row.MinHeight=44;

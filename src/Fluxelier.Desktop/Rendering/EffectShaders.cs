@@ -211,7 +211,7 @@ internal static class EffectShaders
     private static string ParameterUniforms(EffectKind kind) =>
         string.Join("\n", EffectParameters.For(kind).Select(parameter => "uniform float " + parameter.UniformName + ";"));
 
-    public static string Fragment(bool es, EffectKind kind, bool sourceDetail = false) => ShaderLibrary.Header(es) + ParameterUniforms(kind) + "\n" + """
+    public static string Fragment(bool es, EffectKind kind, bool sourceDetail = false) => ShaderLibrary.Header(es) + BlendShaders.EffectMix + ParameterUniforms(kind) + "\n" + """
         in vec2 vUv;
         out vec4 outputColor;
         uniform sampler2D uTexture;
@@ -257,7 +257,7 @@ internal static class EffectShaders
             vec3 rgb = straight(original);
             float a = original.a;
         """ + "\n" + Body(kind) + "\n" + """
-            outputColor = mix(original, result, uMix);
+            outputColor = fluxMix(original, result, uMix);
         }
         """;
 

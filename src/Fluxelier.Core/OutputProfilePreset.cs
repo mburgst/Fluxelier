@@ -8,8 +8,8 @@ namespace Fluxelier.Core;
 public sealed class OutputProfilePreset
 {
     public const string Extension = ".output.json";
-    public const int MaximumBytes = 128 * 1024;
-    private const string SizeError = "Output preset exceeds 128 KiB.";
+    public const int MaximumBytes = 512 * 1024;
+    private const string SizeError = "Output preset exceeds 512 KiB.";
     private const string Format = "Fluxelier.OutputProfile";
     private const int Version = 1;
     private static readonly JsonSerializerOptions Options = new()

@@ -1,5 +1,15 @@
 # Test status of December 30, 2026
 
+## Effect blends, group routing and dense meshes
+
+Schema 51 follows [4067cd3 on Windows](https://github.com/mburgst/Fluxelier/actions/runs/52735799392) with 1,280 .NET tests and 4,351 GPU/UI checks on the previous schema. See the [Windows workflow](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml) for results by commit.
+
+- Core tests cover all six chain locations, patch compilation, preset versions, schema migration, session and package round trips, lock and Undo. Geometry checks include the 4 MiB limit with 64 dense meshes.
+- **effect-blends** compares rendered colors for the 24 choices, semi-transparent input, a soft and a hard key, bypass, Bloom, Freeze, master and blackout. It also checks the selector and Undo.
+- **layer-groups** checks a mixed route, keyboard access and the resulting A/B picture. **curved-mapping** checks point navigation, reset, Apply, mesh reuse and pixels on a 24 × 24 grid. **profile-presets** checks the draft workflow.
+
+The GPU fixtures use generated content. Physical projector alignment and sustained performance at a venue need separate testing.
+
 ## Slice inputs, output presets and transitions
 
 Schema 50 follows the [schema 49 run](https://github.com/mburgst/Fluxelier/actions/runs/52574578847). See the [Windows workflow](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml) for the full results by commit.

@@ -14,12 +14,18 @@ public static class ProjectStorage
         IgnoreReadOnlyProperties = true
     };
 
+    private static readonly JsonSerializerOptions Compact = new(Options) { WriteIndented = false };
+
     // Call on the control owner before handing work to a background operation.
     public static MixerProject CreateSnapshot(MixerProject project) => Deserialize(Serialize(project));
 
     public static byte[] Serialize(MixerProject project)
     {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(project, Options);
+        // Indentation alone can exhaust the set budget with 64 dense meshes.
+        var dense = project.Outputs is { Profiles.IsDefaultOrEmpty: false } outputs &&
+            outputs.Profiles.Any(p => p is { Slices.IsDefaultOrEmpty: false } &&
+                p.Slices.Any(s => s?.Mesh is { Columns: > 9 } or { Rows: > 9 }));
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(project, dense ? Compact : Options);
         if (bytes.Length > MaximumBytes) throw new InvalidDataException("Project exceeds 4 MB.");
         return bytes;
     }
@@ -38,12 +44,11 @@ public static class ProjectStorage
         var snapshot = CreateSnapshot(project);
         ClearVolatilePlayback(snapshot);
         RewritePaths(snapshot, p => Path.GetRelativePath(Path.GetDirectoryName(full)!, Path.GetFullPath(p)));
-        var json = JsonSerializer.Serialize(snapshot, Options);
-        if (System.Text.Encoding.UTF8.GetByteCount(json) > 4 * 1024 * 1024) throw new InvalidDataException("Project exceeds 4 MB.");
+        var json = Serialize(snapshot);
         var temporary = full + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            await File.WriteAllTextAsync(temporary, json);
+            await File.WriteAllBytesAsync(temporary, json);
             File.Move(temporary, full, overwrite: true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
@@ -110,7 +115,7 @@ public static class ProjectStorage
             throw new InvalidDataException("Duplicate MIDI input mappings.");
         var clipIds = new HashSet<Guid>();
         var effectIds = new HashSet<Guid>();
-        ValidateEffects(project.MasterEffects, effectIds);
+        ValidateEffects(project.MasterEffects, effectIds, project.Version);
         if (project.Version < 16 && project.Resources?.Any(r => r?.Kind == SourceKind.LiveCapture) == true)
             throw new InvalidDataException("Live video inputs require project schema 16.");
         if (project.Version < 23 && project.Resources?.Any(r => r?.Kind == SourceKind.Spout) == true)
@@ -146,7 +151,7 @@ public static class ProjectStorage
                         project.MidiBindings[i] = binding with { Target = binding.Target with { Action = ControlAction.EffectParameter, EffectId = effect.Id } };
                 layer.EffectAmount = 0;
             }
-            ValidateEffects(layer.Effects, effectIds);
+            ValidateEffects(layer.Effects, effectIds, project.Version);
             if (layer.ActiveSlot is { } slot && (slot < 0 || slot >= layer.Clips.Count || layer.Clips[slot] is null)) layer.ActiveSlot = null;
             foreach (var clip in layer.Clips.OfType<ClipDefinition>())
             {
@@ -211,6 +216,13 @@ public static class ProjectStorage
                     throw new InvalidDataException("Spout inputs require project schema 23.");
                 if (project.Version < 27 && (clip.Kind == SourceKind.Patch || clip.Patch is not null))
                     throw new InvalidDataException("Node patches require project schema 27.");
+                if (project.Version < 51 && clip.Patch is { Nodes.IsDefaultOrEmpty: false } patch &&
+                    patch.Nodes.Any(n => n?.Effect is { MixBlend: not BlendMode.Normal }))
+                    clip.Patch = patch with
+                    {
+                        Nodes = [.. patch.Nodes.Select(n => n?.Effect is { } stage
+                            ? n with { Effect = stage with { MixBlend = BlendMode.Normal } } : n!)]
+                    };
                 if (project.Version < 7) clip.Blend = layer.Blend;
                 if (!Enum.IsDefined(clip.Blend)) throw new InvalidDataException("Unsupported clip blend mode.");
                 if (project.Version < 8) clip.Playback = new();
@@ -225,7 +237,7 @@ public static class ProjectStorage
                 if (!ResourceCatalog.ValidSource(clip.Kind, clip.Source) || clip.Id == Guid.Empty || !clipIds.Add(clip.Id))
                     throw new InvalidDataException("Invalid or duplicate clip.");
                 clip.PadColor = Math.Clamp(clip.PadColor, 0, 127);
-                ValidateEffects(clip.Effects, effectIds);
+                ValidateEffects(clip.Effects, effectIds, project.Version);
                 if (clip.Automation is { } automation && !automation.ValidFor(clip)) throw new InvalidDataException("Invalid clip keyframe tracks.");
             }
             layer.Blend = BlendMode.Normal;
@@ -247,15 +259,15 @@ public static class ProjectStorage
                 group.Effects = [];
                 group.EffectsEnabled = true;
             }
-            ValidateEffects(group.Effects, effectIds);
+            ValidateEffects(group.Effects, effectIds, project.Version);
         }
         if (project.Version < 24)
         {
             project.Show.A = project.Show.A with { Effects = [], EffectsEnabled = true };
             project.Show.B = project.Show.B with { Effects = [], EffectsEnabled = true };
         }
-        ValidateEffects(project.Show.A.Effects, effectIds);
-        ValidateEffects(project.Show.B.Effects, effectIds);
+        ValidateEffects(project.Show.A.Effects, effectIds, project.Version);
+        ValidateEffects(project.Show.B.Effects, effectIds, project.Version);
         if(project.Version<11)project.Performance=new();
         if (project.Version < 25 && project.Performance is { } performance) performance.LookMorphPair = null;
         PerformanceTargets.Validate(project);
@@ -382,12 +394,13 @@ public static class ProjectStorage
         }
     }
 
-    private static void ValidateEffects(List<EffectDefinition>? chain, HashSet<Guid> ids)
+    private static void ValidateEffects(List<EffectDefinition>? chain, HashSet<Guid> ids, int version)
     {
         if (chain is null || chain.Count > EffectCatalog.MaxPerChain) throw new InvalidDataException($"Expected at most {EffectCatalog.MaxPerChain} effects per chain.");
         foreach (var effect in chain)
         {
             if (effect is null || !Enum.IsDefined(effect.Kind) || effect.Id == Guid.Empty || !ids.Add(effect.Id)) throw new InvalidDataException("Invalid or duplicate effect.");
+            if (version < 51) effect.MixBlend = BlendMode.Normal;
             effect.Amount = Normalize(effect.Amount); effect.Mix = Normalize(effect.Mix);
             EffectParameters.Validate(effect);
         }

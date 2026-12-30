@@ -56,6 +56,19 @@ public sealed partial class MixerSurface
         public (uint Vao, uint Buffer) MeshBuffer { get; set; }
     }
     private MappedSlice[] _mappedSlices = [];
+    internal int MeshBuildCount { get; private set; }
+
+    private float[]? PrepareMesh(OutputSlice slice, OutputHomography map)
+    {
+        if (slice.Mesh is null) return null;
+        // A geometry change in one slice leaves the other vertex arrays intact.
+        // Screen matching, input, crop and rotation are shader state only.
+        foreach (var old in _mappedSlices)
+            if (old.Slice.Id == slice.Id && ReferenceEquals(old.Slice.Mesh, slice.Mesh) &&
+                old.Slice.Destination == slice.Destination) return old.Mesh;
+        MeshBuildCount++;
+        return slice.Mesh.Triangulate(map);
+    }
     private static readonly OutputSlice FullCanvas = new();
     private static readonly OutputCalibration NeutralCalibration=new();
     private OutputCalibration _calibration = NeutralCalibration;
@@ -81,8 +94,7 @@ public sealed partial class MixerSurface
         _calibration = _outputProfile?.Calibration ?? NeutralCalibration;
         _hasColorCorrection = _calibration.Red != 1 || _calibration.Green != 1 || _calibration.Blue != 1 || _calibration.Gamma != 1;
         _hasSoftEdges = _calibration.Left > 0 || _calibration.Right > 0 || _calibration.Top > 0 || _calibration.Bottom > 0;
-        ReleaseMeshes();
-        _mappedSlices = !_outputConfig.Enabled || _missingOutput ? [] :
+        MappedSlice[] nextSlices = !_outputConfig.Enabled || _missingOutput ? [] :
             (_outputProfile?.Slices ?? [FullCanvas]).Where(slice => slice.Enabled).Select(slice =>
             {
                 if (!OutputHomography.TryCreate(slice.Destination, out var map)) throw new InvalidOperationException("Invalid output warp.");
@@ -93,8 +105,22 @@ public sealed partial class MixerSurface
                 var mask = slice.Mask?.Vertices.SelectMany(point => new[] { (float)point.X, (float)point.Y }).ToArray() ?? [];
                 // A bent slice can leave its corners, so it draws without a scissor.
                 return new MappedSlice(slice, map, OutputFraming.SampleScale(_outputConfig, _outputProfile, slice),
-                    slice.Mesh is null ? bounds : FullCanvas.Source, mask, slice.Mesh?.Triangulate(map));
+                    slice.Mesh is null ? bounds : FullCanvas.Source, mask, PrepareMesh(slice, map));
             }).ToArray();
+        // Transfer GL ownership only after all new geometry has been prepared.
+        foreach (var next in nextSlices)
+        {
+            if (next.Mesh is null) continue;
+            foreach (var old in _mappedSlices)
+            {
+                if (!ReferenceEquals(next.Mesh, old.Mesh)) continue;
+                next.MeshBuffer = old.MeshBuffer;
+                old.MeshBuffer = default;
+                break;
+            }
+        }
+        ReleaseMeshes();
+        _mappedSlices = nextSlices;
         PlanSlicePasses();
         _canPresentUnwarped = !_hasColorCorrection && !_hasSoftEdges && _mappedSlices is [var only] &&
             only.Slice.Source == FullCanvas.Source && only.Slice.Destination == FullCanvas.Destination &&

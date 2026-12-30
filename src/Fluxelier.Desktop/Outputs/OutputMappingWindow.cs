@@ -37,7 +37,8 @@ internal sealed partial class OutputMappingWindow : Window
     private readonly CheckBox _sliceEnabled=new() { Content="Slice visible",IsChecked=true,MinHeight=40 },_flipX=new() { Content="Flip X",MinHeight=40 },_flipY=new() { Content="Flip Y",MinHeight=40 };
     private readonly ComboBox _turns=new() { ItemsSource=new[] { "0°","90°","180°","270°" },SelectedIndex=0,MinHeight=40 };
     // Two rows bend the upper and the lower edge of a pillar. More points follow domes and irregular shapes.
-    private static readonly (int Columns, int Rows)[] CurveSizes = [(3, 2), (2, 3), (3, 3), (5, 2), (2, 5), (5, 3), (5, 5), (9, 9)];
+    private static readonly (int Columns, int Rows)[] CurveSizes = [(3, 2), (2, 3), (3, 3), (5, 2), (2, 5), (5, 3), (5, 5), (9, 9),
+        (13, 5), (5, 13), (13, 13), (17, 9), (9, 17), (17, 17), (24, 12), (12, 24), (24, 24)];
     internal ComboBox Curve { get; } = new() { MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch };
     internal CheckBox CurveSmooth { get; } = new() { Content = "Smooth", MinHeight = 40 };
     internal CheckBox ShowOnOutputs { get; } = new() { Content = "Show draft on outputs", MinHeight = 40 };
@@ -115,12 +116,10 @@ internal sealed partial class OutputMappingWindow : Window
         };
         Ui.Place(right,new Border { Background=Ui.Brush(StudioColors.Recessed),Child=preview,CornerRadius=new CornerRadius(8) },0);
         AutomationProperties.SetName(_previewPattern, "Editor preview pattern");
-        const string warpTip = "Drag corners and curve points, or use the arrow keys.";
-        var previewTip = Ui.Help(warpTip);
-        ToolTip.SetTip(previewTip, "Click a dashed slice to select it. Arrows move the selected point one output pixel, Shift moves it ten.");
+        ToolTip.SetTip(PointHint, "Click a dashed slice to select it. Ctrl + arrows select a point, Ctrl + Home selects the center. Arrows move one output pixel, Shift moves ten. Backspace resets one curve point.");
         ToolTip.SetTip(LargePreview, "Hides the settings below");
         ToolTip.SetTip(ShowOnOutputs, "Open outputs follow every change at once, so you can align a projector by eye. The set changes only with Apply outputs.");
-        Ui.Place(right,Ui.Columns("*,Auto,Auto,Auto",previewTip,ShowOnOutputs,LargePreview,_previewPattern),0,1);
+        Ui.Place(right,Ui.Columns("*,Auto,Auto,Auto",PointHint,ShowOnOutputs,LargePreview,_previewPattern),0,1);
         _copyGroup = Button("Use group layers", CopyGroupLayers);
         Tabs.ItemsSource = new[]
         {
@@ -134,7 +133,7 @@ internal sealed partial class OutputMappingWindow : Window
         {
             _polygon.IsVisible = Tabs.SelectedIndex == 4;
             Warp.IsVisible = !_polygon.IsVisible;
-            previewTip.Text = _polygon.IsVisible ? "Click to place vertices. Drag a vertex to adjust its position." : warpTip;
+            UpdatePointHint();
         };
         Ui.Place(right,Tabs,0,2); Ui.Place(body,right,1); Ui.Place(root,body,0,1);
         ApplyButton=Button("Apply outputs",Apply,"primary");
@@ -261,7 +260,7 @@ internal sealed partial class OutputMappingWindow : Window
         }
         var curve = Ui.Columns("*,Auto", Field("Curve · points across × down", Curve, "Curve points"), CurveSmooth);
         CurveSmooth.VerticalAlignment = VerticalAlignment.Bottom;
-        var form = Ui.Stack(BuildSliceInputRow(), source, framing, curve, corners,
+        var form = Ui.Stack(BuildSliceInputRow(), source, framing, curve, BuildPointTools(), corners,
             Ui.Help("Later slices cover earlier ones. Keep all four corners inside the output and the shape convex."));
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         Ui.Place(layout, selector, 0);
@@ -379,6 +378,7 @@ internal sealed partial class OutputMappingWindow : Window
         Warp.SliceId = _sliceId;
         Warp.Quad=Slice.Destination; Warp.Mesh=Slice.Mesh; Warp.Aspect=Profile.Width/(double)Profile.Height; Warp.InvalidateVisual();
         Warp.Step = new(1d / Profile.Width, 1d / Profile.Height);
+        UpdatePointHint();
         _polygon.Quad = Warp.Quad; _polygon.Aspect = Warp.Aspect; _polygon.InvalidateVisual();
         UpdateOutputs();
     }
@@ -402,17 +402,20 @@ internal sealed partial class OutputMappingWindow : Window
     private void ChangeCurve()
     {
         if (_loading || Curve.SelectedItem is not string text) return;
+        Warp.Deselect();
         if (Curve.SelectedIndex == 0) SetMesh(null);
         else
         {
             var size = text.Split(" × ").Select(int.Parse).ToArray();
-            SetMesh((Slice.Mesh ?? OutputMesh.Flat(size[0], size[1])).Resample(size[0], size[1]));
+            SetMesh(Slice.Mesh?.Resample(size[0], size[1]) ?? OutputMesh.Flat(size[0], size[1]));
         }
         CurveSmooth.IsEnabled = Slice.Mesh is not null;
+        if (!CurveSmooth.IsEnabled) CurveSmooth.IsChecked = true;
     }
 
     private void SetMesh(OutputMesh? mesh)
     {
+        if (ReferenceEquals(Slice.Mesh, mesh)) return;
         var profile = Profile;
         var next = profile with { Slices = profile.Slices.SetItem(profile.Slices.IndexOf(Slice), Slice with { Mesh = mesh }) };
         Draft = Draft with { Profiles = Draft.Profiles.SetItem(Draft.Profiles.IndexOf(profile), next) };

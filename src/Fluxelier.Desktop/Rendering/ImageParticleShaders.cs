@@ -109,7 +109,7 @@ internal static class ImageParticleShaders
         }
         """;
 
-    public static string Composite(bool es) => ShaderLibrary.Header(es) + """
+    public static string Composite(bool es) => ShaderLibrary.Header(es) + BlendShaders.EffectMix + """
         in vec2 vUv;
         out vec4 outputColor;
         uniform sampler2D uTexture;
@@ -119,7 +119,7 @@ internal static class ImageParticleShaders
         void main() {
             vec4 source = texture(uTexture, vUv);
             vec4 dots = texture(uFiltered, vUv);
-            outputColor = mix(source, dots, uMix * smoothstep(0.0, .64, uAmount));
+            outputColor = fluxMix(source, dots, uMix * smoothstep(0.0, .64, uAmount));
         }
         """;
 }

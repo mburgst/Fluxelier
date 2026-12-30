@@ -252,6 +252,8 @@ public static class EffectParameters
     }
     public static void Validate(EffectDefinition effect)
     {
+        if (!BlendCatalog.ValidEffectMode(effect.Kind, effect.MixBlend))
+            throw new InvalidDataException("Invalid wet/dry blend mode for this effect.");
         if (effect.ImageMask is not null && !SupportsImageMask(effect.Kind))
             throw new InvalidDataException("This effect cannot store mask coverage.");
         if (effect.CustomPalette is not null && effect.Kind != EffectKind.RetroPalette)

@@ -146,7 +146,7 @@ public sealed class OutputProfilePresetTests : IDisposable
     {
         var profile = new OutputProfile
         {
-            Slices = [.. Enumerable.Range(0, 8).Select(i => new OutputSlice { Name = $"Surface {i}", Mesh = OutputMesh.Flat(9, 9) })]
+            Slices = [.. Enumerable.Range(0, 8).Select(i => new OutputSlice { Name = $"Surface {i}", Mesh = OutputMesh.Flat(24, 24) })]
         };
         var preset = OutputProfilePreset.Capture(profile, "First");
         await preset.SaveAsync(PresetPath);
@@ -161,6 +161,6 @@ public sealed class OutputProfilePresetTests : IDisposable
         Assert.Equal("Second", (await OutputProfilePreset.LoadAsync(PresetPath)).Name);
         await File.WriteAllBytesAsync(PresetPath, new byte[OutputProfilePreset.MaximumBytes + 1]);
         var error = await Assert.ThrowsAsync<InvalidDataException>(() => OutputProfilePreset.LoadAsync(PresetPath));
-        Assert.Contains("128 KiB", error.Message);
+        Assert.Contains("512 KiB", error.Message);
     }
 }

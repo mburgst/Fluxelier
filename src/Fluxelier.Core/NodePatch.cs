@@ -86,7 +86,7 @@ public sealed record NodePatch(ImmutableArray<PatchNode> Nodes, int Shortcut = 0
         var stage = node.Effect!;
         return new()
         {
-            Id = node.Id, Kind = stage.Kind, Amount = stage.Amount, Mix = stage.Mix, Enabled = stage.Enabled,
+            Id = node.Id, Kind = stage.Kind, Amount = stage.Amount, Mix = stage.Mix, MixBlend = stage.MixBlend, Enabled = stage.Enabled,
             Parameters = stage.Parameters, CustomPalette = stage.CustomPalette
         };
     }

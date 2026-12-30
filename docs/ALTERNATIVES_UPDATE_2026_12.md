@@ -1,8 +1,8 @@
-# Comparison update · December 29, 2026
+# Comparison update · December 30, 2026
 
 **Ultimate VJ is a close match for a Windows operator who wants a free clip mixer. Phosphor VJ is an equally relevant comparison for venues.** It now offers a Windows preview, and its documentation covers multi-computer playback, show transfer and scheduled cues. Resolume remains a paid reference for how operators prepare and repair a show.
 
-This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree (schema 50). See [validation](VALIDATION.md) for what has actually been exercised.
+This updates the [short comparison](ALTERNATIVES_REVIEW.md), the [individual analyses](ALTERNATIVES_DEEP_DIVE.md) and the [November review](ALTERNATIVES_UPDATE_2026_11.md). The Fluxelier column describes the development tree (schema 51). See [validation](VALIDATION.md) for what has actually been exercised.
 
 ## What makes Fluxelier different
 
@@ -27,12 +27,19 @@ This review used public product descriptions and manuals. No competing applicati
 | Workflow | Ultimate VJ for Windows 0.1.6 | Fluxelier development build |
 | --- | --- | --- |
 | [Arrange and launch clips](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Multi-selection within a row, column launch, six timing choices, held and toggle triggers, sequencing by time, beats or loop count | [Selection and rightward insertion](CLIP_MATRIX.md), column launch, held and toggle starts. Autopilot by time, beats or clip end, including whole columns. |
-| [Mix layers](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Nested groups, 52 clip transitions, four A/B curves, 24 layer blend modes | Nested [group effects](LAYER_GROUPS.md), A/B and Outside routing, 55 searchable choices (53 transitions plus Cut and Random), four A/B curves, timed fades in beats and 26 blend modes including alpha and luma mattes. |
+| [Mix layers](https://ultimatevj.com/docs/windows/mixing-and-effects/) | Nested groups, 52 clip transitions, four A/B curves, 24 layer blend modes | Nested [group effects](LAYER_GROUPS.md), one-step A/B and Outside routing for whole groups, 55 searchable choices (53 transitions plus Cut and Random), four A/B curves, timed fades in beats and 26 blend modes including alpha and luma mattes. |
+| [Blend an effect with its input](https://ultimatevj.com/docs/windows/mixing-and-effects/) | 14 effect blend modes and up to 64 effects per stack | [24 color modes](EFFECTS.md#mix-an-effect-with-its-input) per effect, including patch nodes. Up to 16 effects per chain. |
 | [Build sources](https://ultimatevj.com/docs/windows/media-and-shaders/) | Text animation, color, adjustment clips, generated visuals, custom ISF, GLSL and HLSL | [Media](MEDIA_LIBRARY.md) brings folders, generators and set sources beside the matrix. Editable titles, lower thirds, countdowns, color gradients, adjustment clips and [node patches](NODE_PATCHES.md). |
 | [Play video](https://ultimatevj.com/docs/windows/media-and-shaders/) | GPU paths for DXV3, several Hap variants and ProRes. Hardware decode for H.264, HEVC and AV1 with fallbacks. | Compatible Hap, Hap Alpha and Hap Q movies can use packed textures on supported hardware. CPU unpacking is available. Unsupported movie layouts use FFmpeg. |
 | [Perform and control](https://ultimatevj.com/features/) | Keyboard and MIDI learning, 18 recognized controllers, OSC, local REST, WebSocket and MCP. Audio playback and analysis. | Direct key and MIDI assignment with **Ctrl+M**, six controller profiles, [phone control](REMOTE_CONTROL.md), OSC, MIDI clock and [sound analysis](AUDIO.md). File audio playback is outside the product scope. |
-| [Map and share video](https://ultimatevj.com/features/) | Independent outputs, warp up to 24 × 24, edge blending, Spout2, NDI and Art-Net | [Mapping](OUTPUT_MAPPING.md) with up to 9 × 9 points, polygon masks, per-slice routing, reusable profile presets, color correction and soft edges. Spout, virtual camera, Art-Net and DDP for [LEDs](LED_LAMPS.md). |
+| [Map and share video](https://ultimatevj.com/docs/windows/outputs-spout-ndi-recording/) | Independent outputs, warp up to 24 × 24, edge blending, Spout2, NDI and Art-Net | [Mapping](OUTPUT_MAPPING.md) with up to 24 × 24 points, polygon masks, per-slice routing, reusable profile presets, color correction and soft edges. Spout, virtual camera, Art-Net and DDP for [LEDs](LED_LAMPS.md). |
 | [Move a show](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) | Folder search, relinking, portable collection and autosave | Review relinking suggestions, create a [portable package](SESSION_PACKAGES.md) and [deploy to a node](NODE_DEPLOYMENT.md). |
+
+### Changes for the operator
+
+- On a live desk, a nested group can already be split between both sides of the crossfader. [Route all layers](LAYER_GROUPS.md#route-a-whole-group) shows the counts before applying one change. Undo restores the previous split.
+- A [Mix blend](EFFECTS.md#mix-an-effect-with-its-input) choice uses the existing Fluxelier color operations. The card identifies the mode even when folded. Saving a chain keeps the choice for another show.
+- At high mesh density, adjacent handles can be hard to hit. [Choose a row and column](OUTPUT_MAPPING.md#find-and-adjust-a-single-point) and use the keyboard to correct or reset one point without moving a neighbor.
 
 ### What Fluxelier has and its pages do not mention
 

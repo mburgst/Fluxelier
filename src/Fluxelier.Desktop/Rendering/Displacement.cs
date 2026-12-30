@@ -55,7 +55,7 @@ public sealed partial class MixerSurface
         finally { gl.ActiveTexture(TextureUnit.Texture0); }
     }
 
-    private static string DisplacementFragment(bool es, string? generator) => ShaderLibrary.Header(es) + """
+    private static string DisplacementFragment(bool es, string? generator) => ShaderLibrary.Header(es) + BlendShaders.EffectMix + """
         in vec2 vUv;
         out vec4 outputColor;
         uniform sampler2D uTexture;
@@ -80,7 +80,7 @@ public sealed partial class MixerSurface
             vec2 offset = displacementAt(vUv) * radius / iResolution.xy;
             vec4 original = texture(uTexture, vUv);
             vec4 warped = texture(uTexture, clamp(vUv + offset, 0.0, 1.0));
-            outputColor = mix(original, warped, uMix);
+            outputColor = fluxMix(original, warped, uMix);
         }
         """;
 }

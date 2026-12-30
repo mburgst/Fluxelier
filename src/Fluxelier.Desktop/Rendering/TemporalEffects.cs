@@ -214,7 +214,8 @@ public sealed partial class MixerSurface
         if (backgroundCutout)
             return ApplyBackgroundCutout(source, effect, seconds, input, history, newSourceFrame, filePlate);
 
-        var program = CachedProgram("effect:temporal", static es => ShaderLibrary.Header(es) + TemporalFragment);
+        var program = CachedProgram("effect:temporal",
+            static es => ShaderLibrary.Header(es) + BlendShaders.EffectMix + "\n" + TemporalFragment);
 
         var echo = effect.Kind == EffectKind.Echo;
         var interval = echo
@@ -272,6 +273,7 @@ public sealed partial class MixerSurface
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);
         gl.Uniform1(program.Uniform("uMix"), (float)(effect.Mix * effect.Amount));
+        gl.Uniform1(program.Uniform("uEffectBlend"), (int)effect.MixBlend);
         Draw();
         LastEffectPasses++;
 
@@ -281,6 +283,8 @@ public sealed partial class MixerSurface
             gl.BindFramebuffer(FramebufferTarget.Framebuffer, history.Targets[history.Write].Fbo);
             gl.Viewport(0, 0, width, height);
             gl.Uniform1(program.Uniform("uMix"), 1f);
+            // Store the recurrence before display blending so changing modes never colors the history.
+            gl.Uniform1(program.Uniform("uEffectBlend"), 0);
             if (echo || difference) gl.Uniform1(program.Uniform("uMode"), 0);
             Draw();
             LastEffectPasses++;
@@ -310,7 +314,8 @@ public sealed partial class MixerSurface
         }
 
         if (stutter && position - bucket >= effect.Parameter("hold")) return source;
-        var program = CachedProgram("effect:temporal", static es => ShaderLibrary.Header(es) + TemporalFragment);
+        var program = CachedProgram("effect:temporal",
+            static es => ShaderLibrary.Header(es) + BlendShaders.EffectMix + "\n" + TemporalFragment);
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);
         Use(program, 0);
@@ -320,6 +325,7 @@ public sealed partial class MixerSurface
         gl.Uniform1(program.Uniform("uPrevious"), 1);
         gl.Uniform1(program.Uniform("uMode"), 2);
         gl.Uniform1(program.Uniform("uMix"), (float)(effect.Mix * effect.Amount));
+        gl.Uniform1(program.Uniform("uEffectBlend"), (int)effect.MixBlend);
         Draw();
         LastEffectPasses++;
         return destination;
@@ -436,7 +442,7 @@ public sealed partial class MixerSurface
                 float mask = smoothstep(uDifference.x, uDifference.x + uDifference.y,
                     max(0.0, change - 1.0 / 255.0));
                 vec4 wet = uMode == 5 ? current * mask : vec4(vec3(mask * current.a), current.a);
-                outputColor = mix(current, wet, uMix);
+                outputColor = fluxMix(current, wet, uMix);
                 return;
             }
             vec2 uv = vUv;
@@ -456,7 +462,7 @@ public sealed partial class MixerSurface
                 old *= uKeep;
                 wet = uMode == 1 ? max(current, old) : old + current * (1.0 - old.a);
             }
-            outputColor = mix(current, wet, uMix);
+            outputColor = fluxMix(current, wet, uMix);
         }
         """;
 }

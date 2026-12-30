@@ -101,7 +101,7 @@ internal static class BloomShaders
             _ => "vec4 glow = filtered*uAmount;"
         };
         var mix = kind == EffectKind.AnamorphicStreaks ? "uAmount * uMix" : "uMix";
-        return ShaderLibrary.Header(es)+Inputs+"\n"+(localHighlights ? HighlightSelection+"\n" : "")+$$"""
+        return ShaderLibrary.Header(es)+BlendShaders.EffectMix+Inputs+"\n"+(localHighlights ? HighlightSelection+"\n" : "")+$$"""
         uniform sampler2D uFiltered;
         uniform float uAmount;
         uniform float uMix;
@@ -112,7 +112,7 @@ internal static class BloomShaders
             float alpha = original.a+glow.a*(1.0-original.a);
             // Extend coverage into transparent surroundings without producing invalid premultiplied RGB.
             vec4 result = vec4(min(original.rgb+glow.rgb,vec3(alpha)),alpha);
-            outputColor = mix(original,result,{{mix}});
+            outputColor = fluxMix(original,result,{{mix}});
         }
         """;
     }

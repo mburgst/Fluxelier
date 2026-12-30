@@ -49,6 +49,7 @@ internal sealed class LayerGroupsWindow : Window
     private readonly HashSet<Guid> _collapsed = [];
     private readonly List<Action> _refresh = [];
     private Guid? _editing;
+    private long _layoutRevision;
     private bool _sync;
 
     internal LayerGroupsWindow(MixerEngine engine, Func<Guid> selectedLayer, Action<Guid> openEffects)
@@ -114,13 +115,15 @@ internal sealed class LayerGroupsWindow : Window
 
     private void Rebuild()
     {
+        _layoutRevision++;
         var edit = !_engine.PerformanceLocked;
         if (!edit) _editing = null;
         _name.IsEnabled = _create.IsEnabled = _wrap.IsEnabled = edit && _project.LayerGroups.Count < LayerGroup.Limit;
-        _count.Text = $"{_project.LayerGroups.Count} / {LayerGroup.Limit} groups   ·   {_project.Layers.Count} layers";
+        var mix = _project.Show.CrossfadeEnabled ? "A/B on" : "A/B off";
+        _count.Text = $"{mix}   ·   {_project.LayerGroups.Count} / {LayerGroup.Limit} groups   ·   {_project.Layers.Count} layers";
         _hint.Text = !edit ? "Edits locked. Group opacity, mute and solo remain live."
             : _project.LayerGroups.Count == 0 ? "Create a group, then choose it beside each layer. Group selected layer includes the current matrix row."
-            : "Edit a group to nest it or change its blend. Groups mix at their first layer within each A/B route.";
+            : "Edit a group to route its layers to A, B or Outside, change the blend or nest it in another group.";
         _rows.Children.Clear();
         _refresh.Clear();
         AddBranch(null, 0);
@@ -166,7 +169,7 @@ internal sealed class LayerGroupsWindow : Window
         var route = layer.GroupId == _project.Show.A.Id ? "A" : layer.GroupId == _project.Show.B.Id ? "B" : "Outside";
         var membership = Membership($"Group for {layer.Name}", layer.LayerGroupId, null, target => _engine.AssignLayerGroup(layer.Id, target));
         var row = Ui.Columns("30,*,80,210", Ui.Text($"{number:00}", 12, StudioColors.Muted), Ui.Text(layer.Name, 14),
-            Ui.Text(_project.Show.CrossfadeEnabled ? route : "", 12, StudioColors.Muted), membership);
+            Ui.Text(route, 12, _project.Show.CrossfadeEnabled ? StudioColors.Text : StudioColors.Muted), membership);
         row.Margin = new Thickness(14 + depth * 20, 1, 10, 1);
         _rows.Children.Add(row);
     }
@@ -181,15 +184,25 @@ internal sealed class LayerGroupsWindow : Window
             Rebuild();
         }, "quiet");
         AutomationProperties.SetName(expand, (collapsed ? "Expand " : "Collapse ") + group.Name);
-        var members = _project.Layers.Count(layer => _project.BranchOf(layer, group.ParentId) == group);
+        var routes = _project.Layers.Where(layer => _project.BranchOf(layer, group.ParentId) == group)
+            .Select(layer => layer.GroupId).ToArray();
+        var members = routes.Length;
+        var route = members == 0 ? "Empty" : routes.Any(bus => bus != routes[0]) ? "Mixed" :
+            routes[0] == _project.Show.A.Id ? "A" : routes[0] == _project.Show.B.Id ? "B" : "Outside";
         var title = Ui.Text(group.Name, 15, StudioColors.Accent, true);
         ToolTip.SetTip(title, group.Name);
-        var caption = Ui.Stack(title, Ui.Text($"{members} {(members == 1 ? "layer" : "layers")} · {BlendCatalog.Get(group.Blend).Name}", 11, StudioColors.Muted));
+        var detail = Ui.Text($"{route} · {members} {(members == 1 ? "layer" : "layers")} · {BlendCatalog.Get(group.Blend).Name}", 11,
+            route == "Mixed" ? StudioColors.Accent : StudioColors.Muted);
+        AutomationProperties.SetName(detail, "Routing for " + group.Name);
+        ToolTip.SetTip(detail, detail.Text);
+        var caption = Ui.Stack(title, detail);
         caption.Spacing = 1;
         var mute = Ui.Button("M", () => _engine.MixLayerGroup(id, muted: !group.Muted), "strip");
         var solo = Ui.Button("S", () => _engine.MixLayerGroup(id, solo: !group.Solo), "strip");
         var edit = Ui.Button(_editing == id ? "Done" : "Edit", () => { _editing = _editing == id ? null : id; Rebuild(); }, "small");
         edit.IsEnabled = !_engine.PerformanceLocked;
+        AutomationProperties.SetName(edit, (_editing == id ? "Done editing " : "Edit ") + group.Name);
+        ToolTip.SetTip(edit, $"Route layers, rename, nest or change the blend of {group.Name}");
         var fx = Ui.Button("FX", () =>
         {
             if (_project.LayerGroupFor(id) != group) return;
@@ -231,11 +244,45 @@ internal sealed class LayerGroupsWindow : Window
         });
         var header = Ui.Columns("40,*,150,42,42,64,62", expand, caption, bar, mute, solo, fx, edit);
         var body = Ui.Stack(header);
-        if (_editing == id) body.Children.Add(EditGroup(group));
+        if (_editing == id)
+        {
+            body.Children.Add(RouteControls(group, routes));
+            body.Children.Add(EditGroup(group));
+        }
         var card = Ui.Card(body, 9);
         card.Margin = new Thickness(depth * 20, 0, 0, 0);
         _rows.Children.Add(card);
         if (!collapsed) AddBranch(group.Id, depth + 1);
+    }
+
+    private Control RouteControls(LayerGroup group, Guid?[] routes)
+    {
+        var revision = _layoutRevision;
+        var show = _project.Show;
+        Button Destination(string label, Guid? bus, string name)
+        {
+            var count = routes.Count(route => route == bus);
+            var current = count > 0 && count == routes.Length;
+            var button = Ui.Button($"{label} · {count}", () =>
+            {
+                if (revision != _layoutRevision || !IsVisible || !ReferenceEquals(_project, _engine.Project)) return;
+                if (_engine.RouteLayerGroup(group.Id, bus))
+                    _hint.Text = $"{group.Name} → {label} · Ctrl+Z restores the previous routes.";
+            }, current ? "primary" : null);
+            button.IsEnabled = !current && routes.Length > 0 && !_engine.PerformanceLocked;
+            button.MinHeight = 40;
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            AutomationProperties.SetName(button, $"Route {group.Name} to {label}");
+            ToolTip.SetTip(button, $"{name} · {count} of {routes.Length} layers currently here");
+            return button;
+        }
+
+        var description = routes.Length == 0 ? "Add a layer to this group to assign a route." :
+            show.CrossfadeEnabled ? "Includes nested layers. The live mix changes immediately." :
+            "Includes nested layers. Routing takes effect when you enable A/B in Show.";
+        return Ui.Stack(Ui.Columns("*,74,74,114", Ui.Text("Route all layers", 13, bold: true),
+            Destination("A", show.A.Id, show.A.Name), Destination("B", show.B.Id, show.B.Name),
+            Destination("Outside", null, "After the crossfader")), Ui.Help(description));
     }
 
     private Control EditGroup(LayerGroup group)

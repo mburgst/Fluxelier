@@ -27,31 +27,51 @@ internal static class BlendShaders
         }
         """;
 
-    private static string ColorBlend(BlendMode mode, bool preserveAlpha) => """
-        float dodge(float b, float s) { return b <= 0.0 ? 0.0 : s >= 1.0 ? 1.0 : min(1.0,b/(1.0-s)); }
-        float burn(float b, float s) { return b >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0-min(1.0,(1.0-b)/s); }
-        float hard(float b, float s) { return s <= .5 ? 2.0*b*s : 1.0-2.0*(1.0-b)*(1.0-s); }
-        float soft(float b, float s) {
+    // Mix straight colors, then restore the wet stage's coverage before interpolating.
+    // In particular a mask must still be able to remove the input completely.
+    internal static string EffectMix { get; } = "uniform int uEffectBlend;\n" + Functions + "\n" + """
+        vec3 fluxBlendColors(vec3 b, vec3 s) {
+        """ + "\n" + string.Join("\n", BlendCatalog.EffectModes.Where(d => d.Mode != BlendMode.Normal)
+            .Select(d => $"if (uEffectBlend == {(int)d.Mode}) {{ {Body(d.Mode)} }}")) + "\n" + """
+            return s;
+        }
+        vec4 fluxMix(vec4 dry, vec4 wet, float t) {
+            if (uEffectBlend == 0 || dry.a <= .00001 || wet.a <= .00001) return mix(dry,wet,t);
+            vec3 b = clamp(dry.rgb/dry.a,0.0,1.0);
+            vec3 s = clamp(wet.rgb/wet.a,0.0,1.0);
+            vec3 color = clamp(fluxBlendColors(b,s),0.0,1.0);
+            return mix(dry,vec4(color*wet.a,wet.a),t);
+        }
+        """ + "\n";
+
+    private const string Functions = """
+        float fluxFxDodge(float b, float s) { return b <= 0.0 ? 0.0 : s >= 1.0 ? 1.0 : min(1.0,b/(1.0-s)); }
+        float fluxFxBurn(float b, float s) { return b >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0-min(1.0,(1.0-b)/s); }
+        float fluxFxHard(float b, float s) { return s <= .5 ? 2.0*b*s : 1.0-2.0*(1.0-b)*(1.0-s); }
+        float fluxFxSoft(float b, float s) {
             float d = b <= .25 ? ((16.0*b-12.0)*b+4.0)*b : sqrt(b);
             return s <= .5 ? b-(1.0-2.0*s)*b*(1.0-b) : b+(2.0*s-1.0)*(d-b);
         }
-        float vivid(float b, float s) { return s <= .5 ? burn(b,2.0*s) : dodge(b,2.0*s-1.0); }
-        float pin(float b, float s) { return s <= .5 ? min(b,2.0*s) : max(b,2.0*s-1.0); }
-        float divide(float b, float s) { return s <= 0.0 ? 1.0 : min(1.0,b/s); }
-        float lum(vec3 c) { return dot(c,vec3(.3,.59,.11)); }
-        float low(vec3 c) { return min(c.r,min(c.g,c.b)); }
-        float high(vec3 c) { return max(c.r,max(c.g,c.b)); }
-        vec3 setLum(vec3 c, float l) {
-            c += l-lum(c);
-            float n=low(c), x=high(c);
+        float fluxFxVivid(float b, float s) { return s <= .5 ? fluxFxBurn(b,2.0*s) : fluxFxDodge(b,2.0*s-1.0); }
+        float fluxFxPin(float b, float s) { return s <= .5 ? min(b,2.0*s) : max(b,2.0*s-1.0); }
+        float fluxFxDivide(float b, float s) { return s <= 0.0 ? 1.0 : min(1.0,b/s); }
+        float fluxFxLum(vec3 c) { return dot(c,vec3(.3,.59,.11)); }
+        float fluxFxLow(vec3 c) { return min(c.r,min(c.g,c.b)); }
+        float fluxFxHigh(vec3 c) { return max(c.r,max(c.g,c.b)); }
+        vec3 fluxFxSetLum(vec3 c, float l) {
+            c += l-fluxFxLum(c);
+            float n=fluxFxLow(c), x=fluxFxHigh(c);
             if(n<0.0) c=l+(c-l)*l/max(l-n,.000001);
             if(x>1.0) c=l+(c-l)*(1.0-l)/max(x-l,.000001);
             return c;
         }
-        vec3 setSat(vec3 c, float s) {
-            float n=low(c), range=high(c)-n;
+        vec3 fluxFxSetSat(vec3 c, float s) {
+            float n=fluxFxLow(c), range=fluxFxHigh(c)-n;
             return range>0.0 ? (c-n)*s/range : vec3(0.0);
         }
+        """;
+
+    private static string ColorBlend(BlendMode mode, bool preserveAlpha) => Functions + "\n" + """
         vec3 blend(vec3 b, vec3 s) {
         """ + "\n" + Body(mode) + "\n" + """
         }
@@ -108,24 +128,24 @@ internal static class BlendShaders
         BlendMode.Screen => "return b+s-b*s;",
         BlendMode.Darken => "return min(b,s);",
         BlendMode.Lighten => "return max(b,s);",
-        BlendMode.Overlay => Channels("hard", true),
-        BlendMode.SoftLight => Channels("soft"),
-        BlendMode.HardLight => Channels("hard"),
-        BlendMode.ColorDodge => Channels("dodge"),
-        BlendMode.ColorBurn => Channels("burn"),
+        BlendMode.Overlay => Channels("fluxFxHard", true),
+        BlendMode.SoftLight => Channels("fluxFxSoft"),
+        BlendMode.HardLight => Channels("fluxFxHard"),
+        BlendMode.ColorDodge => Channels("fluxFxDodge"),
+        BlendMode.ColorBurn => Channels("fluxFxBurn"),
         BlendMode.LinearBurn => "return max(vec3(0.0),b+s-1.0);",
         BlendMode.LinearLight => "return clamp(b+2.0*s-1.0,0.0,1.0);",
-        BlendMode.VividLight => Channels("vivid"),
-        BlendMode.PinLight => Channels("pin"),
-        BlendMode.HardMix => "return step(vec3(.5),vec3(vivid(b.r,s.r),vivid(b.g,s.g),vivid(b.b,s.b)));",
+        BlendMode.VividLight => Channels("fluxFxVivid"),
+        BlendMode.PinLight => Channels("fluxFxPin"),
+        BlendMode.HardMix => "return step(vec3(.5),vec3(fluxFxVivid(b.r,s.r),fluxFxVivid(b.g,s.g),fluxFxVivid(b.b,s.b)));",
         BlendMode.Difference => "return abs(b-s);",
         BlendMode.Exclusion => "return b+s-2.0*b*s;",
         BlendMode.Subtract => "return max(vec3(0.0),b-s);",
-        BlendMode.Divide => Channels("divide"),
-        BlendMode.Hue => "return setLum(setSat(s,high(b)-low(b)),lum(b));",
-        BlendMode.Saturation => "return setLum(setSat(b,high(s)-low(s)),lum(b));",
-        BlendMode.Color => "return setLum(s,lum(b));",
-        BlendMode.Luminosity => "return setLum(b,lum(s));",
+        BlendMode.Divide => Channels("fluxFxDivide"),
+        BlendMode.Hue => "return fluxFxSetLum(fluxFxSetSat(s,fluxFxHigh(b)-fluxFxLow(b)),fluxFxLum(b));",
+        BlendMode.Saturation => "return fluxFxSetLum(fluxFxSetSat(b,fluxFxHigh(s)-fluxFxLow(s)),fluxFxLum(b));",
+        BlendMode.Color => "return fluxFxSetLum(s,fluxFxLum(b));",
+        BlendMode.Luminosity => "return fluxFxSetLum(b,fluxFxLum(s));",
         _ => throw new ArgumentOutOfRangeException(nameof(mode))
     };
 }

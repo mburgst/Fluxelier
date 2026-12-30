@@ -407,6 +407,7 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
     {
         _gl!.Uniform1(program.Uniform("uAmount"), (float)effect.Amount);
         _gl.Uniform1(program.Uniform("uMix"), (float)effect.Mix);
+        _gl.Uniform1(program.Uniform("uEffectBlend"), (int)effect.MixBlend);
         var descriptors = EffectParameters.For(effect.Kind);
         for (var i = 0; i < descriptors.Count; i++)
         {

@@ -30,7 +30,8 @@ public sealed partial class MixerSurface
             }
         }
 
-        var program = CachedProgram("effect:beat-multi-echo", static es => ShaderLibrary.Header(es) + BeatMultiEchoFragment);
+        var program = CachedProgram("effect:beat-multi-echo",
+            static es => ShaderLibrary.Header(es) + BlendShaders.EffectMix + "\n" + BeatMultiEchoFragment);
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);
         Use(program, 0);
@@ -43,6 +44,7 @@ public sealed partial class MixerSurface
         gl.Uniform1(program.Uniform("uStepOffset"), (float)((effect.Parameter("stepOffset") - .5) * .3));
         gl.Uniform1(program.Uniform("uFalloff"), (float)(.2 + effect.Parameter("falloff") * .7));
         gl.Uniform1(program.Uniform("uMix"), (float)(effect.Mix * effect.Amount));
+        gl.Uniform1(program.Uniform("uEffectBlend"), (int)effect.MixBlend);
         Draw();
         LastEffectPasses++;
         return destination;
@@ -96,7 +98,7 @@ public sealed partial class MixerSurface
                 vec4 past = earlier((uNewest + 4 - age) & 3, uv) * pow(uFalloff, float(age));
                 echoes = past + echoes * (1.0 - past.a);
             }
-            outputColor = mix(source, echoes + source * (1.0 - echoes.a), uMix);
+            outputColor = fluxMix(source, echoes + source * (1.0 - echoes.a), uMix);
         }
         """;
 }

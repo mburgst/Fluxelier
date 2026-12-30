@@ -28,7 +28,7 @@ public sealed partial class MixerSurface
 
         EnsureReducedEffectTargets();
         var dots = CachedProgram("motion-particles:dots", ImageParticleShaders.Dots, static es => ShaderLibrary.Header(es) + MotionParticleVertex);
-        var composite = CachedProgram("motion-particles:composite", static es => ShaderLibrary.Header(es) + MotionParticleComposite);
+        var composite = CachedProgram("motion-particles:composite", static es => ShaderLibrary.Header(es) + BlendShaders.EffectMix + MotionParticleComposite);
         BindReducedEffectTarget(0);
         gl.ClearColor(0,0,0,0);
         gl.Clear(ClearBufferMask.ColorBufferBit);
@@ -98,8 +98,8 @@ public sealed partial class MixerSurface
         uniform float uMix;
         void main() {
             vec4 source=texture(uTexture,vUv);
-            vec4 dots=texture(uFiltered,vUv)*uAmount*uMix;
-            outputColor=dots+source*(1.0-dots.a);
+            vec4 dots=texture(uFiltered,vUv)*uAmount;
+            outputColor=fluxMix(source,dots+source*(1.0-dots.a),uMix);
         }
         """;
 }

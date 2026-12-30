@@ -56,6 +56,7 @@ public sealed partial class MixerSurface
         gl.Uniform1(program.Uniform("fluxImage"), 0);
         gl.Uniform1(program.Uniform("uAmount"), (float)effect.Amount);
         gl.Uniform1(program.Uniform("uMix"), (float)effect.Mix);
+        gl.Uniform1(program.Uniform("uEffectBlend"), (int)effect.MixBlend);
         foreach (var input in filter.Inputs)
         {
             var location = program.Uniform(input.Name);

@@ -204,6 +204,7 @@ public sealed partial class MixerSurface
         gl.Uniform1(composite.Uniform("uFiltered"), 1);
         gl.Uniform1(composite.Uniform("uAmount"), (float)effect.Amount);
         gl.Uniform1(composite.Uniform("uMix"), (float)effect.Mix);
+        gl.Uniform1(composite.Uniform("uEffectBlend"), (int)effect.MixBlend);
         if (effect.Kind is EffectKind.Halation or EffectKind.AnamorphicStreaks)
             SetHighlightSelection(composite, effect);
         else if (effect.Kind == EffectKind.TiltShift)

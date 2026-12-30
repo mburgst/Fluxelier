@@ -35,6 +35,13 @@ public static class BlendCatalog
         new(BlendMode.AlphaMatte, "Alpha matte", "Matte", "Show the layers below through the opaque parts of this source. Transparent areas cut holes."),
         new(BlendMode.LumaMatte, "Luma matte", "Matte", "White reveals the layers below. Black and transparent areas hide them. Gray reveals part of the image.")
     ];
+    // A wet/dry effect changes the color of its own stage. Mattes operate on a different layer.
+    public static IReadOnlyList<BlendDescriptor> EffectModes { get; } =
+        All.Where(entry => !IsMatte(entry.Mode)).ToArray();
+
+    public static bool ValidEffectMode(EffectKind kind, BlendMode mode) =>
+        mode == BlendMode.Normal || kind != EffectKind.HandCutout && Enum.IsDefined(mode) && !IsMatte(mode);
+
     public static bool IsMatte(BlendMode mode) => mode is BlendMode.AlphaMatte or BlendMode.LumaMatte;
     public static BlendDescriptor Get(BlendMode mode) => All.First(d => d.Mode == mode);
 }

@@ -25,6 +25,8 @@ public sealed record EffectDefinition
     public bool Enabled { get; set; } = true;
     public double Amount { get; set; } = 1;
     public double Mix { get; set; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public BlendMode MixBlend { get; set; }
     public ImmutableDictionary<string,double> Parameters { get; set; } = ImmutableDictionary<string,double>.Empty;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ImageMaskData? ImageMask { get; set; }

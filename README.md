@@ -113,6 +113,8 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
 - **Clip playback.** In and out points, loop, one-shot, reverse, ping-pong, speed or a fixed length in beats, loop crossfades and keyframes.
 - **Effects.** Each clip, layer, group and the master has its own chain. **Learn** maps a control to MIDI, **Drive** connects it to a macro or an LFO. An **adjustment clip** applies its effects to everything below its layer.
 
+Expand an effect and try [Mix blend](docs/EFFECTS.md#mix-an-effect-with-its-input). For example, choose **Screen** to brighten a dark scene with a blurred copy of itself. Use **Mix** to fade the glow in.
+
 ![Effect chain of a clip in the inspector](docs/images/effects.webp)
 
 [Autopilot](docs/AUTOPILOT.md) · [Clip playback](docs/CLIP_PLAYBACK.md) · [Effects](docs/EFFECTS.md) · [Blend modes](docs/BLENDING.md) · [MIDI](docs/MIDI_CONTROL.md)
@@ -176,7 +178,7 @@ Without further setup, **Open output** shows the whole mix in one window. For se
 
 - The **canvas** is the shared picture, for example 5760 × 1080 for three screens.
 - A **profile** describes one screen or projector: its resolution, the layers it shows and its color correction.
-- A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface, and add a curve for pillars and domes. Soft edges blend overlapping projectors.
+- A **slice** takes part of the canvas and places it in the profile. Drag its four corners to fit a projection surface, and add a [grid of up to 24 × 24 points](docs/OUTPUT_MAPPING.md#curved-surfaces) for pillars and domes. Soft edges blend overlapping projectors.
 - In VJ mode, **Split L/R** places two copies side by side. Give the right slice a different layer, a group that follows membership changes, or the whole Program. Switch to **Preview live** to see the mix.
 - **Presets…** saves the screen layout and calibration for another set. Review the new layout and local inputs before applying it. [Slice inputs and output presets](docs/OUTPUT_MAPPING.md#choose-an-input-per-slice)
 
@@ -242,11 +244,11 @@ Press **F1** to [search shortcuts](docs/CLIP_MATRIX.md#keyboard-reference) by ac
 
 ## Development
 
-Use [layer groups](docs/LAYER_GROUPS.md) to fade a stack of layers with one control or nest the titles inside the stage mix. A clip can [stay out of column launches](docs/SHOW_PREPARATION.md#column-launch-protection) while the rest of its layer responds. Set up to 16 [cue points](docs/CLIP_PLAYBACK.md) for a clip, or let the [autopilot](docs/AUTOPILOT.md) move on after a chosen number of passes.
+Use [layer groups](docs/LAYER_GROUPS.md) to fade a stack of layers together, nest the titles inside the stage mix or send the whole group to side A or B of the crossfader. A clip can [stay out of column launches](docs/SHOW_PREPARATION.md#column-launch-protection) while the rest of its layer responds. Set up to 16 [cue points](docs/CLIP_PLAYBACK.md) for a clip, or let the [autopilot](docs/AUTOPILOT.md) move on after a chosen number of passes.
 
 Open **Layer groups → FX** to process several layers together. In **Layer routing**, **Use group layers** copies all the current members to an output profile. With edits locked, **Stop all** waits for confirmation for five seconds. Blackout stays immediate.
 
-The development build writes **set schema 50**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
+The development build writes **set schema 51**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
 
 | Project | Purpose |
 | --- | --- |

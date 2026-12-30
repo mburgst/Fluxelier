@@ -66,7 +66,7 @@ With automatic size adjustment, images and videos are fitted into at most 3840 �
 
 Session schema **9** adds `EffectDefinition.Parameters` and `ControlTarget.ParameterKey`. Old sessions 1–8 can still be read; existing In/Out points from schema 8 and previous effect values keep their meaning. Portable packages accept schemas 6–9. Newly saved sessions need Fluxelier 0.22 or later.
 
-Preset files use version **2** and still read version 1. The six existing recipes stay compatible. Presets store named values but no project/effect IDs. The parameter dictionary is immutable: changes replace it, so copies cannot change each other. Snapshot exports, chain copies, clip copies and presets stay independent.
+New presets use version **2** for Normal throughout and **3** when any stage has a custom [Mix blend](EFFECTS.md#mix-an-effect-with-its-input). Version 1 remains readable. The six existing recipes stay compatible. Presets store named values but no project/effect IDs. The parameter dictionary is immutable: changes replace it, so copies cannot change each other. Snapshot exports, chain copies, clip copies and presets stay independent.
 
 Keys are permanent, case-sensitive addresses; the label and order are only presentation. Values are normalized to 0–1, numbers are converted to units for display and choice parameters are rounded to valid options. Unknown keys, invalid choice values and values that are not finite are rejected on load. Missing values use the defaults of the catalog.
 

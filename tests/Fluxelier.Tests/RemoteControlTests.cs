@@ -84,7 +84,7 @@ public sealed class RemoteControlTests
         var layer = Guid.NewGuid();
         using (var phone = await Phone.Connect(host.Port, key))
         {
-            for (var step = 0; step < 50; step++) await phone.Send($$"""{"action":"opacity","id":"{{layer}}","value":{{step / 100d}}}""");
+            for (var step = 0; step < 50; step++) await phone.Send(JsonSerializer.Serialize(new { action = "opacity", id = layer, value = step / 100d }));
             await phone.Send("""{"action":"master","value":7}""");
             var commands = await Commands(host, 51);
             Assert.Equal(Enumerable.Range(0, 50).Select(step => new RemoteCommand(RemoteAction.Opacity, layer, 0, step / 100d)), commands.Take(50));
@@ -189,7 +189,13 @@ public sealed class RemoteControlTests
             Assert.Equal("Friday", (await phone.Read())!.RootElement.GetProperty("set").GetProperty("name").GetString());
             Assert.True((await phone.Read())!.RootElement.GetProperty("live").GetProperty("blackout").GetBoolean());
             // A fast fader produces far more states than a phone needs.
-            for (var step = 1; step <= 300; step++) { host.Publish(set, Dark with { Master = step / 300d }); await Task.Delay(1); }
+            // Publish in bursts. A one-millisecond delay per sample can stretch a short
+            // gesture to several seconds at Windows' default timer resolution.
+            for (var step = 1; step <= 300; step++)
+            {
+                host.Publish(set, Dark with { Master = step / 300d });
+                if (step % 10 == 0) await Task.Delay(10);
+            }
             var received = 0;
             double master;
             do

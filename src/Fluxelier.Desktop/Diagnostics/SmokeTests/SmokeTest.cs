@@ -30,9 +30,10 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
-            if (Program.SmokeScope is "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
+            if (Program.SmokeScope is "effect-blends" or "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
             {
-                if (Program.SmokeScope == "profile-presets") await VerifyOutputProfilePresets(checks, reportDirectory);
+                if (Program.SmokeScope == "effect-blends") await VerifyEffectBlends(checks, reportDirectory);
+                else if (Program.SmokeScope == "profile-presets") await VerifyOutputProfilePresets(checks, reportDirectory);
                 else if (Program.SmokeScope == "slice-routing")
                 {
                     await VerifyOutputMapping(checks, reportDirectory, verifyEditor: false);
@@ -494,6 +495,7 @@ public sealed partial class MainWindow
             await VerifyOutputMapping(checks, reportDirectory);
             await VerifySliceInputs(checks, reportDirectory);
             await VerifyOutputProfilePresets(checks, reportDirectory);
+            await VerifyEffectBlends(checks, reportDirectory);
             await VerifyOutputCalibration(checks, reportDirectory);
             await VerifyNodeDeployment(checks, reportDirectory);
             await VerifyNodeCues(checks, reportDirectory);

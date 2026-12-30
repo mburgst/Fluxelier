@@ -98,16 +98,16 @@ public sealed partial class MixerEngine
     {
         if (PerformanceLocked) return false;
         if (FindEffect(effectId) is not { } effect) return false;
-        var amount = effect.Amount; var mix = effect.Mix; var parameters = effect.Parameters;
+        var amount = effect.Amount; var mix = effect.Mix; var blend = effect.MixBlend; var parameters = effect.Parameters;
         var defaultAmount = EffectCatalog.Get(effect.Kind).Default;
         var targets=new[] { new ControlTarget(ControlAction.EffectParameter,EffectId:effectId),new ControlTarget(ControlAction.EffectMix,EffectId:effectId) }
             .Concat(EffectParameters.For(effect).Where(p=>p.Type==EffectParameterType.Number).Select(p=>new ControlTarget(ControlAction.EffectParameter,EffectId:effectId,ParameterKey:p.Key))).ToArray();
         var manual=targets.Select(IsManual).ToArray(); var taken=targets.Select(_=>true).ToArray();
-        if (amount == defaultAmount && mix == 1 && EffectParameters.For(effect).All(p => effect.Parameter(p.Key)==p.Default) && targets.All(t=>!IsDriven(t))) return true;
-        void Apply(double a,double m,ImmutableDictionary<string,double> values,bool[] flags)
-        { for(var i=0;i<targets.Length;i++)SetManualFlag(targets[i],flags[i]); effect.Amount = a; effect.Mix = m; effect.Parameters = values; Changed?.Invoke(ChangeKind.Parameter); }
+        if (amount == defaultAmount && mix == 1 && blend == BlendMode.Normal && EffectParameters.For(effect).All(p => effect.Parameter(p.Key)==p.Default) && targets.All(t=>!IsDriven(t))) return true;
+        void Apply(double a,double m,ImmutableDictionary<string,double> values,bool[] flags,BlendMode mode = BlendMode.Normal)
+        { for(var i=0;i<targets.Length;i++)SetManualFlag(targets[i],flags[i]); effect.Amount = a; effect.Mix = m; effect.MixBlend = mode; effect.Parameters = values; Changed?.Invoke(ChangeKind.Parameter); }
         Apply(defaultAmount,1,ImmutableDictionary<string,double>.Empty,taken);
-        RecordEdit("Reset "+EffectCatalog.Get(effect.Kind).Name,() => Apply(amount,mix,parameters,manual),
+        RecordEdit("Reset "+EffectCatalog.Get(effect.Kind).Name,() => Apply(amount,mix,parameters,manual,blend),
             () => Apply(defaultAmount,1,ImmutableDictionary<string,double>.Empty,taken)); return true;
     }
 }

@@ -161,7 +161,7 @@ public sealed partial class MixerSurface
             if (!original.Enabled) continue;
             var effect = _performance.Resolve(original);
             if (!IsEffectActive(effect)) continue;
-            if (stage is not null || !EffectShaders.SupportsMediaComposite(effect.Kind)) return false;
+            if (effect.MixBlend != BlendMode.Normal || stage is not null || !EffectShaders.SupportsMediaComposite(effect.Kind)) return false;
             stage = effect;
         }
         return true;

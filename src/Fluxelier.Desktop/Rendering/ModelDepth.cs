@@ -132,7 +132,7 @@ public sealed partial class MixerSurface
         _residentDepth = null;
     }
 
-    private string ModelDepthShader(EffectKind kind) => ShaderLibrary.Header(_es) + """
+    private string ModelDepthShader(EffectKind kind) => ShaderLibrary.Header(_es) + BlendShaders.EffectMix + """
         in vec2 vUv;
         out vec4 outputColor;
         uniform sampler2D uTexture;
@@ -147,7 +147,7 @@ public sealed partial class MixerSurface
                 vec4 base = texture(uTexture, vUv);
                 float density = smoothstep(uStart, uStart + mix(0.02, 0.72, uSoftness), distanceAt(vUv));
                 vec4 fog = vec4(vec3(uRed, uGreen, uBlue) * base.a, base.a);
-                outputColor = mix(base, fog, density * uAmount * uMix);
+                outputColor = fluxMix(base, fog, density * uAmount * uMix);
             }
             """,
         EffectKind.DepthFocus => """
@@ -168,7 +168,7 @@ public sealed partial class MixerSurface
                     total += texture(uTexture, uv) * samePlane;
                     weight += samePlane;
                 }
-                outputColor = mix(base, total / weight, uMix * defocus);
+                outputColor = fluxMix(base, total / weight, uMix * defocus);
             }
             """,
         EffectKind.DepthMask => """
@@ -184,14 +184,14 @@ public sealed partial class MixerSurface
                     : step(u_cutoff, distance);
                 float coverage = mix(1.0 - farSide, farSide, u_keep);
                 // Scale RGB and alpha together to retain premultiplied color at the cutout edge.
-                outputColor = base * mix(1.0, coverage, uAmount * uMix);
+                outputColor = fluxMix(base, base * coverage, uAmount * uMix);
             }
             """,
         _ => """
             void main() {
                 vec4 base = texture(uTexture, vUv);
                 vec4 depth = vec4(vec3((1.0 - distanceAt(vUv)) * base.a), base.a);
-                outputColor = mix(base, depth, uAmount * uMix);
+                outputColor = fluxMix(base, depth, uAmount * uMix);
             }
             """
     });

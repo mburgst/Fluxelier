@@ -18,6 +18,14 @@ A group can contain layers and other groups. There are up to eight groups and th
 
 The first member in matrix order anchors the whole group, even when that member is stopped. If layers 1 and 3 form a group, layer 2 is mixed above the combined result. Keep related layers together when you want to preserve the original stacking order. Inside a group each layer blends over the preceding members, starting on transparent black. The group's blend mode and opacity apply once to the finished picture. Muting a parent hides the whole branch. Solo includes the selected branches and individually soloed layers. An empty soloed group cannot hide the show.
 
+## Route a whole group
+
+Choose **Edit** beside a group and look at **Route all layers**. The numbers on **A**, **B** and **Outside** count members on each route, including nested layers. **Mixed** means the members currently use more than one route.
+
+![A group with members on different crossfader routes](images/layer-group-buses.webp)
+
+Choose one destination to move all current members there. This changes live output immediately when A/B is active. If A/B is off, the assignments take effect when you enable it in **Show**. Adding a layer later keeps that layer's existing route. **Ctrl+Z** restores all previous assignments in one step.
+
 With the crossfader enabled, A, B and Outside each collect their own members of a group. The same group controls affect each of these separate mixes. Grouping keeps the existing A/B assignments. Master effects, master opacity and blackout still follow the mix. A group can use its own [effects](EFFECTS.md) and [matte blend mode](BLENDING.md#matte-modes).
 
 ## Effects across several layers

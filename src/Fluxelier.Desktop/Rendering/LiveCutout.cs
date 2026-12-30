@@ -11,7 +11,8 @@ public sealed partial class MixerSurface
     private int ApplyBackgroundCutout(int source, EffectDefinition effect, double seconds, TemporalInput input,
         TemporalHistory history, bool newSourceFrame, bool filePlate)
     {
-        var program = CachedProgram("effect:live-cutout", static es => ShaderLibrary.Header(es) + LiveCutoutFragment);
+        var program = CachedProgram("effect:live-cutout",
+            static es => ShaderLibrary.Header(es) + BlendShaders.EffectMix + "\n" + LiveCutoutFragment);
 
         var gl = _gl!;
         var destination = source == 0 ? 1 : 0;
@@ -100,6 +101,7 @@ public sealed partial class MixerSurface
         BindCutoutTextures(refineFile ? plate.Texture : 0, history.CutoutMaskReady ? mask.Texture : 0);
         BindTarget(destination);
         gl.Uniform1(program.Uniform("uMix"), (float)(effect.Mix * effect.Amount));
+        gl.Uniform1(program.Uniform("uEffectBlend"), (int)effect.MixBlend);
         var person = refineFile && history.CutoutMaskReady && effect.Id == input.PersonEffect ? input.Person : null;
         BindPersonMatte(program, person);
         if (person is not null) BindSourceView(program, FramedView(input.Framing, input.Frame, seconds));
@@ -353,7 +355,7 @@ public sealed partial class MixerSurface
                 // Give pixels matching the colored plate the last word before edge reconstruction.
                 if (uRefineFile == 1 && mask > .008) mask *= 1.0 - plateOpening(current, texture(uPlate, vUv));
                 vec4 foreground = uRefineFile == 1 ? refineEdge(current, mask) : current * mask;
-                outputColor = mix(current, foreground, uMix);
+                outputColor = fluxMix(current, foreground, uMix);
             } else {
                 outputColor = current * (1.0 - uMix);
             }

@@ -25,7 +25,7 @@ public sealed partial class MixerSurface
         var keys = CachedProgram("pixel-sorting:keys", static es => ShaderLibrary.Header(es) + PixelSortKeys);
         var rank = CachedProgram("pixel-sorting:rank", static es => ShaderLibrary.Header(es) + PixelSortRank,
             static es => ShaderLibrary.Header(es) + PixelSortVertex);
-        var composite = CachedProgram("pixel-sorting:composite", static es => ShaderLibrary.Header(es) + PixelSortComposite);
+        var composite = CachedProgram("pixel-sorting:composite", static es => ShaderLibrary.Header(es) + BlendShaders.EffectMix + PixelSortComposite);
 
         var gl = _gl!;
         gl.Disable(EnableCap.Blend);
@@ -119,7 +119,7 @@ public sealed partial class MixerSurface
             ivec2 cell = min(ivec2(vUv * vec2(uGrid)), uGrid - 1);
             float shift = round(texelFetch(uFiltered, cell, 0).r * 255.0) - float({{PixelSortMaxCells}});
             vec2 offset = uVertical != 0 ? vec2(0.0, -shift / float(uGrid.y)) : vec2(shift / float(uGrid.x), 0.0);
-            outputColor = mix(texture(uTexture, vUv), texture(uTexture, vUv + offset), uAmount * uMix);
+            outputColor = fluxMix(texture(uTexture, vUv), texture(uTexture, vUv + offset), uAmount * uMix);
         }
         """;
 }

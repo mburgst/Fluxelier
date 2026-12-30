@@ -36,7 +36,7 @@ internal static class TiltShiftShaders
         }
         """;
 
-    public static string Composite(bool es) => ShaderLibrary.Header(es) + Input + "\n" + """
+    public static string Composite(bool es) => ShaderLibrary.Header(es) + BlendShaders.EffectMix + Input + "\n" + """
         uniform sampler2D uFiltered;
         uniform vec3 iResolution;
         uniform vec2 uBandCenter;
@@ -50,7 +50,7 @@ internal static class TiltShiftShaders
             float distanceToBand = abs(dot(displacement, uBandNormal));
             float halfWidth = .5 * uBandWidth;
             float defocus = smoothstep(halfWidth, halfWidth + .13, distanceToBand);
-            outputColor = mix(texture(uTexture, vUv), texture(uFiltered, vUv), defocus * uAmount * uMix);
+            outputColor = fluxMix(texture(uTexture, vUv), texture(uFiltered, vUv), defocus * uAmount * uMix);
         }
         """;
 }

@@ -102,6 +102,29 @@ public sealed partial class MixerEngine
         return ChangeLayerGroup("Assign layer group", layer.LayerGroupId, groupId, id => layer.LayerGroupId = id);
     }
 
+    /// <summary>Assign the current branch once. Later members retain their own A/B routing.</summary>
+    public bool RouteLayerGroup(Guid groupId, Guid? busId)
+    {
+        if (!CanEditLayerGroups || Project.LayerGroupFor(groupId) is not { } group ||
+            busId is not null && Project.Show.FindGroup(busId) is null) return false;
+
+        var members = Project.Layers.Where(layer => Project.BranchOf(layer, group.ParentId) == group).ToArray();
+        if (members.Length == 0) return false;
+        var changes = members.Where(layer => layer.GroupId != busId)
+            .Select(layer => (Layer: layer, Before: layer.GroupId)).ToArray();
+        if (changes.Length == 0) return true;
+
+        // Publish only the finished assignment. Undo restores mixed routes individually.
+        void Apply(bool assign)
+        {
+            foreach (var (layer, before) in changes) layer.GroupId = assign ? busId : before;
+            Changed?.Invoke(ChangeKind.ShowConfiguration);
+        }
+        Apply(true);
+        RecordEdit("Route layer group", () => Apply(false), () => Apply(true));
+        return true;
+    }
+
     public bool NestLayerGroup(Guid groupId, Guid? parentId)
     {
         if (!CanEditLayerGroups || Project.LayerGroupFor(groupId) is not { } group ||

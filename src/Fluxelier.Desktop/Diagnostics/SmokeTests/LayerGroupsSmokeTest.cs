@@ -103,7 +103,8 @@ public sealed partial class MainWindow
             Check(FitsIn(Named<ValueBar>("Stage opacity"), window) && FitsIn(SmokeButton(window, "Close"), window),
                 "Group level and Close remain available on a laptop");
             _engine.SetPerformanceLocked(true);
-            Check(!name.IsEnabled && !Named<ComboBox>("Group for Shapes").IsEnabled, "Edit lock protects group membership");
+            Check(!name.IsEnabled && !Named<ComboBox>("Group for Shapes").IsEnabled && !Named<Button>("Edit Stage").IsEnabled,
+                "Edit lock protects group membership and routing");
             SmokeClick(Named<Button>("Mute Stage"));
             await Color(255, 0, 0, "Muting a parent hides its children");
             SmokeClick(Named<Button>("Mute Stage"));
@@ -116,10 +117,40 @@ public sealed partial class MainWindow
             Check(_engine.Undo() && ReferenceEquals(live, _media.FrameFor(rows[2].Id)), "Undo retains decoder identity");
             await Color(128, 64, 64, "Undo restores the isolated stack");
             _engine.SetLayerGroup(rows[1].Id, project.Show.A.Id);
-            _engine.SetLayerGroup(rows[2].Id, project.Show.A.Id);
+            _engine.SetLayerGroup(rows[2].Id, project.Show.B.Id);
             _engine.SetLayerGroup(rows[0].Id, project.Show.A.Id);
             _engine.SetCrossfadeEnabled(true);
             _engine.Execute(new(ControlAction.Crossfade), 0);
+            await Color(128, 128, 0, "The child on B stays out of the picture on A");
+            SmokeClick(Named<Button>("Edit Stage"));
+            var routeA = Named<Button>("Route Stage to A");
+            var routeB = Named<Button>("Route Stage to B");
+            var outside = Named<Button>("Route Stage to Outside");
+            await AwaitGroupLayout(() => FitsIn(routeA, window) && FitsIn(routeB, window) && FitsIn(outside, window),
+                "all group routes on a narrow screen");
+            Check(Named<TextBlock>("Routing for Stage").Text?.StartsWith("Mixed") == true &&
+                routeA.IsEnabled && routeB.IsEnabled && outside.IsEnabled && routeA.Focus(Avalonia.Input.NavigationMethod.Tab),
+                "Mixed routing is visible and keyboard accessible");
+            window.Width = 860;
+            window.Height = 710;
+            await AwaitGroupLayout(() => Math.Abs(window.ClientSize.Width - 860) < 2, "the route count summary");
+            await SmokeCapture(window, Path.Combine(directory, "layer-group-buses.png"));
+            checks["layer-group-buses.png"] = "layer-group-buses.png";
+            var before = _engine.UndoCount;
+            SmokeClick(routeB);
+            SmokeClick(outside);
+            Check(_engine.UndoCount == before + 1 && !Named<Button>("Route Stage to B").IsEnabled &&
+                rows[1].GroupId == project.Show.B.Id && rows[2].GroupId == project.Show.B.Id,
+                "One group edit covers nested members and a stale button cannot reroute them");
+            await Color(255, 0, 0, "Sending Stage to B leaves the unrelated red layer on A");
+            Check(_engine.Undo() && rows[1].GroupId == project.Show.A.Id && rows[2].GroupId == project.Show.B.Id &&
+                ReferenceEquals(live, _media.FrameFor(rows[2].Id)), "Undo restores mixed routing and retains the live frame");
+            await Color(128, 128, 0, "Undo also restores the mixed image");
+            SmokeClick(Named<Button>("Route Stage to Outside"));
+            _engine.Execute(new(ControlAction.Crossfade), 1);
+            await Color(0, 64, 64, "Outside composites the entire group after the crossfader");
+            _engine.Execute(new(ControlAction.Crossfade), 0);
+            SmokeClick(Named<Button>("Route Stage to A"));
             await Color(128, 64, 64, "Nested groups also work on bus A");
             _engine.SetChainEnabled(titles, true);
             await Color(191, 128, 0, "Group FX remain active before the A/B crossfade");

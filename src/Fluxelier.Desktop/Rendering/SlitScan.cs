@@ -87,7 +87,8 @@ public sealed partial class MixerSurface
         Span<float> strips = stackalloc float[SlitScanStripCount * 3];
         history.SelectStrips(seconds, effect.Parameter("timeSpan") * TemporalEffects.MaximumSlitScanSeconds, strips);
         const string key = "effect:slit-scan";
-        var program = CachedProgram(key, static es => ShaderLibrary.Header(es) + SlitScanFragment);
+        var program = CachedProgram(key,
+            static es => ShaderLibrary.Header(es) + BlendShaders.EffectMix + "\n" + SlitScanFragment);
         var destination = source == 0 ? 1 : 0;
         BindTarget(destination);
         Use(program, 0);
@@ -97,6 +98,7 @@ public sealed partial class MixerSurface
         gl.Uniform1(program.Uniform("uAtlas"), 1);
         gl.Uniform1(program.Uniform("uDirection"), (int)Math.Round(effect.Parameter("direction") * 3));
         gl.Uniform1(program.Uniform("uMix"), (float)(effect.Amount * effect.Mix));
+        gl.Uniform1(program.Uniform("uEffectBlend"), (int)effect.MixBlend);
         fixed (float* data = strips)
             gl.Uniform3(program.Uniform("uStrips[0]"), SlitScanStripCount, data);
         Draw();
@@ -130,7 +132,7 @@ public sealed partial class MixerSurface
             vec4 source = texture(uTexture, vUv);
             vec4 old = sampleFrame(int(blend.x), source);
             if (blend.z > 0.0) old = mix(old, sampleFrame(int(blend.y), source), blend.z);
-            outputColor = mix(source, old, uMix);
+            outputColor = fluxMix(source, old, uMix);
         }
         """;
 }

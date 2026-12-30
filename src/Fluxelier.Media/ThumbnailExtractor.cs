@@ -42,10 +42,11 @@ public static partial class ThumbnailExtractor
         cancellationToken.ThrowIfCancellationRequested();
         string Number(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
         var picture = FormattableString.Invariant($"scale={Width}:{Height}:force_original_aspect_ratio=decrease,format=rgba,pad={Width}:{Height}:(ow-iw)/2:(oh-ih)/2:color=black@0");
-        var arguments = new List<string>();
+        // A background strip must not start a full CPU-sized filter pool alongside live decoding.
+        var arguments = new List<string> { "-filter_threads", "1", "-filter_complex_threads", "1" };
         if (seconds <= ShortVideo)
         {
-            arguments.AddRange(["-protocol_whitelist", "file,pipe", "-i", path, "-an", "-sn", "-dn", "-vf",
+            arguments.AddRange(["-threads", "1", "-protocol_whitelist", "file,pipe", "-i", path, "-an", "-sn", "-dn", "-vf",
                 $"fps={Number(Moments / seconds)}:start_time=0,{picture},tpad=stop=-1:stop_mode=clone,trim=end_frame={Moments},tile=1x{Moments}"]);
         }
         else
@@ -108,7 +109,7 @@ public static partial class ThumbnailExtractor
         { throw new TimeoutException("Preview decoding exceeded 8 seconds."); }
         finally
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            try { if (!process.HasExited) process.Kill(); }
             catch (InvalidOperationException) { }
             await process.WaitForExitAsync();
             await errors;

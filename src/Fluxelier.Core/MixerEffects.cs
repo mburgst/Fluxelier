@@ -14,6 +14,21 @@ public sealed partial class MixerEngine
     public IEnumerable<EffectDefinition> AllEffects() => Project.EnumerateEffects();
     public EffectDefinition? FindEffect(Guid id) => AllEffects().FirstOrDefault(e => e.Id == id);
 
+    public bool SetEffectMixBlend(Guid id, BlendMode mode)
+    {
+        if (PerformanceLocked || FindEffect(id) is not { } effect || !BlendCatalog.ValidEffectMode(effect.Kind, mode)) return false;
+        var before = effect.MixBlend;
+        if (before == mode) return true;
+        void Apply(BlendMode value)
+        {
+            effect.MixBlend = value;
+            Changed?.Invoke(ChangeKind.Parameter);
+        }
+        Apply(mode);
+        RecordEdit("Change effect blend", () => Apply(before), () => Apply(mode));
+        return true;
+    }
+
     public EffectDefinition? AddEffect(EffectAddress address, EffectKind kind, IsfFilter? isf = null)
     {
         if (PerformanceLocked) return null;

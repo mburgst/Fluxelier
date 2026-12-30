@@ -91,6 +91,7 @@ internal sealed partial class EffectRack
             AddInputs();
             _details.Children.Add(Number(effect.Kind == EffectKind.HandCutout ? "Opacity" : "Mix", _descriptor.Name + " mix", 1, 0, null,
                 ControlAction.EffectMix, null, state => state.Mix, out _));
+            if (effect.Kind != EffectKind.HandCutout) AddMixBlend(name);
             _details.IsVisible = false;
             _expand.IsCheckedChanged += (_, _) =>
             {
@@ -99,6 +100,35 @@ internal sealed partial class EffectRack
                 ToolTip.SetTip(_expand, Expanded ? "Hide the parameters" : "Show all parameters");
             };
             ToolTip.SetTip(_expand, "Show all parameters");
+        }
+
+        private void AddMixBlend(TextBlock name)
+        {
+            var choice = new ComboBox
+            {
+                ItemsSource = BlendCatalog.EffectModes, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 36
+            };
+            AutomationProperties.SetName(choice, _descriptor.Name + " mix blend");
+            ToolTip.SetTip(choice, "Combine this effect with its input. Mix controls the strength. Normal uses the effect as is.");
+            choice.SelectionChanged += (_, _) =>
+            {
+                if (_rack._refreshing || choice.SelectedItem is not BlendDescriptor selected ||
+                    !ReferenceEquals(_rack._engine.FindEffect(_effect.Id), _effect)) return;
+                _rack._engine.EndEditGroup();
+                _rack._engine.SetEffectMixBlend(_effect.Id, selected.Mode);
+            };
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            BlendMode? displayed = null;
+            _refresh.Add(state =>
+            {
+                if (displayed == state.MixBlend) return;
+                displayed = state.MixBlend;
+                var entry = BlendCatalog.Get(state.MixBlend);
+                choice.SelectedItem = entry;
+                name.Text = entry.Mode == BlendMode.Normal ? _descriptor.Name : $"{_descriptor.Name} · {entry.Name}";
+            });
+            _editing.Add(choice);
+            _details.Children.Add(Ui.Field("Mix blend", choice));
         }
 
         // "Gain · 50% = neutral" fills its bar from the middle, so the direction of the change is visible.

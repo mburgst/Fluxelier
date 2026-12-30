@@ -26,6 +26,8 @@ Pillars, domes and the corner of a room need more than four corners. **Curve** u
 | **3 × 2, 5 × 2** | A pillar. The upper and the lower edge bend. |
 | **2 × 3, 2 × 5** | An arch that bends sideways |
 | **3 × 3, 5 × 3, 5 × 5, 9 × 9** | A dome, a sail, an irregular wall |
+| **13 × 5, 17 × 9, 24 × 12** and their upright variants | A wide or tall surface with uneven edges |
+| **13 × 13, 17 × 17, 24 × 24** | Fine corrections around architectural details |
 
 - Drag the small points in the preview. The curve runs smoothly through all of them, and three points in a row are enough for the round edge of a pillar.
 - Without **Smooth**, the lines are straight and fold at each point. That fits steps and the corner of a room.
@@ -33,6 +35,12 @@ Pillars, domes and the corner of a room need more than four corners. **Curve** u
 - The four corners still place the whole slice. Moving one of them takes the curve along. **Reset warp** removes both.
 - **Large preview** hides the settings, so that the points are easier to hit. Arrow keys move the last corner or point by one pixel of the output, with **Shift** by ten.
 - Source framing, rotation, mirroring, the slice mask, soft edges and color correction work as they do on a flat slice.
+
+### Find and adjust a single point
+
+Choose **Column** and **Row** or use **Select center**. Crosshairs and the position in output pixels identify the point. In the preview, **Ctrl+arrows** move the selection without changing the surface. **Home** and **End** select opposite corners. **Ctrl+Home** returns to the center. Use **Backspace** or **Reset point** to restore a single point to its flat position. The four corners belong to the whole slice and are excluded from this reset.
+
+![Point selection in a 24 by 24 projection mesh](images/dense-mesh-24.webp)
 
 ### Aligning a projector by eye
 
@@ -84,7 +92,7 @@ All options keep mute, solo, group processing, A/B and master controls. A delete
 
 ![Review of a screen preset before loading it into the draft](images/output-preset-review.webp)
 
-Preset files are limited to 128 KiB. They contain no media or display assignments. The set stores the result of Apply and can run without the preset file.
+Preset files are limited to 512 KiB. Grids above 9 × 9 require a build that supports dense meshes. They contain no media or display assignments. The set stores the result of Apply and can run without the preset file.
 
 ## Rendering and limits
 
@@ -94,7 +102,7 @@ In the development build, **Slice mask** limits the selected slice to a polygon 
 - Canvas and profiles: 16–8192 pixels per side, at most 8,294,400 pixels. All local outputs render the shared canvas size. A profile resolution determines the output aspect ratio; it changes neither the Windows display mode nor the actual monitor resolution. The final image is fitted into the existing window/monitor area, with black borders if the aspect ratio differs.
 - Rendering: routed layers including their clip/layer effects and transitions → existing A/B/Outside compositing → master effects → crop/framing/rotation/mirroring/projective transformation → profile RGB/gamma correction → soft edge → master opacity/blackout. The edge coordinates belong to the entire profile and do not rotate with the source image. Arbitrary additional effect chains per profile remain open.
 - An inverse homography in a dedicated GLSL pass avoids the diagonal distortion of a plain bilinear corner interpolation. Existing composition targets are reused; the mapping needs no additional full-frame render targets. GL objects are created and destroyed only in context callbacks.
-- A curved slice is drawn as triangles, eight steps between two points, with the perspective of its corners. A flat slice with points looks the same as one without. The points can leave the output, and what lies outside is cut off.
+- A curved slice is drawn as triangles with the perspective of its corners. Each axis uses eight steps per interval up to nine points, then as many whole steps as fit within 64 cells. Unchanged meshes reuse their geometry. A flat slice with points looks the same as one without. The points can leave the output, and what lies outside is cut off.
 - With active mapping, the program preview is limited to a total budget of 960×540 pixels and the editor preview to 512×288; the aspect ratio is preserved. Generators/shaders still receive the same logical canvas coordinates. Pixel-dependent effects and sampling can look different in the reduced preview. Sources keep the chosen decode quality. Slice framing fits a canvas crop; an individual media fit per clip remains a separate function.
 - Consecutive visible slices with the same input share a composition pass. Each change of input costs another pass, up to eight, reusing the existing canvas targets and decoders. Keeping related slices together can save GPU work where overlap order permits. Effect histories are separate per pass and share the existing per-window limits. Monitoring samples the finished projection.
 - Every output context has its own composition/effect textures. Large canvases and several windows need GPU memory and processing time accordingly. Synthetic tests are no promise for several 4K videos or for projector or multi-computer synchronization.
@@ -105,7 +113,7 @@ In the development build, **Slice mask** limits the selected slice to a polygon 
 
 Schema **15** adds immutable profile calibration and slice framing to the OutputConfiguration/Profile/Slice values from schema 14. It reads sessions 1–14 and packages 6–15. Schema 14 keeps geometry and routing and gets neutral corrections and Stretch; before schema 14, mapping stays disabled. Newly saved sets and packages need Fluxelier 0.39+, also on nodes. Preset 2 and node protocol 1 stay unchanged. Copied profiles get independent profile/slice IDs; their immutable calibration values can be replaced independently.
 
-Schema **50** stores VJ slice inputs. Earlier sets open with **Profile** on every slice. Update desktop and nodes together before using newly saved sets. Output preset format 1 is independent of the set version.
+Schema **51** allows up to 24 × 24 control points. Sets with dense grids use compact JSON within the same 4 MiB limit. Schema **50** stores VJ slice inputs. Earlier sets open with **Profile** on every slice. Update desktop and nodes together before using newly saved sets. Output preset format 1 is independent of the set version.
 
 Schema **46** stores the curve of a slice. Older versions of Fluxelier cannot open such a set.
 

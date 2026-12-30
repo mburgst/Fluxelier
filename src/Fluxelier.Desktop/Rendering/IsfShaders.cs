@@ -61,7 +61,7 @@ internal static partial class IsfShaders
 
     internal static string Fragment(IsfFilter filter)
     {
-        var source = new StringBuilder();
+        var source = new StringBuilder().AppendLine(BlendShaders.EffectMix);
         source.AppendLine("in vec2 vUv;\nout vec4 outputColor;\nuniform sampler2D fluxImage;\nuniform float uAmount;\nuniform float uMix;").AppendLine(Globals);
         if (filter.NeedsImage) source.AppendLine("#define inputImage fluxImage");
         AddInputs(source, filter);
@@ -90,7 +90,7 @@ internal static partial class IsfShaders
                 fluxFilter();
                 vec4 filterColor=clamp(fluxResult,0.0,1.0);
                 filterColor.rgb*=filterColor.a;
-                outputColor=mix(original,filterColor,uAmount*uMix);
+                outputColor=fluxMix(original,filterColor,uAmount*uMix);
             }
             """);
         return source.ToString();
