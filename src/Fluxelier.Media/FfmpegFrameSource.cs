@@ -442,9 +442,14 @@ public sealed class FfmpegFrameSource : IDisposable
             if (pass.Process is not { } process) return;
             TryKill(process);
             // FFmpeg from a package manager can sit behind a launcher. Its own process ends with the closed pipe.
-            process.StandardOutput.Dispose();
-            try { await Settle(pass.Errors); } catch (IOException) { }
-            process.Dispose();
+            using (process)
+            {
+                process.StandardOutput.Dispose();
+                try { await Settle(pass.Errors); } catch (IOException) { }
+                // EOF on stderr can precede release of the input file. Finish retirement before a retry
+                // or an awaited shutdown hands the file back to its owner.
+                await Settle(process.WaitForExitAsync());
+            }
         }
         double PassForFrame(BeatRun run, long frame) => run.FirstPass + beatPass + (offset+frame*frameInterval)/beatRange;
         async ValueTask Ready(bool beforeReading = false)

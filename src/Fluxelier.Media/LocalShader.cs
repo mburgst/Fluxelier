@@ -18,8 +18,11 @@ public static partial class LocalShader
         string code;
         using (var stream = File.OpenRead(path))
         {
-            if (stream.Length > 128 * 1024) throw new InvalidDataException("A shader file can be up to 128 KiB.");
-            using var reader = new StreamReader(stream);
+            // Classification must not impose the embedded stage limit on linked mainImage files.
+            // Read only a bounded prefix. The linked renderer and preflight enforce their own limits.
+            var prefix = new byte[(int)Math.Min(stream.Length, 128 * 1024)];
+            stream.ReadExactly(prefix);
+            using var reader = new StreamReader(new MemoryStream(prefix, writable: false));
             code = reader.ReadToEnd();
         }
         if (IsfFilter.IsIsf(path, () => code)) return IsfFilter.Read(path);

@@ -142,6 +142,23 @@ public sealed class LocalShaderTests : IDisposable
         Assert.False(LocalShader.ReadEffect(isf).FromGlsl);
     }
 
+    [Theory]
+    [InlineData(".frag")]
+    [InlineData(".glsl")]
+    public void LargeLinkedSourcesCanTravelWithoutEmbeddingOrCompilingThem(string extension)
+    {
+        const string image = "void mainImage(out vec4 c, in vec2 p) { c=vec4(0.0); }";
+        var padding = "\n/*" + new string('x', 170_000) + "*/";
+        var linked = Write(image + padding, "Linked" + extension);
+        var clip = MediaImport.FromFile(linked);
+        Assert.Equal(SourceKind.Shader, clip.Kind);
+        Assert.Equal(linked, clip.Source);
+        Assert.Empty(clip.Effects);
+        Assert.Throws<InvalidDataException>(() => LocalShader.ReadEffect(linked));
+        var oversized = Write(Picture + padding, "Large" + extension);
+        Assert.Throws<InvalidDataException>(() => MediaImport.FromFile(oversized));
+    }
+
     [Fact]
     public void EmbeddedSourceAndControlsAreBounded()
     {
