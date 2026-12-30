@@ -1,5 +1,7 @@
 # Fluxelier
 
+**[Build on Windows](#getting-started)** · [Project page](https://mburgst.github.io/projects/fluxelier/) · [All projects](https://mburgst.github.io/)
+
 [![Build](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml/badge.svg)](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -15,6 +17,13 @@
 - **It is yours.** Open source, no account, no subscription and no internet connection. Sets and media stay on your computers.
 
 **Contents:** [Getting started](#getting-started) · [Main window](#main-window) · [VJ mode](#vj-mode) · [Presentation mode](#presentation-mode) · [Node patches](#node-patches) · [Show and cues](#show-and-cues) · [Perform](#perform) · [Outputs](#outputs-and-mapping) · [Without an operator](#without-an-operator) · [Remote control](#phone-remote-control) · [Render nodes](#render-nodes) · [Development](#development)
+
+<details><summary>Animated example · Combining two visual layers</summary>
+
+![Combining two visual layers (illustration)](https://mburgst.github.io/images/Fluxelier-demo.gif)
+
+</details>
+
 
 ## Features
 
@@ -275,3 +284,8 @@ Further reading: [implementation plan](docs/IMPLEMENTATION_PLAN.md) · [validati
 ## License
 
 The project's own code, generators and demo media are available under the [MIT License](LICENSE). Libraries, models and native components keep their own licenses, see the [third-party notices](THIRD_PARTY_NOTICES.md). The same applies to imported media and shaders.
+
+## Related projects
+
+- [BounceMe](https://github.com/mburgst/BounceMe) — Turn waves into lookup tables.
+- [Lightelier](https://github.com/mburgst/Lightelier) — Lighting control software.
