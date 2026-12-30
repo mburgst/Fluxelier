@@ -2,7 +2,7 @@
 
 A `.mixpack` transfers a complete session including local media to another computer. Normally saved `.mix.json` sessions still reference files and stay small. A package contains a copy of the entire media library, including unplaced sources. It is an offline transfer format, not an automatic node distribution.
 
-Schema 51 stores per-effect color blending and supports 24 × 24 grids. Schema 50 stores per-slice inputs. The set carries the applied geometry and input IDs. Separate output preset files are optional and stay outside the package. Schema 49 stores nested group effects and matte blends. Schema 48 introduced [layer groups](LAYER_GROUPS.md), per-clip column protection, up to 16 clip cue points and autopilot pass counts. This build opens packages from schema 6 through 51. Update the desktop and all participating nodes together before deploying newly saved sets. Keep an older copy if you need to open the set on an earlier installation.
+Schema 52 saves the movement, scale, duration and loop choice for [animated titles](MEDIA_LIBRARY.md#animated-titles). Older titles keep their motion. Schema 51 stores per-effect color blending and supports 24 × 24 grids. Schema 50 stores per-slice inputs. The set carries the applied geometry and input IDs. Separate output preset files are optional and stay outside the package. Schema 49 stores nested group effects and matte blends. Schema 48 introduced [layer groups](LAYER_GROUPS.md), per-clip column protection, up to 16 clip cue points and autopilot pass counts. This build opens packages from schema 6 through 52. Update the desktop and all participating nodes together before deploying newly saved sets. Keep an older copy if you need to open the set on an earlier installation.
 
 ## Usage
 

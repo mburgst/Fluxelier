@@ -29,6 +29,24 @@ In **Media → This set**, select one or more sources, right-click and choose **
 
 Type to narrow the results. Use **↑** or **↓** and **Enter** to reveal a clip. Selecting it leaves playback and the APC bank untouched, even under **Lock edits**. Search reads the current set in memory, so a missing original can still be located in the matrix. Confirming a match checks the set and the current source references again.
 
+## Animated titles
+
+Select a **Text** clip and choose a motion in its inspector. Set **Size** for the full title, then choose the smaller scale from 10% to 100% of that size.
+
+| Motion | First frame | At the end of the movement |
+| --- | --- | --- |
+| Scale up | Start scale | Full size |
+| Scale down | Full size | End scale |
+| Bounce | Start scale | Full size after two smaller rebounds |
+
+**Duration** sets the time for one direction from 0.1 to 30 seconds. The title holds its final size. Enable **Loop** to return smoothly over the same time and repeat. For example, a two-second movement loops every four seconds. Pausing the clip freezes the motion. Restarting it starts the movement again.
+
+| Text clip | Color clip |
+| --- | --- |
+| ![Title inspector showing duration, scale and loop](images/title-motion.webp) | ![Gradient inspector showing the two color stops](images/color-stops.webp) |
+
+**Copy style** and **Paste style** transfer appearance, position and compatible motion while keeping the destination text, subtitle and countdown time. Lower thirds and countdowns keep their own motion if they cannot play the copied one. **Reset** restores the default title style and keeps the words and time. On a **Linear** or **Round** color clip, **Swap stops** exchanges the two colors in one edit.
+
 ## Animated PNG
 
 Import an animation with the **.apng** extension. **.png** continues to mean a still image. Animated PNGs use the same timing and trim controls as GIFs, including loop and play-once modes. Fluxelier controls repeat behavior and keeps the alpha channel. Scrub in Trim to check a transparent overlay before launching it.
@@ -98,4 +116,4 @@ The matrix and browser share `ThumbnailCache`. It runs up to two poster jobs at 
 
 ## Persistence
 
-Schema 4 introduced reusable sources. Loading earlier sessions builds the resource list from the clips. Set files store relative paths where possible and keep unplaced sources. The set JSON limit is 4 MiB. Schema 47 distinguishes full-size playback copies. Older assignments keep the small-copy rules. The current build writes schema 51 and reads sessions 1–51 and packages 6–51. Save a separate copy before sharing a set with older installations.
+Schema 4 introduced reusable sources. Loading earlier sessions builds the resource list from the clips. Set files store relative paths where possible and keep unplaced sources. The set JSON limit is 4 MiB. Schema 47 distinguishes full-size playback copies. Older assignments keep the small-copy rules. The current build writes schema 52 and reads sessions 1–52 and packages 6–52. Save a separate copy before sharing a set with older installations.

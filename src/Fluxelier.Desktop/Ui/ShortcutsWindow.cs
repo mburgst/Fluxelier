@@ -60,6 +60,8 @@ internal sealed class ShortcutsWindow : Window
             ("Enter / Space", "Launch the focused clip, or mark it in Select mode"),
             ("Arrow keys", "Move focus between tiles"),
             ("Ctrl+F", "Find clips"),
+            ("Ctrl+Shift+F", "Matrix overview · 1–8 browse banks"),
+            ("Ctrl+drag", "Copy clips to another slot"),
             ("F2 / Delete", "Rename or remove selected clips"),
             ("Ctrl+A", "Select all clips in the layer"),
             ("Ctrl+click / Shift+click", "Toggle a clip or select a range"),

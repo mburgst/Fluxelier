@@ -20,7 +20,8 @@ public sealed partial class MixerSurface
     private void BindTitle(ClipDefinition clip, Guid id, GpuProgram program, double time, double beat, bool still)
     {
         var graphic = TitleGraphic.For(clip);
-        var motion = still ? TitleMotion.Still : graphic.Motion;
+        var motion = still || graphic.IsScaleMotion ? TitleMotion.Still : graphic.Motion;
+        var scale = still ? 1f : (float)graphic.ScaleAt(time);
         var (lower, timer) = (clip.Source == GeneratorCatalog.LowerThird, clip.Source == GeneratorCatalog.Countdown);
         var remaining = timer ? (int)Math.Ceiling(Math.Max(0, graphic.Seconds - time)) : 0;
         var ticker = graphic.Motion == TitleMotion.Ticker;
@@ -40,27 +41,31 @@ public sealed partial class MixerSurface
 
         var (width, height) = ((float)_width, (float)_height);
         var unit = Math.Min(width, height);
+        // Scale the cached sheet and the box around the same alignment anchor.
+        var blockWidth = sheet.BlockWidth * scale;
+        var blockHeight = sheet.BlockHeight * scale;
+        var margin = sheet.Margin * scale;
         var left = AlignmentOf(key) switch
         {
             SKTextAlign.Left => width * (lower ? .085f : .06f),
-            SKTextAlign.Right => width * (lower ? .8f : .94f) - sheet.BlockWidth,
-            _ => width * (lower ? .445f : .5f) - sheet.BlockWidth / 2
+            SKTextAlign.Right => width * (lower ? .8f : .94f) - blockWidth,
+            _ => width * (lower ? .445f : .5f) - blockWidth / 2
         };
         if (ticker) left = width * .06f;
-        var top = height * (lower ? .82f : .5f) - sheet.BlockHeight / 2;
+        var top = height * (lower ? .82f : .5f) - blockHeight / 2;
         var (x, y) = ((float)graphic.X * width, (float)graphic.Y * height);
         (left, top) = (left + x, top + y);
-        var (right, bottom) = (left + sheet.BlockWidth, top + sheet.BlockHeight);
-        gl.Uniform4(program.Uniform("uSheet"), (left - sheet.Margin) / width, (top - sheet.Margin) / height,
-            (sheet.BlockWidth + 2 * sheet.Margin) / width, (sheet.BlockHeight + 2 * sheet.Margin) / height);
-        var edge = unit * .04f;
+        var (right, bottom) = (left + blockWidth, top + blockHeight);
+        gl.Uniform4(program.Uniform("uSheet"), (left - margin) / width, (top - margin) / height,
+            (blockWidth + 2 * margin) / width, (blockHeight + 2 * margin) / height);
+        var edge = unit * .04f * scale;
         var box = graphic.Look != TitleLook.Box ? default
             : lower ? (width * .05f + x, Math.Min(height * .70f + y, top - edge * .6f), Math.Max(width * .84f + x, right + edge), Math.Max(height * .94f + y, bottom + edge * .6f))
             : ticker ? (0, top - edge * .5f, width, bottom + edge * .5f)
             : motion == TitleMotion.Credits ? (left - edge, 0, right + edge, height)
             : (left - edge, top - edge * .5f, right + edge, bottom + edge * .5f);
         gl.Uniform4(program.Uniform("uBox"), box.Item1 / width, box.Item2 / height, box.Item3 / width, box.Item4 / height);
-        gl.Uniform3(program.Uniform("uBoxShape"), ticker || motion == TitleMotion.Credits ? 0 : .025f, lower ? .008f : 0f, .886f);
+        gl.Uniform3(program.Uniform("uBoxShape"), ticker || motion == TitleMotion.Credits ? 0 : .025f * scale, lower ? .008f : 0f, .886f);
         SetColor(program, "uTitleColor", graphic.Color);
         gl.Uniform4(program.Uniform("uMove"), (float)motion, (float)(time * graphic.SpeedFactor), (float)(beat - Math.Floor(beat)), sheet.Letters);
         gl.Uniform2(program.Uniform("uLine"), sheet.Line / (sheet.BlockHeight + 2 * sheet.Margin), height / (sheet.BlockHeight + 2 * sheet.Margin));

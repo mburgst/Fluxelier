@@ -53,6 +53,15 @@ public sealed partial class MainWindow
             await Task.Delay(60);
             var (top, bottom) = (await _preview.ProbeAtAsync(.5, .04), await _preview.ProbeAtAsync(.5, .96));
             Check(top.Red > 230 && top.Blue < 25 && bottom.Blue > 230 && bottom.Red < 25 && _colorClip.Shape.SelectedIndex == 1, "Two colors change from the top to the bottom", new { top, bottom });
+            var beforeSwap = _engine.UndoCount;
+            SmokeClick(SmokeButton(_colorClip, "Swap stops"));
+            var swapped = await _preview.ProbeAtAsync(.5, .04);
+            Check(color.Fill is { Color: 0x0000FF, Second: 0xFF0000, Shape: FillShape.Linear, Angle: 90 } &&
+                _colorClip.Picker.Hex.Text == "#0000FF" && swapped.Blue > 230 && swapped.Red < 25 &&
+                _engine.UndoCount == beforeSwap + 1, "Swap stops keeps the direction and updates the picker and picture");
+            Check(_engine.Undo() && color.Fill is { Color: 0xFF0000, Second: 0x0000FF }, "One undo restores both stops");
+            await SmokeCapture(_colorCard, Path.Combine(directory, "color-stops.png"));
+            checks["color-stops.png"] = "color-stops.png";
             _engine.SetColorFill(layer.Id, color, new(0x00FF00, 0x000000, FillShape.Round));
             var (middle, corner) = (await _preview.ProbeAtAsync(.5, .5), await _preview.ProbeAtAsync(.02, .02));
             Check(middle.Green > 240 && corner.Green < 20, "A round change starts in the middle", new { middle, corner });
@@ -79,6 +88,7 @@ public sealed partial class MainWindow
             Check(still.Fingerprint == (await _preview.ProbeAsync()).Fingerprint && _preview.TitleDrawings > 0, "A still text stands still", still);
             var drawings = _preview.TitleDrawings;
             void Change(TitleGraphic next) => Check(_engine.SetTitleGraphic(layer.Id, text, text.TitleGraphic, next), "The clip accepts " + next.Motion + " " + next.Look);
+            Change(text.TitleGraphic! with { MotionSeconds = 2.4, MotionLoop = true });
             foreach (var motion in Enum.GetValues<TitleMotion>().Where(motion => motion != TitleMotion.Still))
             {
                 Change(text.TitleGraphic! with { Motion = motion, Look = TitleLook.Outline, Color = 0xFFFFFF });
@@ -101,9 +111,57 @@ public sealed partial class MainWindow
             var (moved, empty) = (await Letters(.72, .75, .78, .81, .84, .87), await Letters(.2, .3, .4, .5, .6));
             Check(moved > 20 && empty < moved / 3, "Size and place move the text", new { moved, empty });
             await Capture("text-clip.png");
+            void ChooseMotion(TitleMotion motion) => _textClip.Motion.SelectedItem =
+                _textClip.Motion.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, motion));
+            ValueBar Bar(string label) => _textClip.GetVisualDescendants().OfType<ValueBar>().Single(bar => bar.Label == label);
+            ChooseMotion(TitleMotion.ScaleDown);
+            var loop = _textClip.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "Loop"));
+            var duration = Bar("Duration");
+            var scale = Bar("End scale");
+            Check(loop.IsVisible && duration.IsVisible && scale.IsVisible && !Bar("Speed").IsVisible, "Scale controls replace speed");
+            duration.Value = duration.Parse("1.8")!.Value;
+            scale.Value = scale.Parse("35")!.Value;
+            loop.IsChecked = false;
+            Check(text.TitleGraphic is { Motion: TitleMotion.ScaleDown, MotionLoop: false, MotionScale: .35, MotionSeconds: 1.8 },
+                "Duration, scale and one-shot playback reach the text clip", text.TitleGraphic);
+            ChooseMotion(TitleMotion.Wave);
+            Check(!loop.IsVisible && !duration.IsVisible && !scale.IsVisible && Bar("Speed").IsVisible, "Wave brings back the speed control");
+            ChooseMotion(TitleMotion.Bounce);
+            loop.IsChecked = true;
+            Check(scale.Label == "Start scale" && text.TitleGraphic is { Motion: TitleMotion.Bounce, MotionLoop: true, MotionScale: .35 },
+                "Bounce starts small and can loop");
+            var style = text.TitleGraphic!;
+            var edits = _engine.UndoCount;
+            SmokeClick(SmokeButton(_textClip, "Copy style"));
+            Check(_engine.UndoCount == edits, "Copy style leaves the set untouched");
+            await SmokeCapture(_textCard, Path.Combine(directory, "title-motion.png"));
+            checks["title-motion.png"] = "title-motion.png";
+
+            var revision = layer.PlaybackRevision;
+            SmokeClick(SmokeButton(_textClip, "Reset"));
+            Check(text.TitleGraphic == new TitleGraphic(style.Text, style.Subtitle, style.Seconds) &&
+                layer.PlaybackRevision == revision && _engine.UndoCount == edits + 1, "Reset preserves the text and playback");
+            Check(_engine.Undo() && text.TitleGraphic == style, "Undo restores all style fields");
+            Change(new TitleGraphic("Encore", "Friday night"));
+            edits = _engine.UndoCount;
+            SmokeClick(SmokeButton(_textClip, "Paste style"));
+            Check(text.TitleGraphic == (style with { Text = "Encore", Subtitle = "Friday night" }) &&
+                layer.PlaybackRevision == revision && _engine.UndoCount == edits + 1, "Paste transfers motion without changing either line");
+            Check(_engine.Undo() && text.TitleGraphic == new TitleGraphic("Encore", "Friday night"), "One undo restores the entire previous style");
+
             AddGenerator(GeneratorCatalog.Countdown);
             await Task.Delay(120);
             Check(layer.Clips[2] is { Source: GeneratorCatalog.Countdown } && _textClip.Motion.ItemCount == 2, "A countdown only offers the motions that it can show");
+
+            var countdown = layer.Clips[2]!;
+            var timer = new TitleGraphic("Doors open", Seconds: 187) { Motion = TitleMotion.Beat };
+            Check(_engine.SetTitleGraphic(layer.Id, countdown, countdown.TitleGraphic, timer), "Set the countdown before copying a style");
+            SmokeClick(SmokeButton(_textClip, "Paste style"));
+            Check(countdown.TitleGraphic is { Text: "Doors open", Seconds: 187, Motion: TitleMotion.Beat } pasted &&
+                pasted.Size == style.Size && pasted.X == style.X && !duration.IsVisible,
+                "A countdown keeps its own time and motion when the copied motion is unavailable");
+            SmokeClick(SmokeButton(_textClip, "Reset"));
+            Check(countdown.TitleGraphic == new TitleGraphic("Doors open", Seconds: 187), "Reset keeps countdown content");
 
             var folder = Directory.CreateDirectory(Path.Combine(directory, "isf")).FullName;
             await File.WriteAllTextAsync(Path.Combine(folder, "Halves.fs"), """

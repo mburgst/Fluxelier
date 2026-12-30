@@ -133,7 +133,7 @@ For fades/A/B, the renderer needs three additional RGBA8 targets at the respecti
 
 ## Storage and limits
 
-Schema **24** adds the two group effect chains including bypass. Older sets get two empty, enabled effect chains with the existing group IDs, names and layer assignments. Before schema 12, A/B is off, all layers are Outside, the fade is a cut and the cue list is empty. Before schema 13, loop fade and Follow are off. The development build reads sessions 1–51 and packages 6–51. Newly saved sets and packages need a build with schema 51 support, also on nodes. Effect presets with custom blends use format 3. Node protocol 1 still applies.
+Schema **24** adds the two group effect chains including bypass. Older sets get two empty, enabled effect chains with the existing group IDs, names and layer assignments. Before schema 12, A/B is off, all layers are Outside, the fade is a cut and the cue list is empty. Before schema 13, loop fade and Follow are off. The development build reads sessions 1–52 and packages 6–52. Newly saved sets and packages need a build with schema 52 support, also on nodes. Effect presets with custom blends use format 3. Node protocol 1 still applies.
 
 Preparation, outgoing sources, due cue starts, loop heads, Follow countdowns and Now/Next are runtime state. Loading, recovery and portable packages start none of this automatically. The new interface uses the shared owner, history and MIDI pickup; regular tests work without physical controllers and without a real LAN.
 

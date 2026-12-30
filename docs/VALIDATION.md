@@ -1,5 +1,13 @@
 # Test status of December 30, 2026
 
+## Animated titles and matrix navigation
+
+Schema 52 follows [b934dcc on Windows](https://github.com/mburgst/Fluxelier/actions/runs/52817481864) with 1,301 .NET tests and 4,424 GPU/UI checks on schema 51. See [Windows runs](https://github.com/mburgst/Fluxelier/actions) for the results by commit.
+
+- Core tests cover scale endpoints, the return of a loop, bounce bounds, incompatible generators, session and package persistence, migration, copy identity, capacity and Undo.
+- The **generators** scope covers the inspector, title style transfer, gradient stops and rendering. The **matrix-overview** scope exercises eight banks, a narrow window, keyboard navigation, queue cancellation, stale slots, edit lock and separate APC assignment.
+- The **matrix-drag** scope exercises the application drag handlers and **shortcuts** checks the keyboard reference. Synthetic input cannot establish native pointer capture, physical touch behavior or APC hardware response. WARP checks rendering in software.
+
 ## Effect blends, group routing and dense meshes
 
 Schema 51 follows [4067cd3 on Windows](https://github.com/mburgst/Fluxelier/actions/runs/52735799392) with 1,280 .NET tests and 4,351 GPU/UI checks on the previous schema. See the [Windows workflow](https://github.com/mburgst/Fluxelier/actions/workflows/build.yml) for results by commit.

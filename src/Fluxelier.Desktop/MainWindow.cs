@@ -734,6 +734,10 @@ public sealed partial class MainWindow : Window
         { RestoreEdit(args.Key == Key.Y || args.KeyModifiers.HasFlag(KeyModifiers.Shift)); args.Handled = true; return; }
         if (TryLaunchPatchShortcut(args) || HandleMatrixKey(args)) return;
         if (PressKey(args)) return;
+        // An existing learned key takes priority. Leave text and list shortcuts alone.
+        if (args.Key == Key.F && args.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) &&
+            !TakesText(FocusManager?.GetFocusedElement()) && _directGroupKind is null)
+        { OpenMatrixOverview(); args.Handled = true; return; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.S) { _ = SaveProject(); args.Handled = true; }
         if (args.KeyModifiers.HasFlag(KeyModifiers.Control) && args.Key == Key.O) { _ = LoadProject(); args.Handled = true; }
         if (args.KeyModifiers == KeyModifiers.Control && args.Key == Key.N) { _ = OpenNewSet(demo: false); args.Handled = true; }

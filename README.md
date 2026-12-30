@@ -116,6 +116,8 @@ Source → Clip effects → Layer effects → Blend mode and opacity ─┐
                                                                 ├→ A/B groups → Master effects → Master fader → Blackout → Outputs
 ```
 
+- **Find your place.** Press **Ctrl+Shift+F** to see [all clip banks](docs/CLIP_MATRIX.md#matrix-overview). Jump to the next active or queued clip without starting it or changing the APC bank. Hold **Ctrl** as you drop a selection to copy it.
+- **Titles.** Give a [Text clip](docs/MEDIA_LIBRARY.md#animated-titles) a one-time entrance or a looping bounce. Copy its style to a second title and keep the new wording.
 - **Launching.** Click a tile, press a MIDI pad or a key, or launch a column. Clips can also run only while you hold them, or start and stop with the same press. With the launch grid set to **Next beat** or **Next bar**, launches wait for that point of the tempo clock. The tempo comes from **Tap**, the BPM field, the MIDI clock of a DJ program or the [music itself](docs/AUDIO.md#tempo-from-the-music).
 - **Mixing.** Set the opacity per layer and one of 26 blend modes per clip. Use an [alpha or luma matte](docs/BLENDING.md#matte-modes) to show a picture through a moving shape. Each layer has its own [transition](docs/SHOW_PLAYBACK.md#transitions). Search by name or description, or pick a family such as Motion. Two groups, A and B, can be crossfaded as a whole.
 - **Autopilot.** It changes the clips of all layers by itself, on the beat or at the end of a clip. A launch by hand always wins. Layers can have a pace of their own, and single clips can be left out.
@@ -244,6 +246,7 @@ Press **F1** to [search shortcuts](docs/CLIP_MATRIX.md#keyboard-reference) by ac
 | **Ctrl+K** | Search commands, cues and recent sets |
 | **Ctrl+M** | Start or finish mapping controls directly in the window |
 | **Media grid** | **Ctrl+A** selects files, **Enter** adds the selection and **Space** previews one source |
+| **Ctrl+Shift+F** | Browse all banks in the [matrix overview](docs/CLIP_MATRIX.md#matrix-overview). |
 | **Ctrl+F** | Find clips by name, type, group or source path. In **Media → This set**, right-click a source and choose [Find placements…](docs/MEDIA_LIBRARY.md#find-placements) to locate its clips and patch inputs. |
 | **Ctrl+Space** | [Pause local VJ clips](docs/TRANSPORT.md#pause-clips-together) and cancel queued starts and Follow. Press again to resume just that group. |
 | **F9** / **F8** | Start or stop a recording, save a still image |
@@ -257,7 +260,7 @@ Use [layer groups](docs/LAYER_GROUPS.md) to fade a stack of layers together, nes
 
 Open **Layer groups → FX** to process several layers together. In **Layer routing**, **Use group layers** copies all the current members to an output profile. With edits locked, **Stop all** waits for confirmation for five seconds. Blackout stays immediate.
 
-The development build writes **set schema 51**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
+The development build writes **set schema 52**. Update the desktop and render nodes together before saving a set with this build. Keep a copy in the older format if you still need it. The last packaged release and the development branch have different capabilities.
 
 | Project | Purpose |
 | --- | --- |

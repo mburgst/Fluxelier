@@ -61,8 +61,8 @@ public sealed partial class MainWindow
             public readonly TextBlock Badge = Ui.Text("", 9, bold: true), Name = Ui.Text("", 11, StudioColors.Text, bold: true),
                 State = Ui.Text("", 10, bold: true), Left = Ui.Text("", 10, bold: true),
                 Follows = Ui.Text("", 10, StudioColors.Pending, bold: true), Beats = Ui.Text("", 10, StudioColors.Pending, bold: true), Group = Ui.Text("", 10, StudioColors.Text, true),
-                Effects = Ui.Text("FX", 9, StudioColors.Muted, true);
-            public readonly Border BadgeChip, StateChip, FollowsChip, SelectedChip, Caption, GroupMarker, GroupDraft, Outline, Progress, ProgressTrack;
+                Effects = Ui.Text("FX", 9, StudioColors.Muted, true), DropLabel = Ui.Text("", 11, StudioColors.Pending, true);
+            public readonly Border BadgeChip, StateChip, FollowsChip, SelectedChip, DropChip, Caption, GroupMarker, GroupDraft, Outline, Progress, ProgressTrack;
             public readonly Image Poster = new() { Stretch = Stretch.UniformToFill };
             public readonly Panel Picture;
             public readonly Border Plus = new()
@@ -76,6 +76,8 @@ public sealed partial class MainWindow
             public TileView()
             {
                 RenderOptions.SetBitmapInterpolationMode(Poster, BitmapInterpolationMode.HighQuality);
+                DropChip = Chip(DropLabel, HorizontalAlignment.Center, VerticalAlignment.Center);
+                DropChip.IsVisible = false;
                 BadgeChip = Chip(Badge, HorizontalAlignment.Left, VerticalAlignment.Top);
                 SelectedChip = Chip(Ui.Text("✓", 10, StudioColors.Selection, bold: true), HorizontalAlignment.Right, VerticalAlignment.Top);
                 StateChip = Chip(Pair(State, Left), HorizontalAlignment.Left, VerticalAlignment.Bottom);
@@ -106,7 +108,7 @@ public sealed partial class MainWindow
                 Content = new Border
                 {
                     CornerRadius = new CornerRadius(3), ClipToBounds = true, IsHitTestVisible = false,
-                    Child = new Panel { Children = { parts, Plus, Outline, GroupDraft } }
+                    Child = new Panel { Children = { parts, Plus, Outline, GroupDraft, DropChip } }
                 };
             }
 
@@ -325,19 +327,18 @@ public sealed partial class MainWindow
 
         /// <summary>Everything a tile shows. Most refreshes change none or one of the visible tiles, and building its texts is the expensive part.</summary>
         private readonly record struct TileLook(int Slot, Guid? Clip, string? Name, SourceKind Kind, string? Source, int Pad, ClipPlayback? Playback,
-            ClipTrigger Trigger, bool SkipAutopilot, bool SkipColumn, bool HasEffects, string? State, IBrush? StateBrush, string? Follows, bool Selected, bool Current, bool Drop, bool Cut,
-            bool Picked, MatrixClipGroup? Group, MatrixAreaGroup? Area, string? Input, string? Error, bool Selecting, bool Playlist, bool Locked, bool Grouping);
+            ClipTrigger Trigger, bool SkipAutopilot, bool SkipColumn, bool HasEffects, string? State, IBrush? StateBrush, string? Follows, bool Selected, bool Current, string? DropLabel, bool Cut,
+            bool Picked, MatrixClipGroup? Group, MatrixAreaGroup? Area, string? Input, string? Error, bool Selecting, bool Playlist, bool Locked, bool Grouping)
+        {
+            public bool Drop => DropLabel is not null;
+        }
 
         public void RefreshSlots()
         {
             var project = _host._engine.Project;
-            var inputReady = _layer.ActiveClip?.Kind == SourceKind.Patch ? _host._media.PatchFor(_layer.Id)?.IsReady == true :
-                _layer.ActiveClip?.Kind.IsLiveInput() != true || _host._media.FrameFor(_layer.Id) is not null;
             var hidden = project.Hides(_layer);
-            var activeState = _layer.Muted ? "MUTED" : hidden ? "HIDDEN" : !inputReady
-                ? (_host._media.ErrorFor(_layer.Id) is null ? "WAIT" : "OFFLINE")
-                : _layer.Paused ? "PAUSED" : "LIVE";
-            var activeBrush = hidden ? TileMuted : !inputReady ? TileQueued : _layer.Paused ? TileText : TileLive;
+            var activeState = _host.ActiveTileLabel(_layer, hidden);
+            var activeBrush = hidden ? TileMuted : activeState is "WAIT" or "OFFLINE" ? TileQueued : _layer.Paused ? TileText : TileLive;
             var playlist = _host.IsPresentationSet;
             var run = playlist ? _host._engine.ReadPlaylist(_layer.Id) : default;
             var queued = playlist ? null : _host._engine.QueuedFor(_layer.Id)?.ClipId;
@@ -355,7 +356,7 @@ public sealed partial class MainWindow
                     clip is null ? null : queued == clip.Id ? "QUEUED" : queued is null && next == clip.Id ? "NEXT" : null,
                     clip is not null && _host._selection.LayerId == _layer.Id && _host._selection.Ids.Contains(clip.Id),
                     _host._selectedLayer == _layer.Id && _host._selectedSlot == slot,
-                    _host._dropLayer == _layer.Id && _host._dropSlot == slot,
+                    _host._dropLayer == _layer.Id && _host._dropSlot == slot ? _host._dropLabel : null,
                     clip is not null && _host._cutClips?.Ids.Contains(clip.Id) == true,
                     clip is not null && _host._matrixGroupPicks.Contains(clip.Id),
                     clip is null ? null : _host._clipGroupsById.GetValueOrDefault(clip.Id), _host._areaGroupsByCell.GetValueOrDefault((_rowIndex, slot)),
@@ -378,7 +379,9 @@ public sealed partial class MainWindow
             button.BorderBrush = empty ? TileEmptyOutline : TileOutline;
             button.Opacity = look.Cut ? .55 : 1;
             button.Classes.Set("empty", empty);
-            view.Plus.IsVisible = empty && !look.Locked;
+            view.Plus.IsVisible = empty && !look.Locked && !look.Drop;
+            view.DropLabel.Text = look.DropLabel ?? "";
+            view.DropChip.IsVisible = look.Drop;
             view.Picture.IsVisible = view.Caption.IsVisible = !empty;
             // The outline tells what a tile does, the color of its caption what is selected. A tile can be both.
             var outline = look.Drop || look.Follows is not null ? TileQueued : look.StateBrush ?? (look.Current || look.Selected ? TileSelection : null);
@@ -434,7 +437,7 @@ public sealed partial class MainWindow
                 (look.Group is null ? "" : $"\nClip group · {look.Group.Name}");
             var menuHelp = look.Locked || look.Playlist || look.Grouping ? "" : " Shift+F10 opens the menu.";
             AutomationProperties.SetHelpText(button,
-                (clip is null ? (look.Locked ? "Empty slot. Edits locked." : "Empty slot. Paste or drop media here.") : $"{action} with Enter or Space.") + menuHelp + notes);
+                (clip is null ? (look.Locked ? "Empty slot. Edits locked." : "Empty slot. Paste or drop media here.") : $"{action} with Enter or Space.") + menuHelp + (clip is not null && !look.Locked ? " Drag to move. Ctrl-drag to copy." : "") + notes);
             if (clip is null)
             {
                 ToolTip.SetTip(button, $"Slot {look.Slot + 1} · " + (look.Locked ? "Edits locked" : "Press + or drop files here") + notes);
@@ -448,7 +451,7 @@ public sealed partial class MainWindow
             var origin = look.Input ?? (clip.Kind == SourceKind.LiveCapture ? "Windows video device" : clip.Source);
             var range = ClipPlayback.Supports(clip.Kind) ? (look.Playlist ? "" : clip.Playback.ModeLabel + " · ") + clip.Playback.RangeLabel : "";
             ToolTip.SetTip(button, $"{type} · {clip.Name}\n{origin}\n{range}\n{action} · Ctrl/Shift-click: select" +
-                (look.Locked ? "" : " · Drag: move\nDrop here: insert and push occupied slots right") + notes);
+                (look.Locked ? "" : "\nDrag to move · Ctrl-drag to copy · Drag near the top or bottom to scroll") + notes);
         }
 
         /// <summary>The time that is left of the running pass and the beats until a queued start. Called several times per second.</summary>

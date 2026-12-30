@@ -23,7 +23,10 @@ internal sealed class TextClipPanel : StackPanel
         (TitleMotion.Wave, "Wave", "The line moves like a flag"),
         (TitleMotion.Beat, "On the beat", "The text jumps with every beat"),
         (TitleMotion.Ticker, "Ticker", "One long line from right to left, again and again"),
-        (TitleMotion.Credits, "Credits", "All lines from the bottom to the top")
+        (TitleMotion.Credits, "Credits", "All lines from the bottom to the top"),
+        (TitleMotion.ScaleUp, "Scale up", "Grow from the start scale to the chosen size"),
+        (TitleMotion.ScaleDown, "Scale down", "Shrink from the chosen size to the end scale"),
+        (TitleMotion.Bounce, "Bounce", "Spring into place at the chosen size")
     ];
     // They have pictures instead of letters.
     private static readonly string[] Symbols = ["Webdings", "Wingdings", "Symbol", "MDL2", "Icons", "Emoji", "Marlett", "HoloLens", "Dingbats"];
@@ -38,6 +41,11 @@ internal sealed class TextClipPanel : StackPanel
     private readonly Button _color = new() { Width = 44, MinHeight = 36, Classes = { "swatch" } };
     private readonly SegmentBar _look = new("Box", "Plain", "Shadow", "Outline"), _align = new("Left", "Center", "Right");
     private readonly ComboBox _motion = new() { MinHeight = 36, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly CheckBox _loop = new() { Content = "Loop", MinHeight = 36 };
+    private readonly ValueBar _duration = new("Duration", value => $"{SecondsAt(value):0.##} s") { DefaultValue = TimePlace(1) },
+        _scale = new("Start scale", value => ScaleAt(value).ToString("P0")) { DefaultValue = ScalePlace(.5) };
+    private readonly Button _pasteStyle;
+    private TitleGraphic? _style;
     private readonly ValueBar _size = new("Size", value => SizeAt(value).ToString("P0")) { DefaultValue = PlaceOf(1) },
         _speed = new("Speed", value => new TitleGraphic("") { Speed = value }.SpeedFactor.ToString("0.0#×")) { DefaultValue = .5, Origin = .5 },
         _x = new("Left – right", OffsetText) { DefaultValue = .5, Origin = .5 }, _y = new("Up – down", OffsetText) { DefaultValue = .5, Origin = .5 };
@@ -62,11 +70,32 @@ internal sealed class TextClipPanel : StackPanel
         _timeRow = Ui.Columns("*,Auto", Ui.Text("Counts down from", 13), _time);
         foreach (var (control, name) in new (Control, string)[] { (_text, "Text"), (_subtitle, "Second line"), (_time, "Time in minutes and seconds"), (_font, "Font"), (_bold, "Bold"), (_color, "Text color"),
             (_motion, "Motion of the text"), (_look, "Background of the letters"), (_align, "Alignment") }) AutomationProperties.SetName(control, name);
+        AutomationProperties.SetName(_loop, "Loop text motion");
+        AutomationProperties.SetName(_duration, "Motion duration in seconds");
+        ToolTip.SetTip(_duration, "Seconds in one direction. Loop adds a return trip of the same duration.");
+        ToolTip.SetTip(_loop, "Return to the starting size and repeat.");
+        ToolTip.SetTip(_scale, "Percentage of the chosen size at the small end of the movement.");
+        var copy = Ui.Button("Copy style", CopyStyle);
+        _pasteStyle = Ui.Button("Paste style", PasteStyle);
+        _pasteStyle.IsEnabled = false;
+        var reset = Ui.Button("Reset", () => Commit("reset", graphic => new(graphic.Text, graphic.Subtitle, graphic.Seconds)));
+        AutomationProperties.SetName(reset, "Reset title style");
+        ToolTip.SetTip(copy, "Remember the appearance, position and motion for another title.");
+        ToolTip.SetTip(_pasteStyle, "Keep this title's words and countdown. Unsupported motion stays as it is.");
+        ToolTip.SetTip(reset, "Restore the default style, position and motion. Keep the words and countdown.");
+        foreach (var button in new[] { copy, _pasteStyle, reset })
+        {
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.MinHeight = 36;
+            button.Padding = new Thickness(5, 2);
+        }
+        var styles = Ui.Columns("*,*,Auto", copy, _pasteStyle, reset);
+        styles.ColumnSpacing = 4;
         var place = Ui.Columns("*,*", _x, _y);
-        var moving = Ui.Columns("*,*", _motion, _speed);
+        var moving = Ui.Columns("*,*", _motion, Ui.Stack(_speed, _loop));
         var face = Ui.Columns("*,Auto,Auto", _font, _bold, _color);
         place.ColumnSpacing = moving.ColumnSpacing = face.ColumnSpacing = 6;
-        Children.AddRange([_text, _subtitle, _timeRow, face, _look, _align, _size, moving, place, _hint]);
+        Children.AddRange([_text, _subtitle, _timeRow, face, _look, _align, _size, moving, _duration, _scale, place, styles, _hint]);
 
         _text.TextChanged += (_, _) => Change("text", graphic => graphic with { Text = _text.Text ?? "" });
         _subtitle.TextChanged += (_, _) => Change("subtitle", graphic => graphic with { Subtitle = (_subtitle.Text ?? "").Trim() });
@@ -80,6 +109,9 @@ internal sealed class TextClipPanel : StackPanel
         _motion.SelectionChanged += (_, _) => { if (_motion.SelectedItem is ComboBoxItem { Tag: TitleMotion motion }) Commit("motion", graphic => graphic with { Motion = motion }); };
         Wire(_size, "size", (graphic, value) => graphic with { Size = Math.Round(SizeAt(value), 3) });
         Wire(_speed, "speed", (graphic, value) => graphic with { Speed = value });
+        Wire(_duration, "duration", (graphic, value) => graphic with { MotionSeconds = Math.Round(SecondsAt(value), 2) });
+        Wire(_scale, "scale", (graphic, value) => graphic with { MotionScale = Math.Round(ScaleAt(value), 2) });
+        _loop.IsCheckedChanged += (_, _) => Commit("loop", graphic => graphic with { MotionLoop = _loop.IsChecked == true });
         Wire(_x, "x", (graphic, value) => graphic with { X = OffsetAt(value) });
         Wire(_y, "y", (graphic, value) => graphic with { Y = OffsetAt(value) });
     }
@@ -88,6 +120,42 @@ internal sealed class TextClipPanel : StackPanel
     internal ComboBox Motion => _motion;
     internal SegmentBar Look => _look;
     internal ValueBar Size => _size;
+
+    private void CopyStyle()
+    {
+        _style = _graphic with { Text = "", Subtitle = "", Seconds = 60 };
+        _pasteStyle.IsEnabled = true;
+        _hint.Text = "Style copied. Select another title to paste it.";
+        _hint.IsVisible = true;
+    }
+
+    private void PasteStyle()
+    {
+        if (_clip is null || _style is not { } style) return;
+        var compatible = TitleGraphic.MotionsFor(_clip.Source).Contains(style.Motion);
+        if (!compatible)
+            style = style with
+            {
+                Motion = _graphic.Motion, Speed = _graphic.Speed, MotionLoop = _graphic.MotionLoop,
+                MotionScale = _graphic.MotionScale, MotionSeconds = _graphic.MotionSeconds
+            };
+        Commit("paste", graphic => style with { Text = graphic.Text, Subtitle = graphic.Subtitle, Seconds = graphic.Seconds });
+        if (!compatible)
+        {
+            _hint.Text = "This title keeps its own motion. The copied motion is unavailable here.";
+            _hint.IsVisible = true;
+        }
+    }
+
+    // Logarithmic travel keeps short entrances easy to adjust.
+    private static double SecondsAt(double value) => TitleGraphic.MinimumMotionSeconds *
+        Math.Pow(TitleGraphic.MaximumMotionSeconds / TitleGraphic.MinimumMotionSeconds, value);
+    private static double TimePlace(double seconds) => Math.Log(seconds / TitleGraphic.MinimumMotionSeconds) /
+        Math.Log(TitleGraphic.MaximumMotionSeconds / TitleGraphic.MinimumMotionSeconds);
+    private static double ScaleAt(double value) => TitleGraphic.MinimumMotionScale +
+        value * (TitleGraphic.MaximumMotionScale - TitleGraphic.MinimumMotionScale);
+    private static double ScalePlace(double scale) => (scale - TitleGraphic.MinimumMotionScale) /
+        (TitleGraphic.MaximumMotionScale - TitleGraphic.MinimumMotionScale);
 
     private const string DefaultFont = "Segoe UI";
     private static double SizeAt(double place) => TitleGraphic.MinimumSize * Math.Pow(TitleGraphic.MaximumSize / TitleGraphic.MinimumSize, place);
@@ -161,7 +229,17 @@ internal sealed class TextClipPanel : StackPanel
                 _hint.IsVisible = false;
             }
             _motion.SelectedItem = _motion.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, _graphic.Motion));
+            _speed.IsVisible = !_graphic.IsScaleMotion;
             _speed.IsEnabled = _graphic.Motion is not (TitleMotion.Still or TitleMotion.Beat);
+            _duration.IsVisible = _scale.IsVisible = _loop.IsVisible = _graphic.IsScaleMotion;
+            if (_graphic.IsScaleMotion)
+            {
+                _scale.Label = _graphic.Motion == TitleMotion.ScaleDown ? "End scale" : "Start scale";
+                AutomationProperties.SetName(_scale, _scale.Label);
+                _scale.Value = ScalePlace(_graphic.MotionScale);
+                _duration.Value = TimePlace(_graphic.MotionSeconds);
+                _loop.IsChecked = _graphic.MotionLoop;
+            }
         }
         finally { _filling = false; }
     }
@@ -200,6 +278,7 @@ internal sealed class ColorClipPanel : StackPanel
     private readonly SegmentBar _shape = new("Plain", "Linear", "Round"), _end = new("First", "Second");
     private readonly ColorPanel _picker = new("Color", RgbColor.FromPacked(ColorFill.DefaultColor)) { Width = double.NaN };
     private readonly ValueBar _angle = new("Direction", value => $"{value * 360:0}°") { DefaultValue = .25 };
+    private readonly Grid _stops;
     private ColorFill _fill = new();
     private bool _filling;
 
@@ -213,7 +292,19 @@ internal sealed class ColorClipPanel : StackPanel
         Spacing = 8;
         AutomationProperties.SetName(_shape, "Kind of color");
         AutomationProperties.SetName(_end, "Edited color");
-        Children.AddRange([Ui.Row(_shape, _end), _picker, _angle]);
+        var swap = Ui.Button("Swap stops", () =>
+        {
+            if (_fill.Shape == FillShape.Plain) return;
+            Change(_fill with { Color = _fill.Second, Second = _fill.Color }, "swap");
+            ShowColor();
+            Finished?.Invoke();
+        });
+        swap.MinHeight = 36;
+        swap.Padding = new Thickness(6, 2);
+        ToolTip.SetTip(swap, "Exchange the two colors without changing the gradient shape or direction.");
+        _shape.HorizontalAlignment = _end.HorizontalAlignment = HorizontalAlignment.Left;
+        _stops = Ui.Columns("*,Auto", _end, swap);
+        Children.AddRange([_shape, _stops, _picker, _angle]);
         _shape.Chosen += index => { Change(_fill with { Shape = (FillShape)index }, "shape"); Finished?.Invoke(); };
         _end.Chosen += _ => ShowColor();
         _picker.Changed += color => Change(_end.SelectedIndex == 0 || _fill.Shape == FillShape.Plain ? _fill with { Color = color.Packed } : _fill with { Second = color.Packed }, "color" + _end.SelectedIndex);
@@ -238,10 +329,14 @@ internal sealed class ColorClipPanel : StackPanel
             var refresh = _fill != next;
             _fill = next;
             _shape.SelectedIndex = (int)_fill.Shape;
-            _end.IsVisible = _fill.Shape != FillShape.Plain;
+            _stops.IsVisible = _fill.Shape != FillShape.Plain;
             _angle.IsVisible = _fill.Shape == FillShape.Linear;
             _angle.Value = _fill.Angle / 360;
-            if (_fill.Shape == FillShape.Plain) _end.SelectedIndex = 0;
+            if (_fill.Shape == FillShape.Plain && _end.SelectedIndex != 0)
+            {
+                _end.SelectedIndex = 0;
+                refresh = true;
+            }
             if (refresh || !_shown) ShowColor();
             _shown = true;
         }

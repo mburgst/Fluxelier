@@ -44,6 +44,25 @@ The choice applies to clicks, keys, MIDI pads and the phone. Columns, cues and t
 
 **S** on a layer hides all layers without solo. Several layers can be in solo together. Hidden layers keep running, their tiles say **HIDDEN**, and the picture returns when the last solo ends. **M** still mutes a single layer. Solo is available in VJ mode and can be mapped with **Learn solo layer**.
 
+## Matrix overview
+
+Press **Ctrl+Shift+F**, search for **Matrix overview** with **Ctrl+K** or open it from the Matrix menu. With several banks you can also click the **View** range below the matrix. A learned shortcut takes priority. You can look around with the performance edit lock on.
+
+![Matrix overview showing bank eight, a paused clip, a live clip and a queued start](images/matrix-overview.webp)
+
+- The small maps show up to eight banks of eight columns. Choose a bank or press **1–8** to inspect it. The numbers in the grid refer to columns in the set. Arrow keys move between slots, including across bank boundaries.
+- **Active** cycles through running and paused clips, even on hidden layers. **Queued** locates pending launches on the grid. Both move the focus in the overview. **Esc** leaves the matrix as it was.
+- Choose an occupied or empty slot to select it in the main window. To scroll without selecting a slot, use **View** followed by the column range. Neither action launches a clip or changes the controller assignment.
+- Use **Assign APC to bank** when the pads should follow the bank you are inspecting. Check the bank number on the button before pressing it.
+
+## Copy while dragging
+
+Drag one clip or a selection from one row. The destination shows **MOVE** or **COPY**. Hold **Ctrl** when dropping to copy. You can change your mind until you release the pointer. **INSERT** marks a drop from outside the matrix. To reach another layer, hold the drag near the top or bottom of the visible rows.
+
+![Copying a selection to another layer](images/matrix-copy-drag.webp)
+
+Copies share the media and have independent clip and effect IDs. Occupied slots shift right. If the selection no longer matches the source or the row would overflow 64 slots, the whole drop is declined. **Ctrl+Z** undoes a successful drop in one step.
+
 ## Finding clips
 
 **Find clips…** below the matrix or **Ctrl+F** opens the search across all occupied slots in the set. Combine words from the clip, layer, column group, area or clip group with a type, generator, library name or original file path. For example, `intro blue apng` can match an animation named *Blue wash* in a folder named *Intro*. Results include the layer, absolute slot and matching sources. Hover over the row to check the file path.
@@ -103,11 +122,11 @@ Internal drag and drop uses a process-local, typed Avalonia data format with the
 
 The integration follows the [Avalonia 12 notes on drag and drop](https://docs.avaloniaui.net/docs/how-to/drag-and-drop-how-to): keep the PointerPressed arguments for the delayed start of the drag, let the framework release the transfer and set DragEffects at the target. No new packages were needed.
 
-## Next steps
+## Bank navigation
 
 The media library with its own resource IDs, source metadata, search and shared thumbnails is available. Every placement creates an independent clip instance; rearranging still moves the same instance. Groups from the library can be inserted into exactly one layer by copy drop. Importing a source and placing it are separate steps, each of which can be undone. Details: [MEDIA_LIBRARY.md](MEDIA_LIBRARY.md). Single YouTube videos and, since 0.13, limited Shadertoy Image/Common links can be imported; see [SHADERTOY_IMPORT.md](SHADERTOY_IMPORT.md).
 
-Undo/redo for whole arrangement operations, copy/paste, group deletion and library drops are implemented. The bank arrows, keyboard, drag hover or learned MIDI buttons choose the APC bank and jump to its group of eight. The free scroll position belongs to the view. The number of slots and the APC bank belong to the session. Further steps are Ctrl-drag to duplicate and vertical navigation when dragging to the edge of the matrix.
+Undo/redo for whole arrangement operations, copy/paste, group deletion and library drops are implemented. The bank arrows, keyboard, drag hover or learned MIDI buttons choose the APC bank and jump to its group of eight. The free scroll position belongs to the view. The number of slots and the APC bank belong to the session.
 ## Compact operation
 
 **Compact** shows lower clip tiles. Clip names can wrap to two lines at word boundaries. The tooltip shows the full name. **Hide inspector** puts Program and the cue controls above the matrix so that the clip columns use the full width. While the Clip tab is hidden, the name and slot of the current tile are shown below the set name. **View** shows the visible columns. **APC** shows the bank range of the controller.

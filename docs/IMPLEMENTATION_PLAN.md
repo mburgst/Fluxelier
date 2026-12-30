@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 51.** [Effect blends](EFFECTS.md#mix-an-effect-with-its-input) combine each stage with its own input. [Group routing](LAYER_GROUPS.md#route-a-whole-group) applies to all current members in one step. [Dense meshes](OUTPUT_MAPPING.md#find-and-adjust-a-single-point) allow 24 × 24 points per slice with keyboard selection and individual reset. Effect presets with non-Normal modes use format 3. No new dependencies.
+**Development build, schema 52.** [Text motion](MEDIA_LIBRARY.md#animated-titles) scales an existing glyph texture on the clip clock. The inspector can reuse title styles and swap gradient stops. The [matrix overview](CLIP_MATRIX.md#matrix-overview) separates browsing from controller assignment. Dragging supports one-step duplication and vertical scrolling.
+
+**Schema 51.** [Effect blends](EFFECTS.md#mix-an-effect-with-its-input) combine each stage with its own input. [Group routing](LAYER_GROUPS.md#route-a-whole-group) applies to all current members in one step. [Dense meshes](OUTPUT_MAPPING.md#find-and-adjust-a-single-point) allow 24 × 24 points per slice with keyboard selection and individual reset. Effect presets with non-Normal modes use format 3. No new dependencies.
 
 **Schema 50.** VJ slices can follow live groups, a single layer, Program or the profile selection. [Output presets](OUTPUT_MAPPING.md#reuse-a-screen-layout) keep the target set's own inputs. The [transition picker](SHOW_PLAYBACK.md#transitions) filters 55 choices across eight families. No new dependencies. Check overlap order and GPU load with the intended outputs and effects before a show.
 

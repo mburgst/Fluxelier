@@ -9,13 +9,15 @@ public enum TitleAlignment { Automatic, Left, Center, Right }
 public enum TitleLook { Box, Plain, Shadow, Outline }
 
 /// <summary>How the letters come in or move. All of them follow the clock of the clip, so a new start begins from the front.</summary>
-public enum TitleMotion { Still, Typewriter, Rise, Fade, Wave, Beat, Ticker, Credits }
+public enum TitleMotion { Still, Typewriter, Rise, Fade, Wave, Beat, Ticker, Credits, ScaleUp, ScaleDown, Bounce }
 
 public sealed record TitleGraphic(string Text, string Subtitle = "", int Seconds = 60,
     uint Color = 0xFFFFFF, TitleAlignment Alignment = TitleAlignment.Automatic)
 {
     public const int MaximumCharacters = 100, MaximumTextCharacters = 600, MaximumLines = 40;
     public const int MaximumSeconds = 5999;
+    public const double MinimumMotionSeconds = .1, MaximumMotionSeconds = 30;
+    public const double MinimumMotionScale = .1, MaximumMotionScale = 1;
     public const double MinimumSize = .25, MaximumSize = 4, MaximumOffset = .6;
 
     /// <summary>A font family of this computer, or null for the default one. Another computer without it shows the default font.</summary>
@@ -27,6 +29,12 @@ public sealed record TitleGraphic(string Text, string Subtitle = "", int Seconds
     public TitleLook Look { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public TitleMotion Motion { get; init; }
+    /// <summary>Duration of one scale movement. A loop adds an equal time to return.</summary>
+    public double MotionSeconds { get; init; } = 1;
+    /// <summary>Smallest scale relative to the authored size of the text.</summary>
+    public double MotionScale { get; init; } = .5;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MotionLoop { get; init; }
     public double Size { get; init; } = 1;
     /// <summary>Distance from the usual place in parts of the picture.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -38,12 +46,33 @@ public sealed record TitleGraphic(string Text, string Subtitle = "", int Seconds
 
     [JsonIgnore] public double SpeedFactor => Math.Pow(4, 2 * Speed - 1);
 
+    [JsonIgnore] public bool IsScaleMotion => Motion is TitleMotion.ScaleUp or TitleMotion.ScaleDown or TitleMotion.Bounce;
+
+    /// <summary>Scale of the entire title at a local clip time. Pauses and retriggers follow the clip clock.</summary>
+    public double ScaleAt(double clipSeconds)
+    {
+        if (!IsScaleMotion || !double.IsFinite(clipSeconds)) return 1;
+        var seconds = Math.Max(0, clipSeconds);
+        var phase = MotionLoop ? seconds % (2 * MotionSeconds) / MotionSeconds : Math.Min(1, seconds / MotionSeconds);
+        var t = phase <= 1 ? phase : 2 - phase;
+        var progress = t * t * (3 - 2 * t);
+        if (Motion == TitleMotion.Bounce && phase < 1)
+        {
+            // Two diminishing rebounds inside the authored size. Return smoothly on the second leg.
+            var remaining = (1 - progress) * Math.Cos(2.5 * Math.PI * t);
+            progress = 1 - remaining * remaining;
+        }
+        if (Motion == TitleMotion.ScaleDown) progress = 1 - progress;
+        return MotionScale + (1 - MotionScale) * progress;
+    }
+
     public static bool Supports(ClipDefinition clip) => clip.Kind == SourceKind.Generator && GeneratorCatalog.IsTitle(clip.Source);
 
     /// <summary>A countdown changes its letters every second, so they can only stay or follow the beat.</summary>
     public static IReadOnlyList<TitleMotion> MotionsFor(string generator) =>
         generator == GeneratorCatalog.Countdown ? [TitleMotion.Still, TitleMotion.Beat] :
-        generator == GeneratorCatalog.LowerThird ? [TitleMotion.Still, TitleMotion.Typewriter, TitleMotion.Rise, TitleMotion.Fade] : Enum.GetValues<TitleMotion>();
+        generator == GeneratorCatalog.LowerThird ? [TitleMotion.Still, TitleMotion.Typewriter, TitleMotion.Rise, TitleMotion.Fade] :
+        generator == GeneratorCatalog.Text ? Enum.GetValues<TitleMotion>() : [];
 
     public static TitleGraphic For(ClipDefinition clip) => clip.TitleGraphic ?? (clip.Source switch
     {
@@ -56,6 +85,7 @@ public sealed record TitleGraphic(string Text, string Subtitle = "", int Seconds
         (clip.Source == GeneratorCatalog.Text ? ValidText(Text) : ValidLine(Text)) &&
         Seconds is >= 1 and <= MaximumSeconds && (clip.Source == GeneratorCatalog.Countdown || !string.IsNullOrWhiteSpace(Text)) &&
         (Font is null || Font.Length is > 0 and <= 128 && !Font.Any(char.IsControl)) && Enum.IsDefined(Look) && MotionsFor(clip.Source).Contains(Motion) &&
+        MotionSeconds is >= MinimumMotionSeconds and <= MaximumMotionSeconds && MotionScale is >= MinimumMotionScale and <= MaximumMotionScale &&
         Size is >= MinimumSize and <= MaximumSize && Math.Abs(X) <= MaximumOffset && Math.Abs(Y) <= MaximumOffset && Speed is >= 0 and <= 1;
 
     /// <summary>The lines of the main text. Line ends of other systems and spare ones at the end do not count.</summary>

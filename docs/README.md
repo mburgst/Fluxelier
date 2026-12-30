@@ -7,10 +7,10 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Topic | Document |
 | --- | --- |
 | Everything in one place | [Fluxelier in detail](FEATURES.md) |
-| Matrix, tiles, groups and keyboard reference | [Clip matrix](CLIP_MATRIX.md) · [Editing and history](EDITING.md) |
+| Matrix, tiles, groups and keyboard reference | [Clip matrix](CLIP_MATRIX.md) · [Matrix overview](CLIP_MATRIX.md#matrix-overview) · [Copy while dragging](CLIP_MATRIX.md#copy-while-dragging) · [Editing and history](EDITING.md) |
 | Nested mixes, group FX and [A/B routing](LAYER_GROUPS.md#route-a-whole-group) | [Layer groups](LAYER_GROUPS.md) |
 | Tempo, MIDI clock, launch grid, queue and group pause | [Beat and launch control](TRANSPORT.md) |
-| Sources | [Media library](MEDIA_LIBRARY.md) · [Live inputs](LIVE_INPUTS.md) · [YouTube](YOUTUBE_IMPORT.md) · [Shadertoy](SHADERTOY_IMPORT.md) · [Shader textures](SHADER_TEXTURES.md) |
+| Sources | [Media library](MEDIA_LIBRARY.md) · [Animated titles](MEDIA_LIBRARY.md#animated-titles) · [Live inputs](LIVE_INPUTS.md) · [YouTube](YOUTUBE_IMPORT.md) · [Shadertoy](SHADERTOY_IMPORT.md) · [Shader textures](SHADER_TEXTURES.md) |
 | Playing clips | [Playback, loops and speed](CLIP_PLAYBACK.md) · [Timeline](CLIP_TIMELINE.md) · [Excerpts and scene detection](CLIP_EXCERPTS.md) · [Preview without going live](PERFORMANCE_PREVIEW.md) |
 | Effects | [Effect chains](EFFECTS.md) · [Mix blend](EFFECTS.md#mix-an-effect-with-its-input) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
 | Effect graphs on a tile | [Node patches](NODE_PATCHES.md) |

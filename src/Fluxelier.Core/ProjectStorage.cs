@@ -208,6 +208,12 @@ public static class ProjectStorage
                     (proportional.Waypoints?.HasProportionalLengths == true || proportional.ReturnPath?.Waypoints?.HasProportionalLengths == true))
                     throw new InvalidDataException("Proportional camera grip lengths require project schema 45.");
                 if (clip.Slide is { } slide && !slide.IsValid(clip.Kind)) throw new InvalidDataException("Invalid playlist slide.");
+                if (project.Version < 52 && clip.TitleGraphic is { } oldTitle)
+                    clip.TitleGraphic = oldTitle with
+                    {
+                        Motion = oldTitle.IsScaleMotion ? TitleMotion.Still : oldTitle.Motion,
+                        MotionSeconds = 1, MotionScale = .5, MotionLoop = false
+                    };
                 if (clip.TitleGraphic is { } title && !title.IsValidFor(clip)) throw new InvalidDataException("Invalid title generator.");
                 if (clip.Fill is { } fill && (!ColorFill.Supports(clip) || !fill.IsValid)) throw new InvalidDataException("Invalid color generator.");
                 if (project.Version < 16 && clip.Kind == SourceKind.LiveCapture)

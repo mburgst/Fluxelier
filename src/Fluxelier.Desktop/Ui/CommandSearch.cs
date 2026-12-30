@@ -263,6 +263,7 @@ public sealed partial class MainWindow
             Add("Inspector", "Show " + name + " tab", () => ShowInspector(tab), words: "panel");
         Add("Inspector", _collapseInspector.IsChecked == true ? "Show inspector" : "Hide inspector", () => _collapseInspector.IsChecked = _collapseInspector.IsChecked != true, words: "panel room");
 
+        Add("Matrix", "Matrix overview…", OpenMatrixOverview, "Ctrl+Shift+F", "bank jump APC columns find active playing queued clips slots", when: _directGroupKind is null);
         Add("Matrix", _compactMatrix.IsChecked ? "Normal tiles" : "Compact tiles", () => _compactMatrix.IsChecked = !_compactMatrix.IsChecked, words: "size layers");
         Add("Matrix", "Add eight columns", AddClipColumns, words: "slots bank", when: _addBank.IsEnabled);
         Add("Matrix", vj ? "Add layer" : "Add feed", () => _engine.AddLayer(), words: "row", when: _addLayer.IsEnabled);

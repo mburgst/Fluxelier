@@ -15,7 +15,11 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private sealed record ClipDrag(MixerProject Project, Guid LayerId, Guid[] Ids, long EditRevision);
+    private sealed record ClipDrag(MixerProject Project, Guid LayerId, Guid[] Ids, long EditRevision)
+    {
+        public long StructureRevision { get; init; }
+        public IReadOnlyList<ClipDefinition>? PreviewCopies { get; set; }
+    }
     private static readonly DataFormat<ClipDrag> ClipDragFormat = DataFormat.CreateInProcessFormat<ClipDrag>("videomixer-clips");
     private readonly ClipSelection _selection = new();
     private readonly List<Button> _slotHeaders = [];
@@ -42,6 +46,10 @@ public sealed partial class MainWindow
     private Button _findMatrixClipButton = null!;
     private Guid? _dropLayer;
     private int _dropSlot = -1;
+    private string? _dropLabel;
+    private readonly Avalonia.Threading.DispatcherTimer _matrixDragScroll = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    private double _matrixDragStep;
+    private long _scrollStructureRevision, _scrollLockRevision;
     private const int MatrixColumns = MixerProject.SlotsPerBank;
     /// <summary>Layer controls, clips and fader. The headings and the scroll bar follow the same columns.</summary>
     private const string MatrixRowColumns = "140,*";
@@ -88,9 +96,17 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_nextColumns, "Scroll eight clip columns right");
         _previousColumns.Maps(new ControlTarget(ControlAction.PreviousBank));
         _nextColumns.Maps(new ControlTarget(ControlAction.NextBank));
-        ToolTip.SetTip(_matrixRange, "Visible clip columns / total columns");
-        AutomationProperties.SetHelpText(verticalScroll, "Arrow keys move clip focus. Enter or Space activates a slot. Drop onto a slot to insert to the right.");
-        Ui.Place(scrollRow, Ui.Columns("*,Auto", _matrixRange, _previousColumns), 0);
+        var overview = Ui.Button("", OpenMatrixOverview, "quiet");
+        overview.Content = _matrixRange;
+        overview.Padding = new Thickness(3, 0);
+        overview.MinHeight = 36;
+        overview.HorizontalAlignment = HorizontalAlignment.Stretch;
+        AutomationProperties.SetName(overview, "Open matrix overview");
+        ToolTip.SetTip(overview, "Browse all banks without launching clips · Ctrl+Shift+F");
+        AutomationProperties.SetHelpText(verticalScroll, "Arrow keys move clip focus. Enter or Space activates a slot. Drop to insert. Hold Ctrl to copy clips. Drag near the top or bottom to scroll.");
+        _matrixDragScroll.Tick += (_, _) => ScrollMatrixDuringDrag();
+        verticalScroll.DetachedFromVisualTree += (_, _) => _matrixDragScroll.Stop();
+        Ui.Place(scrollRow, Ui.Columns("*,Auto", overview, _previousColumns), 0);
         Ui.Place(scrollRow, _nextColumns, 2);
         AutomationProperties.SetName(_matrixHorizontalScroll, "Scroll clip columns horizontally");
         ToolTip.SetTip(_matrixHorizontalScroll, "Scroll through the clip columns · Shift + mouse wheel also scrolls horizontally");
@@ -142,7 +158,7 @@ public sealed partial class MainWindow
         _matrixAreaOverlay.SetOffset(_matrixOffset);
         foreach (var row in _rowViews.Values) row.SetViewport(_firstVisibleSlot, VisibleSlotCount, fraction);
         _matrixRange.Text = $"View {_firstVisibleSlot + 1:00}–{_firstVisibleSlot + VisibleSlotCount:00}";
-        ToolTip.SetTip(_matrixRange, $"{_matrixRange.Text} · {_engine.SlotCount} total clip columns");
+        ToolTip.SetTip(_matrixRange, $"{_matrixRange.Text} · {_engine.SlotCount} columns · Matrix overview (Ctrl+Shift+F)");
     }
 
     private void ScrollMatrixTo(double offset)
@@ -269,7 +285,7 @@ public sealed partial class MainWindow
         return new MenuFlyout
         {
             Placement = PlacementMode.BottomEdgeAlignedRight,
-            Items = { _compactMatrix, new Separator(), _addBank, _addLayer, _removeLayer, new Separator(), _drawMatrixAreaItem, _pickMatrixClipsItem, _matrixGroupsButton }
+            Items = { Ui.MenuAction("Matrix overview…", OpenMatrixOverview), _compactMatrix, new Separator(), _addBank, _addLayer, _removeLayer, new Separator(), _drawMatrixAreaItem, _pickMatrixClipsItem, _matrixGroupsButton }
         };
     }
 
@@ -365,33 +381,56 @@ public sealed partial class MainWindow
     }
 
     private ClipDrag? SelectedDrag() => _selection.LayerId is { } id && _selection.Ids.Count > 0
-        ? new(_engine.Project, id, _selection.Ids.ToArray(), _engine.PerformanceLockRevision) : null;
+        ? new(_engine.Project, id, _selection.Ids.ToArray(), _engine.PerformanceLockRevision)
+            { StructureRevision = _matrixStructureRevision } : null;
 
     private async Task BeginClipDrag(PointerPressedEventArgs press)
     {
         if (_dragInProgress || !CanEdit() || SelectedDrag() is not { } clips) return;
         _dragInProgress = true;
         var data = new DataTransfer(); data.Add(DataTransferItem.Create(ClipDragFormat, clips));
-        SetStatus($"Moving {clips.Ids.Length} clip(s) · drop onto a slot to insert · Esc cancels");
+        SetStatus($"{clips.Ids.Length} clip(s) · Drag to move · Ctrl to copy · Top or bottom edge to scroll · Esc cancels");
         try
         {
             var result = await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move | DragDropEffects.Copy);
-            if (result == DragDropEffects.None) SetStatus("Move cancelled · clips unchanged");
+            if (result == DragDropEffects.None) SetStatus("Drag cancelled · clips unchanged");
         }
         catch (Exception error) { ShowError(error); }
-        finally { _dragInProgress = false; ClearDropHighlight(); }
+        finally { _dragInProgress = false; _matrixDragScroll.Stop(); ClearDropHighlight(); }
     }
 
     private void MoveSelection(ClipDrag drag, Guid targetLayer, int targetSlot)
     {
         if (!CanEdit(drag.EditRevision)) return;
-        if (!ReferenceEquals(drag.Project, _engine.Project)) { SetStatus("This drag belongs to a different session."); return; }
-        _learnTarget = null;
-        var result = _engine.MoveClips(drag.LayerId, drag.Ids, targetLayer, targetSlot);
-        if (!result.Success) { SetStatus(result.Error!); return; }
-        _cutClips = null;
-        SelectPlaced(targetLayer, targetSlot, result.ClipIds);
-        SetStatus($"Moved {result.ClipIds.Count} clip(s) to {_engine.Find(targetLayer)!.Name}, slot {targetSlot+1} · existing clips kept");
+        PlaceSelection(drag, targetLayer, targetSlot, copy: false, preview: false);
+    }
+
+    private DragDropEffects PlaceSelection(ClipDrag drag, Guid targetLayer, int slot, bool copy, bool preview)
+    {
+        if (!ReferenceEquals(drag.Project, _engine.Project) || drag.EditRevision != _engine.PerformanceLockRevision ||
+            _engine.PerformanceLocked) return DragDropEffects.None;
+
+        ClipPlacementResult result;
+        if (copy)
+        {
+            // Reserve no slots and generate no new effect IDs on repeat drag-over events.
+            // Re-read the ordered selection at drop so live adjustments are included.
+            var copies = preview
+                ? (drag.PreviewCopies ??= _engine.CopyClips(drag.LayerId, drag.Ids))
+                : _engine.CopyClips(drag.LayerId, drag.Ids);
+            result = _engine.InsertClips(targetLayer, slot, copies, preview);
+        }
+        else result = _engine.MoveClips(drag.LayerId, drag.Ids, targetLayer, slot, preview);
+
+        if (!result.Success) { SetStatus(result.Error!); return DragDropEffects.None; }
+        if (!preview)
+        {
+            _learnTarget = null;
+            if (!copy) _cutClips = null;
+            SelectPlaced(targetLayer, slot, result.ClipIds);
+            SetStatus($"{(copy ? "Copied" : "Moved")} {result.ClipIds.Count} clip(s) to {_engine.Find(targetLayer)!.Name}, slot {slot + 1} · existing clips kept");
+        }
+        return copy ? DragDropEffects.Copy : DragDropEffects.Move;
     }
 
     private void SelectPlaced(Guid layerId, int slot, IReadOnlyList<Guid> ids)
@@ -464,6 +503,39 @@ public sealed partial class MainWindow
         args.Handled = true; return true;
     }
 
+    private void TrackMatrixDrag(Point point)
+    {
+        var viewport = _matrixScroll.Viewport;
+        if (!_dragInProgress || _engine.PerformanceLocked || _importing ||
+            !new Rect(viewport).Contains(point) || _matrixScroll.Extent.Height <= viewport.Height)
+        {
+            _matrixDragScroll.Stop();
+            return;
+        }
+        var edge = Math.Min(44, viewport.Height / 4);
+        var distance = Math.Min(point.Y, viewport.Height - point.Y);
+        if (distance >= edge) { _matrixDragScroll.Stop(); return; }
+        _matrixDragStep = (point.Y < edge ? -1 : 1) * (5 + 15 * (1 - distance / edge));
+        if (_matrixDragScroll.IsEnabled) return;
+        _scrollStructureRevision = _matrixStructureRevision;
+        _scrollLockRevision = _engine.PerformanceLockRevision;
+        _matrixDragScroll.Start();
+    }
+
+    private void ScrollMatrixDuringDrag()
+    {
+        var offset = _matrixScroll.Offset;
+        var maximum = Math.Max(0, _matrixScroll.Extent.Height - _matrixScroll.Viewport.Height);
+        var y = Math.Clamp(offset.Y + _matrixDragStep, 0, maximum);
+        if (!_dragInProgress || _importing || _engine.PerformanceLocked || _scrollLockRevision != _engine.PerformanceLockRevision ||
+            _scrollStructureRevision != _matrixStructureRevision || y == offset.Y)
+        {
+            _matrixDragScroll.Stop();
+            return;
+        }
+        _matrixScroll.Offset = new(offset.X, y);
+    }
+
     private void WireDropTarget(Control control, Guid layerId, Func<int> targetSlot)
     {
         DragDrop.SetAllowDrop(control, true);
@@ -471,6 +543,7 @@ public sealed partial class MainWindow
         {
             e.Handled = true; e.DragEffects = DragDropEffects.None;
             if (_importing || _engine.PerformanceLocked) return;
+            if (_dragInProgress) TrackMatrixDrag(e.GetPosition(_matrixScroll));
             if (e.DataTransfer.TryGetValue(LayerDragFormat) is { } dragged)
             {
                 if (!CanDrop(dragged, layerId)) { ClearDropHighlight(); return; }
@@ -480,11 +553,13 @@ public sealed partial class MainWindow
                 return;
             }
             var slot = targetSlot();
-            if (e.DataTransfer.TryGetValue(ClipDragFormat) is { } clips && ReferenceEquals(clips.Project, _engine.Project) && clips.EditRevision == _engine.PerformanceLockRevision)
+            var label = "INSERT";
+            if (e.DataTransfer.TryGetValue(ClipDragFormat) is { } clips)
             {
-                var plan = _engine.MoveClips(clips.LayerId, clips.Ids, layerId, slot, preview: true);
-                if (plan.Success) e.DragEffects = DragDropEffects.Move;
-                else SetStatus(plan.Error!);
+                if (clips.StructureRevision != _matrixStructureRevision) { ClearDropHighlight(); return; }
+                var copy = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+                e.DragEffects = PlaceSelection(clips, layerId, slot, copy, preview: true);
+                label = copy ? "COPY" : "MOVE";
             }
             else if (e.DataTransfer.TryGetValue(ResourceTransfer.Format) is { } resources && ReferenceEquals(resources.Project,_engine.Project) && resources.EditRevision == _engine.PerformanceLockRevision)
             {
@@ -505,21 +580,24 @@ public sealed partial class MainWindow
             }
             if (e.DragEffects != DragDropEffects.None)
             {
-                if (_dropLayer != layerId || _dropSlot != slot)
+                if (_dropLayer != layerId || _dropSlot != slot || _dropLabel != label)
                 {
-                    _dropLayer = layerId; _dropSlot = slot; Refresh();
-                    SetStatus($"Insert into {_engine.Find(layerId)?.Name} at slot {slot+1} → occupied slots move right");
+                    _dropLayer = layerId; _dropSlot = slot; _dropLabel = label; Refresh();
+                    SetStatus($"{label} · {_engine.Find(layerId)?.Name} · slot {slot + 1:00} · occupied slots move right");
                 }
             }
             else ClearDropHighlight();
         });
-        control.AddHandler(DragDrop.DragLeaveEvent, (_, e) => { e.Handled = true; ClearDropHighlight(); });
+        control.AddHandler(DragDrop.DragLeaveEvent, (_, e) => { e.Handled = true; _matrixDragScroll.Stop(); ClearDropHighlight(); });
         control.AddHandler(DragDrop.DropEvent, async (_, e) =>
         {
             e.Handled = true; e.DragEffects = DragDropEffects.None;
             var slot = targetSlot();
+            _matrixDragScroll.Stop();
             ClearDropHighlight();
             if (_importing || _engine.PerformanceLocked) return;
+            // Do not drop on a stale row if the viewport moved after the last drag-over.
+            if (_dragInProgress && !new Rect(control.Bounds.Size).Contains(e.GetPosition(control))) return;
             if (e.DataTransfer.TryGetValue(LayerDragFormat) is { } dragged)
             {
                 if (!CanDrop(dragged, layerId)) return;
@@ -529,10 +607,10 @@ public sealed partial class MainWindow
             }
             try
             {
-                if (e.DataTransfer.TryGetValue(ClipDragFormat) is { } clips && ReferenceEquals(clips.Project, _engine.Project) && clips.EditRevision == _engine.PerformanceLockRevision)
+                if (e.DataTransfer.TryGetValue(ClipDragFormat) is { } clips)
                 {
-                    if (_engine.MoveClips(clips.LayerId, clips.Ids, layerId, slot, preview: true).Success)
-                    { MoveSelection(clips, layerId, slot); e.DragEffects = DragDropEffects.Move; }
+                    if (clips.StructureRevision == _matrixStructureRevision)
+                        e.DragEffects = PlaceSelection(clips, layerId, slot, e.KeyModifiers.HasFlag(KeyModifiers.Control), preview: false);
                 }
                 else if (e.DataTransfer.TryGetValue(ResourceTransfer.Format) is { } resources && ReferenceEquals(resources.Project,_engine.Project) && resources.EditRevision == _engine.PerformanceLockRevision)
                 {
@@ -560,7 +638,7 @@ public sealed partial class MainWindow
     private void ClearDropHighlight()
     {
         if (_dropLayer is null) return;
-        _dropLayer = null; _dropSlot = -1; Refresh();
+        _dropLayer = null; _dropSlot = -1; _dropLabel = null; Refresh();
     }
 
     private void WireBankHover(Button button, int delta)
@@ -602,7 +680,7 @@ public sealed partial class MainWindow
         private int _pressedSlot;
         private Point _origin;
         private KeyModifiers _modifiers;
-        private bool _toggleOnRelease;
+        private bool _toggleOnRelease, _singleOnDrag;
         private ControlTarget? _held;
 
         public ClipTile(MainWindow host, Guid layerId, int slot)
@@ -717,6 +795,8 @@ public sealed partial class MainWindow
             if (_host._selectionMode) _modifiers |= KeyModifiers.Control;
             var selected = _host._engine.Find(_layerId)?.Clips.ElementAtOrDefault(Slot) is { } current &&
                 _host._selection.LayerId == _layerId && _host._selection.Ids.Contains(current.Id);
+            // Ctrl-click adds to a selection. Ctrl-dragging outside it copies just the grabbed clip.
+            _singleOnDrag = !selected && e.KeyModifiers == KeyModifiers.Control && !_host._selectionMode;
             _toggleOnRelease = selected && _modifiers.HasFlag(KeyModifiers.Control) && !_modifiers.HasFlag(KeyModifiers.Shift);
             _host.SelectModified(_layerId, Slot, _toggleOnRelease ? KeyModifiers.None : _modifiers, selected);
             if (_modifiers == KeyModifiers.None && Hold())
@@ -740,6 +820,7 @@ public sealed partial class MainWindow
             if (_host._engine.Find(_layerId)?.Clips.ElementAtOrDefault(Slot) is not { } clip || !_host._selection.Ids.Contains(clip.Id)) return;
             _press = null; PseudoClasses.Set(":pressed", false); e.Handled = true;
             e.Pointer.Capture(null);
+            if (_singleOnDrag) _host.SelectModified(_layerId, Slot, KeyModifiers.None);
             _ = _host.BeginClipDrag(press);
         }
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
