@@ -35,6 +35,21 @@ internal sealed class MediaPanel : Grid
         ItemsSource = new[] { "All", "Missing", "Unused", "Copies" }, SelectedIndex = 0,
         Width = 108, MinHeight = 34, IsVisible = false
     };
+    private readonly MediaTile[] _generatorTiles = [.. Generators()];
+    internal ComboBox GeneratorFilter { get; } = new()
+    {
+        ItemsSource = new[] { "All types", "Animated", "Overlays", "New visuals", "Titles", "Tools" },
+        SelectedIndex = 0, Width = 120, MinHeight = 34, Margin = new Thickness(6, 0, 0, 0), IsVisible = false
+    };
+    internal Button Compare { get; }
+    internal string[] ComparisonSources()
+    {
+        if (Current != Place.Generators) return [];
+        var selected = _grid.Selection.Select(tile => tile.Name).Where(GeneratorBrowser.Visuals.Contains);
+        var visible = _grid.Tiles.Select(tile => tile.Name).Where(GeneratorBrowser.Visuals.Contains);
+        return [.. selected.Concat(visible).Distinct().Take(2)];
+    }
+    internal event Action? CompareRequested;
     private readonly MediaGrid _grid;
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _notice;
@@ -94,7 +109,9 @@ internal sealed class MediaPanel : Grid
         ToolTip.SetTip(_filter, "Filter by missing original, unused source or assigned playback copy · F5 checks files again");
         _filter.Margin = new Thickness(6, 0, 0, 0);
         _filter.SelectionChanged += (_, _) => { if (!_filling && Current == Place.Set) ShowSources(); };
-        Ui.Place(this, Ui.Columns("*,Auto", _search, _filter), 0, 2);
+        AutomationProperties.SetName(GeneratorFilter, "Filter generators");
+        GeneratorFilter.SelectionChanged += (_, _) => { if (!_filling && Current == Place.Generators) ShowSources(); };
+        Ui.Place(this, Ui.Columns("*,Auto", _search, new Grid { Children = { _filter, GeneratorFilter } }), 0, 2);
 
         _grid = new MediaGrid
         {
@@ -126,9 +143,15 @@ internal sealed class MediaPanel : Grid
 
         _add = Ui.WithIcon(Ui.Button("Add", AddSelection, "primary"), IconKind.Add);
         _add.MinHeight = 36;
-        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        Compare = Ui.Button("Compare…", () => CompareRequested?.Invoke(), "small");
+        Compare.MinHeight = 36;
+        Compare.IsVisible = false;
+        AutomationProperties.SetName(Compare, "Compare generators");
+        ToolTip.SetTip(Compare, "Preview two animated generators side by side. Select one or two to start with those visuals.");
+        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
         Ui.Place(foot, _count, 0);
-        Ui.Place(foot, _add, 1);
+        Ui.Place(foot, Compare, 1);
+        Ui.Place(foot, _add, 2);
         Ui.Place(this, foot, 0, 4);
 
         _places.Chosen += _ => ShowPlace();
@@ -210,11 +233,13 @@ internal sealed class MediaPanel : Grid
         _filling = true;
         _search.Text = "";
         Filter = SourceFilter.All;
+        GeneratorFilter.SelectedIndex = 0;
         _filling = false;
-        _search.PlaceholderText = Current switch { Place.Files => "Search here and in the folders below…", Place.Generators => "Search generators…", _ => "Name or path…" };
+        _search.PlaceholderText = Current switch { Place.Files => "Search here and in the folders below…", Place.Generators => "Name or style…", _ => "Name or path…" };
         _path.IsVisible = Current == Place.Files;
         _filter.IsVisible = Current == Place.Set;
         _manage.IsVisible = Current == Place.Set;
+        Compare.IsVisible = GeneratorFilter.IsVisible = Current == Place.Generators;
         _missingNotice.IsVisible = false;
         _grid.ClearSelection();
         _ = Read(refresh: true);
@@ -319,8 +344,10 @@ internal sealed class MediaPanel : Grid
             name.Contains(word, StringComparison.CurrentCultureIgnoreCase) || path?.Contains(word, StringComparison.OrdinalIgnoreCase) == true);
         if (Current == Place.Generators)
         {
-            Show([.. Generators().Where(tile => Fits(tile.Name))]);
-            Tell(_grid.Tiles.Count == 0 ? "Nothing found." : null);
+            var filter = (GeneratorBrowser.Filter)GeneratorFilter.SelectedIndex;
+            Show([.. _generatorTiles.Where(tile => GeneratorBrowser.Matches(tile.Name, filter) &&
+                Fits(tile.Name, GeneratorBrowser.Keywords(tile.Name)))]);
+            Tell(_grid.Tiles.Count == 0 ? "No matches. Try fewer words or choose All types." : null);
             return;
         }
         var project = _engine.Project;
@@ -358,6 +385,7 @@ internal sealed class MediaPanel : Grid
     private MediaResource? ResourceOf(MediaTile tile) => tile.Resource is { } id ? _engine.Project.Resources.FirstOrDefault(resource => resource.Id == id) : null;
 
     private (string, bool)? BadgeOf(MediaTile tile) => tile.Clip is not { } clip ? null
+        : clip.Kind == SourceKind.Generator && GeneratorBrowser.IsOverlay(clip.Source) ? ("Alpha", false)
         : ResourceOf(tile) is { } resource && IsMissing(resource) ? ("Missing", true)
         : _posters.IsHap(clip.Id) ? ("Hap", false)
         : ResourceOf(tile)?.Proxy is { } copy ? (copy.FullSize ? "Hap copy" : "Small copy", false) : null;
@@ -367,7 +395,7 @@ internal sealed class MediaPanel : Grid
         if (tile.Folder is { } folder) return folder;
         if (tile.Clip is not { } clip) return null;
         if (clip.Kind == SourceKind.Generator)
-            return GeneratorCatalog.IsPicture(clip.Source) ? "Generator" : GeneratorCatalog.IsTitle(clip.Source) ? "Text" : "Its effects change everything below its layer";
+            return clip.Source + "\n" + GeneratorBrowser.Description(clip.Source);
         var lines = new List<string?> { clip.Kind == SourceKind.LiveCapture ? "Windows video device" : clip.Source, _posters.DetailsOf(clip.Id) };
         if (ResourceOf(tile) is { } resource)
         {
@@ -499,6 +527,7 @@ internal sealed class MediaPanel : Grid
         var files = _grid.Tiles.Count(tile => tile.Folder is null);
         _count.Text = selected > 0 ? $"{selected} selected" : files == 0 ? "" : (files == 1 ? "1 source" : $"{files} sources") + (_page is { Complete: false } ? " · more than shown" : "");
         _add.IsEnabled = selected > 0 && !_engine.PerformanceLocked;
+        Compare.IsEnabled = Current == Place.Generators && _grid.Tiles.Any(tile => GeneratorBrowser.Visuals.Contains(tile.Name));
     }
 
     internal void SetDestination(string name) => ToolTip.SetTip(_add, $"Puts the selected sources into the next free slots of {name} · Enter or double click");

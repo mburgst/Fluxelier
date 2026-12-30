@@ -14,6 +14,14 @@ Use a group to mix several VJ layers into one transparent picture before fading 
 
 A group can contain layers and other groups. There are up to eight groups and three levels per set. Names must be unique. Dissolving a group moves its immediate members up one level. Group edits support Undo. Moving a layer between groups keeps its clips and running playback. Live mix changes are independent of structural undo.
 
+## Clear all solos
+
+When a layer or group has solo on, the gold **Solo** button above the layer names shows how many switches are on. A parent group counts once, regardless of its member count. Hover to see the names. Click the button or use **Ctrl+K → Clear all solos** to release all layer and group solos together. This live action works under edit lock and leaves mutes, faders, queued launches and playback untouched. It has no Undo step.
+
+![Two solo switches in the matrix with a muted group and a hidden layer](images/matrix-solo.webp)
+
+A row marked **HIDDEN BY SOLO** can come back as soon as the solos clear. **GROUP MUTED** and **GROUP AT 0%** indicate a separate control in the group mixer. In compact mode, hover over **HIDDEN** for the reason. Presentation feeds have no solo controls.
+
 ## How the picture is assembled
 
 The first member in matrix order anchors the whole group, even when that member is stopped. If layers 1 and 3 form a group, layer 2 is mixed above the combined result. Keep related layers together when you want to preserve the original stacking order. Inside a group each layer blends over the preceding members, starting on transparent black. The group's blend mode and opacity apply once to the finished picture. Muting a parent hides the whole branch. Solo includes the selected branches and individually soloed layers. An empty soloed group cannot hide the show.

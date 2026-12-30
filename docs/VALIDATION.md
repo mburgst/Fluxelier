@@ -1,4 +1,13 @@
-# Test status of December 30, 2026
+# Test status of December 31, 2026
+
+## Generator gallery, sound routing and solo status
+
+The [53bb16c baseline](https://github.com/mburgst/Fluxelier/actions/runs/52856462546) passed 1,414 .NET tests and 4,623 GPU/UI checks. See [Windows runs](https://github.com/mburgst/Fluxelier/actions) for the current revision.
+
+- **generator-gallery** checks distinct posters, coverage, movement and the paused picture of each added shader. **displacement** exercises generated maps. The .NET tests check generator names, the unchanged starter bank, patches and saved sets.
+- **generator-compare** tests the compact browser, filters, two dedicated previews, a change of background, available slots, single and pair insertion, Undo, and stale project and edit-lock rejection.
+- **solo-status** covers active layers, nested groups, compact status, hidden rows and clearing solos under edit lock. Engine tests check that queued starts, faders, mutes and playback stay intact.
+- **recording** includes the Audio tab. Generated signals exercise the frequency ranges, Onset, assignment pages and temporary macro bypass. No real sound input or live concert material is used. Windows CI uses software rendering and does not measure stage throughput.
 
 ## Effect browser, stage effects, recording and recovery
 

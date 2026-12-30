@@ -36,7 +36,7 @@ Schema 47 adds title styling and motion, color fills, eight cue points, addition
 
 **Running a show.** A compact matrix, Program with cue controls and scopes, a moving cue rehearsal, Go after the current loop and 16 cue points per video or GIF clip. Add text, countdowns and lower thirds under **Media → Generators** and edit them in **Clip**. The effect chain adds alpha contours, directional and radial blur, freeze and beat stutter, directional particles, RGB/luma curves, masked 3D LUTs and your own ISF or GLSL filters. Slices support free polygon masks. [Show](SHOW_PLAYBACK.md) · [Effects](EFFECTS.md) · [Output mapping](OUTPUT_MAPPING.md)
 
-The **Audio** tab listens to a sound input or to everything the computer plays. Bass, mids and highs can move macros, and the tempo can follow the music. [Sound input](AUDIO.md) **MIDI → OSC…** offers OSC and OSCQuery for companion software on the same Windows computer. [Local control](PERFORMANCE_CONTROLS.md#osc)
+The **Audio** tab listens to a sound input or to everything the computer plays. Eleven level and frequency signals plus Onset can move macros. The Routed page lists assignments. Pausing **Drive macros** leaves tempo tracking and recording available. [Sound input](AUDIO.md) **MIDI → OSC…** offers OSC and OSCQuery for companion software on the same Windows computer. [Local control](PERFORMANCE_CONTROLS.md#osc)
 
 The clip transport adds reverse, ping-pong and a temporary beat looper. Clip keyframes control effects and manual speed ramps. Local video proxies can be explicitly assigned to an original source. [Clip playback](CLIP_PLAYBACK.md)
 
@@ -76,7 +76,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 - **Curved mapping.** Up to 24 × 24 points bend a slice around a pillar or a dome. **Show draft on outputs** lets a projector follow every change while you align it. [Curved surfaces](OUTPUT_MAPPING.md#curved-surfaces)
 - **55 transition choices** for layers and playlists. Filter by family or search names and descriptions, then use the arrow keys and Enter. [Transitions](SHOW_PLAYBACK.md#transitions)
 - **Adjustment clips.** **New adjustment clip** in the menu of an empty tile creates a clip whose effects change everything below its layer. [Adjustment clips](EFFECTS.md#adjustment-clips)
-- **Start behavior and solo.** Clips play when launched, run while they are held, or start and stop with the same press. **S** shows single layers. [How a clip starts](CLIP_MATRIX.md#how-a-clip-starts)
+- **Start behavior and solo.** Clips play when launched, run while they are held, or start and stop with the same press. **S** isolates layers. The [Solo button](LAYER_GROUPS.md#clear-all-solos) counts and releases active layer and group solos, including under edit lock. [How a clip starts](CLIP_MATRIX.md#how-a-clip-starts)
 - **Keys as controllers.** **1** to **8** launch columns, the row below launches the clips of the selected layer, and every MIDI Learn accepts a key as well. [Keys](MIDI_CONTROL.md#keys-of-the-computer)
 - **Command search.** **Ctrl+K** finds commands, cues and recent sets by any part of their name, in any order.
 
@@ -218,7 +218,7 @@ For the optional YouTube import, also provide Python 3.11+ and Node.js 22+ and r
 - Drag and drop of single clips or selected groups within a layer and between layers; multi-file import directly onto tiles or layers.
 - Undo/redo for clip and effect editing; copy, paste and delete clip groups and rename clips/layers.
 - One active clip per layer; layer 1 is at the bottom, subsequent layers sit above it.
-- Eight original animated GPU generators: Aurora, Rings, Prism, Grid, Tunnel, Plasma, Orbit and Checker.
+- [15 animated GPU generators](MEDIA_LIBRARY.md#compare-generators) including the eight starter visuals, HUD Scanner and six gallery additions. Compare two private previews and insert either one or both. The media grid searches by name and description and marks alpha overlays.
 - Preview images directly in the clip tiles, separate type badges and a selection mode for touch. 24 original demo files as MP4, GIF, PNG, JPEG, BMP, WebP and GLSL; together with the generators, 32 unique sources in the starter layout.
 - A media library with up to 2,048 sources, search, source filters, multi-selection, shared preview images and drag and drop into the matrix. File imports with progress and cancel.
 - Media details with codec, resolution, frame rate and duration; relink individual sources or search a folder for missing files, review the matches and apply them together. With undo/redo.
@@ -323,7 +323,7 @@ The media package comprises five four-second MP4 loops, three GIF animations, fo
 
 **Add missing demo media here** in the Set tab only adds demo files whose source is **not placed anywhere in the grid yet**. Another click creates no duplicates and no undo step. This way, deleted demo placements can be added again; a mere library reference does not prevent the placement. Missing clips are inserted in manifest order from the chosen slot, existing ones are pushed to the right. If there is not enough room up to slot 64, the entire operation is rejected. Undo/Redo is available; no clip starts automatically.
 
-Deliberate repeated placement through the library, a file drop or Copy/Paste remains possible. Sessions that are already saved are not cleaned up automatically, because repetitions may carry their own effects or mappings there. The unique template appears at the next app start. If the media package is missing or invalid, the app starts with the eight unique generators and a hint. The current session format in the development build is schema 45.
+Deliberate repeated placement through the library, a file drop or Copy/Paste remains possible. Sessions that are already saved are not cleaned up automatically, because repetitions may carry their own effects or mappings there. The unique template appears at the next app start. If the media package is missing or invalid, the app starts with the eight unique generators and a hint. The current session format in the development build is schema 52.
 
 To regenerate the media package reproducibly with the FFmpeg that is already installed:
 

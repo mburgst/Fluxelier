@@ -5,7 +5,7 @@ Open **Media** in the top bar to browse alongside the matrix. Drag the divider t
 ## Find a source
 
 - **Files** shows folders first, then supported videos, images, GIFs, APNGs and shaders. Open the folder menu to choose a drive, a pinned location or another folder. The star pins or unpins the current folder. Drop a folder from Explorer here to browse it.
-- **Generators** offers built-in visuals, text, color and adjustment clips for VJ sets. Search by name.
+- **Generators** offers built-in visuals, text, color and adjustment clips for VJ sets. Search by name or description, or narrow the list by type.
 - **This set** lists reusable sources, including those you have yet to place. Drop files here or choose **Manage → Add files…** to collect them without filling the matrix. Dropping a regular matrix clip here selects its source and keeps the clip in place.
 
 In **Files**, a search looks for all the words in a file or folder name, starting here and continuing into subfolders. The browser sorts numbered names naturally, so *Loop 2* precedes *Loop 10*. It skips hidden and system entries and avoids following folder links. It shows up to 4,000 entries and searches up to 4,000 folders. Narrow the search or open a subfolder if the count says **more than shown**.
@@ -20,6 +20,28 @@ In **This set**, enter part of a name or path. Each word can match either field,
 | **Copies** | Videos with an assigned playback copy. An assignment alone does not establish that the copy is available or playing. |
 
 Searching and filtering **This set** reuse the latest background check. Press **F5** in the grid or search box to check the original files again, for instance after reconnecting a NAS. The missing-file count covers the whole set even when a search hides some results. In **Files**, **F5** rereads the current folder or search. A disconnected drive can take time to answer. The set check keeps one scan in progress and the latest pending request.
+
+## Compare generators
+
+Open **Media → Generators**. **Animated** shows all 15 moving visuals. **Overlays** shows the six with transparent areas, marked **Alpha**. **New visuals** shows the six additions below. **Titles** groups text, countdowns and lower thirds. **Tools** contains the color and adjustment clips. Try entering **flower alpha**, **stage beams** or **mountain** in the search field.
+
+![Generator browser with the six new designs](images/generator-browser.webp)
+
+1. Select two animated visuals with **Ctrl+click** and choose **Compare…**. You can also use **Ctrl+K → Compare generators…** to start with a pair. With one animated selection, it appears on the left. The other side uses another visible match. If there is only one match, choose a second visual in the right pane or add the first on its own. The comparison button is disabled when the filter has no animated visuals.
+2. Use either list or **Next** to change one side. **Restart both** resets the two clip clocks together. **Light background** reveals the coverage of transparent patterns. It applies only to the private previews.
+3. Check the destination layer and available slots in the footer. Use the button under one picture to add that generator, or **Add both** for the pair in left-to-right order. **Close** leaves the matrix unchanged.
+
+![Two built-in generators running in private previews](images/generator-compare.webp)
+
+A single addition can use a gap of one slot. A pair needs two consecutive free slots at or after the selected position in the same layer. Both placements count as one Undo step. No clip starts automatically. Preview is available under edit lock. If the set, row contents or lock change while you compare, reopen the window before inserting.
+
+| Hex tide | Silk | Light fan |
+| --- | --- | --- |
+| ![Emerald and gold tiles](images/gallery-hex-tide.webp) | ![Folds of satin](images/gallery-silk.webp) | ![Moving beams with transparency](images/gallery-light-fan.webp) |
+| **Ridgeline** | **Rosette** | **Ink flow** |
+| ![Sun over mountains](images/gallery-ridgeline.webp) | ![Transparent geometric flower](images/gallery-rosette.webp) | ![Blue and amber swirls](images/gallery-ink-flow.webp) |
+
+The visuals are local GPU generators. They also work inside [node patches](NODE_PATCHES.md) and as [displacement maps](EFFECTS.md#displacement). They need no extra media files. Use a matching build on machines that open sets using these generator names. The eight starter slots stay as before.
 
 ## Find placements
 

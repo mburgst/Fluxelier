@@ -12,7 +12,7 @@ Press **Ctrl+F** inside the reference to focus the search. **Esc** clears a filt
 
 The matrix starts with eight slots and supports up to eight layers. The horizontal bar below the clips moves tiles and column headers continuously. Layer headers stay on the left, opacity faders on the right. Import and **+ 8 slots** can create more columns for all layers at once, up to slot 64. Import and move insert the selected clips contiguously into the chosen layer from the target slot. Existing clips are pushed further right on a collision. Gaps outside the affected area are kept. If there is not enough capacity, the entire operation is rejected.
 
-Since 0.11, the starter template contains every generator and each of the 24 demo files exactly once. The four prepared categories Generators/Motion/Stills/Shaders are an explicit template for a new session, not an automatic import overflow. `InsertMissingSources` is a separate, optional core path for the demo button: it compares by source type and normalized path across all layers, then atomically inserts the missing sources into exactly one target layer. Normal importing and copying does not use this filter. A demo click without effect changes neither the selection nor the history or live state.
+The starter template contains the eight starter generators and each of the 24 demo files exactly once. Additional visuals are available under [Media → Generators](MEDIA_LIBRARY.md#compare-generators). The four prepared categories Generators/Motion/Stills/Shaders are an explicit template for a new session, not an automatic import overflow. `InsertMissingSources` is a separate, optional core path for the demo button: it compares by source type and normalized path across all layers, then atomically inserts the missing sources into exactly one target layer. Normal importing and copying does not use this filter. A demo click without effect changes neither the selection nor the history or live state.
 
 Older sessions with more than 64 slots are only trimmed if neither clips nor launch mappings use the removed area. Otherwise, loading fails with an explanation without changing the file or the current session.
 
@@ -42,7 +42,7 @@ The choice applies to clicks, keys, MIDI pads and the phone. Columns, cues and t
 
 ## Solo
 
-**S** on a layer hides all layers without solo. Several layers can be in solo together. Hidden layers keep running, their tiles say **HIDDEN**, and the picture returns when the last solo ends. **M** still mutes a single layer. Solo is available in VJ mode and can be mapped with **Learn solo layer**.
+**S** on a layer limits the mix to soloed layers and branches. Several layers can be in solo together. Hidden layers keep running. Check the row status for a solo, a muted group or a group fader at zero. Use the [Solo count](LAYER_GROUPS.md#clear-all-solos) above the rows to release every solo in one action. **M** still mutes a single layer. Solo is available in VJ mode and can be mapped with **Learn solo layer**.
 
 ## Matrix overview
 

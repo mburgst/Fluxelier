@@ -67,7 +67,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 **First steps.** Fluxelier starts with a demo set.
 
 1. Click tiles in different rows. Each row plays one clip, and all rows are mixed into **Program** at the top right.
-2. Open **Media → Files** and drag a video, image, GIF, APNG or shader onto a tile. Try **Generators** for a text or color clip.
+2. Open **Media → Files** and drag a video, image, GIF, APNG or shader onto a tile. Try **Generators** for built-in animations, titles and colors.
 3. Select a clip and change its **Blend** mode in the inspector, or open **Effects** and add one.
 4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture. **● Rec** above the preview records the mix as a video.
 5. Press **Autopilot** below the matrix and let Fluxelier change the clips.
@@ -85,7 +85,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 | --- | --- |
 | **Toolbar** (top) | **Fluxelier ▾** with command search, remote control, unattended start and diagnostics, undo, **Open ▾**, **Save ▾**, **Add**, **Media**, **Show**, **Perform**, **Nodes**, **Lock edits**, **Booth view** and **Open output** |
 | **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
-| **Layer controls** | **M** mutes, **S** solos, **■** stops and **FX** opens the layer effects. Drag the bar below these buttons to adjust opacity. |
+| **Layer controls** | **M** mutes, **S** solos, **■** stops and **FX** opens the layer effects. Drag the bar below these buttons to adjust opacity. The [Solo count](docs/LAYER_GROUPS.md#clear-all-solos) above the rows clears all layer and group solos. |
 | **Program** (top right) | The live mix and its frame rate. **Workspaces** switches layouts, **● Rec** records the mix and **•••** offers recording formats, still images and scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |
 | **Inspector** (right) | Choose **Clip** to preview or trim, **Effects** to edit a chain, **Macros** for live controls, **Media** to browse sources, **Audio** for sound input, **MIDI** for devices and mappings, or **Set** for mode, quality and layer settings. Drag the divider to widen the panel. |
@@ -94,6 +94,8 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 Open [**Workspaces**](docs/SHOW_PREPARATION.md#workspaces) in the **Program** header or under **Fluxelier ▾**. **Prepare** opens a wider Media tab for finding clips. **Live** hides the inspector and makes the tiles compact. Save your own layout in either slot on this computer. Switching layouts leaves playback and **Lock edits** alone.
 
 **Lock edits** protects the set during a show while launches, faders and cues keep working. To enter an exact fader value, double-click the number or focus the bar and press **Enter**. A stationary first click leaves the live level unchanged.
+
+**Media → Generators** includes 15 animated visuals. Select two and choose [Compare…](docs/MEDIA_LIBRARY.md#compare-generators) to see them side by side before adding either one. **Overlays** finds pictures with transparent areas. Use **Light background** to see how much of a lower layer will show through.
 
 **Media → This set** lists every source, including ones outside the matrix. Type part of a name or folder and choose **Missing**, **Unused** or **Copies** to narrow the list. Press **F5** in the search field or grid after reconnecting a drive. **Find them…** lets you review proposed replacements before applying them. A local playback copy still needs its original for verification.
 
@@ -183,7 +185,7 @@ A cue stores which clip starts on which layer, optionally with a look for the fa
 
 ## Perform
 
-**Perform** moves many values with one control. Each of the eight macros can move up to 16 targets, and an XY pad plays two macros at once. LFOs run in beats or seconds, **Looks** recall stored values and **Morph** blends between two looks. The **Audio** tab lets bass, mids and highs of a sound input move macros.
+**Perform** moves many values with one control. Each of the eight macros can move up to 16 targets, and an XY pad plays two macros at once. LFOs run in beats or seconds, **Looks** recall stored values and **Morph** blends between two looks. The **Audio** tab has 12 signals for macros. Try **Kick** for bass drum hits or **Onset** for sudden attacks. **Routed** shows every assignment and **Drive macros** lets you pause them together.
 
 ![Perform window with macros and the XY pad](docs/images/perform.webp)
 

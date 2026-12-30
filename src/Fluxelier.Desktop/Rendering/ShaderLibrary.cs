@@ -88,6 +88,12 @@ internal static class ShaderLibrary
     {
         GeneratorCatalog.Text or GeneratorCatalog.Countdown or GeneratorCatalog.LowerThird => TitleShaders.Text,
         GeneratorCatalog.Color => TitleShaders.Color,
+        GeneratorCatalog.HexTide => GalleryShaders.HexTide,
+        GeneratorCatalog.Silk => GalleryShaders.Silk,
+        GeneratorCatalog.LightFan => GalleryShaders.LightFan,
+        GeneratorCatalog.Ridgeline => GalleryShaders.Ridgeline,
+        GeneratorCatalog.Rosette => GalleryShaders.Rosette,
+        GeneratorCatalog.InkFlow => GalleryShaders.InkFlow,
         // Only previews draw this symbol. In the mix the clip shows the layers below it.
         GeneratorCatalog.LayersBelow => """
             float sheet(vec2 point, float height) {

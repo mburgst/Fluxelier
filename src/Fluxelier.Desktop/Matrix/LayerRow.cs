@@ -245,6 +245,7 @@ public sealed partial class MainWindow
             _head.Children.Remove(_notes);
             _title.Children.Remove(_notes);
             if (compact) Ui.Place(_title, _notes, 2); else _head.Children.Add(_notes);
+            RefreshVisibility(_host._engine.Project);
         }
 
         // Narrow tiles use a second line for the name, because one line would only show its first letters.
@@ -283,8 +284,7 @@ public sealed partial class MainWindow
             var stack = _host.IsPresentationSet ? null : project.LayerGroupFor(_layer.LayerGroupId);
             _name.Text = stack is null ? project.NameOf(_layer) : $"{_layer.Name} · {stack.Name}";
             ToolTip.SetTip(_name, _name.Text);
-            _muted.IsVisible = project.Hides(_layer);
-            _muted.Text = _layer.Muted ? "MUTED" : _host._compactMatrix.IsChecked || stack is not null ? "HIDDEN" : "HIDDEN BY SOLO";
+            RefreshVisibility(project);
             _mute.Classes.Set("muted", _layer.Muted);
             _solo.Classes.Set("solo", _layer.Solo);
             AutomationProperties.SetName(_mute, $"{(_layer.Muted ? "Unmute" : "Mute")} {_layer.Name}");
@@ -297,6 +297,27 @@ public sealed partial class MainWindow
             _name.FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal;
             Container.BorderBrush = Ui.Brush(_host._dropLayer == _layer.Id ? StudioColors.Accent : StudioColors.Border);
             RefreshSlots();
+        }
+
+        private void RefreshVisibility(MixerProject project)
+        {
+            _muted.IsVisible = project.Hides(_layer);
+            if (!_muted.IsVisible) return;
+            var (label, reason) = HiddenReason(project);
+            _muted.Text = _host._compactMatrix.IsChecked && !_layer.Muted ? "HIDDEN" : label;
+            if (!Equals(ToolTip.GetTip(_muted), reason)) ToolTip.SetTip(_muted, reason);
+        }
+
+        // Project.Hides determines visibility. Explain which control needs attention on a hidden row.
+        private (string Label, string Reason) HiddenReason(MixerProject project)
+        {
+            if (_layer.Muted) return ("MUTED", "Unmute this layer to include it in the mix.");
+            for (var group = project.LayerGroupFor(_layer.LayerGroupId); group is not null; group = project.LayerGroupFor(group.ParentId))
+            {
+                if (group.Muted) return ("GROUP MUTED", $"Group {group.Name} is muted.");
+                if (group.Opacity <= 0) return ("GROUP AT 0%", $"Group {group.Name} has zero opacity.");
+            }
+            return ("HIDDEN BY SOLO", "Solo is active on another layer or group. Use Clear all solos above the layers.");
         }
 
         /// <summary>What the operator should know about the row besides its clips.</summary>

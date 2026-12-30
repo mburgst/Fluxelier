@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 52.** [Try first](EFFECTS.md#try-an-effect) previews effects on an isolated generator. Five new stage effects use the existing single-pass path. [Recovery](SHOW_PREPARATION.md#recovery) supports a manual snapshot and an adjustable interval. [Recording](RECORDING.md) offers ProRes 422 MOV via the existing FFmpeg path. All changes keep the current file formats for sets and presets. Use a matching build to open sets with the new effect kinds.
+**Development build, schema 52.** Six new generated visuals and [two private previews](MEDIA_LIBRARY.md#compare-generators) extend the media browser. [Audio](AUDIO.md) routes eleven measured levels and a transient signal to macros. The [solo count](LAYER_GROUPS.md#clear-all-solos) clears solos without changing mutes. No new dependencies. Keep all players on a build that recognizes the new generator names when sharing a set.
+
+**Schema 52.** [Try first](EFFECTS.md#try-an-effect) previews effects on an isolated generator. Five new stage effects use the existing single-pass path. [Recovery](SHOW_PREPARATION.md#recovery) supports a manual snapshot and an adjustable interval. [Recording](RECORDING.md) offers ProRes 422 MOV via the existing FFmpeg path. All changes keep the current file formats for sets and presets. Use a matching build to open sets with the new effect kinds.
 
 **Schema 52.** [Video decoding](VIDEO_DECODING.md) offers opt-in D3D11 with serial software fallback. [Controller profiles](MIDI_CONTROL.md) cover eleven layouts with a searchable setup guide. [Local GLSL fragments](LOCAL_SHADERS.md) share the embedded ISF stage and GPU checks. No schema or dependency changes.
 

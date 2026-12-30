@@ -179,6 +179,7 @@ public sealed partial class MainWindow
             if (resume == (_engine.GroupPausedCount > 0)) ToggleGroupPause();
             else SetStatus("The pause state changed. Check the footer before continuing.");
         }, "Ctrl+Space", "pause all resume transport", vj && (resume || _engine.CanPauseClips));
+        Add("Live", "Clear all solos", ClearAllSolos, words: "solo layers groups show hidden", when: vj && _engine.SoloCount > 0);
         Add("Live", "Stop all layers", RequestStopAll, words: "panic feeds");
         Add("Live", _engine.AutopilotRunning ? "Autopilot off" : "Autopilot on", () => _autopilotButton.IsChecked = !_engine.AutopilotRunning, words: "automatic random shuffle", when: vj);
         Add("Live", "Next autopilot change", () => _engine.AdvanceAutopilotNow(), words: "skip", when: _engine.AutopilotRunning);
@@ -229,6 +230,7 @@ public sealed partial class MainWindow
         }
         Add("Add", "Missing demo media", () => _ = ImportDemoMedia(), words: "examples", when: edit);
         Add("Media", "Browse files", () => OpenBrowser(MediaPanel.Place.Files), words: "folders videos images drag");
+        Add("Media", "Compare generators…", OpenGeneratorCompare, words: "preview patterns animated visuals overlays gallery", when: vj);
         Add("Media", "Browse generators", () => OpenBrowser(MediaPanel.Place.Generators), words: "sources text", when: vj);
         Add("Media", "Sources of this set", OpenSetSources, words: "library media manage files relink unused");
         Add("Media", "Show missing originals", () => { OpenSetSources(); _browser.Filter = MediaPanel.SourceFilter.Missing; }, words: "files offline relink filter");

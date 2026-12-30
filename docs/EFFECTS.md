@@ -88,7 +88,7 @@ Each of these effects uses one GPU pass and the ordinary chain controls. Zero am
 
 ### Displacement
 
-Under **Distortion & geometry → Displacement**, open a local image file with **Choose map image…** or choose a built-in visual generator under **Generator map…**. The map is fitted to the input image. Its red channel controls the horizontal sampling offset, its green channel the vertical one. For image maps, the neutral point of both channels is 128. Transparent areas of a map dampen the offset down to zero. Outside the input image, the nearest edge value is used.
+Under **Distortion & geometry → Displacement**, open a local image file with **Choose map image…** or choose a built-in visual generator under **Generator map…**. All 15 [animated visuals](MEDIA_LIBRARY.md#compare-generators) can serve as maps. Try **Silk** for flowing offsets or **Rosette** for displacement along a transparent pattern. The map is fitted to the input image. Its red channel controls the horizontal sampling offset, its green channel the vertical one. For image maps, the neutral point of both channels is 128. Transparent areas of a map dampen the offset down to zero. Outside the input image, the nearest edge value is used.
 
 **Strength** controls the maximum offset per axis. At 100 %, it is up to 20 % of the shorter image side; the start value is 25 %. **Wet / dry** mixes the distorted image with the original. The sampling moves color and alpha together. Generators are evaluated directly in the effect and follow the clock of the effect chain. **Clear** removes the map. Choosing the map can be undone, and the strength control supports MIDI and numeric drivers.
 

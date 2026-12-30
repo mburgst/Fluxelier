@@ -120,7 +120,46 @@ public sealed partial class MainWindow
             checks["Bass on a macro"] = new { Low = low, High = high };
             Check(high > .7 && low < .5 && (macro.Value, _engine.UndoCount) == (stored, undo) && _bandMeters[0].Value > 0 && _audioMeter.Value > .5,
                 "Bass moves its macro without changing the set", $"{low:0.00} to {high:0.00}");
-            _bandMacros[0].SelectedIndex = 0;
+            var width = _inspectorWidth;
+            SetInspectorWidth(NarrowInspector);
+            var onset = Array.FindIndex(AudioRoutes, route => route.Band is null);
+            var kick = Array.FindIndex(AudioRoutes, route => route.Band == SoundBand.Kick);
+            var air = Array.FindIndex(AudioRoutes, route => route.Band == SoundBand.Air);
+            _bandMacros[onset].SelectedIndex = 2;
+            Check(await Until(() => _bandMeters[onset].Value > .15, 3), "Onset reacts to the synthetic attacks");
+            Click(_bandPage[1]);
+            await Task.Delay(150);
+            Check(_bandRows.Children.Count(row => row.IsVisible) == 7 && _bandMacros[kick].Bounds.Width >= 100 &&
+                _bandMeters[air].Bounds.Width >= 90 && _bandPage.Bounds.Width <= _bandRows.Bounds.Width &&
+                _bandPage[2].Bounds.Right <= _bandPage.Bounds.Width,
+                "The detailed spectrum fits the narrow inspector");
+            Check(await Until(() => _bandMeters[air].Value > .15, 3), "The Air meter picks up the synthetic high hat");
+            _bandMacros[kick].SelectedIndex = 2;
+            _bandMacros[air].SelectedIndex = 3;
+            Click(_bandPage[2]);
+            await Task.Delay(100);
+            Check(_bandRows.Children.Count(row => row.IsVisible) == 4 && _bandPage[2].Content is "Routed · 4",
+                "Routed shows assignments across both pages");
+            var pulseMacro = _engine.Project.Performance.Macros[1];
+            var pulseTarget = new ControlTarget(ControlAction.MacroValue, MacroId: pulseMacro.Id);
+            AdvanceAudio();
+            Check(Math.Abs(_engine.SamplePerformance().Read(pulseTarget, pulseMacro.Value) -
+                Math.Max(AudioRouteLevel(onset), AudioRouteLevel(kick))) < .000001,
+                "Two routed levels share a macro by taking the larger value");
+            // Document the actual routing controls without the deliberately missing device above them.
+            var routes = _bandPage.FindAncestorOfType<Border>() ?? throw new IOException("Missing audio routing card.");
+            await SmokeCapture(routes, Path.Combine(directory, "audio.png"));
+            _driveMacros.IsChecked = false;
+            AdvanceAudio();
+            Check(_engine.SamplePerformance().Read(pulseTarget, pulseMacro.Value) == pulseMacro.Value &&
+                _settings.Audio.MacroFor(air) == 3 && _engine.FollowsExternalClock && _engine.UndoCount == undo,
+                "Bypass restores the manual macro while keeping routes and tempo");
+            _driveMacros.IsChecked = true;
+            Check(await Until(() => _engine.DriverStatus(pulseTarget) == "Audio input", 3), "Macro input resumes after bypass");
+            foreach (var route in new[] { 0, onset, kick, air }) _bandMacros[route].SelectedIndex = 0;
+            Check(_noRoutes.IsVisible && _bandRows.Children.All(row => !row.IsVisible), "Clearing the last route reveals the empty state");
+            Click(_bandPage[0]);
+            SetInspectorWidth(width);
 
             // Image and sound change at the same moment. The file must show how far they are apart.
             _recordSound.IsChecked = true;

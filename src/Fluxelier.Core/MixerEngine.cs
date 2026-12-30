@@ -209,6 +209,22 @@ public sealed partial class MixerEngine
         Changed?.Invoke(ChangeKind.Parameter);
     }
 
+    /// <summary>Count solo switches, including a group whose last member was moved away.</summary>
+    public int SoloCount => Project.Mode == SetMode.Vj
+        ? Project.Layers.Count(layer => layer.Solo) + Project.LayerGroups.Count(group => group.Solo)
+        : 0;
+
+    /// <summary>Release all VJ solos in a single live update, keeping mutes and playback intact.</summary>
+    public int ClearAllSolos()
+    {
+        var count = SoloCount;
+        if (count == 0) return 0;
+        foreach (var layer in Project.Layers) layer.Solo = false;
+        foreach (var group in Project.LayerGroups) group.Solo = false;
+        Changed?.Invoke(ChangeKind.Parameter);
+        return count;
+    }
+
     public void StopAll()
     {
         ClearPlayback();

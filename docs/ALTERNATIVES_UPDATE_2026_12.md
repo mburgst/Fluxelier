@@ -1,4 +1,4 @@
-# Comparison update · December 30, 2026
+# Comparison update · December 31, 2026
 
 **Ultimate VJ is a close match for a Windows operator who wants a free clip mixer. Phosphor VJ is an equally relevant comparison for venues.** It now offers a Windows preview, and its documentation covers multi-computer playback, show transfer and scheduled cues. Resolume remains a paid reference for how operators prepare and repair a show.
 
@@ -34,6 +34,16 @@ This review used public product descriptions and manuals. No competing applicati
 | [Perform and control](https://ultimatevj.com/features/) | Keyboard and MIDI learning, 18 recognized controllers, OSC, local REST, WebSocket and MCP. Audio playback and analysis. | Direct key and MIDI assignment with **Ctrl+M**, [eleven controller profiles](MIDI_CONTROL.md), [phone control](REMOTE_CONTROL.md), OSC, MIDI clock and [sound analysis](AUDIO.md). File audio playback is outside the product scope. |
 | [Map and share video](https://ultimatevj.com/docs/windows/outputs-spout-ndi-recording/) | Independent outputs, warp up to 24 × 24, edge blending, Spout2, NDI and Art-Net | [Mapping](OUTPUT_MAPPING.md) with up to 24 × 24 points, polygon masks, per-slice routing, reusable profile presets, color correction and soft edges. Spout, virtual camera, Art-Net and DDP for [LEDs](LED_LAMPS.md). |
 | [Move a show](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) | Folder search, relinking, portable collection and autosave | Review relinking suggestions, create a [portable package](SESSION_PACKAGES.md) and [deploy to a node](NODE_DEPLOYMENT.md). |
+
+### Finding visuals and controlling a live mix
+
+This pass uses the public Windows 0.1.6 manual only. The visual designs, GLSL, signal processing and interface are independent Fluxelier work.
+
+| Task | Documented in Ultimate VJ | Fluxelier development build |
+| --- | --- | --- |
+| Find a generated background | The [Windows guide](https://ultimatevj.com/docs/windows/) lists 28 built-in shaders. | [15 animated generators](MEDIA_LIBRARY.md#compare-generators) including six new designs, searchable descriptions, an overlay filter and a side-by-side comparison on a dark or light backing. Titles and tools are counted separately. |
+| React to a sound | The [sound guide](https://ultimatevj.com/docs/windows/audio-control-and-api/) covers three broad frequency ranges for modulation and seven signals for opacity. | [Audio](AUDIO.md) exposes the eleven existing levels plus an Onset detector to the eight macros. Link a macro to layer opacity or other supported controls. This uses the existing capture and macro path. |
+| Isolate and restore parts of the mix | The [mixing guide](https://ultimatevj.com/docs/windows/mixing-and-effects/) describes solo on nested groups. | Layer and group solos were already available. The [Solo indicator](LAYER_GROUPS.md#clear-all-solos) names the active switches and can clear them together. Rows identify a mute or a zero fader on a parent group. |
 
 ### Trying effects, recording and recovering a set
 

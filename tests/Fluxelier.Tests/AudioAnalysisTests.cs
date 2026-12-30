@@ -22,6 +22,99 @@ public sealed class AudioAnalysisTests
             if (index != band) Assert.InRange(levels.At(index),0,.025);
     }
 
+    [Theory]
+    [InlineData(46.875, SoundBand.Sub)]
+    [InlineData(93.75, SoundBand.Kick)]
+    [InlineData(234.375, SoundBand.LowMids)]
+    [InlineData(750, SoundBand.Voice)]
+    [InlineData(1875, SoundBand.HighMids)]
+    [InlineData(4500, SoundBand.Presence)]
+    [InlineData(9000, SoundBand.Air)]
+    public void DetailedRangesSelectTheirOwnTone(double frequency, SoundBand expected)
+    {
+        var samples = Enumerable.Range(0, InputSpectrum.WindowSize)
+            .Select(i => (float)(.5 * Math.Sin(2 * Math.PI * frequency * i / AudioAnalysis.SampleRate))).ToArray();
+        var levels = new double[SoundLevels.Count];
+        new InputSpectrum().Measure(samples, AudioAnalysis.SampleRate, levels);
+        var strongest = Enum.GetValues<SoundBand>().Where(band => (int)band >= (int)SoundBand.Sub)
+            .MaxBy(band => levels[(int)band]);
+        Assert.Equal(expected, strongest);
+        Assert.InRange(levels[(int)expected], .4, .55);
+    }
+
+    [Fact]
+    public void NewTrebleAttackIsVisibleAboveHeldBassWithoutTempoLock()
+    {
+        var input = new AudioAnalysis();
+        const int frames = InputSpectrum.WindowSize / 2;
+        long cursor = 0;
+        double Feed(bool treble)
+        {
+            var stereo = new float[frames * 2];
+            for (var index = 0; index < frames; index++)
+            {
+                var t = (cursor + index) / (double)AudioAnalysis.SampleRate;
+                stereo[index * 2] = stereo[index * 2 + 1] = (float)(.55 * Math.Sin(2 * Math.PI * 93.75 * t)
+                    + (treble ? .16 * Math.Sin(2 * Math.PI * 9000 * t) : 0));
+            }
+            input.Process(stereo, cursor * Stopwatch.Frequency / AudioAnalysis.SampleRate);
+            cursor += frames;
+            return input.Latest!.Onset;
+        }
+
+        Assert.InRange(Feed(false), .8, 1);
+        for (var i = 0; i < 10; i++) Feed(false);
+        Assert.InRange(Feed(false), 0, .01);
+        Assert.InRange(Feed(true), .3, 1);
+        Assert.InRange(Feed(true), .3, 1);
+        for (var i = 0; i < 10; i++) Feed(true);
+        Assert.InRange(Feed(true), 0, .01);
+        Assert.Equal(0, input.Beat.Confidence);
+    }
+
+    [Fact]
+    public void BlockBoundariesPreserveTheLatestPeakAndPulse()
+    {
+        var data = new float[InputSpectrum.WindowSize * 2];
+        data[4] = float.NaN;
+        data[5] = float.PositiveInfinity;
+        data[6] = .9f;
+        data[^2] = .25f;
+        var split = new AudioAnalysis();
+        split.Process(data.AsSpan(0, 1300), 0);
+        split.Process(data.AsSpan(1300), 650L * Stopwatch.Frequency / AudioAnalysis.SampleRate);
+        var joined = new AudioAnalysis();
+        joined.Process(data, 0);
+        Assert.Equal(.25, joined.Latest!.Peak);
+        Assert.Equal(split.Latest!.Peak, joined.Latest.Peak);
+        Assert.Equal(split.Latest.Onset, joined.Latest.Onset);
+        Assert.All(joined.Latest.Bands, value => Assert.InRange(value, 0, 1));
+    }
+
+    [Fact]
+    public void DetailedAssignmentsRemainLocalAndPreserveOlderChoices()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """{"Audio":{"Macros":[1,0,8]}}""");
+            var settings = UserSettings.Load(path);
+            Assert.Equal([1, 0, 8], settings.Audio.Macros);
+            Assert.All(settings.Audio.AdditionalMacros, number => Assert.Equal(0, number));
+            settings.Audio.SetMacro(4, 3);
+            settings.Audio.SetMacro(11, 6);
+            Assert.True(settings.Save());
+            var restored = UserSettings.Load(path).Audio;
+            Assert.Equal([1, 0, 8], restored.Macros);
+            Assert.Equal(3, restored.MacroFor(4));
+            Assert.Equal(6, restored.MacroFor(11));
+            Assert.Throws<ArgumentOutOfRangeException>(() => restored.SetMacro(4, 9));
+            File.WriteAllText(path, """{"Audio":{"Macros":[1,0,8],"AdditionalMacros":[-1,3,9]}}""");
+            Assert.Equal([0, 3, 0, 0, 0, 0, 0, 0, 0], UserSettings.Load(path).Audio.AdditionalMacros);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void AttackAndReleaseUseTheirOwnTimeConstants()
     {
@@ -68,6 +161,7 @@ public sealed class AudioAnalysisTests
         var analysis = new AudioAnalysis();
         analysis.Process(new float[96000], Stopwatch.GetTimestamp());
         Assert.Equal((default, 0), (analysis.Latest!.Levels, analysis.Latest.Peak));
+        Assert.Equal(0, analysis.Latest.Onset);
     }
 
     [Fact]

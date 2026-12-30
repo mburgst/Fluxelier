@@ -26,6 +26,7 @@ public sealed partial class MainWindow
         Closed += (_, _) => strips.Dispose();
         _browser = new(_engine, _thumbnails, strips, _settings) { Commands = SourceCommands, SetCommands = SetCommands };
         _browser.PostersNeeded += RefreshVisibleThumbnails;
+        _browser.CompareRequested += OpenGeneratorCompare;
         _browser.SettingsChanged += SaveSettings;
         _browser.FindMissingRequested += () => _ = FindMissingResources([]);
         _browser.Previewed += tile => _ = PreviewSource(tile);

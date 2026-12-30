@@ -2,7 +2,9 @@
 
 The **Audio** tab of the inspector listens to one sound input. It can move macros, set the tempo and add sound to recordings. The input runs in the background, so you can work in any other tab or window. Fluxelier never plays sound.
 
-![Audio tab with a running input](images/audio.webp)
+![Routed macro inputs in the Audio tab](images/audio.webp)
+
+The example uses a generated test signal. The fixture device is deliberately absent. No microphone or system output was opened.
 
 ## Choosing an input
 
@@ -13,7 +15,7 @@ The **Audio** tab of the inspector listens to one sound input. It can move macro
 | **Output · …** | Everything that is played through this output |
 | All others | Microphones and line inputs, for example the record output of a mixer on a sound card |
 
-The line below the meter shows the state:
+The pinned meter shows the peak before sensitivity and smoothing, in dB relative to digital full scale (dBFS). The reading turns amber near 0 dBFS. The line below shows the connection state.
 
 - **Listening**: sound arrives.
 - **Connected · silent**: the device is open, but nothing is playing.
@@ -24,7 +26,17 @@ The choice belongs to the computer, not to the set. An input that was in use whe
 
 ## Levels on macros
 
-Assign **Bass**, **Mids** and **Highs** to one macro each, then choose the targets of the macro under **Macro targets…** ([Perform](PERFORMANCE_CONTROLS.md)). If two bands use the same macro, the louder one counts.
+Pick a macro beside a meter, then choose the targets under **Macro targets…** ([Perform](PERFORMANCE_CONTROLS.md)). For example, assign **Kick** to one macro for a layer's opacity and **Air** to another for highlight intensity. Choose **Onset** for a short response to new attacks even before tempo detection locks.
+
+| View | Inputs |
+| --- | --- |
+| **Main** | Bass, Mids, Highs, overall Level and Onset |
+| **Detail** | Sub, Kick, Low mids, Voice, High mids, Presence and Air |
+| **Routed** | All assigned inputs from both views. The count shows how many are linked. Choose **No macro** to remove a link. |
+
+All assignments stay active when you switch views. If several inputs drive one macro, the strongest wins. **Drive macros** lets you bypass all these links at once while retaining assignments, audio tempo, recording and direct sound drivers. This switch resets on application restart.
+
+The assignments belong to this computer and use the eight macro positions in the current set. The earlier Bass, Mids and Highs assignments keep their positions. The nine additional inputs start unassigned. For an Onset-driven parameter, use a macro. The set's direct sound drivers retain their existing eleven choices.
 
 - Each band is compared with its own loudest recent moment. A quiet input and the naturally weak highs therefore use the whole range as well. After a loud passage, the comparison value falls over about half a minute.
 - **Attack** and **Release** set how fast a value rises and falls. **Sensitivity** scales all bands.
@@ -44,17 +56,18 @@ Assign **Bass**, **Mids** and **Highs** to one macro each, then choose the targe
 
 ## Sound in recordings
 
-With **Sound in recordings**, or **••• → Record sound**, **● Rec** adds the sound of the input to the video as AAC in stereo. The setting is off by default, because a microphone also records conversations. The tooltip of **● Rec** says whether and which sound is recorded. [Recording](RECORDING.md)
+In MP4 mode, enable **Sound in recordings** or **••• → Record sound** to include stereo AAC. ProRes 422 MOV is video only. Switching back to MP4 restores the sound preference. The setting is off by default, because a microphone also records conversations. The tooltip of **● Rec** says whether and which sound is recorded. [Recording](RECORDING.md)
 
 ## Implementation
 
 - `Desktop/Inputs/AudioInputCapture.cs` opens a Windows endpoint through WASAPI in shared mode, for outputs in loopback mode. Windows converts to 48 kHz stereo. One thread reads the blocks with the time stamps of the device and hands them on. After an error it tries again every half second.
 - `Media/AudioAnalysis.cs` measures the bands about 47 times per second with half-overlapping windows. `Media/AudioBeatTracker.cs` compares the spectrum of consecutive blocks 100 times per second, searches the resulting attacks for their period and keeps the phase of the beat. Both work on the time axis of the computer, so a delayed block does not shift the beat.
+- **Onset** reuses the seven adjacent ranges of that FFT. It takes the strongest rise between successive windows before automatic gain, with a threshold for small fluctuations and quiet background noise. The peak covers two updates (about 43 ms) before the normal Attack and Release controls. The bands are approximate spectral ranges. Voice and Kick refer to frequencies, without isolating instruments or speech.
 - `Desktop/Inputs/AudioPanel.cs` contains the tab and reads the results with the 16 ms timer of the control owner. `MixerEngine.SetMacroInputs` replaces macro values only in the sampled performance frame. `MixerEngine.FollowClock` applies the tempo like that of a MIDI clock.
 - `Media/RecordingSound.cs` keeps the last four seconds on the time axis of the computer. The recorder reads from it half a second behind the picture. Gaps become silence, and small differences between the clocks of the device and the computer are corrected sample by sample.
 
 ## Tests and limits
 
-`AudioBeatTests` checks computed rhythms, a change of song, breaks, steady tones, noise and silence. `AudioAnalysisTests` and `RecordingSoundTests` cover bands, levels, gaps and clock differences. The GPU/UI suite feeds computed music through the entry point of the device thread and checks tempo, beat, macros and a recording in which picture and sound change at the same moment.
+`AudioBeatTests` checks computed rhythms, a change of song, breaks, steady tones, noise and silence. `AudioAnalysisTests` and `RecordingSoundTests` cover band separation, onset above a held tone, peak timing, local assignments, gaps and clock differences. The GPU/UI suite feeds computed music through the entry point of the device thread and checks tempo, beat, the compact spectrum display, routing across views, bypass and a recording in which picture and sound change at the same moment.
 
 The device path was tested once on Windows with a virtual sound card, see [Test status](VALIDATION.md). Real sound cards, microphones and mixers were not tested. Exclusive mode, ASIO and single channels of a multichannel interface are not available.

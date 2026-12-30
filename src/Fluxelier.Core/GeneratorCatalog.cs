@@ -3,6 +3,12 @@ namespace Fluxelier.Core;
 public static class GeneratorCatalog
 {
     public const string HudScanner = "HUD Scanner";
+    public const string HexTide = "Hex tide";
+    public const string Silk = "Silk";
+    public const string LightFan = "Light fan";
+    public const string Ridgeline = "Ridgeline";
+    public const string Rosette = "Rosette";
+    public const string InkFlow = "Ink flow";
     public const string Color = "Color";
     public const string Text = "Text";
     public const string Countdown = "Countdown";
@@ -10,7 +16,9 @@ public static class GeneratorCatalog
     /// <summary>An adjustment clip: its picture is the mix of all layers below, so its effects change them together.</summary>
     public const string LayersBelow = "Layers below";
     public static IReadOnlyList<string> StarterNames { get; } = ["Aurora", "Rings", "Prism", "Grid", "Tunnel", "Plasma", "Orbit", "Checker"];
-    public static IReadOnlyList<string> Names { get; } = [Color, ..StarterNames, HudScanner, Text, Countdown, LowerThird, LayersBelow];
+    /// <summary>Additional animated pictures available on demand, separate from the eight starter slots.</summary>
+    public static IReadOnlyList<string> GalleryNames { get; } = [HexTide, Silk, LightFan, Ridgeline, Rosette, InkFlow];
+    public static IReadOnlyList<string> Names { get; } = [Color, ..StarterNames, HudScanner, ..GalleryNames, Text, Countdown, LowerThird, LayersBelow];
     /// <summary>These need settings of a clip, so a node patch cannot use them.</summary>
     public static bool HasSettings(string name) => IsTitle(name) || name == Color;
     public static bool IsTitle(string name) => name is Text or Countdown or LowerThird;

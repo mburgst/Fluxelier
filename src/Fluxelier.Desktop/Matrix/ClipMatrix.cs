@@ -31,6 +31,7 @@ public sealed partial class MainWindow
         Minimum = 0, Maximum = 0, SmallChange = 1, LargeChange = MatrixColumns, ViewportSize = MatrixColumns,
         AllowAutoHide = false, Visibility = ScrollBarVisibility.Visible, Focusable = true
     };
+    private Button _clearSolos = null!;
     private readonly TextBlock _matrixRange = Ui.Text("", 11, StudioColors.Text, true);
     private readonly TextBlock _bankLabel = Ui.Text("", 11, StudioColors.Text, true);
     private Grid _matrixScrollRow = null!;
@@ -315,9 +316,43 @@ public sealed partial class MainWindow
         return _matrixToolbar = card;
     }
 
+    private Grid BuildLayerHeading()
+    {
+        _clearSolos = Ui.Button("", ClearAllSolos, "strip");
+        _clearSolos.Classes.Add("solo");
+        _clearSolos.Width = 72;
+        _clearSolos.IsVisible = false;
+        AutomationProperties.SetName(_clearSolos, "Clear all solos");
+        var heading = Ui.Columns("*,Auto", _matrixRowsHeading, _clearSolos);
+        heading.ColumnSpacing = 3;
+        return heading;
+    }
+
+    private void ClearAllSolos()
+    {
+        var count = _engine.ClearAllSolos();
+        if (count != 0) SetStatus(count == 1 ? "Solo cleared · mutes unchanged" : $"{count} solos cleared · mutes unchanged");
+    }
+
+    private void RefreshSoloStatus()
+    {
+        var count = _engine.SoloCount;
+        _clearSolos.IsVisible = count > 0;
+        if (count == 0) return;
+        _clearSolos.Content = $"Solo {count}  ×";
+        var project = _engine.Project;
+        var names = project.Layers.Where(layer => layer.Solo).Select(layer => "Layer · " + layer.Name)
+            .Concat(project.LayerGroups.Where(group => group.Solo).Select(group => "Group · " + group.Name));
+        var tip = "Clear all solos · mutes stay on\n" + string.Join("\n", names);
+        if (Equals(ToolTip.GetTip(_clearSolos), tip)) return;
+        ToolTip.SetTip(_clearSolos, tip);
+        AutomationProperties.SetHelpText(_clearSolos, tip);
+    }
+
     private void RefreshMatrixToolbar()
     {
         RefreshMatrixGroupTools();
+        RefreshSoloStatus();
         var bankStart = _engine.Project.SlotBank * MatrixColumns;
         _bankLabel.Text = $"APC {_engine.Project.SlotBank + 1}/{_engine.BankCount} · {bankStart + 1:00}–{bankStart + MatrixColumns:00}";
         // With a single bank there is nothing to choose.

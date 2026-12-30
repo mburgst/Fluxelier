@@ -17,7 +17,11 @@ public sealed class AudioAnalysis
     /// <param name="Peak">Highest sample since the previous measurement, from 0 to 1.</param>
     /// <param name="Timestamp">Stopwatch time of the last sample.</param>
     /// <param name="Bands">All bands in the order of SoundBand, compared in the same way.</param>
-    public sealed record Sample(AudioBands Levels, double Peak, long Timestamp, ImmutableArray<double> Bands);
+    public sealed record Sample(AudioBands Levels, double Peak, long Timestamp, ImmutableArray<double> Bands)
+    {
+        /// <summary>A short pulse for a fresh rise in the spectrum, independent of tempo lock.</summary>
+        public double Onset { get; init; }
+    }
 
     private readonly InputSpectrum _spectrum = new();
     private readonly float[] _window = new float[InputSpectrum.WindowSize];
@@ -25,6 +29,8 @@ public sealed class AudioAnalysis
     private int _pending;
     private double _peak;
     private readonly double[] _range = [.. Enumerable.Repeat(QuietRange, SoundLevels.Count)];
+    private readonly double[] _previous = new double[SoundLevels.Count];
+    private double _onsetRange = QuietRange, _previousRise;
     private Sample? _latest;
 
     public AudioBeatTracker Beat { get; } = new(SampleRate);
@@ -37,11 +43,7 @@ public sealed class AudioAnalysis
         var frames = stereo.Length / 2;
         if (_mono.Length < frames) _mono = new float[frames];
         for (var frame = 0; frame < frames; frame++)
-        {
-            var (left, right) = (stereo[2 * frame], stereo[2 * frame + 1]);
-            _mono[frame] = (left + right) / 2;
-            _peak = Math.Max(_peak, Math.Max(Math.Abs(left), Math.Abs(right)));
-        }
+            _mono[frame] = (Finite(stereo[2 * frame]) + Finite(stereo[2 * frame + 1])) / 2;
         var end = Seconds(timestamp) + frames / (double)SampleRate;
         Beat.Process(_mono.AsSpan(0, frames), end);
 
@@ -49,29 +51,49 @@ public sealed class AudioAnalysis
         for (ReadOnlySpan<float> rest = _mono.AsSpan(0, frames); !rest.IsEmpty;)
         {
             var count = Math.Min(rest.Length, LevelInterval - _pending);
+            // Charge a peak to the window it belongs to, even for capture blocks larger than one hop.
+            foreach (var value in stereo.Slice((frames - rest.Length) * 2, count * 2))
+                _peak = Math.Max(_peak, Math.Abs(Finite(value)));
             rest[..count].CopyTo(_window.AsSpan(_window.Length - LevelInterval + _pending));
             rest = rest[count..];
             _pending += count;
             if (_pending < LevelInterval) break;
-            var bands = MeasureBands();
+            var bands = MeasureBands(out var onset);
             Volatile.Write(ref _latest, new(InputSpectrum.Wide(bands.AsSpan()), Math.Min(1, _peak),
-                (long)((end - rest.Length / (double)SampleRate) * Stopwatch.Frequency), bands));
+                (long)((end - rest.Length / (double)SampleRate) * Stopwatch.Frequency), bands) { Onset = onset });
             _window.AsSpan(LevelInterval).CopyTo(_window);
             _pending = 0;
             _peak = 0;
         }
     }
 
-    private ImmutableArray<double> MeasureBands()
+    private static float Finite(float value) => float.IsFinite(value) ? value : 0;
+
+    private ImmutableArray<double> MeasureBands(out double onset)
     {
-        var levels = new double[SoundLevels.Count];
+        Span<double> levels = stackalloc double[SoundLevels.Count];
         _spectrum.Measure(_window, SampleRate, levels);
-        for (var band = 0; band < levels.Length; band++)
+
+        // Compare the seven adjacent FFT bands before automatic gain. A fresh treble attack can
+        // then stand out above a held bass. Ignore small fluctuations and the low noise floor.
+        var rise = 0d;
+        for (var band = (int)SoundBand.Sub; band <= (int)SoundBand.Air; band++)
         {
-            var (range, level) = (_range[band], levels[band]);
-            _range[band] = range = Math.Max(QuietRange, level > range ? range + (level - range) * .3 : range * RangeDecay);
-            levels[band] = Math.Min(1, level / range);
+            rise = Math.Max(rise, levels[band] - 1.15 * _previous[band] - .003);
+            _previous[band] = levels[band];
         }
+        var pulse = Normalize(rise, ref _onsetRange);
+        // Keep the rise for two hops (43 ms) so the control owner can sample brief transients.
+        onset = Math.Max(pulse, _previousRise);
+        _previousRise = pulse;
+        for (var band = 0; band < levels.Length; band++)
+            levels[band] = Normalize(levels[band], ref _range[band]);
         return [.. levels];
+    }
+
+    private static double Normalize(double level, ref double range)
+    {
+        range = Math.Max(QuietRange, level > range ? range + (level - range) * .3 : range * RangeDecay);
+        return Math.Min(1, level / range);
     }
 }

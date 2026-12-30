@@ -113,6 +113,63 @@ public sealed class LayerGroupTests
     }
 
     [Fact]
+    public void ClearAllSolosPublishesOnceAndKeepsPlaybackMutesAndQueuedLaunches()
+    {
+        var engine = new MixerEngine();
+        var rows = engine.Project.Layers;
+        var root = engine.CreateLayerGroup("Stage", firstLayer: rows[0].Id)!;
+        var child = engine.CreateLayerGroup("Type", root.Id, rows[1].Id)!;
+        engine.MixLayerGroup(root.Id, opacity: .6, muted: true, solo: true);
+        engine.MixLayerGroup(child.Id, solo: true);
+        engine.ToggleSolo(rows[2].Id);
+        engine.ToggleMute(rows[3].Id);
+        engine.SetClip(rows[4].Id, 0, new() { Name = "Pulse", Source = "Prism", Kind = SourceKind.Generator });
+        engine.SetClip(rows[4].Id, 1, new() { Name = "Next", Source = "Rings", Kind = SourceKind.Generator });
+        engine.Execute(new(ControlAction.LaunchClip, rows[4].Id));
+        engine.Execute(new(ControlAction.LayerOpacity, rows[4].Id), .45);
+        engine.Execute(new(ControlAction.PauseLayer, rows[4].Id));
+        engine.SetLaunchQuantization(LaunchQuantization.FourBars);
+        engine.LaunchColumn(1);
+        var pending = engine.QueuedFor(rows[4].Id);
+        Assert.NotNull(pending);
+        Assert.True(engine.Project.Hides(rows[4]));
+        engine.SetPerformanceLocked(true);
+        var before = (rows[4].PlaybackRevision, rows[4].ActiveClip, engine.UndoCount);
+        var changes = new List<ChangeKind>();
+        engine.Changed += changes.Add;
+        Assert.Equal(3, engine.SoloCount);
+        Assert.Equal(3, engine.ClearAllSolos());
+        Assert.Equal(0, engine.SoloCount);
+        Assert.Equal(0, engine.ClearAllSolos());
+        Assert.Equal(ChangeKind.Parameter, Assert.Single(changes));
+        Assert.False(root.Solo || child.Solo || rows[2].Solo);
+        Assert.True(root.Muted && rows[3].Muted && engine.Project.Hides(rows[1]));
+        Assert.False(engine.Project.Hides(rows[4]));
+        Assert.Equal(.6, root.Opacity);
+        Assert.Equal(.45, rows[4].Opacity);
+        Assert.True(rows[4].Paused);
+        Assert.Same(pending, engine.QueuedFor(rows[4].Id));
+        Assert.Equal(before, (rows[4].PlaybackRevision, rows[4].ActiveClip, engine.UndoCount));
+    }
+
+    [Fact]
+    public void EmptyGroupSwitchCanBeClearedButPresentationLeavesVjSolosAlone()
+    {
+        var engine = new MixerEngine();
+        var group = engine.CreateLayerGroup("Empty")!;
+        engine.MixLayerGroup(group.Id, solo: true);
+        Assert.False(engine.Project.Hides(engine.Project.Layers[0]));
+        Assert.Equal(1, engine.SoloCount);
+        engine.Project.Mode = SetMode.Presentation;
+        Assert.Equal(0, engine.SoloCount);
+        Assert.Equal(0, engine.ClearAllSolos());
+        Assert.True(group.Solo);
+        engine.Project.Mode = SetMode.Vj;
+        Assert.Equal(1, engine.ClearAllSolos());
+        Assert.False(group.Solo);
+    }
+
+    [Fact]
     public void RouteBranchPublishesOneEditAndUndoRestoresEachBusWithoutTouchingTheShow()
     {
         var engine = new MixerEngine();

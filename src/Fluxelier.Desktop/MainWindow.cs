@@ -201,7 +201,7 @@ public sealed partial class MainWindow : Window
             ColumnSpacing = 8, Margin = new Thickness(7,0,31,0) };
         BuildMatrixGroups(captions);
         _matrixRowsHeading = Ui.Text("Layers ↑", 12, StudioColors.Muted, true);
-        Ui.Place(captions, _matrixRowsHeading, 0, 1);
+        Ui.Place(captions, BuildLayerHeading(), 0, 1);
         Ui.Place(matrix, captions, 0, 1);
         _matrixScroll = new ScrollViewer { Name = "MatrixScroll", Content = BuildMatrixBody(), AllowAutoHide = false,
             Padding = new Thickness(0,0,8,0), VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
