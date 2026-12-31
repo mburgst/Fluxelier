@@ -1,5 +1,15 @@
 # Test status of December 31, 2026
 
+## Folder collection, playback copy planning, cue review and motion visuals
+
+The [53ea1cc baseline](https://github.com/mburgst/Fluxelier/actions/runs/52873513924) passed 1,463 .NET tests and 4,764 GPU/UI checks. For the current commit see [Windows runs](https://github.com/mburgst/Fluxelier/actions).
+
+- **collect-folder** checks both selections, an absent unplaced original, cancel, reopening a stopped copy and preservation of the live set. Unit tests cover moving a folder without its original files, patch inputs, duplicate filenames, omitted proxy paths, snapshots, version checks, conflicts and cancellation.
+- **copy-plan** covers review and space warnings. **video-proxies** exercises conversion with generated fixtures. The display shows the running time of the selected videos. It does not predict encoder speed.
+- **cue-review** inspects local cue changes under edit lock. The tests include unchanged layers, missing targets and updates during the review. No external node readiness or synchronization is inferred.
+- **motion-gallery**, **generator-compare** and **displacement** cover generated frames, pause, overlays, filtered navigation, swapping a pair and generated maps. These checks use synthetic content. The screenshots use representative example paths and space values for the storage dialogs.
+- Real NAS outages, disk quotas, transfers of very large shows and sustained playback on stage hardware need separate testing.
+
 ## Generator looks, favorites, stage visuals and recording transparency
 
 The [e0942f3 baseline](https://github.com/mburgst/Fluxelier/actions/runs/52865550186) passed 1,429 .NET tests and 4,690 GPU/UI checks. For the current commit use [Windows runs](https://github.com/mburgst/Fluxelier/actions).

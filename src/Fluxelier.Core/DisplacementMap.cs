@@ -4,7 +4,7 @@ namespace Fluxelier.Core;
 
 public sealed record DisplacementMap
 {
-    public static IReadOnlyList<string> Generators { get; } = [..GeneratorCatalog.StarterNames, GeneratorCatalog.HudScanner, ..GeneratorCatalog.GalleryNames, ..GeneratorCatalog.StageNames];
+    public static IReadOnlyList<string> Generators { get; } = [..GeneratorCatalog.StarterNames, GeneratorCatalog.HudScanner, ..GeneratorCatalog.GalleryNames, ..GeneratorCatalog.StageNames, ..GeneratorCatalog.MotionNames];
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public DisplacementImage? Image { get; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public string? Generator { get; }

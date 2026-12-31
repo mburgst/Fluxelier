@@ -23,19 +23,33 @@ Searching and filtering **This set** reuse the latest background check. Press **
 
 ## Compare generators
 
-Open **Media → Generators**. **Animated** shows all 21 moving visuals. **Overlays** shows the nine with transparent areas, marked **Alpha**. **New visuals** shows the six stage designs below. **Gallery** lists the six earlier additions. **Titles** groups text, countdowns and lower thirds. **Tools** contains the color and adjustment clips. Try entering **flower alpha**, **stage beams** or **mountain** in the search field.
+Open **Media → Generators**. **Animated** shows all 28 moving visuals. **Backgrounds** finds the 16 full-frame designs. **Overlays** finds the 12 with transparent areas, marked **Alpha**. **New visuals** shows the seven motion designs below. **Stage** lists the six stage designs. **Gallery** lists the six earlier additions. **Titles** groups text, countdowns and lower thirds. **Tools** contains the color and adjustment clips. Try entering **flower alpha**, **stage beams** or **mountain** in the search field.
 
 Select one or more generators and press the **star** to save favorites on this computer. The star fills when every selected source is a favorite. Press it again to remove those sources. Choose **Favorites** in the filter or use **Ctrl+K → Favorite generators** to recall them. Adding stars leaves the set and Undo history alone.
 
-![Two starred generators in the new visuals filter](images/generator-stage.webp)
+![Two starred generators in the Stage filter](images/generator-stage.webp)
 
 1. Select two animated visuals with **Ctrl+click** and choose **Compare…**. You can also use **Ctrl+K → Compare generators…** to start with a pair. With one animated selection, it appears on the left. The other side uses another visible match. If there is only one match, choose a second visual in the right pane or add the first on its own. The comparison button is disabled when the filter has no animated visuals.
-2. Use either list or **Next** to change one side. **Restart both** resets the two clip clocks together. **Light background** reveals the coverage of transparent patterns. It applies only to the private previews.
+2. Use **Back** and **Next** on either side to cycle through the matching animations. With fewer than two matches they cycle through all animations. The lists always offer all 28. **Swap** reverses the pair and its insertion order. **Restart both** resets the two clip clocks together. **Light background** reveals the coverage of transparent patterns. It applies only to the private previews.
 3. Check the destination layer and available slots in the footer. Use the button under one picture to add that generator, or **Add both** for the pair in left-to-right order. **Close** leaves the matrix unchanged.
 
 ![Two built-in generators running in private previews](images/generator-compare.webp)
 
 A single addition can use a gap of one slot. A pair needs two consecutive free slots at or after the selected position in the same layer. Both placements count as one Undo step. No clip starts automatically. Preview is available under edit lock. If the set, row contents or lock change while you compare, reopen the window before inserting.
+
+### New visuals
+
+| Moon bay | Cube wave | Contours |
+| --- | --- | --- |
+| ![Moonlight over water](images/motion-moon-bay.webp) | ![Moving towers](images/motion-cube-wave.webp) | ![Topographic lines](images/motion-contours.webp) |
+| **Coral maze** | **Bubble rise** | **Pulse bars** |
+| ![Salmon paths on teal](images/motion-coral-maze.webp) | ![Iridescent bubbles](images/motion-bubble-rise.webp) | ![Animated columns](images/motion-pulse-bars.webp) |
+
+**Snowfall** is a transparent overlay of falling flakes. **Pulse bars** animates on the clip clock. It does not listen to an audio device.
+
+![Snowfall](images/motion-snowfall.webp)
+
+### Stage and gallery
 
 | Night drive | Sea glass | Chrome pool |
 | --- | --- | --- |
@@ -123,7 +137,7 @@ Filtering drops hidden items from the selection. Switching between **Files**, **
 
 Before converting every file, try [D3D11 video decoding](VIDEO_DECODING.md) with a representative mix. It can play compatible originals without making additional files.
 
-**For a set on a NAS**, keep the original paths reachable. Fluxelier checks both files against their recorded sizes and modification times. If either check fails, the next launch tries the original. A local playback copy cannot replace an offline original. For a self-contained transfer, [export a portable package](SESSION_PACKAGES.md) with the original media. Packages omit playback copies and their paths.
+**For a set on a NAS**, keep the original paths reachable. Fluxelier checks both files against their recorded sizes and modification times. If either check fails, the next launch tries the original. A local playback copy cannot replace an offline original. For a self-contained transfer, [collect a folder](SESSION_PACKAGES.md#collect-a-folder) to open the copy directly, or [export a portable package](SESSION_PACKAGES.md) for a single archive. Both include originals and omit playback copies and their paths.
 
 ### Creating video proxies
 
@@ -137,7 +151,18 @@ In **Media → This set**, select one or more videos, right-click and open **Pla
 
 The limits turn with portrait footage. Encoding does not enlarge smaller sources and leaves out sound. Both Hap options use Hap Alpha for recognized alpha formats. Fluxelier skips recognized Hap originals when making Hap copies. For one video, **Choose a file…** lets you assign an existing alternate. Verify the cut yourself. Fluxelier compares duration, frame rate and aspect ratio.
 
-Generated copies use `%LOCALAPPDATA%\VideoMixer\Media\Proxies` on this computer, even when the set lives on a NAS. Check the drive before a large batch. If Fluxelier can read the free space, it rejects a Hap conversion that would leave less than 2 GiB by its estimate.
+Generated copies use `%LOCALAPPDATA%\VideoMixer\Media\Proxies` on this computer, even when the set lives on a NAS.
+
+### Review a batch
+
+When you select more than one video, Fluxelier inspects the originals before starting the encoder. The review opens if there are new copies to make. Check the destination, the total running time and size of the inputs to convert, and how much space is available. The listed time is the video duration. Encoding speed depends on the computer and the source drive.
+
+![Playback copy review with two encodes, a linked copy and a Hap original](images/copy-plan.webp)
+
+- The totals exclude matching linked copies and, for Hap jobs, recognized Hap originals. A superseded file remains on disk for Undo.
+- Hap and Hap Q estimates use the fitted dimensions, frame count and texture format before compression. Compression and file overhead vary. Small copies use variable-rate codecs, so the review shows **Variable** and leaves **Free after** unknown.
+- The batch must leave 2 GiB free when space is known. A variable-size job checks this reserve before each file. If free space is unavailable, check the destination manually. The estimate does not reserve space.
+- Choose **Make copies** to proceed. **Cancel** or **Escape** leaves the cache and set untouched. Select fewer videos to reduce the batch. A single video keeps its direct workflow.
 
 **Cancel operation** stops preparation. Fluxelier applies verified assignments together in one undo step. Completed files remain available for redo.
 

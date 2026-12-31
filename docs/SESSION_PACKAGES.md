@@ -1,4 +1,21 @@
-# Portable sessions · 0.15
+# Portable sessions
+
+## Collect a folder
+
+Use **Save ▾ → Collect set folder…** or **Ctrl+K → Collect set folder…** when another computer should open the set directly from a transfer drive or a shared folder. This creates a normal set plus its originals. You do not need to create an archive or extract it onto the laptop.
+
+1. Choose a parent folder. Fluxelier proposes a new subfolder and appends a number if the name is taken. An existing folder is never merged or replaced.
+2. **Whole library** includes unplaced sources. **Used in set** keeps only resources used by the matrix and node patch inputs. Repeated placements share one copy. An unavailable or empty original blocks the selection that needs it. Relink it in **Media → This set**, or omit unused entries by choosing **Used in set**.
+3. Review the total data and free space. These figures include the set file and the selected original files. Filesystem overhead, concurrent writes and quotas can affect the actual space available. An unknown free-space reading is shown explicitly. Hover over a file to see its source path.
+4. Choose **Collect folder**. **Cancel operation** stops a pending copy. Move the entire completed folder, then open **session.mix.json** inside it with **Ctrl+O**. Playback starts stopped.
+
+![Review of a transfer with one missing, unplaced original](images/collect-folder.webp)
+
+The folder uses relative paths under `media/` with resource IDs as filenames to avoid name collisions. Playback copies and local cache paths are omitted. Devices remain local bindings, so check the available hardware on the other computer. Install the same build and any media tools on that computer. For a **.mixpack** archive or node deployment, use the separate workflow below.
+
+The plan freezes a snapshot before inspecting files. Live playback, unsaved edits, history and the current save path stay in the original set. Later changes are outside the copy. A worker checks source sizes and modification times, streams the files once from their original locations, verifies the destination bytes with SHA-256 and publishes a new folder only after the checks pass. An interruption after publication leaves the completed folder in place. The ordinary set and resource limits apply. The archive size limits below apply to packages.
+
+## Export a package
 
 A `.mixpack` transfers a complete session including local media to another computer. Normally saved `.mix.json` sessions still reference files and stay small. A package contains a copy of the entire media library, including unplaced sources. It is an offline transfer format, not an automatic node distribution.
 
@@ -37,7 +54,7 @@ The export copies a snapshot on the control owner before the first background st
 
 ## Format and publishing
 
-Format version 1 is a ZIP with `manifest.json`, `session.mix.json` and `media/<Ressourcen-ID>.<Endung>`. The development build reads set schemas 6–45 and migrates older packages to schema 45. Packages before schema 19 open as VJ sets. Existing column, range and clip groups are adopted. File-based media are streamed and copied unchanged. Live inputs are included as definitions in the session. The manifest contains the length and SHA256 of every file and of the session. Checksums detect damage.
+Format version 1 is a ZIP with `manifest.json`, `session.mix.json` and `media/<Ressourcen-ID>.<Endung>`. The development build reads set schemas 6–52 in packages and migrates older ones to schema 52. Packages before schema 19 open as VJ sets. Existing column, range and clip groups are adopted. File-based media are streamed and copied unchanged. Live inputs are included as definitions in the session. The manifest contains the length and SHA256 of every file and of the session. Checksums detect damage.
 
 Limits: 2,048 media files, 8 GiB per file, 32 GiB of media data in total, a 4 MiB session, a 1 MiB manifest and a 1 MiB ZIP directory. ZIP64 is supported. The directory size and number of entries are checked before the ZIP entry list is built; copy operations also check the length actually read. Only exactly expected paths derived from resource IDs are extracted. Duplicate/additional/missing entries, symbolic links, foreign paths, a wrong combination of type and extension, versions and checksums lead to an abort.
 
@@ -49,4 +66,4 @@ Every opening creates its own local copy. Saving with package media copies in th
 
 Offline tests check the transfer with removed originals, unplaced resources, multiple placements, equal contents with different IDs, preserved effects/MIDI, frozen snapshots, damaged/manipulated archives, size limits and cancellation without a damaged export target. The GPU/UI test only uses generated fixtures and checks media playback on the preview and output as well as the save prompt. Details and results are in [VALIDATION.md](VALIDATION.md).
 
-Still open: resuming transfers, an automatic check of free disk space, choosing a part of a set, cache management and authenticated media distribution between nodes. No proof for several physical computers, large 4K media or maximum package sizes. Existing decoder/shader limits also apply to package media; the package check does not replace a complete decoding or GPU compilation check of every content.
+Archive export and import still lack a free-space preview, partial selection, transfer resumption and automatic cache cleanup. [Node deployment](NODE_DEPLOYMENT.md) is a separate, authenticated operation. No proof for several physical computers, large 4K media or maximum package sizes. Existing decoder/shader limits also apply to package media; the package check does not replace a complete decoding or GPU compilation check of every content.

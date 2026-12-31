@@ -38,19 +38,21 @@ internal sealed class MediaPanel : Grid
     private readonly MediaTile[] _generatorTiles = [.. Generators()];
     internal ComboBox GeneratorFilter { get; } = new()
     {
-        ItemsSource = new[] { "All types", "Animated", "Overlays", "Gallery", "Titles", "Tools", "New visuals", "Favorites" },
+        ItemsSource = new[] { "All types", "Animated", "Overlays", "Gallery", "Titles", "Tools", "Stage", "Favorites", "New visuals", "Backgrounds" },
         SelectedIndex = 0, Width = 120, MinHeight = 34, Margin = new Thickness(6, 0, 0, 0), IsVisible = false
     };
     internal Button Compare { get; }
     internal Button Favorite { get; }
     internal Button OpenLook { get; }
     internal event Action? OpenLookRequested;
+    internal string[] VisibleVisuals() => Current == Place.Generators
+        ? [.. _grid.Tiles.Select(tile => tile.Name).Where(GeneratorBrowser.Visuals.Contains)] : [];
+
     internal string[] ComparisonSources()
     {
         if (Current != Place.Generators) return [];
         var selected = _grid.Selection.Select(tile => tile.Name).Where(GeneratorBrowser.Visuals.Contains);
-        var visible = _grid.Tiles.Select(tile => tile.Name).Where(GeneratorBrowser.Visuals.Contains);
-        return [.. selected.Concat(visible).Distinct().Take(2)];
+        return [.. selected.Concat(VisibleVisuals()).Distinct().Take(2)];
     }
     internal event Action? CompareRequested;
     private readonly MediaGrid _grid;

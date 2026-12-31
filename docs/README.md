@@ -15,13 +15,13 @@ New to Fluxelier? The [README](../README.md) explains the main window, the VJ an
 | Effects | [Try an effect](EFFECTS.md#try-an-effect) · [Effect chains](EFFECTS.md) · [Mix blend](EFFECTS.md#mix-an-effect-with-its-input) · [Parameters](EFFECT_PARAMETERS.md) · [Presets](PRESET_LIBRARY.md) · [Beat effects](BEAT_EFFECTS.md) · [Masks and color picker](MASKS_COLOR.md) · [Bloom](BLOOM.md) · [Blend modes](BLENDING.md) |
 | Effect graphs on a tile | [Node patches](NODE_PATCHES.md) |
 | Preparing a show | [Prepare and Live workspaces](SHOW_PREPARATION.md#workspaces) · [Show readiness](SHOW_PREPARATION.md#show-readiness) · [Media checks and diagnostics](SHOW_PREPARATION.md#show-check--diagnostics) |
-| Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Transitions](SHOW_PLAYBACK.md#transitions) · [Recovery and snapshot interval](SHOW_PREPARATION.md#recovery) |
+| Running a show | [Show, cues and A/B](SHOW_PLAYBACK.md) · [Review next cue](SHOW_PLAYBACK.md#reviewing-the-next-cue) · [Transitions](SHOW_PLAYBACK.md#transitions) · [Recovery and snapshot interval](SHOW_PREPARATION.md#recovery) |
 | Clips that change by themselves | [Autopilot](AUTOPILOT.md) |
 | Playlists for screens | [Presentation mode](PRESENTATION.md) · [Check a schedule without starting playback](UNATTENDED.md#check-a-time-before-opening) |
 | Schedule, start without an operator | [Running without an operator](UNATTENDED.md) |
 | Controllers and automation | [Controller profiles, MIDI and keys](MIDI_CONTROL.md) · [Phone remote control](REMOTE_CONTROL.md) · [Macros, LFOs, looks and OSC](PERFORMANCE_CONTROLS.md) |
 | Sound input, macro routing, tempo and recording | [Sound input](AUDIO.md) |
-| Saving and moving sets | [Portable sessions](SESSION_PACKAGES.md) |
+| Saving and moving sets | [Portable sessions](SESSION_PACKAGES.md) · [Collect a folder](SESSION_PACKAGES.md#collect-a-folder) · [Review playback copies](MEDIA_LIBRARY.md#review-a-batch) |
 
 ## Outputs and several computers
 

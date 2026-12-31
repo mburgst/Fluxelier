@@ -30,9 +30,13 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
-            if (Program.SmokeScope is "stage-gallery" or "visual-looks" or "generator-gallery" or "generator-compare" or "solo-status" or "effect-browser" or "stage-effects" or "recovery-options" or "video-decoding" or "matrix-overview" or "matrix-drag" or "effect-blends" or "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
+            if (Program.SmokeScope is "motion-gallery" or "collect-folder" or "copy-plan" or "cue-review" or "stage-gallery" or "visual-looks" or "generator-gallery" or "generator-compare" or "solo-status" or "effect-browser" or "stage-effects" or "recovery-options" or "video-decoding" or "matrix-overview" or "matrix-drag" or "effect-blends" or "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
             {
-                if (Program.SmokeScope == "stage-gallery") await VerifyStageGallery(checks, reportDirectory);
+                if (Program.SmokeScope == "motion-gallery") await VerifyMotionGallery(checks, reportDirectory);
+                else if (Program.SmokeScope == "collect-folder") await VerifyCollectFolder(checks, reportDirectory);
+                else if (Program.SmokeScope == "copy-plan") await VerifyCopyPlan(checks, reportDirectory);
+                else if (Program.SmokeScope == "cue-review") await VerifyCueReview(checks, reportDirectory);
+                else if (Program.SmokeScope == "stage-gallery") await VerifyStageGallery(checks, reportDirectory);
                 else if (Program.SmokeScope == "visual-looks") await VerifyVisualLooks(checks, reportDirectory);
                 else if (Program.SmokeScope == "generator-gallery") await VerifyGeneratorGallery(checks, reportDirectory);
                 else if (Program.SmokeScope == "generator-compare") await VerifyGeneratorCompare(checks, reportDirectory);
@@ -513,6 +517,10 @@ public sealed partial class MainWindow
             await VerifyRecoveryOptions(checks, reportDirectory);
             await VerifyStageEffects(checks, reportDirectory);
             await VerifyEffectBrowser(checks, reportDirectory);
+            await VerifyMotionGallery(checks, reportDirectory);
+            await VerifyCollectFolder(checks, reportDirectory);
+            await VerifyCopyPlan(checks, reportDirectory);
+            await VerifyCueReview(checks, reportDirectory);
             await VerifyStageGallery(checks, reportDirectory);
             await VerifyVisualLooks(checks, reportDirectory);
             await VerifyGeneratorGallery(checks, reportDirectory);

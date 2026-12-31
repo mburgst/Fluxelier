@@ -13,10 +13,12 @@ public sealed partial class MainWindow
     {
         var save = Ui.MenuAction("Save session", () => _ = SaveProject());
         save.InputGesture = new Avalonia.Input.KeyGesture(Avalonia.Input.Key.S, Avalonia.Input.KeyModifiers.Control);
+        var folder = Ui.MenuAction("Collect set folder…", () => _ = CollectSetFolder());
+        ToolTip.SetTip(folder, "Review storage and copy this set with verified originals to a new folder.");
         var export = Ui.MenuAction("Export portable package…", () => _ = ExportPackage());
         ToolTip.SetTip(export, "Includes the entire media library. Open the package on another computer with Open.");
         var flyout = new MenuFlyout { Items = {
-            save, Ui.MenuAction("Save session as…", () => _ = SaveProject(saveAs: true)), export,
+            save, Ui.MenuAction("Save session as…", () => _ = SaveProject(saveAs: true)), folder, export,
             new Separator(), EditOnly(Ui.MenuAction("Recovery…", () => _ = OpenRecovery())),
             Ui.MenuAction("Recovery options…", OpenRecoveryOptions),
             Ui.MenuAction("Save recovery snapshot now", SaveRecoveryNow) } };

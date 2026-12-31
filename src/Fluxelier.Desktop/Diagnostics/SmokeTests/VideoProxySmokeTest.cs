@@ -64,6 +64,20 @@ public sealed partial class MainWindow
             "One unreadable video stops the whole job and leaves no files");
 
         _browser.Select([first.Id, second.Id, generator.Id]);
+        async Task<PlaybackCopyPlanWindow> Review()
+        {
+            Make("Make a small copy");
+            await WaitFor(() => OwnedWindows.OfType<PlaybackCopyPlanWindow>().Any());
+            return OwnedWindows.OfType<PlaybackCopyPlanWindow>().Single();
+        }
+        var draft = await Review();
+        Check(_importing && draft.Files.ItemCount == 2 && draft.Space.Text == "Variable" && NoUnlinkedBatch(),
+            "Planning small copies writes no files and excludes generators");
+        SmokeClick(draft.Cancel);
+        await WaitFor(() => !_importing);
+        Check(NoUnlinkedBatch() && _engine.UndoCount == 0 && ReferenceEquals(frame, _media.FrameFor(layer.Id)),
+            "Cancel before encoding keeps files, Undo and playback intact");
+
         var cancelledDuringWork = false;
         void CancelDuringWork(object? sender, AvaloniaPropertyChangedEventArgs args)
         {
@@ -72,13 +86,13 @@ public sealed partial class MainWindow
             _cancelImport.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
         _status.PropertyChanged += CancelDuringWork;
-        Make("Make a small copy");
+        SmokeClick((await Review()).Start);
         await WaitFor(() => !_importing && NoUnlinkedBatch());
         _status.PropertyChanged -= CancelDuringWork;
         Check(cancelledDuringWork && !_cancelImport.IsVisible && _status.Text!.Contains("cancelled") && _engine.UndoCount == 0 &&
             _engine.Project.Resources.All(resource => resource.Proxy is null), "Cancel operation leaves the set and its history untouched");
 
-        Make("Make a small copy");
+        SmokeClick((await Review()).Start);
         await WaitFor(() => !_importing);
         var links = _engine.Project.Resources.Take(2).Select(resource => resource.Proxy).ToArray();
         Check(links.All(link => link is not null) && _engine.Project.Resources.Skip(2).All(resource => resource.Proxy is null) &&

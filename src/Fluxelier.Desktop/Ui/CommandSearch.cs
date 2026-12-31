@@ -209,6 +209,7 @@ public sealed partial class MainWindow
 
         Add("Set", "Save session", () => _ = SaveProject(), "Ctrl+S");
         Add("Set", "Save session as…", () => _ = SaveProject(saveAs: true));
+        Add("Set", "Collect set folder…", () => _ = CollectSetFolder(), words: "portable storage disk space originals copy share NAS export");
         Add("Set", "Export portable package…", () => _ = ExportPackage(), words: "copy usb share");
         Add("Set", "Open set or package…", () => _ = LoadProject(), "Ctrl+O", "load", edit);
         Add("Set", "New empty set", () => _ = OpenNewSet(demo: false), "Ctrl+N", when: edit);
@@ -245,7 +246,9 @@ public sealed partial class MainWindow
         Add("Media", "Show unused sources", () => { OpenSetSources(); _browser.Filter = MediaPanel.SourceFilter.Unused; }, words: "library filter unplaced");
         Add("Media", "Show playback copies", () => { OpenSetSources(); _browser.Filter = MediaPanel.SourceFilter.Copies; }, words: "proxy hap filter");
         Add("Media", "Find missing files…", () => _ = FindMissingResources([]), words: "relink moved offline", when: edit);
-        Add("Media", "Make Hap copies of all videos", () => _ = MakeCopies([.. VideosAmong().Select(video => video.Id)], VideoCopyKind.Hap), words: "proxy optimize convert performance faster gpu", when: edit);
+        Add("Media", "Make Hap copies of all videos", () => _ = MakeCopies([.. VideosAmong().Select(video => video.Id)], VideoCopyKind.Hap), words: "proxy optimize convert performance review cache estimate disk space", when: edit);
+        Add("Media", "Make Hap Q copies of all videos", () => _ = MakeCopies([.. VideosAmong().Select(video => video.Id)], VideoCopyKind.HapQ), words: "proxy optimize convert performance review cache estimate disk space", when: edit);
+        Add("Media", "Make small copies of all videos", () => _ = MakeCopies([.. VideosAmong().Select(video => video.Id)], VideoCopyKind.Small), words: "proxy optimize convert performance review cache estimate disk space", when: edit);
         Add("Media", "Delete all playback copies…", () => _ = DeleteCopies(), words: "proxy hap space disk clean", when: edit);
         Add("Add", "Camera or video input…", () => _ = AddLiveInput(), words: "windows webcam capture grabber hdmi", when: edit);
         Add("Media", "Find clips…", () => _ = FindMatrixClip(), "Ctrl+F", "search file path source type group");
@@ -307,6 +310,7 @@ public sealed partial class MainWindow
         Add("Matrix", "Draw a group over tiles", () => BeginMatrixGrouping(MatrixGroupKind.Area), words: "color area", when: edit);
         Add("Matrix", "Pick clips for a group", () => BeginMatrixGrouping(MatrixGroupKind.Clips), words: "color", when: edit);
 
+        Add("Cue", "Review next cue…", OpenCueReview, words: "show changes layers keep restart missing hidden next", when: vj && _engine.SelectedCueId is not null);
         Add("Cue", "New cue…", NewCue, words: "scene show", when: edit && vj);
         if (vj) foreach (var cue in _engine.Project.Show.Cues) Add("Cue", "Prepare · " + cue.Name, () => { _engine.SelectCue(cue.Id); PrepareLiveCue(); }, words: "scene");
         if (edit) foreach (var path in _settings.RecentSets) Add("Recent", "Open · " + SetName(path), () => _ = OpenRecentSet(path));

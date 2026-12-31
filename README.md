@@ -71,7 +71,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 3. Select a clip and change its **Blend** mode in the inspector, or open **Effects** and add one.
 4. Press **Open output** and move the window to the projector. **F11** toggles full screen, **F12** blacks out the picture. **● Rec** above the preview records the mix as a video.
 5. Press **Autopilot** below the matrix and let Fluxelier change the clips.
-6. Start your own set with **Open ▾ → New empty set** and save it with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer.
+6. Start your own set with **Open ▾ → New empty set** and save it with **Ctrl+S**. **Save ▾ → Export portable package…** writes the set and all its media into one file for another computer. For a folder you can open directly, choose [Collect set folder…](docs/SESSION_PACKAGES.md#collect-a-folder) and compare the size of the whole library with just the sources used in the set.
 
 ### Set up your computer
 
@@ -95,7 +95,9 @@ Open [**Workspaces**](docs/SHOW_PREPARATION.md#workspaces) in the **Program** he
 
 **Lock edits** protects the set during a show while launches, faders and cues keep working. To enter an exact fader value, double-click the number or focus the bar and press **Enter**. A stationary first click leaves the live level unchanged.
 
-**Media → Generators** includes 21 animated visuals. Select your favorites and press the star to keep them handy on this computer. Select two and choose [Compare…](docs/MEDIA_LIBRARY.md#compare-generators) to see them side by side before adding either one. **Overlays** finds pictures with transparent areas. Use **Light background** to see how much of a lower layer will show through.
+**Media → Generators** includes 28 animated visuals. Filter for **Backgrounds** or **Overlays**, or start with **New visuals**. Select your favorites and press the star to keep them handy on this computer. Select two and choose [Compare…](docs/MEDIA_LIBRARY.md#compare-generators) to see them side by side before adding either one. **Back** and **Next** cycle through the matching visuals. **Swap** changes the order before adding both. Use **Light background** to see how much of a lower layer will show through.
+
+When preparing several videos from a NAS, [review playback copies](docs/MEDIA_LIBRARY.md#review-a-batch) to check local storage before encoding. Before a live change, [Review next cue…](docs/SHOW_PLAYBACK.md#reviewing-the-next-cue) shows which layers will start, switch, restart or keep playing.
 
 Right-click a generator in the matrix and choose [Save generator look…](docs/MEDIA_LIBRARY.md#generator-looks) to reuse its design and clip effects in another set. In that set, choose **Media → Generators → Open look…** and review the result before you add it.
 

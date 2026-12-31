@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 52.** [Generator looks](MEDIA_LIBRARY.md#generator-looks) let the operator save a built-in visual with supported effects and reuse it across shows. The review opens stopped and never previews Strobe. Favorites stay local to the computer. Six stage visuals bring the animated catalog to 21, including nine overlays. Existing starter clips and set formats stay unchanged. [ProRes 4444](RECORDING.md) captures transparency in compatible VJ mixes via the existing asynchronous export buffers.
+**Development build, schema 52.** [Collect a set folder](SESSION_PACKAGES.md#collect-a-folder) directly and choose which originals to take. Check storage before [batch conversion](MEDIA_LIBRARY.md#review-a-batch), inspect [local cue changes](SHOW_PLAYBACK.md#reviewing-the-next-cue) without preparing playback, and compare seven additional [motion designs](MEDIA_LIBRARY.md#new-visuals) using the browser filter. No new dependencies. Use a matching build on machines that need to render the new generator names.
+
+**Schema 52.** [Generator looks](MEDIA_LIBRARY.md#generator-looks) let the operator save a built-in visual with supported effects and reuse it across shows. The review opens stopped and never previews Strobe. Favorites stay local to the computer. Six stage visuals bring the animated catalog to 21, including nine overlays. Existing starter clips and set formats stay unchanged. [ProRes 4444](RECORDING.md) captures transparency in compatible VJ mixes via the existing asynchronous export buffers.
 
 **Schema 52.** Six new generated visuals and [two private previews](MEDIA_LIBRARY.md#compare-generators) extend the media browser. [Audio](AUDIO.md) routes eleven measured levels and a transient signal to macros. The [solo count](LAYER_GROUPS.md#clear-all-solos) clears solos without changing mutes. No new dependencies. Keep all players on a build that recognizes the new generator names when sharing a set.
 

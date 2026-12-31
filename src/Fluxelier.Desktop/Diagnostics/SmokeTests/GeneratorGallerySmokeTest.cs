@@ -14,6 +14,9 @@ public sealed partial class MainWindow
     private Task VerifyStageGallery(Dictionary<string, object> checks, string directory) =>
         VerifyGallery(checks, directory, GeneratorCatalog.StageNames, "Stage gallery", "stage");
 
+    private Task VerifyMotionGallery(Dictionary<string, object> checks, string directory) =>
+        VerifyGallery(checks, directory, GeneratorCatalog.MotionNames, "Motion gallery", "motion");
+
     private async Task VerifyGallery(Dictionary<string, object> checks, string directory,
         IReadOnlyList<string> names, string label, string prefix)
     {

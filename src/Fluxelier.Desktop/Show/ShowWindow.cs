@@ -43,6 +43,7 @@ internal sealed partial class ShowWindow : Window
     private readonly TextBox _aName=new() { MaxLength=64 },_bName=new() { MaxLength=64 };
     internal Button SaveCueButton { get; }
     internal Button PrepareButton { get; }
+    internal Button ReviewButton { get; }
     internal Button GoButton { get; }
     internal const string PendingCueEditsMessage = "Save or reload pending cue edits before Prepare.";
     internal bool HasPendingCueEdits => !_engine.PerformanceLocked && DraftChanged();
@@ -75,7 +76,9 @@ internal sealed partial class ShowWindow : Window
 
         var play=new Grid { RowDefinitions=new("*,Auto"),RowSpacing=8,Margin=new Thickness(0,10,0,0) };
         Ui.Place(play,Scroll(_cueDetails),0);
-        Ui.Place(play,Ui.Row(EditButton("Edit selected",()=> { LoadDraft(SelectedCue); CueTabs.SelectedIndex=1; })),0,1);
+        ReviewButton=Button("Review next cue…",()=>ReviewRequested?.Invoke());
+        ToolTip.SetTip(ReviewButton,"See which local layers would start, switch, restart or stay as they are.");
+        Ui.Place(play,Ui.Row(ReviewButton,EditButton("Edit selected",()=> { LoadDraft(SelectedCue); CueTabs.SelectedIndex=1; })),0,1);
         var editor=new Grid { RowDefinitions=new("*,Auto"),RowSpacing=8,Margin=new Thickness(0,10,0,0) };
         SaveCueButton=EditButton("Save cue",SaveDraft,"primary");
         var follow=new Expander { Header="Automatic follow · after this cue starts",HorizontalAlignment=HorizontalAlignment.Stretch,Content=Ui.Stack(
@@ -151,6 +154,7 @@ internal sealed partial class ShowWindow : Window
         Opened+=(_,_)=>_timer.Start();
         Closed+=(_,_)=> { CloseCuePreview(); _rehearsal?.Close(); _finishCrossfade(); _timer.Stop(); _engine.Changed-=Changed; _engine.PerformanceLockChanged-=RefreshLock; };
     }
+    internal event Action? ReviewRequested;
     private Guid? SelectedId=>(CueList.SelectedItem as ListBoxItem)?.Tag as Guid?;
     private ShowCue? SelectedCue=>_project.Show.Cues.FirstOrDefault(c=>c.Id==SelectedId);
     private void Changed(ChangeKind kind)
@@ -283,7 +287,7 @@ internal sealed partial class ShowWindow : Window
             foreach(var refresh in _routingRefresh)refresh();
             SyncCueSelection();
             RefreshCueBrowser();
-            PrepareButton.IsEnabled=SelectedId is not null;
+            ReviewButton.IsEnabled=PrepareButton.IsEnabled=SelectedId is not null;
         } finally { _refreshing=false; }
     }
     internal void SetDraft(string name,params CueClip[] clips)
@@ -308,6 +312,7 @@ public sealed partial class MainWindow
         if (IsPresentationSet) return;
         if(_showWindow is null) {
             _showWindow=new(_engine,_media,_thumbnails,RefreshVisibleThumbnails,Learn,()=>_selectedSlot);
+            _showWindow.ReviewRequested+=OpenCueReview;
             _showWindow.Closed+=(_,_)=> { _showWindow=null; RefreshVisibleThumbnails(); };
             RefreshVisibleThumbnails();
             _showWindow.ShowTool(this, undo: true);

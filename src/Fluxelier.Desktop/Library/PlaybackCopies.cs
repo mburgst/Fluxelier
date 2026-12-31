@@ -52,17 +52,26 @@ public sealed partial class MainWindow
     private async Task MakeCopies(IReadOnlyList<Guid> ids, VideoCopyKind kind)
     {
         if (_closing || _fileDialogOpen || _importing || !CanEdit()) return;
+        var project = _engine.Project;
+        var revision = _engine.PerformanceLockRevision;
         var selected = ids.ToHashSet();
         var videos = _engine.Project.Resources.Where(resource => resource.Kind == SourceKind.Video && selected.Contains(resource.Id)).ToArray();
         if (videos.Length == 0) return;
         if (_media.FfmpegPath is not { } ffmpeg) { SetStatus("Copies need FFmpeg and ffprobe on this computer."); return; }
+        void RequireSelection()
+        {
+            if (_closing || !ReferenceEquals(project, _engine.Project) || !CanEdit(revision))
+                throw new OperationCanceledException();
+            var current = project.Resources.Where(video => selected.Contains(video.Id)).ToHashSet(ReferenceEqualityComparer.Instance);
+            if (!videos.All(current.Contains)) throw new InvalidOperationException("The selected sources changed. Review the batch again.");
+        }
         var name = kind switch { VideoCopyKind.Hap => "Hap", VideoCopyKind.HapQ => "Hap Q", _ => "small" };
         try
         {
             VideoProxyBatch? batch = null;
             try
             {
-                await PrepareMediaJob("Making copies", token =>
+                await PrepareMediaJob("Checking videos", async token =>
                 {
                     var job = _importCancellation;
                     var progress = new Progress<VideoProxyProgress>(p =>
@@ -70,11 +79,29 @@ public sealed partial class MainWindow
                         if (_closing || token.IsCancellationRequested || !ReferenceEquals(job, _importCancellation)) return;
                         SetStatus($"{p.Stage}{(p.Total > 1 ? $" {p.Index + 1}/{p.Total}" : "")} · {p.Fraction:P0} · {p.Name}");
                     });
-                    return Task.Run(async () =>
+                    var (worker, plan) = await Task.Run(async () =>
                     {
                         var ffprobe = FfmpegLocator.FindProbe() ?? throw new IOException("Copies need ffprobe on this computer.");
-                        batch = new VideoProxyBatch(ffmpeg, ffprobe, CopyFolder);
-                        var links = await batch.PrepareAsync(videos, kind, progress, token);
+                        var candidate = new VideoProxyBatch(ffmpeg, ffprobe, CopyFolder);
+                        return (candidate, await candidate.InspectAsync(videos, kind, progress, token));
+                    }, token);
+                    batch = worker;
+                    token.ThrowIfCancellationRequested();
+                    RequireSelection();
+                    if (videos.Length > 1 && plan.NewCount > 0)
+                    {
+                        var window = new PlaybackCopyPlanWindow(plan);
+                        using var close = token.Register(() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                        {
+                            if (window.IsVisible) window.Close(false);
+                        }));
+                        if (!await window.ShowToolDialog<bool>(this)) throw new OperationCanceledException(token);
+                        token.ThrowIfCancellationRequested();
+                        RequireSelection();
+                    }
+                    return await Task.Run(async () =>
+                    {
+                        var links = await worker.PrepareReviewedAsync(plan, progress, token);
                         foreach (var link in links)
                         {
                             token.ThrowIfCancellationRequested();
@@ -85,6 +112,7 @@ public sealed partial class MainWindow
                     }, token);
                 }, links =>
                 {
+                    RequireSelection();
                     if (links.Count == 0)
                     {
                         SetStatus(batch!.AlreadyHap == videos.Length ? "Already Hap · no copy needed." : $"The {name} copies are there already.");

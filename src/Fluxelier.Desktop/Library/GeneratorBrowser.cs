@@ -5,16 +5,19 @@ namespace Fluxelier.Desktop;
 /// <summary>Descriptions also supply the words used by the local generator search.</summary>
 internal static class GeneratorBrowser
 {
-    internal enum Filter { All, Animated, Overlays, Gallery, Titles, Tools, Stage, Favorites }
+    internal enum Filter { All, Animated, Overlays, Gallery, Titles, Tools, Stage, Favorites, Motion, Backgrounds }
 
     internal static readonly string[] Visuals = [.. GeneratorCatalog.Names.Where(IsVisual)];
     internal static bool IsVisual(string name) => name != GeneratorCatalog.Color && GeneratorCatalog.IsPicture(name);
     internal static bool IsOverlay(string name) => name is "Light fan" or "Rosette" or "Rings" or "Orbit" or "Grid" or GeneratorCatalog.HudScanner
-        or GeneratorCatalog.PaperRain or GeneratorCatalog.SignalWeave or GeneratorCatalog.StarFlight;
+        or GeneratorCatalog.PaperRain or GeneratorCatalog.SignalWeave or GeneratorCatalog.StarFlight
+        or GeneratorCatalog.BubbleRise or GeneratorCatalog.PulseBars or GeneratorCatalog.Snowfall;
 
     internal static bool Matches(string name, Filter filter, IReadOnlyList<string> favorites) => filter switch
     {
         Filter.Favorites => favorites.Contains(name),
+        Filter.Motion => GeneratorCatalog.MotionNames.Contains(name),
+        Filter.Backgrounds => IsVisual(name) && !IsOverlay(name),
         Filter.Stage => GeneratorCatalog.StageNames.Contains(name),
         Filter.Animated => IsVisual(name),
         Filter.Overlays => IsOverlay(name),
@@ -26,6 +29,13 @@ internal static class GeneratorBrowser
 
     internal static string Description(string name) => name switch
     {
+        GeneratorCatalog.MoonBay => "A golden moon shimmers over a dark blue sea.",
+        GeneratorCatalog.CubeWave => "A wave moves through colorful isometric towers.",
+        GeneratorCatalog.Contours => "Gold and jade elevation lines flow across a shifting map.",
+        GeneratorCatalog.CoralMaze => "Salmon and cream paths curve across a dark teal field.",
+        GeneratorCatalog.BubbleRise => "Iridescent soap bubbles rise through the air.",
+        GeneratorCatalog.PulseBars => "Glowing equalizer bars move with time, independent of sound.",
+        GeneratorCatalog.Snowfall => "Six-point snowflakes spin at different depths.",
         GeneratorCatalog.NightDrive => "A neon road races toward a striped sunset.",
         GeneratorCatalog.SeaGlass => "Turquoise stained glass shifts between golden seams.",
         GeneratorCatalog.ChromePool => "Silver ripples catch blue and orange reflections.",
@@ -55,6 +65,6 @@ internal static class GeneratorBrowser
         _ => name
     };
 
-    internal static string Keywords(string name) => Description(name) + (IsOverlay(name) ? " alpha overlay" : "") +
+    internal static string Keywords(string name) => Description(name) + (IsOverlay(name) ? " alpha overlay transparent" : IsVisual(name) ? " background" : "") +
         (IsVisual(name) ? " animated" : "") + (GeneratorCatalog.IsTitle(name) ? " text" : "");
 }

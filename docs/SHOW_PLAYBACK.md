@@ -107,6 +107,21 @@ Next to it, choose **MIDI Learn… → Learn 4 beats** or **Learn 8 beats** and 
 
 The private preview copies at most eight small frames into memory. It opens no additional decoders or devices. It uses camera sources that are already running only through their existing image, writes no images to disk and resets neither cue nor playback time.
 
+## Reviewing the next cue
+
+In **Show → Cues → Play**, select a saved cue and choose **Review next cue…**. You can also use **Ctrl+K → Review next cue…** from the desk. Both work with **Lock edits** on, even before Prepare.
+
+![Review button beside Edit selected in Show](images/show-review.webp)
+
+The window follows **Next**. Each row shows the current slot and clip, the cue target and what Go would do. **Start** fills an idle layer. **Switch** replaces the current clip. **Restart** starts the current clip again. **Keep** leaves that layer alone, including its pause and any independent queued launch. **Targets only** hides those unchanged rows.
+
+![Local cue review with a switch, restart, unchanged layer and muted target](images/cue-review.webp)
+
+- The review flags missing placements, missing layers and sources that can start only in the matrix. A different armed or queued cue is named explicitly. **Prepare** still checks the selected cue and its media. Review never prepares or launches anything.
+- On a targeted layer, Go clears a pending clip launch. An independent queued launch on an omitted layer can still change its picture. A look can change controls even on a layer whose clip stays in place.
+- Visibility warnings reflect the current mute, solo, group controls and zero faders. Blackout and zero Master are shown separately. The review does not predict the final pixels after automation, effects, crossfading or output mapping.
+- This is a local view of the saved cue. It refreshes while open, closes when the set changes and does not check remote node readiness. Use **Preview still** or **Rehearse…** to see a prepared cue.
+
 ## Automatic cue follow actions
 
 In the **Edit cue** tab under **Automatic follow**: choose **Off** (default), **Next cue** or **Jump to cue**, set the wait and **Seconds / Beats** and save with **Save cue**. Until then, the entire definition remains a draft; it is applied as one undo step. Names, notes, clips, look and follow action belong to the same cue.

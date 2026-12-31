@@ -100,6 +100,13 @@ internal static class ShaderLibrary
         GeneratorCatalog.PaperRain => StageGalleryShaders.PaperRain,
         GeneratorCatalog.SignalWeave => StageGalleryShaders.SignalWeave,
         GeneratorCatalog.StarFlight => StageGalleryShaders.StarFlight,
+        GeneratorCatalog.MoonBay => MotionGalleryShaders.MoonBay,
+        GeneratorCatalog.CubeWave => MotionGalleryShaders.CubeWave,
+        GeneratorCatalog.Contours => MotionGalleryShaders.Contours,
+        GeneratorCatalog.CoralMaze => MotionGalleryShaders.CoralMaze,
+        GeneratorCatalog.BubbleRise => MotionGalleryShaders.BubbleRise,
+        GeneratorCatalog.PulseBars => MotionGalleryShaders.PulseBars,
+        GeneratorCatalog.Snowfall => MotionGalleryShaders.Snowfall,
         // Only previews draw this symbol. In the mix the clip shows the layers below it.
         GeneratorCatalog.LayersBelow => """
             float sheet(vec2 point, float height) {

@@ -20,11 +20,12 @@ internal sealed class GeneratorCompareWindow : Window
     internal Pane RightPreview { get; }
     internal Button AddBoth { get; }
     internal Button Restart { get; }
+    internal Button Swap { get; }
     internal CheckBox Light { get; } = new() { Content = "Light background", MinHeight = 36 };
     internal string? Message => _message.Text;
 
     internal GeneratorCompareWindow(string first, string? second, string layer, int single, int pair, int capacity,
-        bool locked, Func<string[], string?> place)
+        bool locked, string[] matches, Func<string[], string?> place)
     {
         Title = $"{Program.ProductName} · Compare generators";
         (Width, Height, MinWidth, MinHeight) = (940, 545, 700, 474);
@@ -33,8 +34,9 @@ internal sealed class GeneratorCompareWindow : Window
         var clock = Stopwatch.StartNew();
         var canAdd = !locked && single < capacity;
         var canPair = !locked && pair + 1 < capacity;
-        LeftPreview = new Pane("Left", first, _media, clock, name => Insert([name]));
-        RightPreview = new Pane("Right", second, _media, clock, name => Insert([name]));
+        var cycle = matches.Length > 1 ? matches : GeneratorBrowser.Visuals;
+        LeftPreview = new Pane("Left", first, _media, clock, cycle, name => Insert([name]));
+        RightPreview = new Pane("Right", second, _media, clock, cycle, name => Insert([name]));
         var panes = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 14 };
         Ui.Place(panes, Ui.Card(LeftPreview, 12), 0);
         Ui.Place(panes, Ui.Card(RightPreview, 12), 1);
@@ -47,7 +49,16 @@ internal sealed class GeneratorCompareWindow : Window
             LeftPreview.SetBackground(Light.IsChecked == true);
             RightPreview.SetBackground(Light.IsChecked == true);
         };
-        var top = Ui.Columns("*,Auto,Auto", Ui.Text("Compare generators", 23, bold: true), Light, Restart);
+        Swap = Ui.Button("Swap", () =>
+        {
+            if (LeftPreview.Choice is not { } left || RightPreview.Choice is not { } right) return;
+            LeftPreview.Choices.SelectedItem = right;
+            RightPreview.Choices.SelectedItem = left;
+            RestartBoth();
+        }, "small");
+        Swap.MinHeight = 36;
+        ToolTip.SetTip(Swap, "Exchange the two previews and their order when adding both.");
+        var top = Ui.Columns("*,Auto,Auto,Auto", Ui.Text("Compare generators", 23, bold: true), Light, Swap, Restart);
         top.ColumnSpacing = 16;
         var cancel = Ui.Button("Close", Close);
         cancel.IsCancel = true;
@@ -60,6 +71,7 @@ internal sealed class GeneratorCompareWindow : Window
         {
             LeftPreview.Add.IsEnabled = !_invalidated && canAdd && LeftPreview.Choice is not null;
             RightPreview.Add.IsEnabled = !_invalidated && canAdd && RightPreview.Choice is not null;
+            Swap.IsEnabled = LeftPreview.Choice is not null && RightPreview.Choice is not null && LeftPreview.Choice != RightPreview.Choice;
             AddBoth.IsEnabled = canPair && LeftPreview.Add.IsEnabled && RightPreview.Add.IsEnabled;
         }
         LeftPreview.Choices.SelectionChanged += (_, _) => RefreshActions();
@@ -74,7 +86,8 @@ internal sealed class GeneratorCompareWindow : Window
         target.Spacing = 3;
         var layout = new Grid { Margin = new Thickness(18), RowDefinitions = new("Auto,Auto,*,Auto"), RowSpacing = 10 };
         Ui.Place(layout, top, 0);
-        Ui.Place(layout, Ui.Help("Private preview · Change either visual to compare it. Adding clips leaves playback untouched."), 0, 1);
+        var range = cycle.Length < GeneratorBrowser.Visuals.Length ? $"{cycle.Length} matching visuals" : "all visuals";
+        Ui.Place(layout, Ui.Help($"Private preview · Back and Next cycle through {range}. The lists include every visual."), 0, 1);
         Ui.Place(layout, panes, 0, 2);
         Ui.Place(layout, Ui.Columns("*,Auto,Auto", target, cancel, AddBoth), 0, 3);
         Content = layout;
@@ -117,21 +130,30 @@ internal sealed class GeneratorCompareWindow : Window
         };
         internal Button Add { get; }
         internal Button Next { get; }
+        internal Button Back { get; }
         internal string? Choice => Choices.SelectedItem as string;
 
-        internal Pane(string side, string? initial, MediaPool media, Stopwatch clock, Action<string> add)
+        internal Pane(string side, string? initial, MediaPool media, Stopwatch clock, string[] cycle, Action<string> add)
         {
             RowDefinitions = new("Auto,*,36,Auto");
             RowSpacing = 8;
             Surface = new MixerSurface(_engine, media, clock);
             AutomationProperties.SetName(Choices, side + " generator");
-            Next = Ui.Button("Next", () => Choices.SelectedIndex = (Choices.SelectedIndex + 1) % GeneratorBrowser.Visuals.Length, "small");
-            Next.MinHeight = 38;
+            void Step(int delta)
+            {
+                var index = Array.IndexOf(cycle, Choice);
+                if (index < 0 && delta < 0) index = 0;
+                Choices.SelectedItem = cycle[(index + delta + cycle.Length) % cycle.Length];
+            }
+            Back = Ui.Button("Back", () => Step(-1), "small");
+            Next = Ui.Button("Next", () => Step(1), "small");
+            Back.MinHeight = Next.MinHeight = 38;
+            AutomationProperties.SetName(Back, "Previous " + side.ToLowerInvariant() + " generator");
             AutomationProperties.SetName(Next, "Next " + side.ToLowerInvariant() + " generator");
             Add = Ui.Button("Add", () => { if (Choice is { } name) add(name); });
             Add.MinHeight = 36;
             if (initial is null) _description.Text = "Only one match. Choose another visual above to compare.";
-            Ui.Place(this, Ui.Columns("*,Auto", Choices, Next), 0);
+            Ui.Place(this, Ui.Columns("*,Auto,Auto", Choices, Back, Next), 0);
             Ui.Place(this, Surface, 0, 1);
             Ui.Place(this, _description, 0, 2);
             Ui.Place(this, Ui.Columns("*,Auto", _type, Add), 0, 3);
@@ -181,7 +203,7 @@ public sealed partial class MainWindow
         var left = selection.FirstOrDefault() ?? GeneratorCatalog.Ridgeline;
         var right = selection.Length == 0 ? GeneratorCatalog.InkFlow : selection.ElementAtOrDefault(1);
         var window = _generatorCompare = new GeneratorCompareWindow(left, right, target.Name, target.Single, target.Pair,
-            target.Capacity, target.Locked, names => target.Place([.. names.Select(GeneratorClip)]));
+            target.Capacity, target.Locked, _inspector.SelectedIndex == MediaTab ? _browser.VisibleVisuals() : [], names => target.Place([.. names.Select(GeneratorClip)]));
         window.Closed += (_, _) => _generatorCompare = null;
         _ = window.ShowToolDialog(this);
     }

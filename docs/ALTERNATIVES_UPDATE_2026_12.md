@@ -33,7 +33,15 @@ This review used public product descriptions and manuals. No competing applicati
 | [Play video](https://ultimatevj.com/docs/windows/media-and-shaders/) | GPU paths for DXV3, several Hap variants and ProRes. Hardware decode for H.264, HEVC and AV1 with fallbacks. | [D3D11](VIDEO_DECODING.md) for eligible H.264, HEVC and AV1 on Windows with software fallback on startup. Compatible Hap, Hap Alpha and Hap Q movies can use compressed textures. |
 | [Perform and control](https://ultimatevj.com/features/) | Keyboard and MIDI learning, 18 recognized controllers, OSC, local REST, WebSocket and MCP. Audio playback and analysis. | Direct key and MIDI assignment with **Ctrl+M**, [eleven controller profiles](MIDI_CONTROL.md), [phone control](REMOTE_CONTROL.md), OSC, MIDI clock and [sound analysis](AUDIO.md). File audio playback is outside the product scope. |
 | [Map and share video](https://ultimatevj.com/docs/windows/outputs-spout-ndi-recording/) | Independent outputs, warp up to 24 × 24, edge blending, Spout2, NDI and Art-Net | [Mapping](OUTPUT_MAPPING.md) with up to 24 × 24 points, polygon masks, per-slice routing, reusable profile presets, color correction and soft edges. Spout, virtual camera, Art-Net and DDP for [LEDs](LED_LAMPS.md). |
-| [Move a show](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) | Folder search, relinking, portable collection and autosave | Review relinking suggestions, create a [portable package](SESSION_PACKAGES.md) and [deploy to a node](NODE_DEPLOYMENT.md). |
+| [Move a show](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) | Folder search, relinking, portable collection and autosave | Review relinking suggestions, [collect a folder](SESSION_PACKAGES.md#collect-a-folder), create a [portable package](SESSION_PACKAGES.md) and [deploy to a node](NODE_DEPLOYMENT.md). |
+
+### Preparing the venue copy and the next cue
+
+The [Windows storage guide](https://ultimatevj.com/docs/windows/sets-storage-and-troubleshooting/) describes collecting a set with verified assets. Fluxelier now creates a directly openable folder with a choice of the whole library or only the sources in use. The operator can see which files are missing, compare required space and keep unused media on the NAS. Creating [playback copies](MEDIA_LIBRARY.md#review-a-batch) is separate. This operation keeps the original paths and uses a local cache.
+
+The [Windows quickstart](https://ultimatevj.com/docs/windows/quickstart/) covers private clip audition before a live change. Fluxelier also offers a [local cue review](SHOW_PLAYBACK.md#reviewing-the-next-cue) across layers. It identifies restarts, retained clips and hidden targets. Readiness on other computers still needs a separate node check.
+
+The [Windows manual](https://ultimatevj.com/docs/windows/) lists 28 built-in shaders. Fluxelier now has 28 original animated pictures. Equal counts do not establish equivalent behavior or performance. The latest seven use independently designed scenes and overlays. No third-party presets, shader files, source code or assets were consulted.
 
 ### Finding visuals and controlling a live mix
 
@@ -41,7 +49,7 @@ This pass uses the public Windows 0.1.6 manual only. The visual designs, GLSL, s
 
 | Task | Documented in Ultimate VJ | Fluxelier development build |
 | --- | --- | --- |
-| Find a generated background | The [Windows guide](https://ultimatevj.com/docs/windows/) lists 28 built-in shaders. | [21 animated generators](MEDIA_LIBRARY.md#compare-generators) including nine alpha overlays, searchable descriptions, local favorites and a side-by-side comparison on a dark or light backing. Titles and tools are counted separately. |
+| Find a generated background | The [Windows guide](https://ultimatevj.com/docs/windows/) lists 28 built-in shaders. | [28 animated generators](MEDIA_LIBRARY.md#compare-generators) including 12 alpha overlays, searchable descriptions, local favorites and a side-by-side comparison on a dark or light backing. Titles and tools are counted separately. |
 | Reuse a visual in a second show | The [media guide](https://ultimatevj.com/docs/windows/media-and-shaders/) describes saving custom shader parameters and animations. | A [generator look](MEDIA_LIBRARY.md#generator-looks) transfers a built-in animation, title or gradient with its supported clip effects. It opens stopped, with optional private comparison of the source and processed picture. These are independent file formats. |
 | React to a sound | The [sound guide](https://ultimatevj.com/docs/windows/audio-control-and-api/) covers three broad frequency ranges for modulation and seven signals for opacity. | [Audio](AUDIO.md) exposes the eleven existing levels plus an Onset detector to the eight macros. Link a macro to layer opacity or other supported controls. This uses the existing capture and macro path. |
 | Isolate and restore parts of the mix | The [mixing guide](https://ultimatevj.com/docs/windows/mixing-and-effects/) describes solo on nested groups. | Layer and group solos were already available. The [Solo indicator](LAYER_GROUPS.md#clear-all-solos) names the active switches and can clear them together. Rows identify a mute or a zero fader on a parent group. |
@@ -115,9 +123,9 @@ The remaining codec gap needs measurements on actual graphics cards and storage.
 
 The development build now covers parts of all four workflows.
 
-1. **Find usable media on a laptop.** [The media tab](MEDIA_LIBRARY.md) filters by missing originals, unused sources or assigned playback copies. Name and path searches run against the set in memory. The placement search includes patch inputs. Estimating storage before batch conversion remains open.
+1. **Find usable media on a laptop.** [The media tab](MEDIA_LIBRARY.md) filters by missing originals, unused sources or assigned playback copies. Name and path searches run against the set in memory. The placement search includes patch inputs. The batch review estimates Hap storage and separates new encodes from existing links.
 2. **Rehearse a schedule.** [Check time](UNATTENDED.md) shows eligible slides per feed and explains gaps for a chosen local date and time. It shares the playback rules and leaves the clocks, decoders and live outputs alone.
-3. **Check a cue before Go.** [Show readiness](SHOW_PREPARATION.md#show-readiness) distinguishes stale node reports from reported errors and shows media and output issues without launching a cue, reconnecting or replaying a command. The operator can test the next cue locally. One useful next step would be a cue summary showing which layers will keep playing alongside the [participating nodes](NODE_CUES.md).
+3. **Check a cue before Go.** [Show readiness](SHOW_PREPARATION.md#show-readiness) distinguishes stale node reports from reported errors and shows media and output issues without launching a cue, reconnecting or replaying a command. The operator can test the next cue locally. Review next cue identifies the local layers that will keep playing. The [participating nodes](NODE_CUES.md) have a separate status view.
 4. **Recall a workspace on this computer.** [Prepare and Live](SHOW_PREPARATION.md#workspaces) remember the inspector tab, width, visibility and tile size. Operators can switch while playing, keep edits locked and use booth dimming independently. The set stays unchanged.
 
 [Implementation plan](IMPLEMENTATION_PLAN.md) · [Test status and open hardware checks](VALIDATION.md)

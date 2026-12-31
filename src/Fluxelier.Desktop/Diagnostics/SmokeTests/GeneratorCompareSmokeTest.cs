@@ -54,22 +54,22 @@ public sealed partial class MainWindow
             var grid = _browser.Sources;
             Check(FitsIn(_browser.GeneratorFilter, _inspector) && FitsIn(_browser.Compare, _inspector) &&
                 FitsIn(_browser.AddButton, _inspector), "Filters and pair action fit in the narrow inspector");
-            Check(GeneratorBrowser.Visuals.Length == 21 && grid.Tiles.Count == GeneratorCatalog.Names.Count,
-                "Twenty-one animated visuals plus titles and tools");
+            Check(GeneratorBrowser.Visuals.Length == 28 && grid.Tiles.Count == GeneratorCatalog.Names.Count,
+                "Twenty-eight animated visuals plus titles and tools");
             _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Titles;
             Check(!_browser.Compare.IsEnabled && _browser.ComparisonSources().Length == 0,
                 "A title-only filter cannot offer unrelated comparisons");
             _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Overlays;
             Check(_browser.Compare.IsEnabled && _browser.ComparisonSources().Length == 2 &&
                 _browser.ComparisonSources().All(GeneratorBrowser.IsOverlay), "Without a selection the preview respects the current filter");
-            Check(grid.Tiles.Count == 9 && grid.Tiles.All(t => GeneratorBrowser.IsOverlay(t.Name)), "Filter transparent overlays");
+            Check(grid.Tiles.Count == 12 && grid.Tiles.All(t => GeneratorBrowser.IsOverlay(t.Name)), "Filter transparent overlays");
             _browser.SearchBox.Text = "flower alpha";
             SmokeKey(_browser.SearchBox, Key.Down);
             Check(grid.Tiles.Count == 1 && grid.Tiles[0].Name == GeneratorCatalog.Rosette, "Search by description and coverage");
             var poster = grid.Tiles[0].Clip;
             var single = await Open();
             Check(single.LeftPreview.Choice == GeneratorCatalog.Rosette && single.RightPreview.Choice is null &&
-                single.LeftPreview.Add.IsEnabled && !single.RightPreview.Add.IsEnabled && !single.AddBoth.IsEnabled,
+                !single.Swap.IsEnabled && single.LeftPreview.Add.IsEnabled && !single.RightPreview.Add.IsEnabled && !single.AddBoth.IsEnabled,
                 "A single result leaves the other side empty until the operator chooses a visual");
             Click(single.RightPreview.Next);
             Check(single.RightPreview.Choice == GeneratorBrowser.Visuals[0] && single.RightPreview.Add.IsEnabled &&
@@ -79,8 +79,13 @@ public sealed partial class MainWindow
             SmokeKey(_browser.SearchBox, Key.Down);
             Check(FitsIn(_browser.Favorite, _inspector) && FitsIn(_browser.OpenLook, _inspector),
                 "Favorite and Open look fit in the compact browser");
+            _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Backgrounds;
+            Check(grid.Tiles.Count == 16 && grid.Tiles.All(t => !GeneratorBrowser.IsOverlay(t.Name) && GeneratorBrowser.IsVisual(t.Name)),
+                "Backgrounds exclude titles, tools and overlays");
+            _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Motion;
+            Check(grid.Tiles.Select(t => t.Name).SequenceEqual(GeneratorCatalog.MotionNames), "New motion visuals are discoverable");
             _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Stage;
-            Check(grid.Tiles.Select(t => t.Name).SequenceEqual(GeneratorCatalog.StageNames), "The latest backgrounds and overlays have their own filter");
+            Check(grid.Tiles.Select(t => t.Name).SequenceEqual(GeneratorCatalog.StageNames), "The stage collection keeps its own filter");
             grid.Select(0);
             grid.Select(3, KeyModifiers.Control);
             Click(_browser.Favorite);
@@ -116,10 +121,14 @@ public sealed partial class MainWindow
             var light = await ProbeProgramPicture(left.Surface, .09);
             Check(dark.Red < 5 && light.Red > 195 && light.Blue > 195, "The preview backing reveals transparency");
             dialog.Light.IsChecked = false;
-            right.Choices.SelectedItem = GeneratorCatalog.StarFlight;
             Click(right.Next);
-            Check(right.Choice == GeneratorBrowser.Visuals[0] && left.Choice == GeneratorCatalog.Rosette,
-                "Next wraps on one side only");
+            Check(right.Choice == GeneratorCatalog.HexTide && left.Choice == GeneratorCatalog.Rosette,
+                "Next wraps on one side within the filtered collection");
+            Click(right.Back);
+            Check(right.Choice == GeneratorCatalog.InkFlow, "Back wraps to the last matching visual");
+            Click(dialog.Swap);
+            Check(left.Choice == GeneratorCatalog.InkFlow && right.Choice == GeneratorCatalog.Rosette &&
+                !_dirty && _engine.UndoCount == 0, "Swap changes the private placement order only");
             left.Choices.SelectedItem = GeneratorCatalog.Ridgeline;
             right.Choices.SelectedItem = GeneratorCatalog.InkFlow;
             Click(dialog.Restart);
@@ -150,6 +159,7 @@ public sealed partial class MainWindow
             (dialog.Width, dialog.Height) = (dialog.MinWidth, dialog.MinHeight);
             await Task.Delay(180);
             Check(FitsIn(left.Add, dialog) && FitsIn(right.Choices, dialog) && FitsIn(dialog.AddBoth, dialog) &&
+                FitsIn(dialog.Swap, dialog) && FitsIn(right.Back, dialog) && right.Choices.Bounds.Width >= 115 &&
                 left.Surface.Bounds.Height >= 120, "Compact comparison keeps pictures and actions visible");
             Click(dialog.AddBoth);
             Check(_generatorCompare is null && layer.Clips[1] is null && layer.Clips[2]?.Source == "Rings" &&

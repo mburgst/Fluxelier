@@ -11,8 +11,6 @@ public enum VideoCopyKind { Small, Hap, HapQ }
 /// <summary>Owns the files of one batch until the session has accepted their proxy links.</summary>
 public sealed class VideoProxyBatch(string ffmpeg, string ffprobe, string root) : IAsyncDisposable
 {
-    // Windows gets slow long before a disk is full.
-    private const long SpaceToLeave = 2L * 1024 * 1024 * 1024;
     private string? _directory;
 
     public static string DefaultDirectory => AppDataPaths.For("Media", "Proxies");
@@ -22,41 +20,81 @@ public sealed class VideoProxyBatch(string ffmpeg, string ffprobe, string root) 
     public async Task<IReadOnlyList<(MediaResource Original, VideoProxy? Proxy)>> PrepareAsync(
         IReadOnlyList<MediaResource> videos, VideoCopyKind kind, IProgress<VideoProxyProgress>? progress, CancellationToken cancellation)
     {
-        var id = Guid.NewGuid().ToString("N");
-        var stage = Path.Combine(root, ".partial-" + id);
-        var final = Path.Combine(root, id);
-        var links = new List<(MediaResource, VideoProxy?)>();
-        AlreadyHap = 0;
+        var review = await InspectAsync(videos, kind, progress, cancellation);
+        return await PrepareReviewedAsync(review, progress, cancellation);
+    }
+
+    internal async Task<VideoCopyPlan> InspectAsync(IReadOnlyList<MediaResource> videos, VideoCopyKind kind,
+        IProgress<VideoProxyProgress>? progress, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
         if (kind != VideoCopyKind.Small && !(await ExternalProcess.RunAsync(ffmpeg, ["-hide_banner", "-encoders"], null, TimeSpan.FromSeconds(20), cancellation)).Contains(" hap "))
             throw new NotSupportedException("This FFmpeg cannot write Hap videos. The full builds for Windows can. Small copies work with every build.");
+        var items = new List<VideoCopyItem>(videos.Count);
         for (var index = 0; index < videos.Count; index++)
         {
             cancellation.ThrowIfCancellationRequested();
             var video = videos[index];
-            var current = index;
-            void Report(string phase, double fraction) => progress?.Report(new(current, videos.Count, video.Name, phase, fraction));
-
-            Report("Checking", 0);
-            if (video.Proxy is { } existing && VideoProxyInspector.IsCurrent(video, existing) && Serves(existing.Path, kind))
-            {
-                Report("Existing copy", 1);
-                continue;
-            }
-            if (kind != VideoCopyKind.Small && HapFormat(video.Source) is not null)
-            {
-                AlreadyHap++;
-                Report("Already Hap", 1);
-                continue;
-            }
-
+            progress?.Report(new(index, videos.Count, video.Name, "Checking", 0));
             try
             {
-                var original = VideoProxyInspector.Snapshot(video.Source);
-                var metadata = await MediaProbe.ReadAsync(SourceKind.Video, video.Source, ffprobe, cancellation);
-                if (metadata.DurationSeconds is not { } duration || metadata.FrameRate is not { } rate)
-                    throw new InvalidDataException("A copy needs a video with a known length and frame rate.");
+                var stamp = VideoProxyInspector.Snapshot(video.Source);
+                if (video.Proxy is { } existing && VideoProxyInspector.IsCurrent(video, existing) && Serves(existing.Path, kind))
+                    items.Add(new(video, stamp, CopyAction.UseExisting, "Existing copy"));
+                else if (kind != VideoCopyKind.Small && HapFormat(video.Source) is not null)
+                    items.Add(new(video, stamp, CopyAction.AlreadyHap, "Already Hap"));
+                else
+                {
+                    var metadata = await MediaProbe.ReadAsync(SourceKind.Video, video.Source, ffprobe, cancellation);
+                    if (metadata is not { DurationSeconds: > 0, FrameRate: > 0, Width: > 0, Height: > 0 })
+                        throw new InvalidDataException("A copy needs a video with known dimensions, length and frame rate.");
+                    var (label, bytes) = Estimate(metadata, kind);
+                    items.Add(new(video, stamp, CopyAction.Encode, label, metadata, bytes));
+                }
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or TimeoutException)
+            {
+                throw new IOException($"{video.Name} · {error.Message}", error);
+            }
+        }
+        cancellation.ThrowIfCancellationRequested();
+        return new(root, kind, [.. items], StorageSpace.Available(root));
+    }
+
+    internal async Task<IReadOnlyList<(MediaResource Original, VideoProxy? Proxy)>> PrepareReviewedAsync(
+        VideoCopyPlan review, IProgress<VideoProxyProgress>? progress, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        if (review.Directory != root) throw new InvalidOperationException("The copy destination changed.");
+        var id = Guid.NewGuid().ToString("N");
+        var stage = Path.Combine(root, ".partial-" + id);
+        var final = Path.Combine(root, id);
+        var links = new List<(MediaResource, VideoProxy?)>();
+        var kind = review.Kind;
+        AlreadyHap = review.AlreadyHap;
+        // A share, linked copy or local volume may have changed while the operator read the review.
+        foreach (var item in review.Items)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            item.RequireCurrent();
+        }
+        var remaining = review.Estimate;
+        foreach (var item in review.Items)
+        {
+            if (item.Action != CopyAction.Encode) continue;
+            cancellation.ThrowIfCancellationRequested();
+            var video = item.Source;
+            var current = links.Count;
+            void Report(string phase, double fraction) => progress?.Report(new(current, review.NewCount, video.Name, phase, fraction));
+            try
+            {
+                var metadata = item.Metadata!;
+                var duration = metadata.DurationSeconds!.Value;
                 var plan = Plan(metadata, kind);
-                RequireSpace(plan, metadata, duration * rate);
+                var original = item.Stamp;
+                if (review.NeedsSpace(StorageSpace.Available(root), remaining))
+                    throw new IOException("Too little space for the remaining playback copies and a 2 GiB reserve.");
+                remaining -= item.EstimatedBytes;
                 if (_directory is null) _directory = Directory.CreateDirectory(stage).FullName;
                 var fileName = video.Id.ToString("N") + plan.Extension;
                 var path = Path.Combine(stage, fileName);
@@ -129,17 +167,18 @@ public sealed class VideoProxyBatch(string ffmpeg, string ffprobe, string root) 
         (pixelFormat.StartsWith("yuva", StringComparison.Ordinal) || pixelFormat.StartsWith("gbrap", StringComparison.Ordinal) || pixelFormat.StartsWith("ya", StringComparison.Ordinal) ||
          pixelFormat.StartsWith("rgba", StringComparison.Ordinal) || pixelFormat.StartsWith("bgra", StringComparison.Ordinal) || pixelFormat is "argb" or "abgr" or "pal8");
 
-    /// <summary>Hap copies can be larger than anything else of a set, so ask before the disk is full and not after.</summary>
-    private void RequireSpace(EncodingPlan plan, MediaMetadata metadata, double frames)
+    // Plan from the same size limits and alpha routing as the encoder. Compression and MOV overhead vary.
+    internal static (string Label, long? Bytes) Estimate(MediaMetadata metadata, VideoCopyKind kind)
     {
-        if (plan.BytesPerPixel == 0 || metadata is not { Width: { } width, Height: { } height }) return;
-        var shrink = Math.Min(1, Math.Min((double)plan.LongEdge / Math.Max(width, height), (double)plan.ShortEdge / Math.Min(width, height)));
-        var needed = (long)(width * shrink * height * shrink * plan.BytesPerPixel * frames);
-        long free;
-        try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root))!).AvailableFreeSpace; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return; }
-        if (free - needed < SpaceToLeave)
-            throw new IOException($"The Hap copy can take up to {needed / 1e9:0.#} GB, and only {free / 1e9:0.#} GB are free on the drive with the copies.");
+        var plan = Plan(metadata, kind);
+        if (plan.BytesPerPixel == 0) return (plan.Codec == "mpeg4" ? "MPEG-4" : "FFV1", null);
+        var width = metadata.Width!.Value;
+        var height = metadata.Height!.Value;
+        var scale = Math.Min(1, Math.Min((double)plan.LongEdge / Math.Max(width, height), (double)plan.ShortEdge / Math.Min(width, height)));
+        var frames = Math.Ceiling(metadata.DurationSeconds!.Value * metadata.FrameRate!.Value);
+        var bytes = Math.Ceiling(width * scale * height * scale * plan.BytesPerPixel * frames);
+        var label = HasAlpha(metadata.PixelFormat) ? "Hap Alpha" : kind == VideoCopyKind.HapQ ? "Hap Q" : "Hap";
+        return (label, bytes >= long.MaxValue ? long.MaxValue : (long)bytes);
     }
 
     private Task<string> EncodeAsync(string source, string destination, double duration, EncodingPlan plan, Action<double> progress, CancellationToken cancellation) =>
