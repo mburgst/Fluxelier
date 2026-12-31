@@ -32,6 +32,8 @@ public sealed partial class MainWindow
             if (ClipPlayback.Supports(clip.Kind)) Add("Trim & playback…", () => _ = EditClipPlayback());
             if (ClipFraming.Supports(clip.Kind)) Add("Size & position…", () => _ = EditClipFraming());
             Add("Clip effects", () => OpenEffectInspector(EffectScope.Clip));
+            if (!IsPresentationSet && GeneratorLook.CanCapture(clip))
+                Add("Save generator look…", () => _ = SaveVisualLook(clip));
             if (IsPresentationSet) Add("Slide settings…", () => OpenPlaylists(clip.Id), enabled: PlaylistSettings.Supports(clip.Kind));
             Add("Learn launch pad or key", () => Learn(new(ControlAction.LaunchClip, layerId, slot)));
             if (!IsPresentationSet) AddStartOptions(menu, layer, clip);

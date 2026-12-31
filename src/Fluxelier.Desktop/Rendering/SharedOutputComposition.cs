@@ -55,7 +55,7 @@ public sealed partial class MixerSurface
 
     private uint RenderOutputCanvas(int width, int height, BenchmarkFrameTimeline? timeline, ulong fence)
     {
-        var layers = CountShareableCanvasLayers(width, height);
+        var layers = _recordingAlpha ? 0 : CountShareableCanvasLayers(width, height);
         var sharing = layers >= 2 ? MediaSharing : null;
         _renderedForMirrors = sharing is not null && _canPresentUnwarped && TestPattern == OutputTestPattern.Off &&
             _readyOutput?.CanOmitCanvasCopy() == true;

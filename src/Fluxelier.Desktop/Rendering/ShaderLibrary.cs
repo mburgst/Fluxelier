@@ -94,6 +94,12 @@ internal static class ShaderLibrary
         GeneratorCatalog.Ridgeline => GalleryShaders.Ridgeline,
         GeneratorCatalog.Rosette => GalleryShaders.Rosette,
         GeneratorCatalog.InkFlow => GalleryShaders.InkFlow,
+        GeneratorCatalog.NightDrive => StageGalleryShaders.NightDrive,
+        GeneratorCatalog.SeaGlass => StageGalleryShaders.SeaGlass,
+        GeneratorCatalog.ChromePool => StageGalleryShaders.ChromePool,
+        GeneratorCatalog.PaperRain => StageGalleryShaders.PaperRain,
+        GeneratorCatalog.SignalWeave => StageGalleryShaders.SignalWeave,
+        GeneratorCatalog.StarFlight => StageGalleryShaders.StarFlight,
         // Only previews draw this symbol. In the mix the clip shows the layers below it.
         GeneratorCatalog.LayersBelow => """
             float sheet(vec2 point, float height) {

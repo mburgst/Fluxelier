@@ -10,36 +10,42 @@ namespace Fluxelier.Desktop;
 internal sealed class RecordingFormatWindow : Window
 {
     internal RadioButton Mp4 { get; } = new() { Content = "MP4", MinHeight = 38 };
-    internal RadioButton ProRes { get; } = new() { Content = "ProRes 422 · MOV", MinHeight = 38 };
+    internal RadioButton ProRes { get; } = new() { Content = "ProRes 422", MinHeight = 38 };
+    internal RadioButton Alpha { get; } = new() { Content = "ProRes 4444", MinHeight = 38 };
     internal ComboBox Resolution { get; } = new() { ItemsSource = new[] { "1280 × 720", "1920 × 1080" }, MinHeight = 40 };
     internal ComboBox FrameRate { get; } = new() { ItemsSource = new[] { "30 fps", "60 fps" }, MinHeight = 40 };
     internal TextBlock Estimate { get; } = Ui.Text("", 19, StudioColors.Accent, true);
     internal Button Apply { get; }
 
     private RecordingFormat Draft => new(Resolution.SelectedIndex == 1 ? 1080 : 720, FrameRate.SelectedIndex == 1 ? 60 : 30,
-        ProRes.IsChecked == true);
+        ProRes.IsChecked == true || Alpha.IsChecked == true, Alpha.IsChecked == true);
 
-    internal RecordingFormatWindow(RecordingFormat saved, bool soundRequested, bool hasInput, Action<RecordingFormat> apply)
+    internal RecordingFormatWindow(RecordingFormat saved, bool soundRequested, bool hasInput, string? alphaIssue,
+        Action<RecordingFormat> apply)
     {
         Title = $"{Program.ProductName} · Recording format";
-        (Width, Height, MinWidth, MinHeight) = (520, 460, 420, 350);
+        (Width, Height, MinWidth, MinHeight) = (660, 506, 558, 360);
         Background = Ui.Brush(StudioColors.Background);
-        ProRes.GroupName = Mp4.GroupName = "Recording format";
+        Alpha.GroupName = ProRes.GroupName = Mp4.GroupName = "Recording format";
         Mp4.IsChecked = !saved.ProRes;
-        ProRes.IsChecked = saved.ProRes;
+        ProRes.IsChecked = saved.ProRes && !saved.Alpha;
+        Alpha.IsChecked = saved.Alpha;
         Resolution.SelectedIndex = saved.Height == 1080 ? 1 : 0;
         FrameRate.SelectedIndex = saved.Rate == 60 ? 1 : 0;
-        var compact = Option(Mp4, "Smaller files · optional sound");
-        var editing = Option(ProRes, "For editing · video only");
+        var compact = Option(Mp4, "Compact · optional sound");
+        var editing = Option(ProRes, "MOV · opaque video");
+        var alpha = Option(Alpha, "MOV · straight alpha");
         var size = Ui.Columns("*,*", Ui.Field("Resolution", Resolution), Ui.Field("Frame rate", FrameRate));
         var sound = Ui.Help("");
         var load = Ui.Help("");
-        var summary = Ui.Card(Ui.Stack(Ui.Columns("*,Auto", Ui.Text("Estimated video size", 13, bold: true), Estimate), load, sound), 12);
+        var warning = Ui.Help(alphaIssue ?? "VJ only. Master FX, A/B bus FX or adjustment clips end alpha recording.");
+        warning.Foreground = Ui.Brush(StudioColors.Pending);
+        var summary = Ui.Card(Ui.Stack(Ui.Columns("*,Auto", Ui.Text("Estimated video size", 13, bold: true), Estimate), load, warning, sound), 12);
         var cancel = Ui.Button("Cancel", Close);
         cancel.IsCancel = true;
         Apply = Ui.Button("Apply", () => { apply(Draft); Close(); }, "primary");
         var heading = Ui.Columns("*,Auto", Ui.Text("Recording format", 22, bold: true), Ui.Text("This computer", 12, StudioColors.Muted));
-        var body = Ui.Stack(Ui.Columns("*,*", compact, editing), size, summary);
+        var body = Ui.Stack(Ui.Columns("*,*,*", compact, editing, alpha), size, summary);
         body.Spacing = 14;
         var layout = new Grid { Margin = new Thickness(18), RowDefinitions = new("Auto,*,Auto"), RowSpacing = 14 };
         Ui.Place(layout, heading, 0);
@@ -47,19 +53,26 @@ internal sealed class RecordingFormatWindow : Window
         Ui.Place(layout, Ui.DialogFooter(cancel, Apply), 0, 2);
         Content = layout;
 
+        Mp4.IsCheckedChanged += (_, _) => Refresh();
         ProRes.IsCheckedChanged += (_, _) => Refresh();
+        Alpha.IsCheckedChanged += (_, _) => Refresh();
         Resolution.SelectionChanged += (_, _) => Refresh();
         FrameRate.SelectionChanged += (_, _) => Refresh();
-        Opened += (_, _) => (saved.ProRes ? ProRes : Mp4).Focus();
+        Opened += (_, _) => (saved.Alpha ? Alpha : saved.ProRes ? ProRes : Mp4).Focus();
         Refresh();
 
         void Refresh()
         {
             var format = Draft;
             compact.BorderBrush = Ui.Brush(format.ProRes ? StudioColors.Border : StudioColors.Accent);
-            editing.BorderBrush = Ui.Brush(format.ProRes ? StudioColors.Accent : StudioColors.Border);
-            Estimate.Text = $"≈ {format.GigabytesPerHour:0.#} GB / hour";
-            load.Text = format.ProRes
+            editing.BorderBrush = Ui.Brush(format.ProRes && !format.Alpha ? StudioColors.Accent : StudioColors.Border);
+            alpha.BorderBrush = Ui.Brush(format.Alpha ? StudioColors.Accent : StudioColors.Border);
+            Estimate.Text = $"≈ {format.GigabytesPerHour:0.#} GB / hour" + (format.Alpha ? " + alpha" : "");
+            warning.IsVisible = format.Alpha;
+            Apply.IsEnabled = !format.Alpha || alphaIssue is null;
+            load.Text = format.Alpha
+                ? "Stop background clips for transparent areas. Alpha adds data. Use a fast drive and test CPU load first."
+                : format.ProRes
                 ? "Each frame is encoded separately on the CPU. Use a fast drive. File size varies with the picture."
                 : "Hardware encoding when available. File size varies with the picture and encoder.";
             sound.Text = format.ProRes

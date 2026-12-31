@@ -101,7 +101,6 @@ public sealed partial class MainWindow
         chooser = _recordingFormatWindow!;
         chooser.ProRes.IsChecked = true;
         Check(chooser.Apply.Content is "Apply without sound", "ProRes selection explains the MP4 sound preference");
-        await SmokeCapture(chooser, Path.Combine(directory, "recording-format.png"));
         Click(chooser.Apply);
         Check(_recordingFormatWindow is null && _settings.RecordProRes && !_recordSound.IsEnabled &&
             _recordSound.IsChecked == false && _settings.Audio.Record, "MOV disables sound and preserves the MP4 choice");
@@ -117,11 +116,101 @@ public sealed partial class MainWindow
         Check(await Until(() => _finishingRecording is null && _recordButton.IsEnabled, 30) && mov.Error is null,
             "ProRes recording closes", _status.Text);
         Check(await IsUpright(mov.FilePath, 0), "MOV shows Program upright");
+
+        var overlay = Path.Combine(folder, "coverage.frag");
+        await File.WriteAllTextAsync(overlay, """
+            void mainImage(out vec4 c, in vec2 p) {
+                float x=p.x/iResolution.x;
+                c=x<0.33 ? vec4(0.0) : x<0.67 ? vec4(0.0,1.0,0.0,0.5) : vec4(0.0,0.0,1.0,1.0);
+            }
+            """);
+        var alphaSet = new MixerEngine();
+        var id = alphaSet.Project.Layers[0].Id;
+        alphaSet.SetClip(id, 0, MediaImport.FromFile(overlay));
+        alphaSet.Project.MasterEffects.Add(new() { Kind = EffectKind.Invert });
+        _engine.Load(alphaSet.Project);
+        _engine.Execute(new(ControlAction.LaunchClip, id, 0));
+        OpenRecordingFormat();
+        chooser = _recordingFormatWindow!;
+        chooser.Alpha.IsChecked = true;
+        Check(!chooser.Apply.IsEnabled && _preview.AlphaRecordingIssue() is not null,
+            "An opaque Master chain blocks alpha before the encoder opens");
+        chooser.Close();
+        _engine.Project.MasterEffectsEnabled = false;
+        _engine.SetCrossfadeEnabled(true);
+        foreach (var style in new[] { TransitionStyle.Negative, TransitionStyle.Burn, TransitionStyle.Zoom,
+            TransitionStyle.Dip, TransitionStyle.Inset, TransitionStyle.FlyIn, TransitionStyle.Flash })
+        {
+            var name = TransitionCatalog.Get(style).Name;
+            Check(_engine.SetCrossfadeSettings(new(style)) && _preview.AlphaRecordingIssue() is { } reason &&
+                reason.Contains(name, StringComparison.Ordinal), $"Alpha rejects opaque A/B {name} with a named reason");
+        }
+        OpenRecordingFormat();
+        chooser = _recordingFormatWindow!;
+        chooser.Alpha.IsChecked = true;
+        Check(!chooser.Apply.IsEnabled, "An incompatible A/B style blocks alpha in the chooser");
+        chooser.Close();
+        _engine.SetCrossfadeEnabled(false);
+        Check(_preview.AlphaRecordingIssue() is null, "A stored style on a disabled A/B mixer leaves alpha available");
+        _engine.SetCrossfadeEnabled(true);
+        foreach (var style in new[] { TransitionStyle.Push, TransitionStyle.PushUp, TransitionStyle.Slide,
+            TransitionStyle.Wipe, TransitionStyle.Monochrome, TransitionStyle.Dissolve })
+            Check(_engine.SetCrossfadeSettings(new(style)) && _preview.AlphaRecordingIssue() is null,
+                $"Alpha accepts A/B {TransitionCatalog.Get(style).Name}");
+        _engine.SetCrossfadeEnabled(false);
+        _engine.Execute(new(ControlAction.MasterOpacity), .75);
+        var before = await ProbeProgramPicture(_preview, .5);
+        OpenRecordingFormat();
+        chooser = _recordingFormatWindow!;
+        chooser.Alpha.IsChecked = true;
+        Check(chooser.Apply.IsEnabled && chooser.Estimate.Text!.Contains("alpha", StringComparison.Ordinal),
+            "An alpha estimate accounts for variable coverage");
+        await SmokeCapture(chooser, Path.Combine(directory, "recording-format.png"));
+        Click(chooser.Apply);
+        Check(NextRecordingFormat == new RecordingFormat(720, 30, true, true) && !_recordSound.IsEnabled,
+            "ProRes 4444 is a separate video-only choice");
+        Click(_recordButton);
+        Check(await Until(() => _preview.ProgramRecorder is not null, 30), "Rec starts a 4444 recording", _status.Text);
+        var withAlpha = _preview.ProgramRecorder!;
+        Check(withAlpha.PreserveAlpha && await Until(() => withAlpha.Duration.TotalSeconds >= .3, 15),
+            "4444 receives alpha frames through the recorder", withAlpha.Error);
+        var during = await ProbeProgramPicture(_preview, .5);
+        Check(Math.Abs(before.Green - 96) < 5 && Math.Abs(before.Green - during.Green) < 3,
+            "Retaining coverage keeps Program over black", $"Green {before.Green} to {during.Green}");
+        _engine.Execute(new(ControlAction.Blackout));
+        await ProbeProgramPicture(_preview, .5);
+        var until = withAlpha.Duration + TimeSpan.FromSeconds(.4);
+        Check(await Until(() => withAlpha.Duration >= until, 15), "4444 receives blackout frames", withAlpha.Error);
+        Click(_recordButton);
+        Check(await Until(() => _finishingRecording is null && _recordButton.IsEnabled, 30) && withAlpha.Error is null,
+            "4444 closes normally", _status.Text);
+        _engine.Execute(new(ControlAction.Blackout));
+        _engine.Execute(new(ControlAction.MasterOpacity), 1);
+        _engine.Project.MasterEffects.Clear();
+
+        // Inspect the decoded MOV. Green is half covered and lit by a 75% master.
+        // Straight color should still be about 191. A premultiplied file would give only 96.
+        var first = Array.Empty<byte>();
+        var last = Array.Empty<byte>();
+        await ExternalProcess.ReadFramesAsync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", withAlpha.FilePath,
+            "-vf", "scale=12:8:flags=neighbor", "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"],
+            12 * 8 * 4, TimeSpan.FromSeconds(30), CancellationToken.None, pixels =>
+            {
+                if (first.Length == 0) first = pixels.ToArray();
+                last = pixels;
+            }, _ => { });
+        const int clear = 2 * 4, half = 6 * 4, solid = 10 * 4;
+        Check(first.Length > 0 && first[clear + 3] < 5 && first[half + 3] is >= 122 and <= 134 &&
+            first[solid + 3] > 250, "4444 preserves clear, translucent and opaque coverage", string.Join(" ", first.Take(48)));
+        Check(first[half + 1] is > 175 and < 207 && first[solid + 2] is > 175 and < 207,
+            "4444 applies master gain once and stores straight color", string.Join(" ", first.Take(48)));
+        Check(last[clear + 3] > 250 && last[half + 1] < 10 && last[solid + 2] < 10,
+            "Blackout records opaque black even in the transparent area");
         OpenRecordingFormat();
         chooser = _recordingFormatWindow!;
         chooser.Mp4.IsChecked = true;
         Click(chooser.Apply);
-        Check(!_settings.RecordProRes && _recordSound.IsEnabled && _recordSound.IsChecked == true,
+        Check(!_settings.RecordProRes && !_settings.RecordProResAlpha && _recordSound.IsEnabled && _recordSound.IsChecked == true,
             "Returning to MP4 restores its sound setting");
         SetRecordSound(false);
         _engine.StopAll();

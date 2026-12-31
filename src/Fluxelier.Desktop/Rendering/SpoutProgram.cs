@@ -9,7 +9,7 @@ public sealed partial class MixerSurface
     internal VirtualCameraOutput? ProgramVirtualCamera { get; set; }
     private (uint Fbo, uint Texture) _programExportTarget;
     private (int Width, int Height) _programExportTargetSize;
-    private (int Width, int Height) _programExportDrawSize;
+    private (int Width, int Height, bool Alpha) _programExportDrawSize;
 
     private void RenderProgramExports(SpoutOutput? spout, VirtualCameraOutput? camera, ProgramRecorder? recorder, StillRequest? still, LedOutput? leds,
         uint canvas, int exportWidth, int exportHeight)
@@ -50,7 +50,7 @@ public sealed partial class MixerSurface
         fixed (byte* pixels = rgba) _gl!.ReadPixels(0, 0, (uint)width, (uint)height, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);
     }
 
-    private void DrawProgramExport(uint canvas, int width, int height, int targetWidth, int targetHeight)
+    private void DrawProgramExport(uint canvas, int width, int height, int targetWidth, int targetHeight, bool alpha = false)
     {
         if (_programExportTargetSize != (targetWidth, targetHeight) || _programExportTarget.Fbo == 0)
         {
@@ -60,15 +60,17 @@ public sealed partial class MixerSurface
         }
         var gl = _gl!;
         gl.BindFramebuffer(FramebufferTarget.Framebuffer, _programExportTarget.Fbo);
-        if (_programExportDrawSize != (width, height))
+        if (_programExportDrawSize != (width, height, alpha))
         {
-            gl.ClearColor(0, 0, 0, 1);
+            gl.ClearColor(0, 0, 0, alpha && !engine.Project.Blackout ? 0 : 1);
             gl.Clear(ClearBufferMask.ColorBufferBit);
             var aspect = (double)_width / _height;
             var visibleWidth = Math.Min(width, Math.Max(1, (int)Math.Round(height * aspect)));
             var visibleHeight = Math.Min(height, Math.Max(1, (int)Math.Round(width / aspect)));
-            PresentUnwarped(canvas, (width - visibleWidth) / 2, (height - visibleHeight) / 2, visibleWidth, visibleHeight, OutputMaster);
-            _programExportDrawSize = (width, height);
+            int x = (width - visibleWidth) / 2, y = (height - visibleHeight) / 2;
+            if (alpha) PresentRecordingAlpha(canvas, x, y, visibleWidth, visibleHeight);
+            else PresentUnwarped(canvas, x, y, visibleWidth, visibleHeight, OutputMaster);
+            _programExportDrawSize = (width, height, alpha);
         }
     }
 

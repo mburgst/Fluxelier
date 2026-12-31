@@ -27,6 +27,7 @@ public sealed class UserSettings
     /// <summary>New video decoders can use D3D11 on this machine. Existing players keep their current path.</summary>
     public bool PreferHardwareDecoding { get; set; }
     public bool RecordProRes { get; set; }
+    public bool RecordProResAlpha { get; set; }
     public const int MinimumRecoveryInterval = 5, DefaultRecoveryInterval = 20, MaximumRecoveryInterval = 300;
     public int RecoveryIntervalSeconds { get; set; } = DefaultRecoveryInterval;
     public int RecordingHeight { get; set; } = 1080;
@@ -35,6 +36,7 @@ public sealed class UserSettings
     /// <summary>The folder that the media browser showed last, and those that stay in its list.</summary>
     public string? MediaFolder { get; set; }
     public List<string> MediaFolders { get; set; } = [];
+    public List<string> FavoriteGenerators { get; set; } = [];
     /// <summary>Width of the column beside the matrix, or null for the narrowest one.</summary>
     public double? InspectorWidth { get; set; }
     public WorkspaceLayout PrepareWorkspace { get; set; } = WorkspaceLayout.Prepare;
@@ -59,6 +61,7 @@ public sealed class UserSettings
         settings._path = path;
         settings.RecentSets = (settings.RecentSets ?? []).Where(set => !string.IsNullOrWhiteSpace(set))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaximumRecentSets).ToList();
+        settings.FavoriteGenerators = [.. (settings.FavoriteGenerators ?? []).Where(GeneratorCatalog.Names.Contains).Distinct()];
         settings.MediaFolders = (settings.MediaFolders ?? []).Where(folder => !string.IsNullOrWhiteSpace(folder)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (settings.InspectorWidth is not (>= 0 and < 4000)) settings.InspectorWidth = null;
         if (settings.PrepareWorkspace is not { IsValid: true }) settings.PrepareWorkspace = WorkspaceLayout.Prepare;

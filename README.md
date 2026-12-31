@@ -38,7 +38,7 @@
 | **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates, on landscape and upright screens |
 | **Unattended** | Opens a set at the start, places the outputs on their screens, plays, and restarts after a crash |
 | **Control** | MIDI and key learn with pickup, [11 built-in controller profiles](docs/MIDI_CONTROL.md), phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
-| **Output** | Multiple windows, slices, warping and curves, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, MP4 and ProRes 422 MOV recording |
+| **Output** | Multiple windows, slices, warping and curves, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, MP4, ProRes 422 and transparent ProRes 4444 MOV recording |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
 The [full description](docs/FEATURES.md) covers every feature, how to use it and the known limits. All documents are listed in the [documentation index](docs/README.md).
@@ -95,7 +95,9 @@ Open [**Workspaces**](docs/SHOW_PREPARATION.md#workspaces) in the **Program** he
 
 **Lock edits** protects the set during a show while launches, faders and cues keep working. To enter an exact fader value, double-click the number or focus the bar and press **Enter**. A stationary first click leaves the live level unchanged.
 
-**Media → Generators** includes 15 animated visuals. Select two and choose [Compare…](docs/MEDIA_LIBRARY.md#compare-generators) to see them side by side before adding either one. **Overlays** finds pictures with transparent areas. Use **Light background** to see how much of a lower layer will show through.
+**Media → Generators** includes 21 animated visuals. Select your favorites and press the star to keep them handy on this computer. Select two and choose [Compare…](docs/MEDIA_LIBRARY.md#compare-generators) to see them side by side before adding either one. **Overlays** finds pictures with transparent areas. Use **Light background** to see how much of a lower layer will show through.
+
+Right-click a generator in the matrix and choose [Save generator look…](docs/MEDIA_LIBRARY.md#generator-looks) to reuse its design and clip effects in another set. In that set, choose **Media → Generators → Open look…** and review the result before you add it.
 
 **Media → This set** lists every source, including ones outside the matrix. Type part of a name or folder and choose **Missing**, **Unused** or **Copies** to narrow the list. Press **F5** in the search field or grid after reconnecting a drive. **Find them…** lets you review proposed replacements before applying them. A local playback copy still needs its original for verification.
 
@@ -203,7 +205,7 @@ Without further setup, **Open output** shows the whole mix in one window. For se
 - In VJ mode, **Split L/R** places two copies side by side. Give the right slice a different layer, a group that follows membership changes, or the whole Program. Switch to **Preview live** to see the mix.
 - **Presets…** saves the screen layout and calibration for another set. Review the new layout and local inputs before applying it. [Slice inputs and output presets](docs/OUTPUT_MAPPING.md#choose-an-input-per-slice)
 
-Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, light up [LED strips and matrices](docs/LED_LAMPS.md) with WLED or Art-Net, or be recorded at up to 1080p and 60 frames per second. **Program → ••• → Recording format…** estimates space per hour. Use MP4 for optional sound or ProRes 422 MOV for video editing.
+Up to four profiles can be open as windows on one computer. The mix can also leave through Spout or as a virtual camera, for example for Teams, light up [LED strips and matrices](docs/LED_LAMPS.md) with WLED or Art-Net, or be recorded at up to 1080p and 60 frames per second. **Program → ••• → Recording format…** estimates space per hour. Use MP4 for optional sound or ProRes 422 MOV for video editing. Choose [ProRes 4444](docs/RECORDING.md) to record a title or transparent overlay in VJ mode. Stop adjustment clips, bypass Master and A/B bus effects and use a compatible A/B transition such as Dissolve.
 
 [Output mapping](docs/OUTPUT_MAPPING.md) · [Spout](docs/SPOUT_DEPTH.md) · [Virtual camera](docs/VIRTUAL_CAMERA.md) · [LED lamps](docs/LED_LAMPS.md) · [Recording](docs/RECORDING.md)
 

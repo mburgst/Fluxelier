@@ -82,7 +82,7 @@ public sealed partial class MixerSurface
                 reader.CountMissed();
                 return;
             }
-            DrawProgramExport(canvas, reader.Width, reader.Height, targetWidth, targetHeight);
+            DrawProgramExport(canvas, reader.Width, reader.Height, targetWidth, targetHeight, reader is ProgramRecorder { PreserveAlpha: true });
             var slot = (readbacks.Oldest + readbacks.Pending) % PixelReadbacks.Count;
             gl.BindBuffer(BufferTargetARB.PixelPackBuffer, readbacks.Buffers[slot]);
             gl.ReadPixels(0, 0, (uint)reader.Width, (uint)reader.Height, PixelFormat.Rgba, PixelType.UnsignedByte, null);

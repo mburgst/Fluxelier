@@ -9,6 +9,12 @@ public static class GeneratorCatalog
     public const string Ridgeline = "Ridgeline";
     public const string Rosette = "Rosette";
     public const string InkFlow = "Ink flow";
+    public const string NightDrive = "Night drive";
+    public const string SeaGlass = "Sea glass";
+    public const string ChromePool = "Chrome pool";
+    public const string PaperRain = "Paper rain";
+    public const string SignalWeave = "Signal weave";
+    public const string StarFlight = "Star flight";
     public const string Color = "Color";
     public const string Text = "Text";
     public const string Countdown = "Countdown";
@@ -18,7 +24,8 @@ public static class GeneratorCatalog
     public static IReadOnlyList<string> StarterNames { get; } = ["Aurora", "Rings", "Prism", "Grid", "Tunnel", "Plasma", "Orbit", "Checker"];
     /// <summary>Additional animated pictures available on demand, separate from the eight starter slots.</summary>
     public static IReadOnlyList<string> GalleryNames { get; } = [HexTide, Silk, LightFan, Ridgeline, Rosette, InkFlow];
-    public static IReadOnlyList<string> Names { get; } = [Color, ..StarterNames, HudScanner, ..GalleryNames, Text, Countdown, LowerThird, LayersBelow];
+    public static IReadOnlyList<string> StageNames { get; } = [NightDrive, SeaGlass, ChromePool, PaperRain, SignalWeave, StarFlight];
+    public static IReadOnlyList<string> Names { get; } = [Color, ..StarterNames, HudScanner, ..GalleryNames, ..StageNames, Text, Countdown, LowerThird, LayersBelow];
     /// <summary>These need settings of a clip, so a node patch cannot use them.</summary>
     public static bool HasSettings(string name) => IsTitle(name) || name == Color;
     public static bool IsTitle(string name) => name is Text or Countdown or LowerThird;

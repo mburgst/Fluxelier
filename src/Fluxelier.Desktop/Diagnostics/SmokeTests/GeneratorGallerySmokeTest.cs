@@ -8,7 +8,14 @@ namespace Fluxelier.Desktop;
 
 public sealed partial class MainWindow
 {
-    private async Task VerifyGeneratorGallery(Dictionary<string, object> checks, string directory)
+    private Task VerifyGeneratorGallery(Dictionary<string, object> checks, string directory) =>
+        VerifyGallery(checks, directory, GeneratorCatalog.GalleryNames, "Generator gallery", "gallery");
+
+    private Task VerifyStageGallery(Dictionary<string, object> checks, string directory) =>
+        VerifyGallery(checks, directory, GeneratorCatalog.StageNames, "Stage gallery", "stage");
+
+    private async Task VerifyGallery(Dictionary<string, object> checks, string directory,
+        IReadOnlyList<string> names, string label, string prefix)
     {
         static void ValidatePixels(ThumbnailPixels picture, bool overlay, string name)
         {
@@ -32,8 +39,8 @@ public sealed partial class MainWindow
 
         void Check(bool success, string name)
         {
-            if (!success) throw new IOException("Generator gallery · " + name);
-            checks["Generator gallery · " + name] = true;
+            if (!success) throw new IOException(label + " · " + name);
+            checks[label + " · " + name] = true;
         }
 
         var clock = new BeatTestClock();
@@ -50,10 +57,10 @@ public sealed partial class MainWindow
             await preview.ProbeAsync();
             // The default shader draws Aurora. A missing catalog entry must fail even if it renders a colorful frame.
             var posters = new List<ThumbnailPixels> { await preview.CaptureThumbnailAsync(Source("Aurora"), CancellationToken.None) };
-            foreach (var name in GeneratorCatalog.GalleryNames)
+            foreach (var name in names)
             {
                 var clip = Source(name);
-                var overlay = name is GeneratorCatalog.LightFan or GeneratorCatalog.Rosette;
+                var overlay = GeneratorBrowser.IsOverlay(name);
                 var poster = await preview.CaptureThumbnailAsync(clip, CancellationToken.None);
                 ValidatePixels(poster, overlay, name + " poster");
                 Check(!posters.Any(other => Same(other, poster)), name + " has its own GPU poster");
@@ -70,7 +77,7 @@ public sealed partial class MainWindow
                 ValidatePixels(frame, overlay, name);
                 Check(preview.RenderError is null && preview.LastEffectPasses == 0, name + " renders with no post-processing");
                 var slug = name.ToLowerInvariant().Replace(' ', '-');
-                SaveEffectPixels(frame, Path.Combine(directory, $"gallery-{slug}.png"));
+                SaveEffectPixels(frame, Path.Combine(directory, $"{prefix}-{slug}.png"));
 
                 clock.Seconds += .75;
                 var later = await Capture();

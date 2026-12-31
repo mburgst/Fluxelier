@@ -27,6 +27,8 @@ public sealed partial class MainWindow
         _browser = new(_engine, _thumbnails, strips, _settings) { Commands = SourceCommands, SetCommands = SetCommands };
         _browser.PostersNeeded += RefreshVisibleThumbnails;
         _browser.CompareRequested += OpenGeneratorCompare;
+        _browser.OpenLookRequested += () => _ = OpenVisualLook();
+        Closed += (_, _) => _visualFile?.Cancel();
         _browser.SettingsChanged += SaveSettings;
         _browser.FindMissingRequested += () => _ = FindMissingResources([]);
         _browser.Previewed += tile => _ = PreviewSource(tile);

@@ -23,9 +23,11 @@ Searching and filtering **This set** reuse the latest background check. Press **
 
 ## Compare generators
 
-Open **Media → Generators**. **Animated** shows all 15 moving visuals. **Overlays** shows the six with transparent areas, marked **Alpha**. **New visuals** shows the six additions below. **Titles** groups text, countdowns and lower thirds. **Tools** contains the color and adjustment clips. Try entering **flower alpha**, **stage beams** or **mountain** in the search field.
+Open **Media → Generators**. **Animated** shows all 21 moving visuals. **Overlays** shows the nine with transparent areas, marked **Alpha**. **New visuals** shows the six stage designs below. **Gallery** lists the six earlier additions. **Titles** groups text, countdowns and lower thirds. **Tools** contains the color and adjustment clips. Try entering **flower alpha**, **stage beams** or **mountain** in the search field.
 
-![Generator browser with the six new designs](images/generator-browser.webp)
+Select one or more generators and press the **star** to save favorites on this computer. The star fills when every selected source is a favorite. Press it again to remove those sources. Choose **Favorites** in the filter or use **Ctrl+K → Favorite generators** to recall them. Adding stars leaves the set and Undo history alone.
+
+![Two starred generators in the new visuals filter](images/generator-stage.webp)
 
 1. Select two animated visuals with **Ctrl+click** and choose **Compare…**. You can also use **Ctrl+K → Compare generators…** to start with a pair. With one animated selection, it appears on the left. The other side uses another visible match. If there is only one match, choose a second visual in the right pane or add the first on its own. The comparison button is disabled when the filter has no animated visuals.
 2. Use either list or **Next** to change one side. **Restart both** resets the two clip clocks together. **Light background** reveals the coverage of transparent patterns. It applies only to the private previews.
@@ -35,6 +37,16 @@ Open **Media → Generators**. **Animated** shows all 15 moving visuals. **Overl
 
 A single addition can use a gap of one slot. A pair needs two consecutive free slots at or after the selected position in the same layer. Both placements count as one Undo step. No clip starts automatically. Preview is available under edit lock. If the set, row contents or lock change while you compare, reopen the window before inserting.
 
+| Night drive | Sea glass | Chrome pool |
+| --- | --- | --- |
+| ![Sunset over a neon road](images/stage-night-drive.webp) | ![Turquoise stained glass](images/stage-sea-glass.webp) | ![Silver surface with colored reflections](images/stage-chrome-pool.webp) |
+| **Paper rain** | **Signal weave** | **Star flight** |
+| ![Colored confetti](images/stage-paper-rain.webp) | ![Braided light waves](images/stage-signal-weave.webp) | ![Trails of stars](images/stage-star-flight.webp) |
+
+Choose **Gallery** to compare earlier designs.
+
+![Selecting two visuals in the gallery](images/generator-browser.webp)
+
 | Hex tide | Silk | Light fan |
 | --- | --- | --- |
 | ![Emerald and gold tiles](images/gallery-hex-tide.webp) | ![Folds of satin](images/gallery-silk.webp) | ![Moving beams with transparency](images/gallery-light-fan.webp) |
@@ -42,6 +54,21 @@ A single addition can use a gap of one slot. A pair needs two consecutive free s
 | ![Sun over mountains](images/gallery-ridgeline.webp) | ![Transparent geometric flower](images/gallery-rosette.webp) | ![Blue and amber swirls](images/gallery-ink-flow.webp) |
 
 The visuals are local GPU generators. They also work inside [node patches](NODE_PATCHES.md) and as [displacement maps](EFFECTS.md#displacement). They need no extra media files. Use a matching build on machines that open sets using these generator names. The eight starter slots stay as before.
+
+## Generator looks
+
+A look is a portable copy of one built-in generator with its appearance. For example, save a lower third with your font choice, title motion and clip effects, then use it in another set.
+
+1. In a VJ set, right-click the generator in the matrix and choose **Save generator look…**. Save the `.visual.json` file in a local or shared folder.
+2. Select a destination in the other set. Choose **Media → Generators → Open look…** or **Ctrl+K → Open generator look…**. Review the generator, blend mode, effects, destination layer and slot.
+3. Choose **Preview** to try it privately. Use **Bypass FX** to compare the original generator and **Light background** to inspect transparency. **Stop** ends the preview. Preview switches leave the saved design unchanged. Strobe stays off in the preview and a warning identifies files that include it.
+4. Choose **Add to matrix** for a new stopped clip in the next free slot, or **Close** to leave the set untouched. Undo removes the placement in one step. Review still works when editing is locked or the layer is full.
+
+![Reviewing a saved generator before placing it](images/generator-look.webp)
+
+The version 1 file holds a clip name, built-in source, pad color, blend, title or fill settings and up to 16 supported clip effects with their authored values and bypass switches. Font families must be available locally. Launch settings, mappings, keyframes, layer or group effects and playback state stay in the set. Imported clips and effects get new identities. To transfer an entire show use a [portable package](SESSION_PACKAGES.md).
+
+Only self-contained designs can be saved. External media, scripts, live sources, adjustment clips, patches, model effects, masks with images, displacement maps, LUTs and custom palettes are outside this format. Files larger than 64 KiB are rejected. Opening a file on a slow share does not run on the control thread. A change to the project, target slots or edit lock invalidates pending placement.
 
 ## Find placements
 

@@ -176,32 +176,12 @@ public sealed partial class MainWindow
     private void OpenGeneratorCompare()
     {
         if (_generatorCompare is { } existing) { existing.Activate(); return; }
-        var project = _engine.Project;
-        if (project.Mode != SetMode.Vj || _engine.Find(_selectedLayer) is not { } layer) return;
+        if (VisualDestination() is not { } target) return;
         var selection = _inspector.SelectedIndex == MediaTab ? _browser.ComparisonSources() : [];
         var left = selection.FirstOrDefault() ?? GeneratorCatalog.Ridgeline;
         var right = selection.Length == 0 ? GeneratorCatalog.InkFlow : selection.ElementAtOrDefault(1);
-        var revision = _engine.PerformanceLockRevision;
-        var locked = _engine.PerformanceLocked;
-        var original = layer.Clips.ToArray();
-        var single = FreeSlot();
-        var pair = FreeSlot(2);
-        string? Insert(string[] names)
-        {
-            if (locked || !CanEdit(revision) || !ReferenceEquals(_engine.Project, project) ||
-                project.Mode != SetMode.Vj || !ReferenceEquals(layer, _engine.Find(layer.Id)) ||
-                !layer.Clips.SequenceEqual(original, ReferenceEqualityComparer.Instance))
-                return "The destination or edit lock changed. Reopen Compare.";
-            var slot = names.Length == 1 ? single : pair;
-            if (slot + names.Length > _engine.Limits.MaxSlotsPerLayer) return "No room for this selection.";
-            var result = _engine.InsertClips(layer.Id, slot, [.. names.Select(GeneratorClip)]);
-            if (!result.Success) return result.Error ?? "Could not add these generators.";
-            SelectPlaced(layer.Id, slot, result.ClipIds);
-            SetStatus($"Added {string.Join(" and ", names)} to {layer.Name} · Undo available");
-            return null;
-        }
-        var window = _generatorCompare = new GeneratorCompareWindow(left, right, layer.Name, single, pair,
-            _engine.Limits.MaxSlotsPerLayer, locked, Insert);
+        var window = _generatorCompare = new GeneratorCompareWindow(left, right, target.Name, target.Single, target.Pair,
+            target.Capacity, target.Locked, names => target.Place([.. names.Select(GeneratorClip)]));
         window.Closed += (_, _) => _generatorCompare = null;
         _ = window.ShowToolDialog(this);
     }

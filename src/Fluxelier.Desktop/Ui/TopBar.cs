@@ -106,7 +106,17 @@ public sealed partial class MainWindow
         if (!IsPresentationSet)
         {
             var generators = new MenuItem { Header = "Generator" };
-            foreach (var name in GeneratorCatalog.Names.Where(GeneratorCatalog.IsPicture)) generators.Items.Add(Ui.MenuAction(name, () => AddGenerator(name)));
+            generators.Items.Add(Ui.MenuAction("Browse generators…", () => OpenBrowser(MediaPanel.Place.Generators)));
+            generators.Items.Add(Ui.MenuAction("Open generator look…", () => _ = OpenVisualLook()));
+            generators.Items.Add(new Separator());
+            foreach (var alpha in new[] { false, true })
+            {
+                var group = new MenuItem { Header = alpha ? "Overlays" : "Backgrounds" };
+                foreach (var name in GeneratorBrowser.Visuals.Where(name => GeneratorBrowser.IsOverlay(name) == alpha))
+                    group.Items.Add(Ui.MenuAction(name, () => AddGenerator(name)));
+                generators.Items.Add(group);
+            }
+            generators.Items.Add(Ui.MenuAction(GeneratorCatalog.Color, () => AddGenerator(GeneratorCatalog.Color)));
             items.Add(generators);
             var text = new MenuItem { Header = "Text" };
             foreach (var name in GeneratorCatalog.Names.Where(GeneratorCatalog.IsTitle)) text.Items.Add(Ui.MenuAction(name, () => AddGenerator(name)));

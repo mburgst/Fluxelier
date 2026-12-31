@@ -18,10 +18,13 @@ public sealed class ProgramRecorderTests
             await File.WriteAllTextAsync(path, """{"RecordingHeight":720,"RecordingFramesPerSecond":60}""");
             var settings = UserSettings.Load(path);
             Assert.False(settings.RecordProRes);
+            Assert.False(settings.RecordProResAlpha);
             settings.RecordProRes = true;
+            settings.RecordProResAlpha = true;
             Assert.True(await settings.SaveAsync());
             var loaded = UserSettings.Load(path);
             Assert.True(loaded.RecordProRes);
+            Assert.True(loaded.RecordProResAlpha);
             Assert.Equal(720, loaded.RecordingHeight);
             Assert.Equal(60, loaded.RecordingFramesPerSecond);
         }
@@ -139,6 +142,63 @@ public sealed class ProgramRecorderTests
             Assert.Equal("60/1", stream.GetProperty("r_frame_rate").GetString());
         }
         finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task ProRes4444RetainsTheAlphaChannelAndRejectsAudio()
+    {
+        var ffmpeg = FfmpegLocator.Find()!;
+        var format = new RecordingFormat(720, 30, true, true);
+        Assert.Equal(".mov", format.Extension);
+        Assert.Equal(66, format.GigabytesPerHour, 2);
+        Assert.NotEqual(format, format with { Alpha = false });
+        var encoder = await RecordingEncoder.FindAsync(ffmpeg, format, CancellationToken.None);
+        Assert.Equal("yuva444p10le", encoder.PixelFormat);
+        var folder = Directory.CreateTempSubdirectory("Fluxelier-4444-").FullName;
+        try
+        {
+            var path = RecordingFiles.Next(folder, DateTime.Now, format.Extension);
+            Assert.Throws<ArgumentException>("sound", () => new ProgramRecorder(ffmpeg, encoder, path,
+                format.Height, format.Rate, new RecordingSound()));
+            var recorder = new ProgramRecorder(ffmpeg, encoder, path, format.Height, format.Rate);
+            try
+            {
+                Assert.True(recorder.TryRent(out var pixels));
+                for (var index = 0; index < pixels.Length; index += 4)
+                {
+                    var x = index / 4 % recorder.Width;
+                    (pixels[index], pixels[index + 1], pixels[index + 2]) = (0, 224, 0);
+                    pixels[index + 3] = (byte)(x < 400 ? 0 : x < 800 ? 128 : 255);
+                }
+                recorder.Submit(pixels, Stopwatch.GetTimestamp());
+            }
+            finally { await recorder.StopAsync(); }
+            Assert.Null(recorder.Error);
+            var metadata = await ExternalProcess.RunAsync(FfmpegLocator.FindProbe()!, ["-v", "error", "-show_entries",
+                "stream=codec_name,codec_tag_string,profile,pix_fmt", "-of", "json", path], null, TimeSpan.FromSeconds(20));
+            using var json = JsonDocument.Parse(metadata);
+            var stream = Assert.Single(json.RootElement.GetProperty("streams").EnumerateArray());
+            Assert.Equal("prores", stream.GetProperty("codec_name").GetString());
+            Assert.Equal("ap4h", stream.GetProperty("codec_tag_string").GetString());
+            Assert.Equal("4444", stream.GetProperty("profile").GetString());
+            Assert.StartsWith("yuva444p", stream.GetProperty("pix_fmt").GetString());
+            var frame = Array.Empty<byte>();
+            await ExternalProcess.ReadFramesAsync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", path, "-frames:v", "1",
+                "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"], 1280 * 720 * 4, TimeSpan.FromSeconds(30),
+                CancellationToken.None, pixels => frame = pixels.ToArray(), _ => { });
+            Assert.InRange((int)frame[100 * 4 + 3], 0, 4);
+            Assert.InRange((int)frame[600 * 4 + 3], 124, 132);
+            Assert.InRange((int)frame[600 * 4 + 1], 215, 234);
+            Assert.InRange((int)frame[1000 * 4 + 3], 251, 255);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task RejectsAlphaForMp4BeforeProbingAnyEncoder()
+    {
+        var invalid = new RecordingFormat(720, 30, false, true);
+        await Assert.ThrowsAsync<ArgumentException>("format", () => RecordingEncoder.FindAsync("unused", invalid, CancellationToken.None));
     }
 
     [Fact]

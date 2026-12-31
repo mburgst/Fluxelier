@@ -188,7 +188,7 @@ public sealed partial class MainWindow
         Add("Live", "Cancel queued starts", () => _engine.CancelQueuedLaunches(), when: vj);
         Add("Live", _boothMode ? "Booth view off" : "Booth view on", () => _boothButton.IsChecked = !_boothMode, words: "dim dark");
         Add("Live", _engine.PerformanceLocked ? "Unlock edits" : "Lock edits", () => _engine.SetPerformanceLocked(!_engine.PerformanceLocked), words: "protect");
-        Add("Live", "Recording format…", OpenRecordingFormat, words: "ProRes MOV MP4 video size frame rate storage estimate", when: CanConfigureRecording);
+        Add("Live", "Recording format…", OpenRecordingFormat, words: "ProRes 4444 alpha transparency MOV MP4 video size frame rate storage estimate", when: CanConfigureRecording);
         Add("Live", "Record sound", ToggleRecordingSound, words: "MP4 audio recording", when: CanConfigureRecording && !_settings.RecordProRes);
         Add("Live", "Recording folder…", () => _ = ChooseRecordingFolder(), words: "video destination");
         Add("Live", "Open recording folder", () => _ = OpenRecordingFolder(), words: "video destination");
@@ -230,6 +230,14 @@ public sealed partial class MainWindow
         }
         Add("Add", "Missing demo media", () => _ = ImportDemoMedia(), words: "examples", when: edit);
         Add("Media", "Browse files", () => OpenBrowser(MediaPanel.Place.Files), words: "folders videos images drag");
+        Add("Media", "Open generator look…", () => _ = OpenVisualLook(), words: "import visual json preset", when: vj);
+        if (vj && clip is not null && GeneratorLook.CanCapture(clip))
+            Add("Media", "Save generator look…", () => _ = SaveVisualLook(clip), words: "export visual json preset");
+        Add("Media", "Favorite generators", () =>
+        {
+            OpenBrowser(MediaPanel.Place.Generators);
+            _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Favorites;
+        }, words: "starred visuals", when: vj);
         Add("Media", "Compare generators…", OpenGeneratorCompare, words: "preview patterns animated visuals overlays gallery", when: vj);
         Add("Media", "Browse generators", () => OpenBrowser(MediaPanel.Place.Generators), words: "sources text", when: vj);
         Add("Media", "Sources of this set", OpenSetSources, words: "library media manage files relink unused");

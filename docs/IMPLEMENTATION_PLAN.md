@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 52.** Six new generated visuals and [two private previews](MEDIA_LIBRARY.md#compare-generators) extend the media browser. [Audio](AUDIO.md) routes eleven measured levels and a transient signal to macros. The [solo count](LAYER_GROUPS.md#clear-all-solos) clears solos without changing mutes. No new dependencies. Keep all players on a build that recognizes the new generator names when sharing a set.
+**Development build, schema 52.** [Generator looks](MEDIA_LIBRARY.md#generator-looks) let the operator save a built-in visual with supported effects and reuse it across shows. The review opens stopped and never previews Strobe. Favorites stay local to the computer. Six stage visuals bring the animated catalog to 21, including nine overlays. Existing starter clips and set formats stay unchanged. [ProRes 4444](RECORDING.md) captures transparency in compatible VJ mixes via the existing asynchronous export buffers.
+
+**Schema 52.** Six new generated visuals and [two private previews](MEDIA_LIBRARY.md#compare-generators) extend the media browser. [Audio](AUDIO.md) routes eleven measured levels and a transient signal to macros. The [solo count](LAYER_GROUPS.md#clear-all-solos) clears solos without changing mutes. No new dependencies. Keep all players on a build that recognizes the new generator names when sharing a set.
 
 **Schema 52.** [Try first](EFFECTS.md#try-an-effect) previews effects on an isolated generator. Five new stage effects use the existing single-pass path. [Recovery](SHOW_PREPARATION.md#recovery) supports a manual snapshot and an adjustable interval. [Recording](RECORDING.md) offers ProRes 422 MOV via the existing FFmpeg path. All changes keep the current file formats for sets and presets. Use a matching build to open sets with the new effect kinds.
 

@@ -30,9 +30,11 @@ public sealed partial class MainWindow
         try
         {
             using var compactAudit = await BeginCompactAudit(checks);
-            if (Program.SmokeScope is "generator-gallery" or "generator-compare" or "solo-status" or "effect-browser" or "stage-effects" or "recovery-options" or "video-decoding" or "matrix-overview" or "matrix-drag" or "effect-blends" or "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
+            if (Program.SmokeScope is "stage-gallery" or "visual-looks" or "generator-gallery" or "generator-compare" or "solo-status" or "effect-browser" or "stage-effects" or "recovery-options" or "video-decoding" or "matrix-overview" or "matrix-drag" or "effect-blends" or "slice-routing" or "profile-presets" or "group-routing" or "mattes" or "cue-pads" or "column-protection" or "layer-groups" or "autopilot-passes" or "animated-png" or "clip-pause" or "shortcuts" or "placements" or "workspaces" or "readiness")
             {
-                if (Program.SmokeScope == "generator-gallery") await VerifyGeneratorGallery(checks, reportDirectory);
+                if (Program.SmokeScope == "stage-gallery") await VerifyStageGallery(checks, reportDirectory);
+                else if (Program.SmokeScope == "visual-looks") await VerifyVisualLooks(checks, reportDirectory);
+                else if (Program.SmokeScope == "generator-gallery") await VerifyGeneratorGallery(checks, reportDirectory);
                 else if (Program.SmokeScope == "generator-compare") await VerifyGeneratorCompare(checks, reportDirectory);
                 else if (Program.SmokeScope == "solo-status") await VerifySoloStatus(checks, reportDirectory);
                 else if (Program.SmokeScope == "effect-browser") await VerifyEffectBrowser(checks, reportDirectory);
@@ -511,6 +513,8 @@ public sealed partial class MainWindow
             await VerifyRecoveryOptions(checks, reportDirectory);
             await VerifyStageEffects(checks, reportDirectory);
             await VerifyEffectBrowser(checks, reportDirectory);
+            await VerifyStageGallery(checks, reportDirectory);
+            await VerifyVisualLooks(checks, reportDirectory);
             await VerifyGeneratorGallery(checks, reportDirectory);
             await VerifyGeneratorCompare(checks, reportDirectory);
             await VerifySoloStatus(checks, reportDirectory);

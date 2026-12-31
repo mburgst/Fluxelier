@@ -5,14 +5,17 @@ namespace Fluxelier.Desktop;
 /// <summary>Descriptions also supply the words used by the local generator search.</summary>
 internal static class GeneratorBrowser
 {
-    internal enum Filter { All, Animated, Overlays, Gallery, Titles, Tools }
+    internal enum Filter { All, Animated, Overlays, Gallery, Titles, Tools, Stage, Favorites }
 
     internal static readonly string[] Visuals = [.. GeneratorCatalog.Names.Where(IsVisual)];
     internal static bool IsVisual(string name) => name != GeneratorCatalog.Color && GeneratorCatalog.IsPicture(name);
-    internal static bool IsOverlay(string name) => name is "Light fan" or "Rosette" or "Rings" or "Orbit" or "Grid" or GeneratorCatalog.HudScanner;
+    internal static bool IsOverlay(string name) => name is "Light fan" or "Rosette" or "Rings" or "Orbit" or "Grid" or GeneratorCatalog.HudScanner
+        or GeneratorCatalog.PaperRain or GeneratorCatalog.SignalWeave or GeneratorCatalog.StarFlight;
 
-    internal static bool Matches(string name, Filter filter) => filter switch
+    internal static bool Matches(string name, Filter filter, IReadOnlyList<string> favorites) => filter switch
     {
+        Filter.Favorites => favorites.Contains(name),
+        Filter.Stage => GeneratorCatalog.StageNames.Contains(name),
         Filter.Animated => IsVisual(name),
         Filter.Overlays => IsOverlay(name),
         Filter.Gallery => GeneratorCatalog.GalleryNames.Contains(name),
@@ -23,6 +26,12 @@ internal static class GeneratorBrowser
 
     internal static string Description(string name) => name switch
     {
+        GeneratorCatalog.NightDrive => "A neon road races toward a striped sunset.",
+        GeneratorCatalog.SeaGlass => "Turquoise stained glass shifts between golden seams.",
+        GeneratorCatalog.ChromePool => "Silver ripples catch blue and orange reflections.",
+        GeneratorCatalog.PaperRain => "Mint, gold and pink confetti tumble against a transparent background.",
+        GeneratorCatalog.SignalWeave => "Waves of violet and yellow light braid over a transparent background.",
+        GeneratorCatalog.StarFlight => "Bright star trails stream out from a vanishing point.",
         "Hex tide" => "Waves of emerald and gold move through hexagonal tiles.",
         "Silk" => "Soft ribbons bend like folds of satin.",
         "Light fan" => "Stage beams sweep across a transparent background.",

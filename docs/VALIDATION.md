@@ -1,5 +1,13 @@
 # Test status of December 31, 2026
 
+## Generator looks, favorites, stage visuals and recording transparency
+
+The [e0942f3 baseline](https://github.com/mburgst/Fluxelier/actions/runs/52865550186) passed 1,429 .NET tests and 4,690 GPU/UI checks. For the current commit use [Windows runs](https://github.com/mburgst/Fluxelier/actions).
+
+- **stage-gallery** checks the six new designs for motion, pause, coverage and distinct posters. **generator-compare** exercises favorites, filtering and the narrow inspector. The starter bank stays at eight generators.
+- **visual-looks** saves a built-in generator with effects, checks private playback, bypass, Strobe suppression, fresh IDs, a single Undo and rejected edits. Unit tests cover strict version and content checks, size bounds, cancellation and opening the resulting clip in a saved set.
+- **recording** checks the alpha format, incompatible Master chain, allowed and rejected A/B transitions, master gain and blackout. It decodes the recorded 4444 MOV and checks transparent, translucent and opaque regions. This small synthetic fixture does not establish a sustained recording rate at production load.
+
 ## Generator gallery, sound routing and solo status
 
 The [53bb16c baseline](https://github.com/mburgst/Fluxelier/actions/runs/52856462546) passed 1,414 .NET tests and 4,623 GPU/UI checks. See [Windows runs](https://github.com/mburgst/Fluxelier/actions) for the current revision.

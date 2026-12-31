@@ -30,6 +30,7 @@ public sealed partial class MainWindow
             return _generatorCompare!;
         }
 
+        var savedStars = _settings.FavoriteGenerators;
         var fixture = new MixerEngine();
         var id = fixture.Project.Layers[0].Id;
         fixture.SetClip(id, 0, GeneratorClip("Aurora"));
@@ -38,6 +39,7 @@ public sealed partial class MainWindow
         var state = (WindowState, Width, Height, _inspectorWidth);
         try
         {
+            _settings.FavoriteGenerators = [];
             WindowState = WindowState.Normal;
             (Width, Height) = (1100, 720);
             SetInspectorWidth(NarrowInspector);
@@ -52,15 +54,15 @@ public sealed partial class MainWindow
             var grid = _browser.Sources;
             Check(FitsIn(_browser.GeneratorFilter, _inspector) && FitsIn(_browser.Compare, _inspector) &&
                 FitsIn(_browser.AddButton, _inspector), "Filters and pair action fit in the narrow inspector");
-            Check(GeneratorBrowser.Visuals.Length == 15 && grid.Tiles.Count == GeneratorCatalog.Names.Count,
-                "Fifteen animated visuals plus titles and tools");
+            Check(GeneratorBrowser.Visuals.Length == 21 && grid.Tiles.Count == GeneratorCatalog.Names.Count,
+                "Twenty-one animated visuals plus titles and tools");
             _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Titles;
             Check(!_browser.Compare.IsEnabled && _browser.ComparisonSources().Length == 0,
                 "A title-only filter cannot offer unrelated comparisons");
             _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Overlays;
             Check(_browser.Compare.IsEnabled && _browser.ComparisonSources().Length == 2 &&
                 _browser.ComparisonSources().All(GeneratorBrowser.IsOverlay), "Without a selection the preview respects the current filter");
-            Check(grid.Tiles.Count == 6 && grid.Tiles.All(t => GeneratorBrowser.IsOverlay(t.Name)), "Filter transparent overlays");
+            Check(grid.Tiles.Count == 9 && grid.Tiles.All(t => GeneratorBrowser.IsOverlay(t.Name)), "Filter transparent overlays");
             _browser.SearchBox.Text = "flower alpha";
             SmokeKey(_browser.SearchBox, Key.Down);
             Check(grid.Tiles.Count == 1 && grid.Tiles[0].Name == GeneratorCatalog.Rosette, "Search by description and coverage");
@@ -75,6 +77,26 @@ public sealed partial class MainWindow
             single.Close();
             _browser.SearchBox.Text = "";
             SmokeKey(_browser.SearchBox, Key.Down);
+            Check(FitsIn(_browser.Favorite, _inspector) && FitsIn(_browser.OpenLook, _inspector),
+                "Favorite and Open look fit in the compact browser");
+            _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Stage;
+            Check(grid.Tiles.Select(t => t.Name).SequenceEqual(GeneratorCatalog.StageNames), "The latest backgrounds and overlays have their own filter");
+            grid.Select(0);
+            grid.Select(3, KeyModifiers.Control);
+            Click(_browser.Favorite);
+            Check(_settings.FavoriteGenerators.SequenceEqual([GeneratorCatalog.NightDrive, GeneratorCatalog.PaperRain]) &&
+                !_dirty && _engine.UndoCount == 0, "One star on a pair changes only local settings");
+            await AwaitGroupLayout(() => _browser.VisiblePosters.Any() &&
+                _browser.VisiblePosters.All(c => _thumbnails.Get(c.Id) is not null), "stage posters");
+            await SmokeCapture(_browser, Path.Combine(directory, "generator-stage.png"));
+            _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Favorites;
+            Check(grid.Tiles.Count == 2 && _browser.ComparisonSources().SequenceEqual(_settings.FavoriteGenerators),
+                "Favorites also restrict comparison");
+            grid.Select(0);
+            grid.Select(1, KeyModifiers.Control);
+            Click(_browser.Favorite);
+            Check(grid.Tiles.Count == 0 && !_browser.Favorite.IsEnabled && !_browser.AddButton.IsEnabled &&
+                _browser.Notice?.Contains("No favorites") == true, "Removing the last favorites shows how to get started");
             _browser.GeneratorFilter.SelectedIndex = (int)GeneratorBrowser.Filter.Gallery;
             Check(grid.Tiles.Select(t => t.Name).SequenceEqual(GeneratorCatalog.GalleryNames) &&
                 ReferenceEquals(poster, grid.Tiles[4].Clip), "Filtering preserves poster identities");
@@ -94,6 +116,7 @@ public sealed partial class MainWindow
             var light = await ProbeProgramPicture(left.Surface, .09);
             Check(dark.Red < 5 && light.Red > 195 && light.Blue > 195, "The preview backing reveals transparency");
             dialog.Light.IsChecked = false;
+            right.Choices.SelectedItem = GeneratorCatalog.StarFlight;
             Click(right.Next);
             Check(right.Choice == GeneratorBrowser.Visuals[0] && left.Choice == GeneratorCatalog.Rosette,
                 "Next wraps on one side only");
@@ -159,6 +182,7 @@ public sealed partial class MainWindow
         finally
         {
             _generatorCompare?.Close();
+            _settings.FavoriteGenerators = savedStars;
             _engine.SetPerformanceLocked(false);
             _engine.Load(new MixerEngine().Project);
             _inspector.SelectedIndex = ClipTab;

@@ -56,6 +56,14 @@ internal sealed class ProgramRecorder : IProgramReader
     internal int FramesPerSecond { get; }
     internal string EncoderName => _encoder.Label;
     internal bool HasSound => _sound is not null;
+    internal bool PreserveAlpha => _encoder.PreserveAlpha;
+
+    // Finish any valid frames on the existing writer thread. Never substitute an opaque image.
+    internal void RejectFrame(string reason)
+    {
+        Interlocked.CompareExchange(ref _error, reason, null);
+        _filled.CompleteAdding();
+    }
     internal Task Completion { get; }
     internal string? Error => Volatile.Read(ref _error);
     internal TimeSpan Duration => TimeSpan.FromSeconds(Interlocked.Read(ref _written) / (double)FramesPerSecond);
@@ -179,7 +187,7 @@ internal sealed class ProgramRecorder : IProgramReader
         {
             Kill();
             var detail = _errors.Wait(TimeSpan.FromSeconds(2)) ? _errors.Result : "";
-            Volatile.Write(ref _error, detail.Length > 0 ? detail : error.Message);
+            Interlocked.CompareExchange(ref _error, detail.Length > 0 ? detail : error.Message, null);
         }
         finally
         {
@@ -225,19 +233,19 @@ internal sealed class ProgramRecorder : IProgramReader
 }
 
 /// <summary>The format of the next recording, also the key for the working encoder.</summary>
-internal readonly record struct RecordingFormat(int Height, int Rate, bool ProRes)
+internal readonly record struct RecordingFormat(int Height, int Rate, bool ProRes, bool Alpha = false)
 {
     internal string Extension => ProRes ? ".mov" : ".mp4";
-    internal string Summary => $"{(ProRes ? "ProRes 422 MOV" : "MP4")} · {Height}p · {Rate} fps";
+    internal string Summary => $"{(ProRes ? Alpha ? "ProRes 4444 MOV + alpha" : "ProRes 422 MOV" : "MP4")} · {Height}p · {Rate} fps";
     internal static int Mp4Megabits(int height, int rate) => (height == 1080 ? 18 : 10) * (rate == 60 ? 3 : 2) / 2;
 
-    // Planning estimate only. Scale the nominal 1080p30 ProRes 422 data rate by pixels per second.
-    internal double GigabytesPerHour => (ProRes ? 147d * Height * Height / (1080 * 1080) * Rate / 30
+    // Scale the nominal 1080p30 color data rate by pixels per second. Alpha is content-dependent.
+    internal double GigabytesPerHour => (ProRes ? (Alpha ? 330d : 147d) * Height * Height / (1080 * 1080) * Rate / 30
         : Mp4Megabits(Height, Rate)) * 3600 / 8000;
 }
 
 /// <summary>An encoder that has produced frames on this computer.</summary>
-internal sealed record RecordingEncoder(string Name, string Label, string ContainerFlags)
+internal sealed record RecordingEncoder(string Name, string Label, string ContainerFlags, bool PreserveAlpha = false)
 {
     private static readonly (string Name, string Label)[] Candidates =
     [
@@ -246,14 +254,15 @@ internal sealed record RecordingEncoder(string Name, string Label, string Contai
     ];
 
     internal bool IsProRes => Name == "prores_ks";
-    internal string PixelFormat => IsProRes ? "yuv422p10le" : Name is "libopenh264" or "mpeg4" ? "yuv420p" : "nv12";
+    internal string PixelFormat => IsProRes ? PreserveAlpha ? "yuva444p10le" : "yuv422p10le" : Name is "libopenh264" or "mpeg4" ? "yuv420p" : "nv12";
 
     internal IEnumerable<string> Arguments(int height, int framesPerSecond)
     {
         yield return "-c:v"; yield return Name;
         if (IsProRes)
         {
-            yield return "-profile:v"; yield return "standard";
+            yield return "-profile:v"; yield return PreserveAlpha ? "4" : "standard";
+            if (PreserveAlpha) { yield return "-alpha_bits"; yield return "16"; }
             yield return "-threads:v"; yield return "4";
             yield break;
         }
@@ -274,17 +283,19 @@ internal sealed record RecordingEncoder(string Name, string Label, string Contai
 
     internal static async Task<RecordingEncoder> FindAsync(string executable, RecordingFormat format, CancellationToken cancellation)
     {
-        var (height, framesPerSecond, proRes) = format;
+        var (height, framesPerSecond, proRes, alpha) = format;
+        if (alpha && !proRes) throw new ArgumentException("Alpha recording requires ProRes 4444.", nameof(format));
+        var profile = alpha ? "ProRes 4444 + alpha" : "ProRes 422";
         var muxer = await ExternalProcess.RunAsync(executable, ["-hide_banner", "-h", proRes ? "muxer=mov" : "muxer=mp4"], null,
             TimeSpan.FromSeconds(10), cancellation).ConfigureAwait(false);
         // Both layouts stay readable when the application or the computer stops during a recording.
         var container = muxer.Contains("hybrid_fragmented", StringComparison.Ordinal)
             ? "+hybrid_fragmented" : proRes ? "+empty_moov" : "+frag_keyframe+empty_moov+default_base_moof";
         var failure = "";
-        (string Name, string Label)[] candidates = proRes ? [("prores_ks", "ProRes 422 · MOV · CPU")] : Candidates;
+        (string Name, string Label)[] candidates = proRes ? [("prores_ks", profile + " · MOV · CPU")] : Candidates;
         foreach (var (name, label) in candidates)
         {
-            var encoder = new RecordingEncoder(name, label, container);
+            var encoder = new RecordingEncoder(name, label, container, alpha);
             try
             {
                 await ExternalProcess.RunAsync(executable,
@@ -296,7 +307,7 @@ internal sealed record RecordingEncoder(string Name, string Label, string Contai
             }
             catch (Exception error) when (error is IOException or TimeoutException) { failure = error.Message; }
         }
-        if (proRes) throw new InvalidOperationException("FFmpeg could not encode ProRes 422 (prores_ks). Choose MP4 in Recording format. " + failure);
+        if (proRes) throw new InvalidOperationException($"FFmpeg could not encode {profile} (prores_ks). Choose MP4 in Recording format. " + failure);
         throw new InvalidOperationException("This FFmpeg build has no usable video encoder. " + failure);
     }
 }

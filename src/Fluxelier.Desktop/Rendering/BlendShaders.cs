@@ -6,14 +6,14 @@ namespace Fluxelier.Desktop.Rendering;
 // Inputs are premultiplied RGBA; composition starts on an opaque black canvas.
 internal static class BlendShaders
 {
-    public static string Fragment(bool es, BlendMode mode, bool preserveAlpha = false, bool placed = false, TransitionStyle? treated = null) => ShaderLibrary.Header(es) + """
+    public static string Fragment(bool es, BlendMode mode, bool preserveAlpha = false, bool placed = false, TransitionStyle? treated = null, bool coverage = false) => ShaderLibrary.Header(es) + """
         in vec2 vUv;
         out vec4 outputColor;
         uniform sampler2D uTexture;
         uniform sampler2D uBackdrop;
         uniform float uOpacity;
         """ + "\n" + Source(placed, treated, BlendCatalog.IsMatte(mode)) + "\n" +
-        (BlendCatalog.IsMatte(mode) ? Matte(mode, preserveAlpha) : ColorBlend(mode, preserveAlpha));
+        (BlendCatalog.IsMatte(mode) ? Matte(mode, preserveAlpha || coverage) : ColorBlend(mode, preserveAlpha, coverage));
 
     // Multiply the existing premultiplied picture, including its coverage on isolated
     // targets. Premultiplied RGB already includes the matte's own alpha.
@@ -71,11 +71,11 @@ internal static class BlendShaders
         }
         """;
 
-    private static string ColorBlend(BlendMode mode, bool preserveAlpha) => Functions + "\n" + """
+    private static string ColorBlend(BlendMode mode, bool preserveAlpha, bool coverage) => Functions + "\n" + """
         vec3 blend(vec3 b, vec3 s) {
         """ + "\n" + Body(mode) + "\n" + """
         }
-        """ + "\n" + Composite(preserveAlpha);
+        """ + "\n" + Composite(preserveAlpha, coverage);
 
     private static string Source(bool placed, TransitionStyle? treated, bool matte) => treated is { } style ? $$"""
         uniform vec3 iResolution;
@@ -95,7 +95,9 @@ internal static class BlendShaders
         }
         """ : "vec4 readSource() { return texture(uTexture,vUv); }";
 
-    private static string Composite(bool preserveAlpha) => preserveAlpha ? """
+    // Isolated groups mix over transparent. At the root we retain the normal Program colors
+    // over black and track coverage separately, so starting a recording never changes the blend.
+    private static string Composite(bool preserveAlpha, bool coverage) => preserveAlpha ? """
         void main() {
             vec4 source=readSource()*uOpacity;
             vec4 backdrop=texture(uBackdrop,vUv);
@@ -106,13 +108,15 @@ internal static class BlendShaders
                 +source.a*backdrop.a*blend(b,s);
             outputColor=vec4(clamp(color,0.0,alpha),alpha);
         }
-        """ : """
+        """ : $$"""
         void main() {
             vec4 source=readSource();
-            vec3 backdrop=texture(uBackdrop,vUv).rgb;
+            vec4 background=texture(uBackdrop,vUv);
+            vec3 backdrop=background.rgb;
             vec3 straight=source.a>0.0 ? clamp(source.rgb/source.a,0.0,1.0) : vec3(0.0);
             float alpha=clamp(source.a*uOpacity,0.0,1.0);
-            outputColor=vec4(clamp(mix(backdrop,blend(backdrop,straight),alpha),0.0,1.0),1.0);
+            vec3 color=clamp(mix(backdrop,blend(backdrop,straight),alpha),0.0,1.0);
+            outputColor=vec4(color,{{(coverage ? "alpha+background.a*(1.0-alpha)" : "1.0")}});
         }
         """;
 

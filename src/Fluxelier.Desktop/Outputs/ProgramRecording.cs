@@ -18,7 +18,8 @@ public sealed partial class MainWindow
     private RecordingEncoder? _recordingEncoder;
     private RecordingFormat _recordingEncoderFormat;
     private RecordingFormatWindow? _recordingFormatWindow;
-    private RecordingFormat NextRecordingFormat => new(_settings.RecordingHeight, _settings.RecordingFramesPerSecond, _settings.RecordProRes);
+    private RecordingFormat NextRecordingFormat => new(_settings.RecordingHeight, _settings.RecordingFramesPerSecond,
+        _settings.RecordProRes, _settings.RecordProRes && _settings.RecordProResAlpha);
     private bool CanConfigureRecording => !_closing && !_startingRecording && _finishingRecording is null && _preview.ProgramRecorder is null;
 
     private string RecordingFolder => string.IsNullOrWhiteSpace(_settings.RecordingFolder)
@@ -77,10 +78,10 @@ public sealed partial class MainWindow
         if (!CanConfigureRecording) return;
         if (_recordingFormatWindow is { } existing) { existing.Activate(); return; }
         var window = _recordingFormatWindow = new RecordingFormatWindow(NextRecordingFormat, _settings.Audio.Record,
-            _audioCapture is not null && ChosenAudioSource is not null, format =>
+            _audioCapture is not null && ChosenAudioSource is not null, _preview.AlphaRecordingIssue(), format =>
             {
                 if (!CanConfigureRecording) return;
-                (_settings.RecordingHeight, _settings.RecordingFramesPerSecond, _settings.RecordProRes) = format;
+                (_settings.RecordingHeight, _settings.RecordingFramesPerSecond, _settings.RecordProRes, _settings.RecordProResAlpha) = format;
                 SaveSettings();
                 RefreshAudioChoices();
                 RefreshRecording();
@@ -112,6 +113,11 @@ public sealed partial class MainWindow
         try
         {
             var format = NextRecordingFormat;
+            if (format.Alpha && _preview.AlphaRecordingIssue() is { } problem)
+            {
+                SetStatus("ProRes 4444 · " + problem);
+                return;
+            }
             if (_recordingEncoder is null || _recordingEncoderFormat != format)
             {
                 SetStatus("Preparing the video encoder…");
@@ -121,6 +127,11 @@ public sealed partial class MainWindow
             if (_closing) return;
             var path = await NextRecordingPath(format.Extension);
             if (_closing) return;
+            if (format.Alpha && _preview.AlphaRecordingIssue() is { } changed)
+            {
+                SetStatus("ProRes 4444 · " + changed);
+                return;
+            }
             _preview.ProgramRecorder = new(ffmpeg, _recordingEncoder, path, format.Height, format.Rate, RecordedSource is null ? null : _recordingSound);
             _preview.RequestLiveFrame();
             SetStatus($"Recording Program · {path}");

@@ -22,8 +22,10 @@ public sealed partial class MixerSurface
     private int RenderShow()
     {
         var show = engine.Project.Show;
-        // Defer clearing opaque black until a pass needs to read it.
-        var needsBlackBackdrop = true;
+        // Program with alpha keeps the same RGB over black, but starts coverage at zero.
+        // Optimized media paths below bake an opaque backdrop into their result.
+        var needsBlackBackdrop = !_recordingAlpha;
+        if (_recordingAlpha && !show.CrossfadeEnabled) BindTarget(2, true, 0);
         if (engine.Project.Mode == SetMode.Presentation)
         {
             var feed = ActivePlaylistFeed is { } id ? engine.Find(id) : null;
@@ -31,7 +33,7 @@ public sealed partial class MixerSurface
             if (needsBlackBackdrop) BindTarget(result, true, 1);
             return result;
         }
-        if (!show.CrossfadeEnabled && engine.Project.LayerGroups.Count == 0 && TryRenderBatchedVideoLayers(out var batched))
+        if (!_recordingAlpha && !show.CrossfadeEnabled && engine.Project.LayerGroups.Count == 0 && TryRenderBatchedVideoLayers(out var batched))
         {
             return batched;
         }
@@ -88,7 +90,7 @@ public sealed partial class MixerSurface
         var still = StillScene?.Layers.GetValueOrDefault(layer.Id);
         var frame = still?.Frame ?? media?.FrameFor(layer.Id);
         var presentation = engine.Project.Mode == SetMode.Presentation;
-        var canComposite = presentation || _groupDepth == 0 && !engine.Project.Show.CrossfadeEnabled;
+        var canComposite = !_recordingAlpha && (presentation || _groupDepth == 0 && !engine.Project.Show.CrossfadeEnabled);
         if (!fading && canComposite && TryCompositeMedia(layer, clip, frame, backdrop, opacity, ref needsBlackBackdrop, out var composited))
             return composited;
         if (needsBlackBackdrop)
@@ -310,8 +312,11 @@ public sealed partial class MixerSurface
         opacity *= placement.Opacity;
         var moved = placement.IsMoved;
         var key=treatment is { } treat ? $"treated:{treat.Style}:"+BlendProgramKeys[mode] : moved ? "placed:"+BlendProgramKeys[mode] : BlendProgramKeys[mode];
+        var coverage = _recordingAlpha && _groupDepth == 0;
         if (_groupDepth > 0) key = "isolated:" + key;
-        if(!_programs.TryGetValue(key,out var blend))_programs[key]=blend=Compile(BlendShaders.Fragment(_es,mode,preserveAlpha:_groupDepth > 0,placed:moved,treated:treatment?.Style));
+        else if (coverage) key = "coverage:" + key;
+        if (!_programs.TryGetValue(key, out var blend)) _programs[key] = blend = Compile(BlendShaders.Fragment(_es, mode,
+            preserveAlpha: _groupDepth > 0, placed: moved, treated: treatment?.Style, coverage: coverage));
         BindTarget(destination); _gl!.Disable(EnableCap.Blend); Use(blend,0); BindInput(Target(source).Texture);
         _gl.ActiveTexture(TextureUnit.Texture1); _gl.BindTexture(TextureTarget.Texture2D,Target(backdrop).Texture);
         _gl.Uniform1(blend.Uniform("uBackdrop"),1); _gl.Uniform1(blend.Uniform("uOpacity"),(float)opacity);

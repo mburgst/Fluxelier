@@ -134,6 +134,12 @@ public sealed partial class MixerSurface(MixerEngine engine, MediaPool? media, S
             var spout = ProgramSpoutOutput is { Completion.IsCompleted: false } activeSpout ? activeSpout : null;
             var camera = ProgramVirtualCamera is { Completion.IsCompleted: false, HasRecentRequest: true } activeCamera ? activeCamera : null;
             var recorder = ProgramRecorder is { IsRunning: true } activeRecorder ? activeRecorder : null;
+            if (recorder is { PreserveAlpha: true } && AlphaRecordingIssue() is { } problem)
+            {
+                recorder.RejectFrame(problem);
+                recorder = null;
+            }
+            _recordingAlpha = recorder is { PreserveAlpha: true };
             var still = Volatile.Read(ref _stillRequest);
             var exportHeight = Math.Max(Math.Max(spout?.Height ?? 0, camera is null ? 0 : VirtualCameraOutput.Height),
                 Math.Max(recorder?.Height ?? 0, still is null ? 0 : StillHeight));

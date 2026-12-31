@@ -38,10 +38,13 @@ internal sealed class MediaPanel : Grid
     private readonly MediaTile[] _generatorTiles = [.. Generators()];
     internal ComboBox GeneratorFilter { get; } = new()
     {
-        ItemsSource = new[] { "All types", "Animated", "Overlays", "New visuals", "Titles", "Tools" },
+        ItemsSource = new[] { "All types", "Animated", "Overlays", "Gallery", "Titles", "Tools", "New visuals", "Favorites" },
         SelectedIndex = 0, Width = 120, MinHeight = 34, Margin = new Thickness(6, 0, 0, 0), IsVisible = false
     };
     internal Button Compare { get; }
+    internal Button Favorite { get; }
+    internal Button OpenLook { get; }
+    internal event Action? OpenLookRequested;
     internal string[] ComparisonSources()
     {
         if (Current != Place.Generators) return [];
@@ -89,6 +92,11 @@ internal sealed class MediaPanel : Grid
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         Ui.Place(head, _places, 0);
         Ui.Place(head, _manage, 2);
+        OpenLook = Ui.Button("Open look…", () => OpenLookRequested?.Invoke(), "small");
+        OpenLook.IsVisible = false;
+        OpenLook.MinHeight = 34;
+        ToolTip.SetTip(OpenLook, "Review a saved generator and its clip effects. Right-click a generator in the matrix to save a look.");
+        Ui.Place(head, OpenLook, 2);
         Ui.Place(this, head, 0);
 
         _up = Ui.BarButton("Up", IconKind.Up, OpenParent, IconRoom.IconOnly, "Folder above · Backspace");
@@ -148,10 +156,14 @@ internal sealed class MediaPanel : Grid
         Compare.IsVisible = false;
         AutomationProperties.SetName(Compare, "Compare generators");
         ToolTip.SetTip(Compare, "Preview two animated generators side by side. Select one or two to start with those visuals.");
-        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+        Favorite = Ui.BarButton("Favorite", IconKind.Star, ToggleFavorites, IconRoom.IconOnly);
+        Favorite.Width = Favorite.MinHeight = 36;
+        Favorite.IsVisible = false;
+        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 5 };
         Ui.Place(foot, _count, 0);
-        Ui.Place(foot, Compare, 1);
-        Ui.Place(foot, _add, 2);
+        Ui.Place(foot, Favorite, 1);
+        Ui.Place(foot, Compare, 2);
+        Ui.Place(foot, _add, 3);
         Ui.Place(this, foot, 0, 4);
 
         _places.Chosen += _ => ShowPlace();
@@ -239,7 +251,7 @@ internal sealed class MediaPanel : Grid
         _path.IsVisible = Current == Place.Files;
         _filter.IsVisible = Current == Place.Set;
         _manage.IsVisible = Current == Place.Set;
-        Compare.IsVisible = GeneratorFilter.IsVisible = Current == Place.Generators;
+        OpenLook.IsVisible = Favorite.IsVisible = Compare.IsVisible = GeneratorFilter.IsVisible = Current == Place.Generators;
         _missingNotice.IsVisible = false;
         _grid.ClearSelection();
         _ = Read(refresh: true);
@@ -345,9 +357,11 @@ internal sealed class MediaPanel : Grid
         if (Current == Place.Generators)
         {
             var filter = (GeneratorBrowser.Filter)GeneratorFilter.SelectedIndex;
-            Show([.. _generatorTiles.Where(tile => GeneratorBrowser.Matches(tile.Name, filter) &&
+            Show([.. _generatorTiles.Where(tile => GeneratorBrowser.Matches(tile.Name, filter, _settings.FavoriteGenerators) &&
                 Fits(tile.Name, GeneratorBrowser.Keywords(tile.Name)))]);
-            Tell(_grid.Tiles.Count == 0 ? "No matches. Try fewer words or choose All types." : null);
+            Tell(_grid.Tiles.Count > 0 ? null : filter == GeneratorBrowser.Filter.Favorites && _settings.FavoriteGenerators.Count == 0
+                ? "No favorites yet. Choose All types, select one or more generators and press the star."
+                : "No matches. Try fewer words or choose All types.");
             return;
         }
         var project = _engine.Project;
@@ -385,6 +399,8 @@ internal sealed class MediaPanel : Grid
     private MediaResource? ResourceOf(MediaTile tile) => tile.Resource is { } id ? _engine.Project.Resources.FirstOrDefault(resource => resource.Id == id) : null;
 
     private (string, bool)? BadgeOf(MediaTile tile) => tile.Clip is not { } clip ? null
+        : clip.Kind == SourceKind.Generator && Current == Place.Generators && _settings.FavoriteGenerators.Contains(clip.Source)
+            ? (GeneratorBrowser.IsOverlay(clip.Source) ? "★ Alpha" : "★", false)
         : clip.Kind == SourceKind.Generator && GeneratorBrowser.IsOverlay(clip.Source) ? ("Alpha", false)
         : ResourceOf(tile) is { } resource && IsMissing(resource) ? ("Missing", true)
         : _posters.IsHap(clip.Id) ? ("Hap", false)
@@ -523,7 +539,17 @@ internal sealed class MediaPanel : Grid
 
     private void RefreshFooter()
     {
-        var selected = Selection.Count;
+        var tiles = Selection;
+        var selected = tiles.Count;
+        if (Current == Place.Generators)
+        {
+            Favorite.IsEnabled = selected > 0;
+            var marked = selected > 0 && tiles.All(tile => _settings.FavoriteGenerators.Contains(tile.Name));
+            Ui.WithIcon(Favorite, marked ? IconKind.StarFilled : IconKind.Star, IconRoom.IconOnly);
+            var label = marked ? "Remove from favorites" : "Add to favorites";
+            AutomationProperties.SetName(Favorite, label);
+            ToolTip.SetTip(Favorite, selected == 0 ? "Select generators to mark as favorites" : label + " on this computer");
+        }
         var files = _grid.Tiles.Count(tile => tile.Folder is null);
         _count.Text = selected > 0 ? $"{selected} selected" : files == 0 ? "" : (files == 1 ? "1 source" : $"{files} sources") + (_page is { Complete: false } ? " · more than shown" : "");
         _add.IsEnabled = selected > 0 && !_engine.PerformanceLocked;
@@ -533,6 +559,20 @@ internal sealed class MediaPanel : Grid
     internal void SetDestination(string name) => ToolTip.SetTip(_add, $"Puts the selected sources into the next free slots of {name} · Enter or double click");
 
     private void AddSelection() { if (Selection is { Count: > 0 } tiles) Added?.Invoke(tiles); }
+
+    private void ToggleFavorites()
+    {
+        if (Current != Place.Generators || Selection is not { Count: > 0 } tiles) return;
+        var favorites = _settings.FavoriteGenerators;
+        if (tiles.All(tile => favorites.Contains(tile.Name)))
+            favorites.RemoveAll(name => tiles.Any(tile => tile.Name == name));
+        else
+            foreach (var tile in tiles)
+                if (!favorites.Contains(tile.Name)) favorites.Add(tile.Name);
+        SettingsChanged?.Invoke();
+        if (GeneratorFilter.SelectedIndex == (int)GeneratorBrowser.Filter.Favorites) ShowSources();
+        else { RefreshFooter(); _grid.InvalidateVisual(); }
+    }
 
     private void PinFolder(bool keep)
     {

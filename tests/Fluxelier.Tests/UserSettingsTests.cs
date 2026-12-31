@@ -6,6 +6,23 @@ namespace Fluxelier.Tests;
 public sealed class UserSettingsTests
 {
     [Fact]
+    public void FavoriteGeneratorsAreLocalAndOnlyRememberKnownNamesOnce()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"Fluxelier-stars-{Guid.NewGuid():N}.json");
+        try
+        {
+            var settings = UserSettings.Load(path);
+            Assert.Empty(settings.FavoriteGenerators);
+            settings.FavoriteGenerators = [GeneratorCatalog.PaperRain, "unknown", "Prism", GeneratorCatalog.PaperRain];
+            Assert.True(settings.Save());
+            Assert.Equal([GeneratorCatalog.PaperRain, "Prism"], UserSettings.Load(path).FavoriteGenerators);
+            File.WriteAllText(path, """{"FavoriteGenerators":null}""");
+            Assert.Empty(UserSettings.Load(path).FavoriteGenerators);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void WorkspacesSurviveRestartAndResetIndependentlyOfTheUsualInspectorWidth()
     {
         var path = Path.Combine(Path.GetTempPath(), $"Fluxelier-workspaces-{Guid.NewGuid():N}.json");
