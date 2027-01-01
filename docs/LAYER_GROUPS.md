@@ -14,6 +14,18 @@ Use a group to mix several VJ layers into one transparent picture before fading 
 
 A group can contain layers and other groups. There are up to eight groups and three levels per set. Names must be unique. Dissolving a group moves its immediate members up one level. Group edits support Undo. Moving a layer between groups keeps its clips and running playback. Live mix changes are independent of structural undo.
 
+## Collapse groups in the matrix
+
+Choose the arrow beside a layer number to collapse its immediate group. To collapse a parent, right-click a member's name and choose **Collapse group** for that parent. **Ctrl+K** also lists each nonempty group by name and works with edits locked.
+
+![Two collapsed groups with playback counts and the selected layer](images/matrix-folding.webp)
+
+- The summary occupies the first member's place. Other layers stay in order, even when members are separated. Playing, paused and queued counts include the whole branch. **Hidden in mix** counts layers excluded by mute, solo or group controls. A running clip can still be hidden.
+- Choose **Expand** to reopen one branch. Nested groups retain their earlier folds. **Ctrl+K → Expand all layer groups** restores every row.
+- Up and Down on a clip skip collapsed rows. Choosing a search result or a tile in **Matrix overview** opens the containing groups. Area outlines crossing collapsed rows return when you expand them. Starting a new area or clip selection for a color group opens all rows first.
+- Collapsing leaves the selection, playback, column launches and controller assignments in place. The selected layer stays available in the inspector. Use **Mute** to hide a layer in the mix, or **Protect from column launches** to keep column buttons from triggering it.
+- This view resets when a set opens. It is separate from the disclosure arrows inside **Layer groups**. Presentation feeds always show their rows.
+
 ## Clear all solos
 
 When a layer or group has solo on, the gold **Solo** button above the layer names shows how many switches are on. A parent group counts once, regardless of its member count. Hover to see the names. Click the button or use **Ctrl+K → Clear all solos** to release all layer and group solos together. This live action works under edit lock and leaves mutes, faders, queued launches and playback untouched. It has no Undo step.

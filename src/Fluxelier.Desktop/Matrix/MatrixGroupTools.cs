@@ -48,6 +48,7 @@ public sealed partial class MainWindow
             SetStatus("There are no ungrouped clips in the matrix.");
             return;
         }
+        ExpandAllGroups();
         _directGroupProject = _engine.Project;
         _directGroupLockRevision = _engine.PerformanceLockRevision;
         _directGroupKind = kind;

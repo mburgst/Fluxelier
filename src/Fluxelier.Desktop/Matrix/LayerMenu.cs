@@ -35,6 +35,8 @@ public sealed partial class MainWindow
         {
             Add("Transition & autopilot…", () => ShowInspector(SetTab));
             Add("Layer groups…", OpenLayerGroups);
+            foreach (var ancestor in Ancestors(layer))
+                Add($"Collapse group · {ancestor.Name}", () => SetGroupFold(ancestor.Id, true));
             menu.Items.Add(new Separator());
             var show = _engine.Project.Show;
             var group = new MenuItem { Header = "A/B group" };

@@ -77,6 +77,8 @@ Stop and project/source/range/quality changes remove the head. File version chan
 
 ## Creating and playing cues
 
+To begin with only the clips a column would launch, open [Review column](CLIP_MATRIX.md#review-a-column) and choose **Draft cue…**. This skips protected cells and leaves the new cue unsaved. **Use selected column** in the editor still includes all occupied cells, including protected ones.
+
 1. Open **Edit cue**, enter a name and optionally a note for the operator. **New cue** in the Play tab begins a new draft; **Edit selected / Reload selected** reloads a saved cue and discards the previous field drafts.
 2. Choose a clip for each desired layer. **Skip** leaves its running clip untouched. **Use live clips** takes over the current selection; **Use selected column** takes the column selected in the main window. Both actions only edit the draft.
 3. Optionally choose a selective look. **Save cue** saves or updates the original cue as one undo step. At most 64 cues, each with one clip on up to eight different layers, names of up to 64 and notes of up to 512 characters.

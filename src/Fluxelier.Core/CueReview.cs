@@ -60,7 +60,7 @@ public sealed record CueReview(ShowCue Cue, ImmutableArray<CueReviewRow> Rows, s
     }
 
     // Explain the current switches only. A look, automation or a fader can change the eventual picture.
-    private static string? Visibility(MixerProject project, LayerState layer)
+    internal static string? Visibility(MixerProject project, LayerState layer)
     {
         if (!project.Hides(layer)) return layer.Opacity <= 0 ? "Layer at 0%" : null;
         if (layer.Muted) return "Muted";

@@ -1,4 +1,15 @@
-# Test status of December 31, 2026
+# Test status of January 1, 2027
+
+## Matrix navigation, transparent clips and controller layouts
+
+The [f426386 baseline](https://github.com/mburgst/Fluxelier/actions/runs/52879323960) passed 1,486 .NET tests and 4,831 GPU/UI checks. For the current commit see [Windows runs](https://github.com/mburgst/Fluxelier/actions).
+
+- **column-review** exercises browsing across banks under lock, protected cells, queued launches, hidden targets, the cue editor, pending edits, undo and project replacement. Unit tests compare planned queue changes against the transport and check stale drafts, matrix-only sources and queued cue cancellation.
+- **group-folding** checks group summaries, nested rows and navigation. **matrix-overview** covers the bank map and partial banks.
+- **blank-clip** checks the live composite over a generated lower layer, insertion, lock, undo and the browser. The checkerboard belongs to the poster only.
+- **midi-mappings** covers searching the controller guide. Unit tests use synthetic messages, including switch releases and pickup. No MIDI ports or cameras are required for these checks.
+
+Hardware validation of MIDImix, Midi Fighter Twister, touch operation and timing on an actual venue setup remains separate.
 
 ## Folder collection, playback copy planning, cue review and motion visuals
 

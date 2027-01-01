@@ -163,6 +163,22 @@ internal sealed class ThumbnailCache(Func<long> renderedFrames,
         catch (Exception error) when (error is IOException or ArgumentException or NotSupportedException) { return "unavailable"; }
     }
 
+    // Show transparency on the tile without putting a checkerboard into the mix or recordings.
+    private static ThumbnailPixels BlankPoster()
+    {
+        const int width = ThumbnailExtractor.Width, height = ThumbnailExtractor.Height;
+        var pixels = new byte[width * height * 4];
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            var index = (y * width + x) * 4;
+            var shade = (byte)(((x / 15 + y / 15) & 1) == 0 ? 56 : 92);
+            pixels[index] = pixels[index + 1] = pixels[index + 2] = shade;
+            pixels[index + 3] = 255;
+        }
+        return new(width, height, pixels, true);
+    }
+
     private async Task Load(string key, Entry entry)
     {
         var acquired = false;
@@ -171,7 +187,8 @@ internal sealed class ThumbnailCache(Func<long> renderedFrames,
         try
         {
             await _workers.WaitAsync(entry.Cancel.Token); acquired = true;
-            pixels = entry.Clip.Kind is SourceKind.Generator or SourceKind.Shader
+            pixels = GeneratorCatalog.IsBlank(entry.Clip) ? BlankPoster()
+                : entry.Clip.Kind is SourceKind.Generator or SourceKind.Shader
                 ? await capture(entry.Clip, entry.Cancel.Token)
                 : await ThumbnailExtractor.ExtractAsync(entry.Clip, ffmpeg ?? throw new IOException("FFmpeg is missing."), entry.Cancel.Token);
         }

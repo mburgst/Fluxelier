@@ -35,7 +35,7 @@ A value outside the configured range cannot be reached. Adjust the software valu
 
 ## Controllers and mapping files
 
-Open **MIDI → Controller profiles…** or search with **Ctrl+K**. The guide lists eleven models and puts connected inputs first. Search for a model, a port or a control such as **macro**. Press **Down** to browse the results. **Ctrl+F** returns to the search and **Esc** clears it before closing. You can inspect the supported hardware offline and with editing locked.
+Open **MIDI → Controller profiles…** or search with **Ctrl+K**. The guide lists thirteen models and puts connected inputs first. Search for a model, a port or a control such as **macro**. Press **Down** to browse the results. **Ctrl+F** returns to the search and **Esc** clears it before closing. You can inspect the supported hardware offline and with editing locked.
 
 ![Searching the controller guide and checking the CC layout](images/controller-profiles.webp)
 
@@ -54,6 +54,34 @@ A matching WinMM input receives its built-in assignments automatically. Selectin
 | [Launchpad Pro MK1](https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/Launchpad%20Pro%20Programmers%20Reference%20Guide%201.01.pdf) | Programmer | Note 81 / CC 89 | Green playing, orange queued |
 
 For **Launchpad Pro MK1**, the built-in profile uses only the standalone port pair named `MIDIIN2 (Launchpad Pro)` and `MIDIOUT2 (Launchpad Pro)`, including numbered device names. The first pair belongs to the DAW and the third serves external MIDI equipment. Learned inputs on other ports remain available.
+
+### Akai MIDImix
+
+Match channel 1 in the [MIDImix Editor](https://support.akaipro.com/en/support/solutions/articles/69000856691-akai-pro-midimix-using-the-editor-for-customisation) to this Fluxelier layout. The [hardware guide](https://cdn.inmusicbrands.com/akai/attachments/MIDIMIX/MIDImix-UserGuide-v1.0.pdf) describes the Solo modifier and Send All button. Numbers below run from the leftmost to the rightmost strip. Use absolute values from 0 to 127 for knobs and faders.
+
+| Controls | Messages | Action |
+| --- | --- | --- |
+| Channel faders | CC 19, 23, 27, 31, 49, 53, 57, 61 | Layer opacity 1–8 |
+| Master fader | CC 62 | Master opacity |
+| Top row of knobs | CC 16, 20, 24, 28, 46, 50, 54, 58 | Macros 1–8 |
+| Mute | Notes 1, 4, 7, 10, 13, 16, 19, 22 | Toggle layer mute 1–8 |
+| Hold Solo and press Mute | Notes 2, 5, 8, 11, 14, 17, 20, 23 | Toggle layer solo 1–8 |
+| Bank left / right | Notes 25 / 26 | Previous / next clip bank |
+
+Turn on **Pick up faders / knobs** before using **Send All**. Sending the current positions can change several live values at once. The middle and bottom knob rows and Record Arm buttons are available for learned mappings.
+
+### DJ TechTools Midi Fighter Twister
+
+Use [Midi Fighter Utility](https://store.djtechtools.com/pages/midi-fighter-setup/midi-fighter-twister) to match one of the [Twister's programmable banks](https://store.djtechtools.com/products/midi-fighter-twister) to the Fluxelier layout. Assign CC 0–15 from left to right, starting at the top left. For each encoder use the same number on two channels. Turns send absolute positions from 0 to 127 on channel 1. Push switches send momentary values on channel 2, with 127 on press and 0 on release.
+
+| Encoders | CC numbers | Turn | Press |
+| --- | --- | --- | --- |
+| Top two rows | 0–7 | Macros 1–8 | Toggle solo on layers 1–8 |
+| Bottom two rows | 8–15 | Layer opacity 1–8 | Toggle mute on layers 1–8 |
+
+For example, the bottom right encoder turns layer 8 up or down. Pressing it toggles mute for layer 8. Give the other banks different CC numbers to keep them available for **Ctrl+M**.
+
+The MIDImix and Twister profiles are input only. Fluxelier leaves the hardware settings and lights alone. A recognized port does not verify the current preset. Check the last input in MIDI before the show. The automated tests send synthetic messages without connecting physical hardware.
 
 ### Korg nanoKONTROL2
 

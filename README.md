@@ -37,7 +37,7 @@
 | **Autopilot** | Changes the clips by itself, on the beat, after a time or at the end of a clip |
 | **Presentation** | One playlist per row with timing, transitions and a schedule for weekdays, times and dates, on landscape and upright screens |
 | **Unattended** | Opens a set at the start, places the outputs on their screens, plays, and restarts after a crash |
-| **Control** | MIDI and key learn with pickup, [11 built-in controller profiles](docs/MIDI_CONTROL.md), phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
+| **Control** | MIDI and key learn with pickup, [13 built-in controller profiles](docs/MIDI_CONTROL.md), phone remote control, OSC/OSCQuery, tempo from a MIDI clock or from the music, macros, LFOs and sound levels |
 | **Output** | Multiple windows, slices, warping and curves, soft edges, color correction, Spout, virtual camera, LED lamps over DDP and Art-Net, MP4, ProRes 422 and transparent ProRes 4444 MOV recording |
 | **Network** | Render nodes with pinned TLS, set deployment and shared media time |
 
@@ -76,7 +76,9 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 ### Set up your computer
 
 - Press **Ctrl+K**, open [Video decoding](docs/VIDEO_DECODING.md) and enable **Prefer D3D11** to try hardware decoding on Windows. The window shows the path used by each playing clip. Leaving it off keeps the existing playback settings.
-- Search for [Controller profiles](docs/MIDI_CONTROL.md) to check the required MIDI port, pad layout or fader assignment before the show.
+- Search for [Controller profiles](docs/MIDI_CONTROL.md) to check the required MIDI port, pad layout or fader assignment before the show. MIDImix and Midi Fighter Twister use configurable input layouts.
+- [Collapse a layer group](docs/LAYER_GROUPS.md#collapse-groups-in-the-matrix) to see more of the matrix. Its summary still shows pending starts and playback.
+- To clear a title or a logo at the next column change, place a [Blank clip](docs/MEDIA_LIBRARY.md#blank-clips) in that column. Leaving the slot empty keeps the current picture.
 - Open **Add → ISF or GLSL shader…** to bring in a [local fragment](docs/LOCAL_SHADERS.md). A fragment can generate a picture or filter the layers below it. Its supported controls appear in the inspector.
 
 ## Main window
@@ -84,7 +86,7 @@ The FFmpeg installer downloads an LGPL build and verifies its checksum and licen
 | Part | What it is for |
 | --- | --- |
 | **Toolbar** (top) | **Fluxelier ▾** with command search, remote control, unattended start and diagnostics, undo, **Open ▾**, **Save ▾**, **Add**, **Media**, **Show**, **Perform**, **Nodes**, **Lock edits**, **Booth view** and **Open output** |
-| **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. The buttons **▶ 01**, **▶ 02** … launch a whole column. |
+| **Matrix** (center) | Rows are layers, columns are launch slots. A click launches a tile, a right-click shows its actions. Click **▶ 01**, **▶ 02** … to launch a column. Right-click a column button to [review it](docs/CLIP_MATRIX.md#review-a-column) first. |
 | **Layer controls** | **M** mutes, **S** solos, **■** stops and **FX** opens the layer effects. Drag the bar below these buttons to adjust opacity. The [Solo count](docs/LAYER_GROUPS.md#clear-all-solos) above the rows clears all layer and group solos. |
 | **Program** (top right) | The live mix and its frame rate. **Workspaces** switches layouts, **● Rec** records the mix and **•••** offers recording formats, still images and scopes. |
 | **Live controls** | The current and next cue with **Prepare** and **Go**, the master fader, **Blackout** and **Stop all** |

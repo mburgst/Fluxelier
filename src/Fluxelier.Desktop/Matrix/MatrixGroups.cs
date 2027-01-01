@@ -74,10 +74,24 @@ public sealed partial class MainWindow
             for (var row = area.FirstRow; row <= area.LastRow; row++)
                 for (var slot = area.FirstSlot; slot <= area.LastSlot; slot++)
                     _areaGroupsByCell.Add((row, slot), area);
-        _matrixAreaOverlay.SetGroups(_engine.Project.MatrixAreaGroups);
+        RefreshAreaOutlines();
         _clipGroupsById.Clear();
         foreach (var group in _engine.Project.MatrixClipGroups)
             foreach (var clipId in group.ClipIds) _clipGroupsById.Add(clipId, group);
+    }
+
+    private void RefreshAreaOutlines()
+    {
+        // An outline drawn across a folded row would imply the summary is part of the rectangle.
+        var project = _engine.Project;
+        bool Visible(MatrixAreaGroup area)
+        {
+            for (var index = area.FirstRow; index <= area.LastRow; index++)
+                if (!_rowViews[project.Layers[index].Id].Container.IsVisible) return false;
+            return true;
+        }
+        _matrixAreaOverlay.SetGroups(_groupSummaries.Count == 0 ? project.MatrixAreaGroups
+            : [.. project.MatrixAreaGroups.Where(Visible)]);
     }
 
     private void RefreshColumnGroups(ImmutableArray<MatrixColumnGroup> groups)

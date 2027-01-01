@@ -225,8 +225,9 @@ public sealed partial class MainWindow
         Add("Add", "ISF or GLSL shader…", () => _ = ImportIsf(), words: "import effect fragment main mainImage local controls", when: edit && vj);
         if (edit && vj)
         {
-            foreach (var name in GeneratorCatalog.Names.Where(name => name != GeneratorCatalog.LayersBelow))
+            foreach (var name in GeneratorCatalog.Names.Where(name => name is not (GeneratorCatalog.LayersBelow or GeneratorCatalog.Blank)))
                 Add("Add", (GeneratorCatalog.IsTitle(name) ? "Text · " : "Generator · ") + name, () => AddGenerator(name), words: "new clip title");
+            Add("Add", "Blank clip", AddBlankClip, words: "new transparent clear layer cue column fade away");
             Add("Add", "Adjustment clip", AddAdjustmentClip, words: "new effects below layers");
         }
         Add("Add", "Missing demo media", () => _ = ImportDemoMedia(), words: "examples", when: edit);
@@ -293,6 +294,8 @@ public sealed partial class MainWindow
         Add("Inspector", _collapseInspector.IsChecked == true ? "Show inspector" : "Hide inspector", () => _collapseInspector.IsChecked = _collapseInspector.IsChecked != true, words: "panel room");
 
         Add("Matrix", "Matrix overview…", OpenMatrixOverview, "Ctrl+Shift+F", "bank jump APC columns find active playing queued clips slots", when: _directGroupKind is null);
+        Add("Matrix", "Review column…", () => OpenColumnReview(_selectedSlot), words: "inspect preview launch queue protected column draft cue", when: vj && _directGroupKind is null);
+        if (vj && _directGroupKind is null) AddGroupFoldCommands((name, action, words) => Add("Matrix", name, action, words: words));
         Add("Matrix", _compactMatrix.IsChecked ? "Normal tiles" : "Compact tiles", () => _compactMatrix.IsChecked = !_compactMatrix.IsChecked, words: "size layers");
         Add("Matrix", "Add eight columns", AddClipColumns, words: "slots bank", when: _addBank.IsEnabled);
         Add("Matrix", vj ? "Add layer" : "Add feed", () => _engine.AddLayer(), words: "row", when: _addLayer.IsEnabled);

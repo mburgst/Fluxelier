@@ -182,6 +182,15 @@ public sealed partial class MainWindow
         var models = guide.GetVisualDescendants().OfType<ListBox>().Single();
         var filter = guide.GetVisualDescendants().OfType<TextBox>().Single();
         Check(models.Items.Count == Fluxelier.Midi.ControllerProfile.All.Count, "All built-in controller profiles have a guide");
+        filter.Text = "Akai master 62";
+        guide.UpdateLayout();
+        Check(models.Items.Count == 1 && guide.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "Akai · MIDImix"),
+            "A master fader CC finds the MIDImix layout");
+        filter.Text = "Twister solo";
+        guide.UpdateLayout();
+        Check(models.Items.Count == 1 && guide.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "DJ TechTools · Midi Fighter Twister") &&
+            guide.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text?.Contains("channel 2") == true),
+            "The Twister guide separates the encoder and push channels");
         filter.Text = "Korg macro";
         guide.UpdateLayout();
         Check(models.Items.Count == 1 && guide.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "Input only"),

@@ -21,8 +21,17 @@ public sealed record QueuedLaunch(Guid LayerId,Guid ClipId,double Beat,bool From
 
 public static class ColumnLaunch
 {
+    public static ColumnCell CellForColumn(this LayerState layer, int slot) =>
+        layer.IgnoreColumnLaunch ? ColumnCell.ProtectedLayer :
+        layer.Clips.ElementAtOrDefault(slot) switch
+        {
+            null => ColumnCell.Empty,
+            { IgnoreColumnLaunch: true } => ColumnCell.ProtectedClip,
+            _ => ColumnCell.Target
+        };
+
     public static bool CanLaunchByColumn(this LayerState layer, int slot) =>
-        !layer.IgnoreColumnLaunch && layer.Clips.ElementAtOrDefault(slot) is { IgnoreColumnLaunch: false };
+        layer.CellForColumn(slot) == ColumnCell.Target;
 }
 
 public sealed partial class MixerEngine
@@ -135,7 +144,7 @@ public sealed partial class MixerEngine
         if (clips.Length == 0) return;
         // Empty cells cancel the previous request as before. Protected cells leave the row and its queue alone.
         foreach (var layer in Project.Layers)
-            if (!layer.IgnoreColumnLaunch && layer.Clips.ElementAtOrDefault(slot) is null) _queued.Remove(layer.Id);
+            if (layer.CellForColumn(slot) == ColumnCell.Empty) _queued.Remove(layer.Id);
         RequestLaunches(clips,fromColumn:true);
     }
     private void RequestLaunches(IEnumerable<(LayerState Layer,ClipDefinition Clip)> clips,bool fromColumn=false,bool immediate=false)

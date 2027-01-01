@@ -29,6 +29,7 @@ public static class ClipPresentation
             _ when GeneratorCatalog.DrawnBy(clip)?.Isf is { } shader => shader.FromGlsl ? "GLSL" : "ISF",
             _ when GeneratorCatalog.IsTitle(clip.Source) => "TEXT",
             _ when ColorFill.Supports(clip) => "COLOR",
+            _ when GeneratorCatalog.IsBlank(clip) => "BLANK",
             _ when GeneratorCatalog.IsAdjustment(clip) => "ADJUST",
             _ => "GENERATOR"
         };

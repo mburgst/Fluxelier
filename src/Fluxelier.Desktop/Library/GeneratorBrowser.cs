@@ -23,7 +23,7 @@ internal static class GeneratorBrowser
         Filter.Overlays => IsOverlay(name),
         Filter.Gallery => GeneratorCatalog.GalleryNames.Contains(name),
         Filter.Titles => GeneratorCatalog.IsTitle(name),
-        Filter.Tools => name is GeneratorCatalog.Color or GeneratorCatalog.LayersBelow,
+        Filter.Tools => name is GeneratorCatalog.Color or GeneratorCatalog.LayersBelow or GeneratorCatalog.Blank,
         _ => true
     };
 
@@ -58,6 +58,7 @@ internal static class GeneratorBrowser
         "Checker" => "A high-contrast field of moving squares.",
         GeneratorCatalog.HudScanner => "A transparent radar scanner with a beat pulse.",
         GeneratorCatalog.Color => "A solid color or a two-color gradient.",
+        GeneratorCatalog.Blank => "Launch this transparent clip from a column or cue to reveal the layers below.",
         GeneratorCatalog.Text => "An editable text title.",
         GeneratorCatalog.LowerThird => "An editable lower-third title.",
         GeneratorCatalog.Countdown => "Count down from a chosen duration.",

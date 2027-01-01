@@ -121,11 +121,18 @@ public sealed partial class MainWindow
             var text = new MenuItem { Header = "Text" };
             foreach (var name in GeneratorCatalog.Names.Where(GeneratorCatalog.IsTitle)) text.Items.Add(Ui.MenuAction(name, () => AddGenerator(name)));
             items.Add(text);
+            Add("Blank clip", AddBlankClip, "Launch a transparent clip to reveal the layers below. Uses the layer transition.");
             Add("Adjustment clip", () => AddAdjustmentClip(), "Its effects change everything below its layer.");
             Add("Node patch…", () => _ = OpenPatchEditor(_selectedLayer, FreeSlot()));
             items.Add(new Separator());
         }
         Add("Missing demo media", () => _ = ImportDemoMedia(), "Inserts the demo sources that are not in the matrix.");
+    }
+
+    private void AddBlankClip()
+    {
+        if (IsPresentationSet || !AddClip(GeneratorClip(GeneratorCatalog.Blank))) return;
+        SetStatus("Blank clip added · launch it to reveal the layers below using this layer's transition");
     }
 
     /// <summary>The selected slot, or the next empty one of its layer.</summary>

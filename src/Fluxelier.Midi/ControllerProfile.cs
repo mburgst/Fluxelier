@@ -6,8 +6,8 @@ namespace Fluxelier.Midi;
 public readonly record struct PadLed(int Note, int Channel, int Color, bool IsControl = false);
 
 /// <summary>
-/// What a known controller does without any mapping, and how its lights show the set. The numbers come from the public protocol
-/// documents of the manufacturers. All channels here are zero-based. A learned mapping always comes first.
+/// What a known controller does without any mapping, and how its lights show the set. Fixed mappings follow public hardware
+/// manuals. Configurable devices use the layouts in the guide. All channels here are zero-based. A learned mapping always comes first.
 /// </summary>
 public abstract class ControllerProfile
 {
@@ -17,7 +17,7 @@ public abstract class ControllerProfile
             new LaunchpadProfile("Launchpad X", "LPX", 0x0C), new LaunchpadProfile("Launchpad Pro MK3", "LPProMK3", 0x0E),
             new LegacyLaunchpadProfile(LaunchpadModel.Original), new LegacyLaunchpadProfile(LaunchpadModel.S),
             new LegacyLaunchpadProfile(LaunchpadModel.Mk2), new LegacyLaunchpadProfile(LaunchpadModel.Pro),
-            new NanoKontrolProfile()];
+            new NanoKontrolProfile(), new MidiMixProfile(), new TwisterProfile()];
 
     public static ControllerProfile? For(string device) => All.FirstOrDefault(profile => profile.IsDevice(device));
     public static ControlTarget? ResolveAny(MidiMessage message, MixerProject project) => For(message.Device)?.Resolve(message, project);

@@ -55,6 +55,27 @@ Press **Ctrl+Shift+F**, search for **Matrix overview** with **Ctrl+K** or open i
 - Choose an occupied or empty slot to select it in the main window. To scroll without selecting a slot, use **View** followed by the column range. Neither action launches a clip or changes the controller assignment.
 - Use **Assign APC to bank** when the pads should follow the bank you are inspecting. Check the bank number on the button before pressing it.
 
+## Review a column
+
+Right-click an enabled **▶** column button or select a tile and press **Ctrl+K → Review column…**. In the [overview](#matrix-overview), click any column number, including a column with no launch targets. The review works under edit lock. **Left** and **Right** step through columns. **Page Up** and **Page Down** move by eight. **Home** and **End** jump to the first and last column. Browsing leaves the main view, selection, APC bank and playback alone.
+
+![Review of a column with a protected layer and a pending start in an empty slot](images/column-review.webp)
+
+Read **Action** alongside the current picture and the candidate. A muted layer can still switch clips. A folded group still participates. The display describes local commands and current visibility switches. It does not open inputs, check media readiness or predict the final mix.
+
+| Cell | Current playback | Pending clip launch |
+| --- | --- | --- |
+| Eligible clip | Starts, switches or restarts on the launch grid | Replaced on the grid, or cleared on an immediate launch |
+| Protected clip or layer | Keeps playing | Stays queued |
+| Empty on an unprotected layer | Keeps playing | Cleared if this column launches another clip |
+| [Blank clip](MEDIA_LIBRARY.md#blank-clips) | Starts a transparent clip | Same as any eligible clip |
+
+With no eligible targets the entire column has no effect. **Changes only** includes empty cells that would clear a pending launch. A warning identifies when a column launch would cancel a queued cue or its automatic follow.
+
+**Draft cue…** opens the [Show editor](SHOW_PLAYBACK.md#creating-and-playing-cues) with the eligible targets. Protected and empty cells stay out. A live input or patch among the targets prevents drafting the whole column. Save or reload pending Show edits before creating another draft. **Save cue** records one undoable change. Cues refer to the chosen clips by ID. They keep those targets after a change to column protection or a move within the layer. Skipped layers keep their pending launches when the cue runs.
+
+For a more compact view, [collapse a group](LAYER_GROUPS.md#collapse-groups-in-the-matrix) and inspect its activity on the summary row.
+
 ## Copy while dragging
 
 Drag one clip or a selection from one row. The destination shows **MOVE** or **COPY**. Hold **Ctrl** when dropping to copy. You can change your mind until you release the pointer. **INSERT** marks a drop from outside the matrix. To reach another layer, hold the drag near the top or bottom of the visible rows.

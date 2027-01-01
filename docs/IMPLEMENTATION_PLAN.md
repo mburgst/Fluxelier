@@ -1,6 +1,8 @@
 # Fluxelier – implementation plan
 
-**Development build, schema 52.** [Collect a set folder](SESSION_PACKAGES.md#collect-a-folder) directly and choose which originals to take. Check storage before [batch conversion](MEDIA_LIBRARY.md#review-a-batch), inspect [local cue changes](SHOW_PLAYBACK.md#reviewing-the-next-cue) without preparing playback, and compare seven additional [motion designs](MEDIA_LIBRARY.md#new-visuals) using the browser filter. No new dependencies. Use a matching build on machines that need to render the new generator names.
+**Development build, schema 52.** [Review columns](CLIP_MATRIX.md#review-a-column) and draft cues, [collapse nested groups](LAYER_GROUPS.md#collapse-groups-in-the-matrix) and switch a live layer to a transparent [Blank clip](MEDIA_LIBRARY.md#blank-clips). Two additional [MIDI layouts](MIDI_CONTROL.md) are input only. No package or schema changes. Use a matching build for the new generator name.
+
+**Schema 52.** [Collect a set folder](SESSION_PACKAGES.md#collect-a-folder) directly and choose which originals to take. Check storage before [batch conversion](MEDIA_LIBRARY.md#review-a-batch), inspect [local cue changes](SHOW_PLAYBACK.md#reviewing-the-next-cue) without preparing playback, and compare seven additional [motion designs](MEDIA_LIBRARY.md#new-visuals) using the browser filter. No new dependencies. Use a matching build on machines that need to render the new generator names.
 
 **Schema 52.** [Generator looks](MEDIA_LIBRARY.md#generator-looks) let the operator save a built-in visual with supported effects and reuse it across shows. The review opens stopped and never previews Strobe. Favorites stay local to the computer. Six stage visuals bring the animated catalog to 21, including nine overlays. Existing starter clips and set formats stay unchanged. [ProRes 4444](RECORDING.md) captures transparency in compatible VJ mixes via the existing asynchronous export buffers.
 

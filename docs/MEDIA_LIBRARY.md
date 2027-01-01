@@ -5,7 +5,7 @@ Open **Media** in the top bar to browse alongside the matrix. Drag the divider t
 ## Find a source
 
 - **Files** shows folders first, then supported videos, images, GIFs, APNGs and shaders. Open the folder menu to choose a drive, a pinned location or another folder. The star pins or unpins the current folder. Drop a folder from Explorer here to browse it.
-- **Generators** offers built-in visuals, text, color and adjustment clips for VJ sets. Search by name or description, or narrow the list by type.
+- **Generators** offers built-in visuals, text, color, blank and adjustment clips for VJ sets. Search by name or description, or narrow the list by type.
 - **This set** lists reusable sources, including those you have yet to place. Drop files here or choose **Manage → Add files…** to collect them without filling the matrix. Dropping a regular matrix clip here selects its source and keeps the clip in place.
 
 In **Files**, a search looks for all the words in a file or folder name, starting here and continuing into subfolders. The browser sorts numbered names naturally, so *Loop 2* precedes *Loop 10*. It skips hidden and system entries and avoids following folder links. It shows up to 4,000 entries and searches up to 4,000 folders. Narrow the search or open a subfolder if the count says **more than shown**.
@@ -20,6 +20,18 @@ In **This set**, enter part of a name or path. Each word can match either field,
 | **Copies** | Videos with an assigned playback copy. An assignment alone does not establish that the copy is available or playing. |
 
 Searching and filtering **This set** reuse the latest background check. Press **F5** in the grid or search box to check the original files again, for instance after reconnecting a NAS. The missing-file count covers the whole set even when a search hides some results. In **Files**, **F5** rereads the current folder or search. A disconnected drive can take time to answer. The set check keeps one scan in progress and the latest pending request.
+
+## Blank clips
+
+Use **Add → Blank clip** or **Ctrl+K → Blank clip** to place a transparent source in the first free slot at or after the selected slot. Adding it leaves the current picture running. For a specific position, choose **Media → Generators → Tools** and drag **Blank** into the matrix.
+
+![The Tools filter with a Blank clip selected](images/blank-clip.webp)
+
+Try a background in the first layer and a title above it. Put **Blank** in the next column of the title layer. Leave the slot in the background layer empty. Trigger that column to remove the title while the background continues. A layer transition of zero gives an instant cut. Set a dissolve on the title layer for a fade.
+
+- An empty slot leaves its layer alone on column launch. A Blank clip is a real placement that starts on the usual launch grid. You can rename it, include it in a cue or protect it from column launches.
+- The checkerboard marks transparency on the tile. The unprocessed source draws nothing over the layers below. Clip and layer effects and matte blends can change that result.
+- Launch the next clip to bring the layer back. Its opacity and mute controls stay where you left them. Use a matching build on every computer playing the set.
 
 ## Compare generators
 

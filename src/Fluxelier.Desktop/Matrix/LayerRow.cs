@@ -48,7 +48,8 @@ public sealed partial class MainWindow
         private readonly StackPanel _head, _notes;
         private readonly TextBlock _note = Ui.Text("", 9, StudioColors.Pending, true);
         private readonly TextBlock _muted = Ui.Text("MUTED", 10, StudioColors.Danger, true);
-        private readonly TextBlock _name;
+        private readonly TextBlock _name, _number;
+        public Button Collapse { get; }
         private readonly Border _selectedMark = new() { Width = 3, CornerRadius = new CornerRadius(2), Background = Ui.Brush(StudioColors.Accent), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false };
         private ClipDefinition? _autopilotNext;
         private int _progressTile = -1;
@@ -131,7 +132,15 @@ public sealed partial class MainWindow
             _host = host; _layer = layer; _rowIndex = index;
             var name = host._engine.Project.NameOf(layer);
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(MatrixRowColumns), ColumnSpacing = 8, MinHeight = 50 };
-            var number = Ui.Text($"{index + 1:00}", 11, StudioColors.Muted, true);
+            _number = Ui.Text($"{index + 1:00}", 11, StudioColors.Muted, true);
+            Collapse = Ui.Button($"▾ {index + 1:00}", () =>
+            {
+                if (layer.LayerGroupId is { } id) host.SetGroupFold(id, true);
+            }, "small");
+            Collapse.MinHeight = 22;
+            Collapse.Padding = new Thickness(3, 0);
+            Collapse.FontSize = 11;
+            Collapse.IsVisible = false;
             var label = Ui.Button(layer.Name, () => host.Select(layer.Id, layer.ActiveSlot ?? 0, false), "small");
             label.Padding = new Thickness(2, 0);
             label.MinHeight = 22;
@@ -156,7 +165,7 @@ public sealed partial class MainWindow
             var actions = host.IsPresentationSet ? Ui.Columns("*,*,*", _mute, _stop, _fx) : Ui.Columns("*,*,*,*", _mute, _solo, _stop, _fx);
             actions.ColumnSpacing = 3;
             // The free area beside the text also has to react to the pointer.
-            _title = Ui.Columns("Auto,*,Auto", number, label);
+            _title = Ui.Columns("Auto,*,Auto", new Panel { Children = { _number, Collapse } }, label);
             _title.Background = Brushes.Transparent;
             _title.ColumnSpacing = 4;
             host.WireLayerDrag(_title, layer.Id);
@@ -282,6 +291,17 @@ public sealed partial class MainWindow
             RefreshNote();
             var project = _host._engine.Project;
             var stack = _host.IsPresentationSet ? null : project.LayerGroupFor(_layer.LayerGroupId);
+            Collapse.IsVisible = stack is not null;
+            _number.IsVisible = stack is null;
+            if (stack is not null)
+            {
+                var action = $"Collapse group · {stack.Name}";
+                if (AutomationProperties.GetName(Collapse) != action)
+                {
+                    AutomationProperties.SetName(Collapse, action);
+                    ToolTip.SetTip(Collapse, action + "\nCollapse in the matrix only · playback continues");
+                }
+            }
             _name.Text = stack is null ? project.NameOf(_layer) : $"{_layer.Name} · {stack.Name}";
             ToolTip.SetTip(_name, _name.Text);
             RefreshVisibility(project);

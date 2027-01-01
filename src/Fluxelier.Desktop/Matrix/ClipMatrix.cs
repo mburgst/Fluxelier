@@ -74,7 +74,13 @@ public sealed partial class MainWindow
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             AutomationProperties.SetName(button, $"Launch column {slot + 1:00}");
-            ToolTip.SetTip(button, $"Launch column {slot + 1:00} · skips protected clips, protected layers and empty cells · follows launch grid");
+            ToolTip.SetTip(button, $"Launch column {slot + 1:00} · skips protected clips, protected layers and empty cells · follows launch grid · right-click to review");
+            button.ContextRequested += (_, args) =>
+            {
+                if (IsPresentationSet || _directGroupKind is not null || !button.IsEnabled) return;
+                OpenColumnReview(slot);
+                args.Handled = true;
+            };
             button.Maps(() => IsPresentationSet ? null : new(ControlAction.LaunchColumn, Slot: slot));
             _columnButtons.Add(button);
         }
@@ -478,8 +484,11 @@ public sealed partial class MainWindow
         FocusSelectedTile();
     }
 
-    private void FocusSelectedTile(NavigationMethod method = NavigationMethod.Unspecified) =>
+    private void FocusSelectedTile(NavigationMethod method = NavigationMethod.Unspecified)
+    {
+        RevealFoldedRow(_selectedLayer);
         FindTile(_selectedLayer, _selectedSlot)?.Focus(method);
+    }
 
     private ClipTile? FindTile(Guid layerId, int slot) =>
         _rowViews.TryGetValue(layerId, out var row) ? row.FindTile(slot) : null;
@@ -490,7 +499,10 @@ public sealed partial class MainWindow
         if (key is Key.Up or Key.Down)
         {
             var index = layers.FindIndex(layer => layer.Id == layerId);
-            var adjacent = index + (key == Key.Up ? -1 : 1);
+            var step = key == Key.Up ? -1 : 1;
+            var adjacent = index + step;
+            while (adjacent >= 0 && adjacent < layers.Count && !_rowViews[layers[adjacent].Id].Container.IsVisible)
+                adjacent += step;
             if (index < 0 || adjacent < 0 || adjacent >= layers.Count) return;
             layerId = layers[adjacent].Id;
         }

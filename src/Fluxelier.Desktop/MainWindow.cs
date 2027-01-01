@@ -399,6 +399,7 @@ public sealed partial class MainWindow : Window
             !ReferenceEquals(_matrixProject, _engine.Project)) CancelMidiLearn();
         if (kind is ChangeKind.Structure or ChangeKind.Library) _browser.RefreshSet();
         if (kind == ChangeKind.Structure) RebuildRows();
+        else if (kind == ChangeKind.ShowConfiguration) ArrangeGroupFolds();
         else if (kind == ChangeKind.Bank)
         {
             var retainFocus = FocusManager?.GetFocusedElement() is ClipTile;
@@ -417,6 +418,7 @@ public sealed partial class MainWindow : Window
     {
         var retainFocus = FocusManager?.GetFocusedElement() is ClipTile;
         var offset = _matrixOffset;
+        if (!ReferenceEquals(_matrixProject, _engine.Project)) _foldedGroups.Clear();
         if (!ReferenceEquals(_matrixProject, _engine.Project) || _renderedBank != _engine.Project.SlotBank)
         {
             _matrixProject = _engine.Project;
@@ -426,7 +428,7 @@ public sealed partial class MainWindow : Window
         if (_engine.Find(_selectedLayer) is null) _selectedLayer = _engine.Project.Layers[0].Id;
         _selectedSlot = Math.Clamp(_selectedSlot, 0, _engine.SlotCount-1);
         _selection.Reconcile(_selection.LayerId is { } selectionLayer ? _engine.Find(selectionLayer) : null);
-        _rows.Children.Clear(); _rowViews.Clear();
+        _rows.Children.Clear(); _rowViews.Clear(); _groupSummaries.Clear();
         for (var i = 0; i < _engine.Project.Layers.Count; i++)
         {
             var layer = _engine.Project.Layers[i];
@@ -434,6 +436,7 @@ public sealed partial class MainWindow : Window
             _rowViews.Add(layer.Id, view); _rows.Children.Add(view.Container);
         }
         ApplyMatrixOffset(offset);
+        ArrangeGroupFolds();
         RefreshMatrixGroups();
         _matrixBody.InvalidateArrange();
         RefreshVisibleThumbnails();
@@ -471,6 +474,7 @@ public sealed partial class MainWindow : Window
             RefreshAudioChoices();
             _browser.SetDestination(_engine.Find(_selectedLayer)!.Name);
             foreach (var row in _rowViews.Values) row.Refresh();
+            RefreshGroupSummaries();
             var layer = _engine.Find(_selectedLayer)!;
             var clip = layer.Clips[_selectedSlot];
             RefreshPresentationMode(layer);
@@ -503,6 +507,7 @@ public sealed partial class MainWindow : Window
 
     private void Select(Guid layer, int slot, bool launch)
     {
+        RevealFoldedRow(layer);
         _selectedLayer = layer; _selectedSlot = slot;
         if (_engine.Find(layer) is { } selectedLayer) _selection.Select(selectedLayer, slot, ClipSelectionMode.Replace);
         if (launch) LaunchSelected();

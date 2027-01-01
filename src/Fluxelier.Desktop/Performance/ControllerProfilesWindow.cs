@@ -153,7 +153,7 @@ internal sealed class ControllerProfilesWindow : Window
         title.Spacing = 4;
         _details.Children.Add(title);
         _details.Children.Add(Ui.Card(Ui.Stack(Ui.Text("Setup", 14, bold: true), Ui.Help(guide.Setup)), 12));
-        var controls = Ui.Stack(Ui.Text("Default controls", 14, bold: true));
+        var controls = Ui.Stack(Ui.Text(profile.SendsFeedback ? "Default controls" : "Fluxelier layout", 14, bold: true));
         foreach (var (control, action) in guide.Rows)
         {
             var label = Ui.Text(control, 13, StudioColors.Accent, true);
@@ -170,6 +170,21 @@ internal sealed class ControllerProfilesWindow : Window
 
     private static Guide Describe(ControllerProfile profile) => profile switch
     {
+        MidiMixProfile => new("Akai",
+            "Use the MIDImix Editor to match these numbers on channel 1, left to right. Use absolute CCs and note buttons. Turn on pickup before using Send All.",
+            "Fluxelier leaves the lamps to the device. Use Ctrl+M for the two spare knob rows and Record Arm.",
+            ("Layer faders", "Opacity 1–8 · CC 19, 23, 27, 31, 49, 53, 57, 61"),
+            ("Master fader", "Master opacity · CC 62"),
+            ("Top knobs", "Macros 1–8 · CC 16, 20, 24, 28, 46, 50, 54, 58"),
+            ("Mute", "Mute 1–8 · Notes 1, 4, 7, 10, 13, 16, 19, 22"),
+            ("Solo + Mute", "Solo 1–8 · Notes 2, 5, 8, 11, 14, 17, 20, 23"),
+            ("Bank left / right", "Previous / next bank · Notes 25 / 26")),
+        TwisterProfile => new("DJ TechTools",
+            "In Midi Fighter Utility, set up one bank. Count across each row from the top left. Turns send absolute CCs on channel 1. Pushes send momentary CCs on channel 2, with 127 on press and 0 on release.",
+            "The Twister handles its own lights. Turn on Pick up faders / knobs in MIDI to avoid jumps.",
+            ("Top two rows", "CC 0–7 · Turn for macros 1–8. Press to toggle layer solo 1–8."),
+            ("Bottom two rows", "CC 8–15 · Turn for layer opacity 1–8. Press to toggle layer mute 1–8."),
+            ("Other banks", "Use different CC numbers and Ctrl+M to add your own assignments.")),
         NanoKontrolProfile => new("Korg",
             "Use CC mode on channel 1. Match these CC numbers on the device. Use absolute faders and knobs, and momentary buttons sending 127 on press and 0 on release.",
             "The controller handles its own lamps. Turn on Pick up faders / knobs in MIDI to avoid jumps.",

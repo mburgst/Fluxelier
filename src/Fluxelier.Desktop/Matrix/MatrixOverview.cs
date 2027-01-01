@@ -43,6 +43,7 @@ public sealed partial class MainWindow
         private readonly Grid _banks = new() { ColumnSpacing = 6 };
         private readonly Grid _detail = new() { ColumnSpacing = 4, RowSpacing = 4, ColumnDefinitions = new("112,*,*,*,*,*,*,*,*") };
         private readonly TextBlock[] _columns = new TextBlock[MatrixColumns];
+        internal Button[] ReviewButtons { get; } = new Button[MatrixColumns];
         private readonly List<TextBlock> _labels = [];
         private readonly List<Button> _tiles = [];
         private readonly List<(Button Button, TextBlock Title, BankMap Map)> _pages = [];
@@ -73,8 +74,9 @@ public sealed partial class MainWindow
             _host = host;
             _project = host._engine.Project;
             _bank = host._firstVisibleSlot / MatrixColumns;
+            if (!host.IsPresentationSet) _hint.Text = "Column number · review     Tile · reveal     1–8 · banks     Arrows · slots";
             Title = $"{Program.ProductName} · Matrix overview";
-            (Width, Height, MinWidth, MinHeight) = (1000, 660, 820, 460);
+            (Width, Height, MinWidth, MinHeight) = (1000, 680, 820, 460);
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = Ui.Brush(StudioColors.Background);
             Active = Ui.Button("Active", () => FindNext(_active));
@@ -140,13 +142,24 @@ public sealed partial class MainWindow
             _detail.Children.Clear();
             _labels.Clear();
             _tiles.Clear();
-            _detail.RowDefinitions = new("24," + string.Join(",", Enumerable.Repeat("46", _project.Layers.Count)));
+            _detail.RowDefinitions = new((_host.IsPresentationSet ? "24," : "38,") + string.Join(",", Enumerable.Repeat("46", _project.Layers.Count)));
             Ui.Place(_detail, Ui.Text(_host.IsPresentationSet ? "Feed" : "Layer", 12, StudioColors.Muted), 0);
             for (var column = 0; column < MatrixColumns; column++)
             {
                 var label = _columns[column] = Ui.Text("", 12, StudioColors.Muted, true);
                 label.TextAlignment = TextAlignment.Center;
-                Ui.Place(_detail, label, column + 1);
+                if (_host.IsPresentationSet) { Ui.Place(_detail, label, column + 1); continue; }
+                var index = column;
+                var review = ReviewButtons[column] = Ui.Button("", () =>
+                {
+                    if (Current) _host.OpenColumnReview(_bank * MatrixColumns + index);
+                }, "quiet");
+                review.Content = label;
+                review.Padding = new Thickness(2);
+                review.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                review.HorizontalAlignment = HorizontalAlignment.Stretch;
+                label.Foreground = Ui.Brush(StudioColors.Accent);
+                Ui.Place(_detail, review, column + 1);
             }
             for (var row = 0; row < _project.Layers.Count; row++)
             {
@@ -293,6 +306,17 @@ public sealed partial class MainWindow
                 _columns[i].IsVisible = slot < slots;
                 var group = _project.MatrixGroups.FirstOrDefault(g => g.FirstSlot <= slot && g.LastSlot >= slot);
                 Caption(_columns[i], $"{slot + 1:00}" + (group is null ? "" : $" · {group.Name}"));
+                if (ReviewButtons[i] is { } review)
+                {
+                    review.IsVisible = slot < slots;
+                    if (review.Tag is not int old || old != slot)
+                    {
+                        review.Tag = slot;
+                        var tip = $"Review column {slot + 1:00} without launching clips";
+                        AutomationProperties.SetName(review, tip);
+                        ToolTip.SetTip(review, tip);
+                    }
+                }
                 for (var row = 0; row < _labels.Count; row++) Tile(row, i).IsVisible = slot < slots;
             }
             Caption(_count, $"{total} clips · {slots} columns");

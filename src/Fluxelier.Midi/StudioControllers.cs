@@ -91,6 +91,65 @@ public sealed class LegacyLaunchpadProfile(LaunchpadModel model) : ControllerPro
     }
 }
 
+/// <summary>Fluxelier layout for the programmable Akai MIDImix. The two halves use separate CC ranges.</summary>
+public sealed class MidiMixProfile : ControllerProfile
+{
+    public override string Name => "MIDImix";
+    public override bool SendsFeedback => false;
+    public override bool IsDevice(string device) => NamedPort(device, Name) || NamedPort(device, "MIDI Mix") ||
+        NamedPort(device, "Akai MIDImix") || NamedPort(device, "Akai Pro MIDImix") || NamedPort(device, "Akai Professional MIDImix");
+
+    public override ControlTarget? Resolve(MidiMessage message, MixerProject project)
+    {
+        if (!IsDevice(message.Device) || message.Channel != 0) return null;
+        var number = message.Number;
+        if (message.Kind == MidiMessageKind.ControlChange)
+        {
+            if (number == 62) return new(ControlAction.MasterOpacity);
+            ReadOnlySpan<int> knobs = [16, 20, 24, 28, 46, 50, 54, 58];
+            var macro = knobs.IndexOf(number);
+            if (macro >= 0) return new(ControlAction.MacroValue, MacroId: project.Performance.Macros[macro].Id);
+            // The fader lies three CCs above the top knob of the same strip.
+            return OfLayer(project, ControlAction.LayerOpacity, knobs.IndexOf(number - 3));
+        }
+        if (message.Kind != MidiMessageKind.Note || message.Value == 0) return null;
+        return number switch
+        {
+            25 => new(ControlAction.PreviousBank),
+            26 => new(ControlAction.NextBank),
+            >= 1 and <= 23 when number % 3 == 1 => OfLayer(project, ControlAction.MuteLayer, number / 3),
+            >= 1 and <= 23 when number % 3 == 2 => OfLayer(project, ControlAction.SoloLayer, number / 3),
+            _ => null
+        };
+    }
+
+    public override IEnumerable<PadLed> Leds(MixerProject project, IReadOnlyList<QueuedLaunch>? queued = null) => [];
+}
+
+/// <summary>One programmable bank of the Midi Fighter Twister. Turns and pushes share CCs on separate channels.</summary>
+public sealed class TwisterProfile : ControllerProfile
+{
+    public override string Name => "Midi Fighter Twister";
+    public override bool SendsFeedback => false;
+    public override bool IsDevice(string device) => NamedPort(device, Name) || NamedPort(device, "MidiFighter Twister");
+
+    public override ControlTarget? Resolve(MidiMessage message, MixerProject project)
+    {
+        if (!IsDevice(message.Device) || message.Kind != MidiMessageKind.ControlChange || message.Number is < 0 or > 15) return null;
+        // A zero from a switch is its release. ApplyMidi needs it before the next press.
+        return (message.Channel, message.Number) switch
+        {
+            (0, < 8) => new(ControlAction.MacroValue, MacroId: project.Performance.Macros[message.Number].Id),
+            (0, _) => OfLayer(project, ControlAction.LayerOpacity, message.Number - 8),
+            (1, < 8) => OfLayer(project, ControlAction.SoloLayer, message.Number),
+            (1, _) => OfLayer(project, ControlAction.MuteLayer, message.Number - 8),
+            _ => null
+        };
+    }
+
+    public override IEnumerable<PadLed> Leds(MixerProject project, IReadOnlyList<QueuedLaunch>? queued = null) => [];
+}
+
 /// <summary>Fluxelier's CC layout for the Korg nanoKONTROL2. Leave its output port and button lamps to the device.</summary>
 public sealed class NanoKontrolProfile : ControllerProfile
 {

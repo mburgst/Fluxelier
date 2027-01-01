@@ -10,6 +10,8 @@ An independent open source VJ project for the Innovation Day on **6 November 202
 
 **Development build · set schema 52.** The toolbar opens **Media**, **Show**, **Perform** and **Nodes**. Widen the inspector by dragging its divider. **Ctrl+M** lets you pick a control and assign a key or MIDI input in place. Press **Enter** on a focused value bar to type an exact value. Double-clicking its number opens the same editor without first moving the fader. [Controller setup](MIDI_CONTROL.md)
 
+**Matrix.** [Fold nested groups](LAYER_GROUPS.md#collapse-groups-in-the-matrix) to keep playback status in one row. [Review a column](CLIP_MATRIX.md#review-a-column) to see protected cells, pending changes and hidden layers. Transfer eligible targets to an unsaved cue draft. A [Blank clip](MEDIA_LIBRARY.md#blank-clips) lets a column or cue switch a layer to transparency without changing its fader. Use matching builds on machines that need to render this new source.
+
 **Live controls.** Use **Ctrl+Space** or the footer to [pause local VJ clips together](TRANSPORT.md#pause-clips-together). Pausing cancels queued starts and Follow. Resume leaves individually paused, relaunched and stopped layers alone. Press **F1** to [search shortcuts and learned keys](CLIP_MATRIX.md#keyboard-reference) by action or clip name.
 
 **Workspaces.** Use the **Workspaces** button in the **Program** header to switch between **Prepare** (a wider Media tab and normal tiles) and **Live** (hidden inspector and compact tiles). Each slot saves the inspector tab, width, visibility and tile size on this computer. **Reset** restores the slot's defaults for the next switch. Playback, **Lock edits** and **Booth view** stay as they are. [Save and recall layouts](SHOW_PREPARATION.md#workspaces)
@@ -18,7 +20,7 @@ An independent open source VJ project for the Innovation Day on **6 November 202
 
 **Checking a schedule.** In Presentation mode, choose **Playlists → Check time…**. Enter a local date and time to see the eligible slides and the next possible opening of a waiting feed. This view does not change the system clock or start playback. [Schedules](UNATTENDED.md)
 
-**Local setup.** Find [Video decoding](VIDEO_DECODING.md) with **Ctrl+K** to try D3D11 for new H.264, HEVC and AV1 players and inspect software fallbacks. [Controller profiles](MIDI_CONTROL.md) shows the ports, setup and controls of eleven built-in layouts. Import [ISF and local GLSL fragments](LOCAL_SHADERS.md) as generators, adjustment clips or effects.
+**Local setup.** Find [Video decoding](VIDEO_DECODING.md) with **Ctrl+K** to try D3D11 for new H.264, HEVC and AV1 players and inspect software fallbacks. [Controller profiles](MIDI_CONTROL.md) shows the ports, setup and controls of thirteen built-in layouts, including configurable inputs for Akai MIDImix and Midi Fighter Twister. Import [ISF and local GLSL fragments](LOCAL_SHADERS.md) as generators, adjustment clips or effects.
 
 Schema 52 saves [Text clip movement](MEDIA_LIBRARY.md#animated-titles) with adjustable duration, scale and looping. Copy a title style while keeping each caption or swap the colors of a gradient. **Ctrl+Shift+F** opens the [matrix overview](CLIP_MATRIX.md#matrix-overview) for all 64 columns. [Ctrl-drag](CLIP_MATRIX.md#copy-while-dragging) duplicates a selection in one edit.
 

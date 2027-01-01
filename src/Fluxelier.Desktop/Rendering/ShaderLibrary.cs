@@ -88,6 +88,7 @@ internal static class ShaderLibrary
     {
         GeneratorCatalog.Text or GeneratorCatalog.Countdown or GeneratorCatalog.LowerThird => TitleShaders.Text,
         GeneratorCatalog.Color => TitleShaders.Color,
+        GeneratorCatalog.Blank => "void mainImage(out vec4 color, in vec2 fragCoord) { color = vec4(0.0); }",
         GeneratorCatalog.HexTide => GalleryShaders.HexTide,
         GeneratorCatalog.Silk => GalleryShaders.Silk,
         GeneratorCatalog.LightFan => GalleryShaders.LightFan,

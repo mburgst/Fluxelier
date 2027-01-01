@@ -47,7 +47,7 @@ public sealed class GeneratorLook
     private static string? Problem(ClipDefinition? clip)
     {
         if (clip is not { Kind: SourceKind.Generator, Patch: null, OriginUrl: null, Attribution: null } ||
-            GeneratorCatalog.IsAdjustment(clip) || !GeneratorCatalog.Names.Contains(clip.Source, StringComparer.Ordinal))
+            GeneratorCatalog.IsAdjustment(clip) || GeneratorCatalog.IsBlank(clip) || !GeneratorCatalog.Names.Contains(clip.Source, StringComparer.Ordinal))
             return "Choose a built-in animation, title or color clip.";
         if (string.IsNullOrWhiteSpace(clip.Name) || clip.Name.Length > 128 || clip.Name.Any(char.IsControl) ||
             clip.PadColor is < 0 or > 127 || !Enum.IsDefined(clip.Blend))
